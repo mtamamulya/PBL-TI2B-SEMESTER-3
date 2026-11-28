@@ -7,6 +7,7 @@ use App\Models\AnggotaKegiatan;
 use App\Models\DetailKegiatan;
 use App\Models\JenisDokumen;
 use App\Models\Kegiatan;
+use App\Models\Skim;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -248,7 +249,9 @@ abstract class KegiatanRisetController extends Controller
     {
         return [
             'nama_kegiatan' => ['required', 'string', 'max:255'],
-            'id_skim' => ['nullable', 'integer', 'exists:skim,id_skim'],
+            'id_skim' => ['nullable', 'integer', static::LABEL === 'Pengabdian'
+                ? Rule::exists('skim', 'id_skim')->where(fn ($query) => Skim::untukPengabdian($query))
+                : Rule::exists('skim', 'id_skim')],
             'id_kelompok_bidang' => ['nullable', 'integer', 'exists:kelompok_bidang,id_kelompok_bidang'],
             'lokasi' => ['nullable', 'string', 'max:150'],
             'deskripsi' => ['nullable', 'string'],
