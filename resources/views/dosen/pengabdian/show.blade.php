@@ -34,6 +34,8 @@
     $labelIsian = collect($isian)->pluck('input')->map(fn ($s) => mb_strtolower((string) $s))->all();
     $umum = array_filter([
         'Nama kegiatan' => $k['nama_kegiatan'] ?? null,
+        'Skim' => $k['skim'] ?? null,
+        'Kelompok bidang' => $k['kelompok_bidang'] ?? null,
         'Status' => isset($k['status']) ? ucfirst($k['status']) : null,
         'Tanggal mulai' => $tgl($k['tanggal_mulai'] ?? null),
         'Tanggal selesai' => $tgl($k['tanggal_selesai'] ?? null),
