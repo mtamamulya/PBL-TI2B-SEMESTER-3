@@ -1,39 +1,39 @@
 <?php
 
-use App\Http\Controllers\Kelompok1\Admin\AdminAkreditasiController;
 use App\Http\Controllers\AdminAuthController;
+use App\Http\Controllers\Kelompok1\Admin\AdminAkreditasiController;
 // ---------- Controller Publik & Landing ----------
 use App\Http\Controllers\Kelompok1\Admin\AdminBeritaController;
 use App\Http\Controllers\Kelompok1\Admin\AdminDashboardController;
 use App\Http\Controllers\Kelompok1\Admin\AdminDosenController;
 use App\Http\Controllers\Kelompok1\Admin\AdminJenisDokumenController;
-use App\Http\Controllers\Kelompok1\AdminKaprodi\AdminKaprodiKegiatanHapusController;
-use App\Http\Controllers\Kelompok1\AdminKaprodi\AdminKaprodiKegiatanLaporanController;
-use App\Http\Controllers\Kelompok1\AdminKaprodi\AdminKaprodiKelompokBidangController;
-use App\Http\Controllers\Kelompok1\AdminKaprodi\AdminKaprodiNotifikasiController;
-use App\Http\Controllers\Kelompok1\AdminKaprodi\AdminKaprodiPrestasiLaporanController;
-// ---------- Controller Admin ----------
-use App\Http\Controllers\Kelompok1\AdminKaprodi\AdminKaprodiProfilProdiController;
-use App\Http\Controllers\Kelompok1\AdminKaprodi\AdminKaprodiSkimController;
-use App\Http\Controllers\Kelompok1\AdminKaprodi\AdminKaprodiTahunAkademikController;
 use App\Http\Controllers\Kelompok1\Admin\AdminKategoriKegiatanController;
 use App\Http\Controllers\Kelompok1\Admin\AdminKegiatanController;
 use App\Http\Controllers\Kelompok1\Admin\AdminKegiatanDetailShowController;
-use App\Http\Controllers\Kelompok1\AdminKaprodi\AdminKegiatanTambahController;
 use App\Http\Controllers\Kelompok1\Admin\AdminKurikulumController;
 use App\Http\Controllers\Kelompok1\Admin\AdminMahasiswaController;
+// ---------- Controller Admin ----------
 use App\Http\Controllers\Kelompok1\Admin\AdminMataKuliahController;
 use App\Http\Controllers\Kelompok1\Admin\AdminPengajuanController;
 use App\Http\Controllers\Kelompok1\Admin\AdminPrestasiController;
 use App\Http\Controllers\Kelompok1\Admin\AdminProfilController;
 use App\Http\Controllers\Kelompok1\Admin\AdminTinjauPengajuanController;
+use App\Http\Controllers\Kelompok1\AdminKaprodi\AdminKaprodiKegiatanHapusController;
+use App\Http\Controllers\Kelompok1\AdminKaprodi\AdminKaprodiKegiatanLaporanController;
+use App\Http\Controllers\Kelompok1\AdminKaprodi\AdminKaprodiKelompokBidangController;
+use App\Http\Controllers\Kelompok1\AdminKaprodi\AdminKaprodiNotifikasiController;
+use App\Http\Controllers\Kelompok1\AdminKaprodi\AdminKaprodiPrestasiLaporanController;
+use App\Http\Controllers\Kelompok1\AdminKaprodi\AdminKaprodiProfilProdiController;
+use App\Http\Controllers\Kelompok1\AdminKaprodi\AdminKaprodiSkimController;
+use App\Http\Controllers\Kelompok1\AdminKaprodi\AdminKaprodiTahunAkademikController;
+use App\Http\Controllers\Kelompok1\AdminKaprodi\AdminKegiatanTambahController;
+use App\Http\Controllers\Kelompok1\AdminKaprodi\KaprodiKegiatanController;
 use App\Http\Controllers\Kelompok1\Kaprodi\KaprodiBeritaController;
 use App\Http\Controllers\Kelompok1\Kaprodi\KaprodiDashboardController;
 use App\Http\Controllers\Kelompok1\Kaprodi\KaprodiDosenController;
 use App\Http\Controllers\Kelompok1\Kaprodi\KaprodiJenisDokumenController;
-use App\Http\Controllers\Kelompok1\Kaprodi\KaprodiKategoriKegiatanController;
 // ---------- Controller Kaprodi ----------
-use App\Http\Controllers\Kelompok1\AdminKaprodi\KaprodiKegiatanController;
+use App\Http\Controllers\Kelompok1\Kaprodi\KaprodiKategoriKegiatanController;
 use App\Http\Controllers\Kelompok1\Kaprodi\KaprodiKegiatanDetailShowController;
 use App\Http\Controllers\Kelompok1\Kaprodi\KaprodiKurikulumController;
 use App\Http\Controllers\Kelompok1\Kaprodi\KaprodiMahasiswaController;
