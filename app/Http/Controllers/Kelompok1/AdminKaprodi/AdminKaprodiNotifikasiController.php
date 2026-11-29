@@ -29,8 +29,9 @@ class AdminKaprodiNotifikasiController extends Controller
             $notifikasi = [];
             $apiError = $e->getMessage();
         }
+        $jumlahLonceng = NotifikasiStaf::jumlahBelumDibaca($prefix);
 
-        return view('admin.notifikasi', compact('notifikasi', 'prefix', 'layout', 'dummy', 'apiError'));
+        return view('admin.notifikasi', compact('notifikasi', 'prefix', 'layout', 'dummy', 'apiError', 'jumlahLonceng'));
     }
 
     public function baca(Request $request, string $id): JsonResponse

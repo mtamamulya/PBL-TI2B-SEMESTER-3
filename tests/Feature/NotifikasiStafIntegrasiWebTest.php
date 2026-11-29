@@ -22,6 +22,7 @@ class NotifikasiStafIntegrasiWebTest extends TestCase
         parent::setUp();
         config([
             'notifikasi.mode_dummy' => false,
+            'notifikasi.mode_dummy_in_tests' => false,
             'api_client.base_url' => 'http://api.test/api/v1',
         ]);
         Cache::flush();
@@ -148,6 +149,29 @@ class NotifikasiStafIntegrasiWebTest extends TestCase
         $this->postJson(route('admin.notifikasi.baca', 'item-1'))
             ->assertStatus(503)
             ->assertExactJson(['ok' => false, 'message' => 'Layanan API tidak dapat dihubungi.']);
+    }
+
+    public function test_lonceng_tetap_tanpa_angka_jika_endpoint_jumlah_gagal(): void
+    {
+        Http::fake(function (ClientRequest $request) {
+            $path = parse_url($request->url(), PHP_URL_PATH);
+            if (str_ends_with($path, '/notifikasi/jumlah')) {
+                return Http::response(['success' => false, 'message' => 'Gagal mengambil jumlah.'], 503);
+            }
+
+            return Http::response(['success' => true, 'data' => [$this->notifikasi()]], 200);
+        });
+
+        $this->masuk('admin', 'jumlah-gagal')
+            ->get(route('admin.notifikasi'))
+            ->assertOk()
+            ->assertViewHas('jumlahLonceng', null)
+            ->assertSee('Notifikasi integrasi')
+            ->assertSee('aria-label="Notifikasi"', false)
+            ->assertSee('style="display: none;"', false);
+
+        Http::assertSent(fn (ClientRequest $request) => $request->method() === 'GET'
+            && str_ends_with(parse_url($request->url(), PHP_URL_PATH), '/admin/notifikasi'));
     }
 
     public function test_api_404_diteruskan_dan_cache_hanya_dihapus_setelah_aksi_sukses(): void
