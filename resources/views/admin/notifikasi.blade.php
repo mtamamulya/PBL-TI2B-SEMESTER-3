@@ -37,11 +37,7 @@
             </button>
         </div>
 
-        @if ($dummy ?? false)
-            <p class="mt-4 max-w-[1152px] rounded-lg border border-[#F5D58A] bg-[#FFF8E6] px-4 py-2 text-sm text-[#8A5A00]">
-                Mode dummy: data contoh, status dibaca disimpan sementara di session.
-            </p>
-        @elseif (! empty($apiError))
+        @if (! empty($apiError))
             <p role="alert" class="mt-4 max-w-[1152px] rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
                 Notifikasi gagal dimuat. {{ $apiError }}
             </p>
@@ -250,8 +246,6 @@
                 this.sedangMenandaiSemua = true;
                 this.aksiError = '';
                 const belum = this.daftar.filter(n => n.unread);
-                belum.forEach(n => { n.unread = false; });
-
                 try {
                     const r = await this.kirim(konfig.urlSemua);
                     const hasil = await r.json();

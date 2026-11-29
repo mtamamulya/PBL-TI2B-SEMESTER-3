@@ -9,45 +9,28 @@ use App\Support\NotifikasiStaf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
-/**
- * Notifikasi admin + kaprodi (satu controller, satu halaman, beda $prefix/$layout).
- *
- * FASE 1 (sekarang): MODE DUMMY. Data dari App\Support\NotifikasiStaf, status "dibaca" di session.
- * FASE 3: cabang non-dummy diisi panggilan ke API notifikasi Kelompok 1 (dibuat di Fase 2).
- */
+/** Halaman dan aksi baca notifikasi untuk admin dan kaprodi. */
 class AdminKaprodiNotifikasiController extends Controller
 {
     public function index(Request $request)
     {
         [$prefix, $layout] = $this->peran($request);
-        $dummy = NotifikasiStaf::modeDummy();
         $apiError = null;
 
         try {
-            $notifikasi = NotifikasiStaf::daftar($prefix, $this->dibaca($request, $prefix));
+            $notifikasi = NotifikasiStaf::daftar($prefix);
         } catch (ApiException $e) {
             $notifikasi = [];
             $apiError = $e->getMessage();
         }
         $jumlahLonceng = NotifikasiStaf::jumlahBelumDibaca($prefix);
 
-        return view('admin.notifikasi', compact('notifikasi', 'prefix', 'layout', 'dummy', 'apiError', 'jumlahLonceng'));
+        return view('admin.notifikasi', compact('notifikasi', 'prefix', 'layout', 'apiError', 'jumlahLonceng'));
     }
 
     public function baca(Request $request, string $id): JsonResponse
     {
         [$prefix] = $this->peran($request);
-
-        if (NotifikasiStaf::modeDummy()) {
-            // id milik peran lain (atau tidak dikenal) = 404, tidak bocor.
-            if (! NotifikasiStaf::idValid($prefix, $id)) {
-                return response()->json(['ok' => false, 'message' => 'Notifikasi tidak ditemukan.'], 404);
-            }
-
-            $this->simpanDibaca($request, $prefix, [$id]);
-
-            return response()->json(['ok' => true, 'data' => ['id' => $id, 'belum_dibaca' => false]]);
-        }
 
         try {
             $data = $this->dataAksi(ApiClient::pengguna()->post(
@@ -64,16 +47,6 @@ class AdminKaprodiNotifikasiController extends Controller
     public function bacaSemua(Request $request): JsonResponse
     {
         [$prefix] = $this->peran($request);
-
-        if (NotifikasiStaf::modeDummy()) {
-            $belum = array_values(array_filter(
-                NotifikasiStaf::daftar($prefix, $this->dibaca($request, $prefix)),
-                fn ($n) => $n['unread']
-            ));
-            $this->simpanDibaca($request, $prefix, array_column($belum, 'id'));
-
-            return response()->json(['ok' => true, 'data' => ['jumlah_ditandai' => count($belum)]]);
-        }
 
         try {
             $data = $this->dataAksi(ApiClient::pengguna()->post('/'.$prefix.'/notifikasi/baca-semua'));
@@ -99,21 +72,6 @@ class AdminKaprodiNotifikasiController extends Controller
         return response()->json(
             ['ok' => false, 'message' => $exception->getMessage()],
             $exception->getStatusCode()
-        );
-    }
-
-    /** @return list<string> */
-    private function dibaca(Request $request, string $prefix): array
-    {
-        return array_values((array) $request->session()->get(NotifikasiStaf::kunciSession($prefix), []));
-    }
-
-    /** @param list<string> $ids */
-    private function simpanDibaca(Request $request, string $prefix, array $ids): void
-    {
-        $request->session()->put(
-            NotifikasiStaf::kunciSession($prefix),
-            array_values(array_unique(array_merge($this->dibaca($request, $prefix), $ids)))
         );
     }
 

@@ -20,11 +20,7 @@ class NotifikasiStafIntegrasiWebTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config([
-            'notifikasi.mode_dummy' => false,
-            'notifikasi.mode_dummy_in_tests' => false,
-            'api_client.base_url' => 'http://api.test/api/v1',
-        ]);
+        config(['api_client.base_url' => 'http://api.test/api/v1']);
         Cache::flush();
     }
 
@@ -32,6 +28,15 @@ class NotifikasiStafIntegrasiWebTest extends TestCase
     {
         Carbon::setTestNow();
         parent::tearDown();
+    }
+
+    public function test_tamu_diarahkan_ke_login(): void
+    {
+        Http::fake();
+
+        $this->post(route('admin.notifikasi.baca-semua'))->assertRedirect(route('login'));
+        $this->post(route('kaprodi.notifikasi.baca', 'k-9011'))->assertRedirect(route('login'));
+        Http::assertNothingSent();
     }
 
     public function test_daftar_dan_kedua_aksi_diteruskan_dengan_token_akun_dan_peran(): void
@@ -147,6 +152,10 @@ class NotifikasiStafIntegrasiWebTest extends TestCase
             ->assertSee('style="display: none;"', false);
 
         $this->postJson(route('admin.notifikasi.baca', 'item-1'))
+            ->assertStatus(503)
+            ->assertExactJson(['ok' => false, 'message' => 'Layanan API tidak dapat dihubungi.']);
+
+        $this->postJson(route('admin.notifikasi.baca-semua'))
             ->assertStatus(503)
             ->assertExactJson(['ok' => false, 'message' => 'Layanan API tidak dapat dihubungi.']);
     }
