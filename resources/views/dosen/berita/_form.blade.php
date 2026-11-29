@@ -189,65 +189,64 @@ document.addEventListener('alpine:init', () => {
         sampulUrl: '',
         editorInstance: null,
 
-        async init() {
-            // Detect mode edit dari URL
-            const pathParts = window.location.pathname.split('/');
-            const editIdx = pathParts.indexOf('edit');
-            if (editIdx > 0) {
-                this.editId = parseInt(pathParts[editIdx - 1]);
+async init() {
+    // 1. Detect mode edit dari URL
+    const pathParts = window.location.pathname.split('/');
+    const editIdx = pathParts.indexOf('edit');
+    if (editIdx > 0) {
+        this.editId = parseInt(pathParts[editIdx - 1]);
+    }
+
+    // 2. Fetch opsi kegiatan dan kategori DULU (agar list terisi sebelum data)
+    try {
+        const { data: opsi } = await apiBerita('/opsi');
+        this.kegiatanList = opsi.kegiatan || [];
+        this.kategoriList = opsi.kategori || [];
+    } catch (e) {
+        console.error('Gagal memuat opsi:', e);
+    }
+
+    // 3. Fetch data berita (jika mode edit) SETELAH opsi terisi
+    if (this.editId) {
+        try {
+            const { data } = await apiBerita(`/${this.editId}`);
+            this.sumber = data.sumber || 'mandiri';
+            this.kategori = data.kategori || '';
+            this.judul = data.judul || data.judul_berita || '';
+            this.isi = data.isi || data.isi_berita || '';
+            this.namaFile = data.sampul ? 'Foto sudah ada (upload baru untuk mengganti)' : '';
+            this.sampulUrl = normalisasiUrlSampul(data.sampul) || '';
+        } catch (e) {
+            console.error('Gagal memuat data berita:', e);
+            alert('Gagal memuat data berita: ' + e.message);
+        }
+    }
+
+    // 4. Init CKEditor SETELAH semua data terisi
+    this.initCKEditor();
+},
+
+// Method terpisah untuk init CKEditor
+initCKEditor() {
+    this.$nextTick(() => {
+        if (!this.$refs.editorIsi || typeof ClassicEditor === 'undefined') return;
+
+        ClassicEditor.create(this.$refs.editorIsi, {
+            placeholder: 'Tuliskan isi berita di sini',
+            toolbar: ['heading', '|', 'bold', 'italic', 'link', 'bulletedList', 'numberedList', 'blockQuote', '|', 'undo', 'redo'],
+        }).then((editor) => {
+            // Set data ke editor (akan kosong jika create, terisi jika edit)
+            if (this.isi) {
+                editor.setData(this.isi);
             }
-
-            // Fetch opsi kegiatan dan kategori dulu
-            try {
-                const { data: opsi } = await apiBerita('/opsi');
-                this.kegiatanList = opsi.kegiatan || [];
-                this.kategoriList = opsi.kategori || [];
-            } catch (e) {
-                console.error('Gagal memuat opsi:', e);
-            }
-
-            // Fetch data jika mode edit
-            if (this.editId) {
-                try {
-                    const { data } = await apiBerita(`/${this.editId}`);
-                    this.sumber = data.sumber || 'mandiri';
-                    this.kategori = data.kategori || '';
-                    this.judul = data.judul || '';
-                    this.isi = data.isi || '';
-                    this.namaFile = data.sampul ? 'Foto sudah ada (upload baru untuk mengganti)' : '';
-                    this.sampulUrl = normalisasiUrlSampul(data.sampul) || '';
-                } catch (e) {
-                    console.error('Gagal memuat data berita:', e);
-                    alert('Gagal memuat data berita: ' + e.message);
-                }
-            }
-
-            // Init CKEditor SETELAH data ter-fetch
-            this.initCKEditor();
-        },
-
-        initCKEditor() {
-            this.$nextTick(() => {
-                if (!this.$refs.editorIsi || typeof ClassicEditor === 'undefined') return;
-
-                ClassicEditor.create(this.$refs.editorIsi, {
-                    placeholder: 'Tuliskan isi berita di sini',
-                    toolbar: ['heading', '|', 'bold', 'italic', 'link', 'bulletedList', 'numberedList', 'blockQuote', '|', 'undo', 'redo'],
-                }).then((editor) => {
-                    this.editorInstance = editor;
-                    // Set data ke editor (akan kosong jika create, terisi jika edit)
-                    if (this.isi) {
-                        editor.setData(this.isi);
-                    }
-                    editor.model.document.on('change:data', () => {
-                        this.isi = editor.getData();
-                    });
-                }).catch((error) => {
-                    console.error('Gagal memuat CKEditor:', error);
-                });
+            editor.model.document.on('change:data', () => {
+                this.isi = editor.getData();
             });
-        },
-
+        }).catch((error) => {
+            console.error('Gagal memuat CKEditor:', error);
+        });
+    });
+},
         get panjangTeks() {
             const div = document.createElement('div');
             div.innerHTML = this.isi || '';
