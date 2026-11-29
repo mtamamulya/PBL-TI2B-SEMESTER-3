@@ -16,7 +16,7 @@ class AdminKegiatanDetailShowController extends Controller
     private const JENIS = [
         'dosen' => ['label' => 'Kegiatan dosen', 'tab' => 'Kegiatan Dosen', 'rute' => 'admin.kegiatan.dosen', 'pengaju' => 'Pengaju'],
         'mahasiswa' => ['label' => 'Kegiatan mahasiswa', 'tab' => 'Kegiatan Mahasiswa', 'rute' => 'admin.kegiatan.mahasiswa', 'pengaju' => 'Pengaju'],
-        'prodi' => ['label' => 'Kegiatan prodi', 'tab' => 'Kegiatan Prodi', 'rute' => null, 'pengaju' => 'Penanggung jawab'],
+        'prodi' => ['label' => 'Kegiatan prodi', 'tab' => 'Kegiatan Prodi', 'rute' => 'admin.kegiatan.prodi', 'pengaju' => 'Penanggung jawab'],
     ];
 
     public function show(string $id, string $jenis)
