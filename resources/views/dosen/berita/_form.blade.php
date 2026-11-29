@@ -84,7 +84,7 @@ $chevron      = '<svg class="pointer-events-none absolute top-1/2 right-3.5 size
             <div class="flex flex-col gap-2">
                 <label for="judul" class="{{ $labelClass }}">Judul Berita</label>
                 <input id="judul" name="judul" type="text" required x-model="judul"
-                       placeholder="Mahasiswa TRK Borong Juara di Kompetisi IT Nasional" class="{{ $inputClass }}">
+                       placeholder="Tulis judul berita di sini" class="{{ $inputClass }}">
             </div>
             <div class="flex flex-col gap-2">
                 <label for="isi" class="{{ $labelClass }}">Isi Berita</label>
@@ -187,6 +187,7 @@ document.addEventListener('alpine:init', () => {
         kategoriList: [],
         editId: null,
         sampulUrl: '',
+        editorInstance: null,
 
         async init() {
             // Detect mode edit dari URL
@@ -194,6 +195,15 @@ document.addEventListener('alpine:init', () => {
             const editIdx = pathParts.indexOf('edit');
             if (editIdx > 0) {
                 this.editId = parseInt(pathParts[editIdx - 1]);
+            }
+
+            // Fetch opsi kegiatan dan kategori dulu
+            try {
+                const { data: opsi } = await apiBerita('/opsi');
+                this.kegiatanList = opsi.kegiatan || [];
+                this.kategoriList = opsi.kategori || [];
+            } catch (e) {
+                console.error('Gagal memuat opsi:', e);
             }
 
             // Fetch data jika mode edit
@@ -206,103 +216,127 @@ document.addEventListener('alpine:init', () => {
                     this.isi = data.isi || '';
                     this.namaFile = data.sampul ? 'Foto sudah ada (upload baru untuk mengganti)' : '';
                     this.sampulUrl = normalisasiUrlSampul(data.sampul) || '';
-
-                    // Init CKEditor SETELAH data ter-fetch
-                    this.initCKEditor();
                 } catch (e) {
                     console.error('Gagal memuat data berita:', e);
                     alert('Gagal memuat data berita: ' + e.message);
                 }
-            } else {
-                // Mode create: init CKEditor langsung
-                this.initCKEditor();
             }
 
-            // Fetch opsi kegiatan dan kategori
-            try {
-                const { data: opsi } = await apiBerita('/opsi');
-                this.kegiatanList = opsi.kegiatan || [];
-                this.kategoriList = opsi.kategori || [];
-            } catch (e) {
-                console.error('Gagal memuat opsi:', e);
-            }
+            // Init CKEditor SETELAH data ter-fetch
+            this.initCKEditor();
         },
 
-        // Method terpisah untuk init CKEditor
-    initCKEditor() {
-        this.$nextTick(() => {
-            if (!this.$refs.editorIsi || typeof ClassicEditor === 'undefined') return;
-            ClassicEditor.create(this.$refs.editorIsi, {
-                placeholder: 'Tuliskan isi berita di sini',
-                toolbar: ['heading', '|', 'bold', 'italic', 'link', 'bulletedList', 'numberedList', 'blockQuote', '|', 'undo', 'redo'],
-            }).then((editor) => {
-                // Set data ke editor (akan kosong jika create, terisi jika edit)
-                if (this.isi) {
-                    editor.setData(this.isi);
-                }
-                editor.model.document.on('change:data', () => {
-                    this.isi = editor.getData();
+        initCKEditor() {
+            this.$nextTick(() => {
+                if (!this.$refs.editorIsi || typeof ClassicEditor === 'undefined') return;
+
+                ClassicEditor.create(this.$refs.editorIsi, {
+                    placeholder: 'Tuliskan isi berita di sini',
+                    toolbar: ['heading', '|', 'bold', 'italic', 'link', 'bulletedList', 'numberedList', 'blockQuote', '|', 'undo', 'redo'],
+                }).then((editor) => {
+                    this.editorInstance = editor;
+                    // Set data ke editor (akan kosong jika create, terisi jika edit)
+                    if (this.isi) {
+                        editor.setData(this.isi);
+                    }
+                    editor.model.document.on('change:data', () => {
+                        this.isi = editor.getData();
+                    });
+                }).catch((error) => {
+                    console.error('Gagal memuat CKEditor:', error);
                 });
-            }).catch((error) => {
-                console.error('Gagal memuat CKEditor:', error);
             });
-        });
-    },
-    
-    async simpanDraft() {
-        if (this.judul.trim() === '') {
-            alert('Judul belum diisi');
-            return;
-        }
-        await this.kirimKeAPI('draft');
-    },
-    async ajukan() {
-        if (this.panjangTeks === 0) {
-            alert('Isi berita belum diisi');
-            return;
-        }
-        if (this.panjangTeks > 1000) {
-            alert('Isi berita terlalu panjang (maksimal 1.000 karakter)');
-            return;
-        }
-        await this.kirimKeAPI('diajukan');
-    },
-    async kirimKeAPI(status) {
-        if (this.loading) return;
-        this.loading = true;
-        try {
-            const formData = new FormData();
-            formData.append('sumber', this.sumber);
-            formData.append('judul', this.judul);
-            formData.append('isi', this.isi);
-            formData.append('status', status);
-            if (this.sumber === 'kegiatan') {
-                const kegiatanInput = document.getElementById('kegiatan-lama');
-                if (kegiatanInput && kegiatanInput.value) {
-                    formData.append('kegiatan_sebelumnya', kegiatanInput.value);
+        },
+
+        get panjangTeks() {
+            const div = document.createElement('div');
+            div.innerHTML = this.isi || '';
+            return (div.textContent || div.innerText || '').trim().length;
+        },
+
+        pilihFile(e) {
+            const f = e.target.files[0];
+            this.galatFile = '';
+            if (!f) { this.namaFile = ''; return; }
+            if (f.size > 2 * 1024 * 1024) {
+                e.target.value = '';
+                this.namaFile = '';
+                this.galatFile = 'Ukuran file melebihi 2 MB.';
+                return;
+            }
+            const validTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+            if (!validTypes.includes(f.type)) {
+                e.target.value = '';
+                this.namaFile = '';
+                this.galatFile = 'Format file harus JPG, JPEG, PNG, atau WebP.';
+                return;
+            }
+            this.namaFile = f.name;
+            this.sampulUrl = URL.createObjectURL(f);
+        },
+
+        async simpanDraft() {
+            if (this.judul.trim() === '') {
+                alert('Judul belum diisi');
+                return;
+            }
+            await this.kirimKeAPI('draft');
+        },
+
+        async ajukan() {
+            if (this.panjangTeks === 0) {
+                alert('Isi berita belum diisi');
+                return;
+            }
+            if (this.panjangTeks > 1000) {
+                alert('Isi berita terlalu panjang (maksimal 1.000 karakter)');
+                return;
+            }
+            await this.kirimKeAPI('diajukan');
+        },
+
+        async kirimKeAPI(status) {
+            if (this.loading) return;
+            this.loading = true;
+
+            try {
+                const formData = new FormData();
+                formData.append('sumber', this.sumber);
+                formData.append('judul', this.judul);
+                formData.append('isi', this.isi);
+                formData.append('status', status);
+
+                if (this.sumber === 'kegiatan') {
+                    const kegiatanInput = document.getElementById('kegiatan-lama');
+                    if (kegiatanInput && kegiatanInput.value) {
+                        formData.append('kegiatan_sebelumnya', kegiatanInput.value);
+                    }
                 }
+                if (this.sumber === 'mandiri' && this.kategori) {
+                    formData.append('kategori', this.kategori);
+                }
+
+                const fotoInput = document.querySelector('input[name="foto"]');
+                if (fotoInput && fotoInput.files[0]) {
+                    formData.append('foto', fotoInput.files[0]);
+                }
+
+                if (this.editId) {
+                    formData.append('_method', 'PUT');
+                    await apiBerita(`/${this.editId}`, 'POST', formData);
+                } else {
+                    await apiBerita('', 'POST', formData);
+                }
+
+                alert(status === 'diajukan' ? 'Berita berhasil diajukan' : 'Draf berhasil disimpan');
+                window.location.href = '{{ route("berita.index") }}';
+
+            } catch (e) {
+                alert('Gagal menyimpan: ' + e.message);
+            } finally {
+                this.loading = false;
             }
-            if (this.sumber === 'mandiri' && this.kategori) {
-                formData.append('kategori', this.kategori);
-            }
-            const fotoInput = document.querySelector('input[name="foto"]');
-            if (fotoInput && fotoInput.files[0]) {
-                formData.append('foto', fotoInput.files[0]);
-            }
-            if (this.editId) {
-                formData.append('_method', 'PUT');
-                await apiBerita(`/${this.editId}`, 'POST', formData);
-            } else {
-                await apiBerita('', 'POST', formData);
-            }
-            alert(status === 'diajukan' ? 'Berita berhasil diajukan' : 'Draf berhasil disimpan');
-            window.location.href = '{{ route("berita.index") }}';
-        } catch (e) {
-            alert('Gagal menyimpan: ' + e.message);
-        } finally {
-            this.loading = false;
         }
-    }
     }));
 });
 </script>
