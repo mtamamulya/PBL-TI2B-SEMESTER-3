@@ -8,6 +8,7 @@
         $konfig = [
             'csrf' => csrf_token(),
             'aksiDiizinkan' => ($apiError ?? null) === null,
+            'jumlahLoncengTersedia' => ($jumlahLonceng ?? null) !== null,
             'urlBaca' => route($prefixAktif.'.notifikasi.baca', '__ID__'),
             'urlSemua' => route($prefixAktif.'.notifikasi.baca-semua'),
         ];
@@ -146,7 +147,7 @@
             aksiBerjalan: 0,
             aksiDiizinkan: konfig.aksiDiizinkan,
             aksiError: '',
-            sudahTersimpan: {},
+            jumlahLoncengTersedia: konfig.jumlahLoncengTersedia,
 
             label: { kegiatan: 'Kegiatan', berita: 'Berita' },
             warna: {
@@ -155,19 +156,11 @@
             },
 
             init() {
-                this.daftar.forEach((n) => {
-                    if (!n.unread) {
-                        this.sudahTersimpan[n.id] = true;
-                    }
-                });
                 this.$watch('belumDibaca', (n) => {
-                    if (this.aksiDiizinkan) {
+                    if (this.aksiDiizinkan && this.jumlahLoncengTersedia) {
                         window.dispatchEvent(new CustomEvent('notif-count', { detail: n }));
                     }
                 });
-                if (this.aksiDiizinkan) {
-                    window.dispatchEvent(new CustomEvent('notif-count', { detail: this.belumDibaca }));
-                }
             },
 
             get belumDibaca() {
@@ -235,11 +228,9 @@
                         }
 
                         this.aksiError = '';
-                        this.sudahTersimpan[n.id] = true;
                         n.unread = false;
                     } catch (error) {
                         this.aksiError = error.message || 'Notifikasi gagal ditandai dibaca.';
-                        return;
                     } finally {
                         n._sedangDibuka = false;
                         this.aksiBerjalan--;
@@ -268,14 +259,9 @@
                         throw new Error(hasil.message || 'Notifikasi gagal ditandai dibaca.');
                     }
                     belum.forEach(n => {
-                        this.sudahTersimpan[n.id] = true;
+                        n.unread = false;
                     });
                 } catch (error) {
-                    belum.forEach(n => {
-                        if (!this.sudahTersimpan[n.id]) {
-                            n.unread = true;
-                        }
-                    });
                     this.aksiError = error.message || 'Notifikasi gagal ditandai dibaca.';
                 } finally {
                     this.sedangMenandaiSemua = false;

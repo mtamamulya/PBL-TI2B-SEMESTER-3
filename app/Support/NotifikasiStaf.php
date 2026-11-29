@@ -28,10 +28,9 @@ class NotifikasiStaf
 
     public static function modeDummy(): bool
     {
-        return (bool) config(
-            'notifikasi.mode_dummy',
-            app()->runningUnitTests() || filter_var(env('NOTIF_DUMMY', true), FILTER_VALIDATE_BOOLEAN)
-        );
+        return app()->runningUnitTests()
+            ? (bool) config('notifikasi.mode_dummy_in_tests', true)
+            : (bool) config('notifikasi.mode_dummy');
     }
 
     /** Nama kunci session untuk daftar id yang sudah dibaca (hanya mode dummy). */
