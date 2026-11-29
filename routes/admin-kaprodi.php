@@ -34,8 +34,7 @@ use App\Http\Controllers\Kelompok1\Kaprodi\KaprodiJenisDokumenController;
 use App\Http\Controllers\Kelompok1\Kaprodi\KaprodiKategoriKegiatanController;
 // ---------- Controller Kaprodi ----------
 use App\Http\Controllers\Kelompok1\AdminKaprodi\KaprodiKegiatanController;
-use App\Http\Controllers\Kelompok1\Kaprodi\KaprodiKegiatanDosenDetailShowController;
-use App\Http\Controllers\Kelompok1\Kaprodi\KaprodiKegiatanMahasiswaDetailShowController;
+use App\Http\Controllers\Kelompok1\Kaprodi\KaprodiKegiatanDetailShowController;
 use App\Http\Controllers\Kelompok1\Kaprodi\KaprodiKurikulumController;
 use App\Http\Controllers\Kelompok1\Kaprodi\KaprodiMahasiswaController;
 use App\Http\Controllers\Kelompok1\Kaprodi\KaprodiMataKuliahController;
@@ -291,12 +290,15 @@ Route::prefix('kaprodi')->middleware(KaprodiOnly::class)->group(function () {
     Route::post('/kegiatan', [AdminKegiatanTambahController::class, 'store'])->name('kaprodi.kegiatan.store');
     Route::redirect('/kegiatan/dosen', '/kaprodi/kegiatan?tab=dosen')->name('kaprodi.kegiatan.dosen');
     Route::redirect('/kegiatan/mahasiswa', '/kaprodi/kegiatan?tab=mahasiswa')->name('kaprodi.kegiatan.mahasiswa');
+    Route::redirect('/kegiatan/prodi', '/kaprodi/kegiatan?tab=prodi')->name('kaprodi.kegiatan.prodi');
 
     Route::get('/kegiatan/dosen/laporan', [AdminKaprodiKegiatanLaporanController::class, 'dosen'])->name('kaprodi.kegiatan.dosen.laporan');
     Route::get('/kegiatan/mahasiswa/laporan', [AdminKaprodiKegiatanLaporanController::class, 'mahasiswa'])->name('kaprodi.kegiatan.mahasiswa.laporan');
     Route::get('/kegiatan/prodi/laporan', [AdminKaprodiKegiatanLaporanController::class, 'prodi'])->name('kaprodi.kegiatan.prodi.laporan');
     Route::get('/kegiatan/semua/laporan', [AdminKaprodiKegiatanLaporanController::class, 'semua'])->name('kaprodi.kegiatan.semua.laporan');
-    Route::get('/kegiatan/mahasiswa/{id}', [KaprodiKegiatanMahasiswaDetailShowController::class, 'show'])->name('kaprodi.kegiatan.mahasiswa.show');
+    Route::get('/kegiatan/mahasiswa/{id}', [KaprodiKegiatanDetailShowController::class, 'show'])->defaults('jenis', 'mahasiswa')->name('kaprodi.kegiatan.mahasiswa.show');
+    Route::get('/kegiatan/dosen/{id}', [KaprodiKegiatanDetailShowController::class, 'show'])->defaults('jenis', 'dosen')->name('kaprodi.kegiatan.dosen.show');
+    Route::get('/kegiatan/prodi/{id}', [KaprodiKegiatanDetailShowController::class, 'show'])->defaults('jenis', 'prodi')->name('kaprodi.kegiatan.prodi.show');
 
     Route::get('berita', [KaprodiBeritaController::class, 'index'])->name('kaprodi.berita');
     Route::get('berita/tambah', [KaprodiBeritaController::class, 'create'])->name('kaprodi.berita.create');
@@ -330,7 +332,6 @@ Route::prefix('kaprodi')->middleware(KaprodiOnly::class)->group(function () {
         ->where('jenis', 'utama|footer')
         ->name('kaprodi.prodi.profil.logo.destroy');
 
-    Route::get('/kegiatan/dosen/{id}', [KaprodiKegiatanDosenDetailShowController::class, 'show'])->name('kaprodi.kegiatan.dosen.show');
     Route::delete('/kegiatan/dosen/{id}', [AdminKaprodiKegiatanHapusController::class, 'dosen'])->name('kaprodi.kegiatan.dosen.destroy');
     Route::delete('/kegiatan/mahasiswa/{id}', [AdminKaprodiKegiatanHapusController::class, 'mahasiswa'])->name('kaprodi.kegiatan.mahasiswa.destroy');
 
@@ -362,6 +363,7 @@ Route::prefix('kaprodi')->middleware(KaprodiOnly::class)->group(function () {
         'kaprodi.kegiatan.create',
         'kaprodi.kegiatan.dosen',
         'kaprodi.kegiatan.mahasiswa',
+        'kaprodi.kegiatan.prodi',
         'kaprodi.kegiatan.kategori-kegiatan',
         'kaprodi.kegiatan.jenis-dokumen',
         'kaprodi.kegiatan.kelompok-bidang',
