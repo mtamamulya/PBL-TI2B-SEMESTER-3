@@ -114,19 +114,20 @@ class PengajuanKaprodiController extends Controller
             'catatan_revisi.max' => 'Catatan maksimal 1000 karakter.',
         ]);
 
-        DB::transaction(function () use ($k, $data) {
+        DB::transaction(function () use ($k, $data, $request) {
             $terakhir = $k->statusTerkini;
             $waktuStatus = ($terakhir?->tanggal_status && now()->lte($terakhir->tanggal_status))
                 ? $terakhir->tanggal_status->copy()->addSecond()
                 : now();
 
             if ($data['aksi'] === 'setujui') {
-                Timeline::create([
+                (new Timeline)->forceFill([
                     'id_kegiatan' => $k->id_kegiatan,
                     'status' => 'diterima',
                     'tanggal_status' => $waktuStatus,
                     'catatan_revisi' => null,
-                ]);
+                    'id_user' => $request->user()->getKey(),
+                ])->save();
 
                 return;
             }
@@ -141,12 +142,13 @@ class PengajuanKaprodiController extends Controller
 
             $k->dokumen()->update(['is_lampiran' => false]);
 
-            Timeline::create([
+            (new Timeline)->forceFill([
                 'id_kegiatan' => $k->id_kegiatan,
                 'status' => $statusBaru,
                 'tanggal_status' => $waktuStatus,
                 'catatan_revisi' => trim((string) $data['catatan_revisi']),
-            ]);
+                'id_user' => $request->user()->getKey(),
+            ])->save();
         });
 
         $pesan = match ($data['aksi']) {
