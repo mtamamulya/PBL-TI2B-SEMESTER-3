@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Kelompok1\AdminKaprodi;
 
 use App\Http\Controllers\Controller;
+use App\Support\ApiClient;
+use App\Support\ApiException;
 use App\Support\NotifikasiStaf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -19,48 +21,84 @@ class AdminKaprodiNotifikasiController extends Controller
     {
         [$prefix, $layout] = $this->peran($request);
         $dummy = NotifikasiStaf::modeDummy();
-        $this->pastikanDummy();
+        $apiError = null;
 
-        $notifikasi = NotifikasiStaf::daftar($prefix, $this->dibaca($request, $prefix));
+        try {
+            $notifikasi = NotifikasiStaf::daftar($prefix, $this->dibaca($request, $prefix));
+        } catch (ApiException $e) {
+            $notifikasi = [];
+            $apiError = $e->getMessage();
+        }
 
-        return view('admin.notifikasi', compact('notifikasi', 'prefix', 'layout', 'dummy'));
+        return view('admin.notifikasi', compact('notifikasi', 'prefix', 'layout', 'dummy', 'apiError'));
     }
 
     public function baca(Request $request, string $id): JsonResponse
     {
         [$prefix] = $this->peran($request);
-        $this->pastikanDummy();
 
-        // id milik peran lain (atau tidak dikenal) = 404, tidak bocor.
-        if (! NotifikasiStaf::idValid($prefix, $id)) {
-            return response()->json(['ok' => false, 'message' => 'Notifikasi tidak ditemukan.'], 404);
+        if (NotifikasiStaf::modeDummy()) {
+            // id milik peran lain (atau tidak dikenal) = 404, tidak bocor.
+            if (! NotifikasiStaf::idValid($prefix, $id)) {
+                return response()->json(['ok' => false, 'message' => 'Notifikasi tidak ditemukan.'], 404);
+            }
+
+            $this->simpanDibaca($request, $prefix, [$id]);
+
+            return response()->json(['ok' => true, 'data' => ['id' => $id, 'belum_dibaca' => false]]);
         }
 
-        $this->simpanDibaca($request, $prefix, [$id]);
+        try {
+            $data = $this->dataAksi(ApiClient::pengguna()->post(
+                '/'.$prefix.'/notifikasi/'.rawurlencode($id).'/baca'
+            ));
+            NotifikasiStaf::lupakanCacheJumlah($prefix, (string) $request->user()->getAuthIdentifier());
 
-        return response()->json(['ok' => true, 'data' => ['id' => $id, 'belum_dibaca' => false]]);
+            return response()->json(['ok' => true, 'data' => $data]);
+        } catch (ApiException $e) {
+            return $this->aksiGagal($e);
+        }
     }
 
     public function bacaSemua(Request $request): JsonResponse
     {
         [$prefix] = $this->peran($request);
-        $this->pastikanDummy();
 
-        $belum = array_values(array_filter(
-            NotifikasiStaf::daftar($prefix, $this->dibaca($request, $prefix)),
-            fn ($n) => $n['unread']
-        ));
-        $this->simpanDibaca($request, $prefix, array_column($belum, 'id'));
+        if (NotifikasiStaf::modeDummy()) {
+            $belum = array_values(array_filter(
+                NotifikasiStaf::daftar($prefix, $this->dibaca($request, $prefix)),
+                fn ($n) => $n['unread']
+            ));
+            $this->simpanDibaca($request, $prefix, array_column($belum, 'id'));
 
-        return response()->json(['ok' => true, 'data' => ['jumlah_ditandai' => count($belum)]]);
+            return response()->json(['ok' => true, 'data' => ['jumlah_ditandai' => count($belum)]]);
+        }
+
+        try {
+            $data = $this->dataAksi(ApiClient::pengguna()->post('/'.$prefix.'/notifikasi/baca-semua'));
+            NotifikasiStaf::lupakanCacheJumlah($prefix, (string) $request->user()->getAuthIdentifier());
+
+            return response()->json(['ok' => true, 'data' => $data]);
+        } catch (ApiException $e) {
+            return $this->aksiGagal($e);
+        }
     }
 
-    /** FASE 3: hapus metode ini setelah cabang API terisi. */
-    private function pastikanDummy(): void
+    private function dataAksi(array $respons): array
     {
-        if (! NotifikasiStaf::modeDummy()) {
-            abort(501, 'API notifikasi belum tersedia (Fase 2).');
+        if (($respons['success'] ?? false) !== true || ! is_array($respons['data'] ?? null)) {
+            throw new ApiException(502, 'Respons aksi notifikasi dari API tidak valid.');
         }
+
+        return $respons['data'];
+    }
+
+    private function aksiGagal(ApiException $exception): JsonResponse
+    {
+        return response()->json(
+            ['ok' => false, 'message' => $exception->getMessage()],
+            $exception->getStatusCode()
+        );
     }
 
     /** @return list<string> */

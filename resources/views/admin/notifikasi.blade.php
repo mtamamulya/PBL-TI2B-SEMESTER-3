@@ -7,6 +7,7 @@
         $prefixAktif = $prefix ?? 'admin';
         $konfig = [
             'csrf' => csrf_token(),
+            'aksiDiizinkan' => ($apiError ?? null) === null,
             'urlBaca' => route($prefixAktif.'.notifikasi.baca', '__ID__'),
             'urlSemua' => route($prefixAktif.'.notifikasi.baca-semua'),
         ];
@@ -26,7 +27,7 @@
                 </nav>
             </div>
 
-            <button type="button" x-on:click="tandaiSemua()" :disabled="belumDibaca === 0 || sedangMenandaiSemua || aksiBerjalan > 0"
+            <button type="button" x-on:click="tandaiSemua()" :disabled="!aksiDiizinkan || belumDibaca === 0 || sedangMenandaiSemua || aksiBerjalan > 0"
                     class="flex h-11 cursor-pointer items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:text-gray-400 disabled:hover:bg-white">
                 <svg class="size-[18px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M3 13l4 4 7-9M11 15.5l1.5 1.5 8-10"/>
@@ -39,7 +40,15 @@
             <p class="mt-4 max-w-[1152px] rounded-lg border border-[#F5D58A] bg-[#FFF8E6] px-4 py-2 text-sm text-[#8A5A00]">
                 Mode dummy: data contoh, status dibaca disimpan sementara di session.
             </p>
+        @elseif (! empty($apiError))
+            <p role="alert" class="mt-4 max-w-[1152px] rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+                Notifikasi gagal dimuat. {{ $apiError }}
+            </p>
         @endif
+
+        <p x-cloak x-show="aksiError" role="alert"
+           class="mt-4 max-w-[1152px] rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+           x-text="aksiError"></p>
 
         <div class="mt-[26px] flex max-w-[1152px] flex-col gap-5">
             {{-- Filter --}}
@@ -112,7 +121,7 @@
                 </template>
 
                 {{-- Keadaan kosong --}}
-                <div x-show="tampil.length === 0" x-cloak
+                <div x-show="aksiDiizinkan && tampil.length === 0" x-cloak
                      class="flex flex-col items-center gap-2.5 rounded-lg border border-gray-200/80 bg-white px-6 py-12 text-center shadow-sm">
                     <span class="flex size-14 items-center justify-center rounded-2xl bg-gray-100 text-gray-500">
                         <svg class="size-[26px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -135,6 +144,8 @@
             filter: 'semua',
             sedangMenandaiSemua: false,
             aksiBerjalan: 0,
+            aksiDiizinkan: konfig.aksiDiizinkan,
+            aksiError: '',
             sudahTersimpan: {},
 
             label: { kegiatan: 'Kegiatan', berita: 'Berita' },
@@ -149,8 +160,14 @@
                         this.sudahTersimpan[n.id] = true;
                     }
                 });
-                this.$watch('belumDibaca', (n) => window.dispatchEvent(new CustomEvent('notif-count', { detail: n })));
-                window.dispatchEvent(new CustomEvent('notif-count', { detail: this.belumDibaca }));
+                this.$watch('belumDibaca', (n) => {
+                    if (this.aksiDiizinkan) {
+                        window.dispatchEvent(new CustomEvent('notif-count', { detail: n }));
+                    }
+                });
+                if (this.aksiDiizinkan) {
+                    window.dispatchEvent(new CustomEvent('notif-count', { detail: this.belumDibaca }));
+                }
             },
 
             get belumDibaca() {
@@ -203,17 +220,26 @@
                     event.preventDefault();
                 }
 
-                if (n.unread && !this.sedangMenandaiSemua && !n._sedangDibuka) {
+                if (n.unread && (!this.aksiDiizinkan || this.sedangMenandaiSemua || n._sedangDibuka)) {
+                    return;
+                }
+
+                if (n.unread) {
                     n._sedangDibuka = true;
                     this.aksiBerjalan++;
                     try {
                         const response = await this.kirim(konfig.urlBaca.replace('__ID__', encodeURIComponent(n.id)));
-                        if (response.ok) {
-                            this.sudahTersimpan[n.id] = true;
-                            n.unread = false;
+                        const hasil = await response.json();
+                        if (!response.ok || hasil.ok !== true) {
+                            throw new Error(hasil.message || 'Notifikasi gagal ditandai dibaca.');
                         }
-                    } catch {
-                        // Biarkan status belum dibaca jika gagal menyimpan ke server.
+
+                        this.aksiError = '';
+                        this.sudahTersimpan[n.id] = true;
+                        n.unread = false;
+                    } catch (error) {
+                        this.aksiError = error.message || 'Notifikasi gagal ditandai dibaca.';
+                        return;
                     } finally {
                         n._sedangDibuka = false;
                         this.aksiBerjalan--;
@@ -226,28 +252,31 @@
             },
 
             async tandaiSemua() {
-                if (this.sedangMenandaiSemua || this.aksiBerjalan > 0 || this.belumDibaca === 0) {
+                if (!this.aksiDiizinkan || this.sedangMenandaiSemua || this.aksiBerjalan > 0 || this.belumDibaca === 0) {
                     return;
                 }
 
                 this.sedangMenandaiSemua = true;
+                this.aksiError = '';
                 const belum = this.daftar.filter(n => n.unread);
                 belum.forEach(n => { n.unread = false; });
 
                 try {
                     const r = await this.kirim(konfig.urlSemua);
-                    if (!r.ok) {
-                        throw new Error('gagal');
+                    const hasil = await r.json();
+                    if (!r.ok || hasil.ok !== true) {
+                        throw new Error(hasil.message || 'Notifikasi gagal ditandai dibaca.');
                     }
                     belum.forEach(n => {
                         this.sudahTersimpan[n.id] = true;
                     });
-                } catch {
+                } catch (error) {
                     belum.forEach(n => {
                         if (!this.sudahTersimpan[n.id]) {
                             n.unread = true;
                         }
                     });
+                    this.aksiError = error.message || 'Notifikasi gagal ditandai dibaca.';
                 } finally {
                     this.sedangMenandaiSemua = false;
                 }

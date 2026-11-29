@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Throwable;
 
 /**
@@ -10,8 +11,8 @@ use Throwable;
  * Bentuk satu item di sini = bentuk satu item di respons API Fase 2
  * (GET /api/v1/{admin|kaprodi}/notifikasi). Lihat docs/kontrak-notifikasi-staf.md.
  *
- * FASE 1: MODE DUMMY. Data contoh di bawah, status "dibaca" disimpan di session.
- * Fase 3 mengganti isi daftar() dan jumlahBelumDibaca() dengan panggilan API; bentuk item tidak berubah.
+ * Mode dummy menggunakan data contoh dan menyimpan status "dibaca" di session.
+ * Saat dummy dinonaktifkan, daftar dan jumlah diambil dari API; bentuk item tetap sama.
  */
 class NotifikasiStaf
 {
@@ -27,8 +28,10 @@ class NotifikasiStaf
 
     public static function modeDummy(): bool
     {
-        // FASE 3: ubah menjadi "bukan di test dan NOTIF_DUMMY=true" (seperti ProfilProdi::modeDummy).
-        return filter_var(env('NOTIF_DUMMY', true), FILTER_VALIDATE_BOOLEAN);
+        return (bool) config(
+            'notifikasi.mode_dummy',
+            app()->runningUnitTests() || filter_var(env('NOTIF_DUMMY', true), FILTER_VALIDATE_BOOLEAN)
+        );
     }
 
     /** Nama kunci session untuk daftar id yang sudah dibaca (hanya mode dummy). */
@@ -45,6 +48,18 @@ class NotifikasiStaf
      */
     public static function daftar(string $peran, array $dibaca = []): array
     {
+        if (! self::modeDummy()) {
+            self::pastikanPeran($peran);
+            $respons = ApiClient::pengguna()->get('/'.$peran.'/notifikasi');
+            $data = self::dataSukses($respons);
+
+            if (! is_array($data)) {
+                throw new ApiException(502, 'Respons daftar notifikasi dari API tidak valid.');
+            }
+
+            return array_slice(array_values($data), 0, 50);
+        }
+
         $baris = array_map(function (array $b) use ($dibaca) {
             $waktu = Carbon::now()->subMinutes($b['menit_lalu'])->locale('id');
 
@@ -83,6 +98,41 @@ class NotifikasiStaf
      */
     public static function jumlahBelumDibaca(string $peran): ?int
     {
+        if (! self::modeDummy()) {
+            if (! in_array($peran, self::PERAN, true) || ! auth()->check()) {
+                return null;
+            }
+
+            $akunId = auth()->id();
+            $cacheKey = self::kunciCacheJumlah($peran, $akunId);
+            $gagalKey = self::kunciCacheGagal($peran, $akunId);
+
+            if (Cache::has($gagalKey)) {
+                return null;
+            }
+            if (Cache::has($cacheKey)) {
+                return (int) Cache::get($cacheKey);
+            }
+
+            try {
+                $respons = ApiClient::pengguna()->get('/'.$peran.'/notifikasi/jumlah');
+                $data = self::dataSukses($respons);
+                $jumlah = is_array($data) ? ($data['belum_dibaca'] ?? null) : null;
+
+                if (! is_int($jumlah) || $jumlah < 0) {
+                    throw new ApiException(502, 'Respons jumlah notifikasi dari API tidak valid.');
+                }
+
+                Cache::put($cacheKey, $jumlah, now()->addSeconds(60));
+
+                return $jumlah;
+            } catch (ApiException) {
+                Cache::put($gagalKey, true, now()->addSeconds(30));
+
+                return null;
+            }
+        }
+
         try {
             $dibaca = (array) session(self::kunciSession($peran), []);
 
@@ -90,6 +140,41 @@ class NotifikasiStaf
         } catch (Throwable) {
             return null;
         }
+    }
+
+    public static function lupakanCacheJumlah(string $peran, int|string|null $akunId = null): void
+    {
+        $akunId ??= auth()->id();
+        if (! in_array($peran, self::PERAN, true) || $akunId === null) {
+            return;
+        }
+
+        Cache::forget(self::kunciCacheJumlah($peran, $akunId));
+        Cache::forget(self::kunciCacheGagal($peran, $akunId));
+    }
+
+    private static function kunciCacheJumlah(string $peran, int|string $akunId): string
+    {
+        return 'notifikasi_staf.jumlah.'.$peran.'.'.$akunId;
+    }
+
+    private static function kunciCacheGagal(string $peran, int|string $akunId): string
+    {
+        return 'notifikasi_staf.gagal.'.$peran.'.'.$akunId;
+    }
+
+    private static function pastikanPeran(string $peran): void
+    {
+        abort_unless(in_array($peran, self::PERAN, true), 404);
+    }
+
+    private static function dataSukses(array $respons): mixed
+    {
+        if (($respons['success'] ?? false) !== true || ! array_key_exists('data', $respons)) {
+            throw new ApiException(502, 'Respons notifikasi dari API tidak valid.');
+        }
+
+        return $respons['data'];
     }
 
     public static function kelompokWaktu(?Carbon $waktu): string
