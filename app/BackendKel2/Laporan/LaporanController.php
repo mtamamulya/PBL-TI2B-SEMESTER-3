@@ -6,6 +6,7 @@ use App\BackendKel2\Support\RoleGuard;
 use App\Http\Controllers\Controller;
 use App\Models\Kegiatan;
 use App\Models\User;
+use App\Support\ApiResponse;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -25,14 +26,10 @@ class LaporanController extends Controller
             ->orderBy('kategori')
             ->get();
 
-        return response()->json([
-            'success' => true,
-            'message' => 'Laporan kegiatan berhasil dibuat.',
-            'data' => [
-                'total_kegiatan' => (clone $query)->count(),
-                'per_kategori' => $categories,
-                'kegiatan' => $items->items(),
-            ],
+        return ApiResponse::ok([
+            'total_kegiatan' => (clone $query)->count(),
+            'per_kategori' => $categories,
+            'kegiatan' => $items->items(),
             'meta' => [
                 'current_page' => $items->currentPage(),
                 'per_page' => $items->perPage(),
@@ -40,7 +37,7 @@ class LaporanController extends Controller
                 'last_page' => $items->lastPage(),
                 'filters' => $filters,
             ],
-        ]);
+        ], 'Laporan kegiatan berhasil dibuat.');
     }
 
     public function export(Request $request)
