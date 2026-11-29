@@ -1,11 +1,11 @@
 {{--
-    resources/views/admin/kegiatan-mahasiswa-detail.blade.php
-    Detail pengajuan kegiatan mahasiswa (admin, BACA SAJA). Dibuka dari ikon mata di daftar Kegiatan Mahasiswa.
-    Data $d dikirim dari AdminKegiatanMahasiswaDetailShowController@show.
+    resources/views/kaprodi/kegiatan-detail.blade.php
+    Detail kegiatan (kaprodi, BACA SAJA) untuk semua jenis: dosen, mahasiswa, prodi. Dibuka dari ikon mata di daftar Kegiatan.
+    Data $d dikirim dari KaprodiKegiatanDetailShowController@show.
 --}}
-@extends('layouts.admin')
+@extends('layouts.kaprodi')
 
-@section('title', 'Detail Kegiatan Mahasiswa')
+@section('title', 'Detail '.$d['tab_label'])
 
 @php
     $statusTone = [
@@ -17,13 +17,6 @@
     ];
     $badge = $statusTone[$d['status']] ?? 'border-[#E4E4E7] bg-[#F2F2F7] text-[#55555C]';
 
-    $info = [
-        'Pengaju'       => $d['pengaju'],
-        'Kategori'      => $d['kategori'],
-        'Jenis'         => $d['jenis'],
-        'Penyelenggara' => $d['penyelenggara'],
-        'Tanggal'       => $d['tanggal'],
-    ];
 
     $section = 'flex flex-col gap-6 rounded-md border border-[#0A0A0A]/[0.06] bg-white px-4 pb-6 pt-4';
     $num     = 'flex size-6 items-center justify-center rounded-full bg-[#2277FF] text-sm font-semibold text-white';
@@ -40,12 +33,12 @@
                 <h1 class="text-[32px] font-bold leading-[38px] tracking-[-0.2px]">{{ $d['judul'] }}</h1>
                 <span class="rounded-lg border px-2 py-0.5 text-xs font-medium {{ $badge }}">{{ $d['status'] }}</span>
             </div>
-            <x-admin.breadcrumb :items="[
-                ['Dashboard', 'admin.dashboard'],
+            <x-admin.breadcrumb :items="array_values(array_filter([
+                ['Dashboard', 'kaprodi.dashboard'],
                 ['Kegiatan'],
-                ['Kegiatan Mahasiswa', 'admin.kegiatan.mahasiswa'],
+                $d['rute_daftar'] ? [$d['tab_label'], $d['rute_daftar']] : [$d['tab_label']],
                 ['Detail'],
-            ]" />
+            ]))" />
         </div>
 
         
@@ -63,7 +56,7 @@
                     <h2 class="text-sm font-semibold text-[#0A0A0A]">Informasi kegiatan</h2>
                 </div>
                 <div class="flex flex-col">
-                    @foreach ($info as $k => $v)
+                    @foreach ($d['info'] as $k => $v)
                         @unless ($loop->first)
                             <div class="h-px bg-[#0A0A0A]/[0.06]"></div>
                         @endunless

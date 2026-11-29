@@ -1,42 +1,40 @@
 <?php
 
-use App\Http\Controllers\Kelompok1\Admin\AdminAkreditasiController;
 use App\Http\Controllers\AdminAuthController;
+use App\Http\Controllers\Kelompok1\Admin\AdminAkreditasiController;
 // ---------- Controller Publik & Landing ----------
 use App\Http\Controllers\Kelompok1\Admin\AdminBeritaController;
 use App\Http\Controllers\Kelompok1\Admin\AdminDashboardController;
 use App\Http\Controllers\Kelompok1\Admin\AdminDosenController;
 use App\Http\Controllers\Kelompok1\Admin\AdminJenisDokumenController;
-use App\Http\Controllers\Kelompok1\AdminKaprodi\AdminKaprodiKegiatanHapusController;
-use App\Http\Controllers\Kelompok1\AdminKaprodi\AdminKaprodiKegiatanLaporanController;
-use App\Http\Controllers\Kelompok1\AdminKaprodi\AdminKaprodiKelompokBidangController;
-use App\Http\Controllers\Kelompok1\AdminKaprodi\AdminKaprodiNotifikasiController;
-use App\Http\Controllers\Kelompok1\AdminKaprodi\AdminKaprodiPrestasiLaporanController;
-// ---------- Controller Admin ----------
-use App\Http\Controllers\Kelompok1\AdminKaprodi\AdminKaprodiProfilProdiController;
-use App\Http\Controllers\Kelompok1\AdminKaprodi\AdminKaprodiSkimController;
-use App\Http\Controllers\Kelompok1\AdminKaprodi\AdminKaprodiTahunAkademikController;
 use App\Http\Controllers\Kelompok1\Admin\AdminKategoriKegiatanController;
 use App\Http\Controllers\Kelompok1\Admin\AdminKegiatanController;
 use App\Http\Controllers\Kelompok1\Admin\AdminKegiatanDetailShowController;
-use App\Http\Controllers\Kelompok1\Admin\AdminKegiatanMahasiswaController;
-use App\Http\Controllers\Kelompok1\AdminKaprodi\AdminKegiatanTambahController;
 use App\Http\Controllers\Kelompok1\Admin\AdminKurikulumController;
 use App\Http\Controllers\Kelompok1\Admin\AdminMahasiswaController;
+// ---------- Controller Admin ----------
 use App\Http\Controllers\Kelompok1\Admin\AdminMataKuliahController;
 use App\Http\Controllers\Kelompok1\Admin\AdminPengajuanController;
 use App\Http\Controllers\Kelompok1\Admin\AdminPrestasiController;
 use App\Http\Controllers\Kelompok1\Admin\AdminProfilController;
 use App\Http\Controllers\Kelompok1\Admin\AdminTinjauPengajuanController;
+use App\Http\Controllers\Kelompok1\AdminKaprodi\AdminKaprodiKegiatanHapusController;
+use App\Http\Controllers\Kelompok1\AdminKaprodi\AdminKaprodiKegiatanLaporanController;
+use App\Http\Controllers\Kelompok1\AdminKaprodi\AdminKaprodiKelompokBidangController;
+use App\Http\Controllers\Kelompok1\AdminKaprodi\AdminKaprodiNotifikasiController;
+use App\Http\Controllers\Kelompok1\AdminKaprodi\AdminKaprodiPrestasiLaporanController;
+use App\Http\Controllers\Kelompok1\AdminKaprodi\AdminKaprodiProfilProdiController;
+use App\Http\Controllers\Kelompok1\AdminKaprodi\AdminKaprodiSkimController;
+use App\Http\Controllers\Kelompok1\AdminKaprodi\AdminKaprodiTahunAkademikController;
+use App\Http\Controllers\Kelompok1\AdminKaprodi\AdminKegiatanTambahController;
+use App\Http\Controllers\Kelompok1\AdminKaprodi\KaprodiKegiatanController;
 use App\Http\Controllers\Kelompok1\Kaprodi\KaprodiBeritaController;
 use App\Http\Controllers\Kelompok1\Kaprodi\KaprodiDashboardController;
 use App\Http\Controllers\Kelompok1\Kaprodi\KaprodiDosenController;
 use App\Http\Controllers\Kelompok1\Kaprodi\KaprodiJenisDokumenController;
-use App\Http\Controllers\Kelompok1\Kaprodi\KaprodiKategoriKegiatanController;
 // ---------- Controller Kaprodi ----------
-use App\Http\Controllers\Kelompok1\AdminKaprodi\KaprodiKegiatanController;
-use App\Http\Controllers\Kelompok1\Kaprodi\KaprodiKegiatanDosenDetailShowController;
-use App\Http\Controllers\Kelompok1\Kaprodi\KaprodiKegiatanMahasiswaDetailShowController;
+use App\Http\Controllers\Kelompok1\Kaprodi\KaprodiKategoriKegiatanController;
+use App\Http\Controllers\Kelompok1\Kaprodi\KaprodiKegiatanDetailShowController;
 use App\Http\Controllers\Kelompok1\Kaprodi\KaprodiKurikulumController;
 use App\Http\Controllers\Kelompok1\Kaprodi\KaprodiMahasiswaController;
 use App\Http\Controllers\Kelompok1\Kaprodi\KaprodiMataKuliahController;
@@ -73,14 +71,11 @@ Route::view('/login', 'login')->name('login');
 Route::post('/login', [AdminAuthController::class, 'login'])->name('login.attempt');
 Route::post('/logout', [AdminAuthController::class, 'logout'])->middleware('auth')->name('logout');
 Route::get('/lupa-sandi', [PemulihanController::class, 'show'])->name('password.request');
-Route::post('/lupa-sandi/email', [PemulihanController::class, 'kirimOtp'])->name('password.email');
-Route::post('/lupa-sandi/otp', [PemulihanController::class, 'verifikasi'])->name('password.otp');
-Route::post('/lupa-sandi/kirim-ulang', [PemulihanController::class, 'kirimUlang'])->name('password.kirim-ulang');
-Route::post('/lupa-sandi/ubah-email', [PemulihanController::class, 'ubahEmail'])->name('password.ubah-email');
-Route::post('/lupa-sandi/sandi', [PemulihanController::class, 'simpan'])->name('password.simpan');
 Route::post('/lupa-sandi/email', [PemulihanController::class, 'kirimOtp'])->middleware('throttle:5,1')->name('password.email');
 Route::post('/lupa-sandi/otp', [PemulihanController::class, 'verifikasi'])->middleware('throttle:10,1')->name('password.otp');
 Route::post('/lupa-sandi/kirim-ulang', [PemulihanController::class, 'kirimUlang'])->middleware('throttle:5,1')->name('password.kirim-ulang');
+Route::post('/lupa-sandi/ubah-email', [PemulihanController::class, 'ubahEmail'])->name('password.ubah-email');
+Route::post('/lupa-sandi/sandi', [PemulihanController::class, 'simpan'])->name('password.simpan');
 Route::get('/lupa-sandi/email', fn () => redirect()->route('password.request'));
 
 // ---------- Admin (dijaga AdminOnly) ----------
@@ -142,8 +137,8 @@ Route::prefix('admin')->middleware(AdminOnly::class)->group(function () {
     // Nama lama untuk tautan/breadcrumb lama; daftar kegiatan kini satu halaman bertab (sama seperti sisi kaprodi).
     Route::redirect('/kegiatan/dosen', '/admin/kegiatan?tab=dosen')->name('admin.kegiatan.dosen');
     Route::redirect('/kegiatan/mahasiswa', '/admin/kegiatan?tab=mahasiswa')->name('admin.kegiatan.mahasiswa');
+    Route::redirect('/kegiatan/prodi', '/admin/kegiatan?tab=prodi')->name('admin.kegiatan.prodi');
 
-    Route::get('/kegiatan/mahasiswa', [AdminKegiatanMahasiswaController::class, 'index'])->name('admin.kegiatan.mahasiswa');
     Route::get('/kegiatan/dosen/laporan', [AdminKaprodiKegiatanLaporanController::class, 'dosen'])->name('admin.kegiatan.dosen.laporan');
     Route::get('/kegiatan/mahasiswa/laporan', [AdminKaprodiKegiatanLaporanController::class, 'mahasiswa'])->name('admin.kegiatan.mahasiswa.laporan');
     Route::get('/kegiatan/prodi/laporan', [AdminKaprodiKegiatanLaporanController::class, 'prodi'])->name('admin.kegiatan.prodi.laporan');
@@ -230,6 +225,7 @@ Route::prefix('admin')->middleware(AdminOnly::class)->group(function () {
         'admin.mahasiswa',
         'admin.kegiatan.mahasiswa',
         'admin.kegiatan.dosen',
+        'admin.kegiatan.prodi',
         'admin.kegiatan.jenis-dokumen',
         'admin.kegiatan.kategori-kegiatan',
         'admin.kegiatan.kelompok-bidang',
@@ -294,12 +290,15 @@ Route::prefix('kaprodi')->middleware(KaprodiOnly::class)->group(function () {
     Route::post('/kegiatan', [AdminKegiatanTambahController::class, 'store'])->name('kaprodi.kegiatan.store');
     Route::redirect('/kegiatan/dosen', '/kaprodi/kegiatan?tab=dosen')->name('kaprodi.kegiatan.dosen');
     Route::redirect('/kegiatan/mahasiswa', '/kaprodi/kegiatan?tab=mahasiswa')->name('kaprodi.kegiatan.mahasiswa');
+    Route::redirect('/kegiatan/prodi', '/kaprodi/kegiatan?tab=prodi')->name('kaprodi.kegiatan.prodi');
 
     Route::get('/kegiatan/dosen/laporan', [AdminKaprodiKegiatanLaporanController::class, 'dosen'])->name('kaprodi.kegiatan.dosen.laporan');
     Route::get('/kegiatan/mahasiswa/laporan', [AdminKaprodiKegiatanLaporanController::class, 'mahasiswa'])->name('kaprodi.kegiatan.mahasiswa.laporan');
     Route::get('/kegiatan/prodi/laporan', [AdminKaprodiKegiatanLaporanController::class, 'prodi'])->name('kaprodi.kegiatan.prodi.laporan');
     Route::get('/kegiatan/semua/laporan', [AdminKaprodiKegiatanLaporanController::class, 'semua'])->name('kaprodi.kegiatan.semua.laporan');
-    Route::get('/kegiatan/mahasiswa/{id}', [KaprodiKegiatanMahasiswaDetailShowController::class, 'show'])->name('kaprodi.kegiatan.mahasiswa.show');
+    Route::get('/kegiatan/mahasiswa/{id}', [KaprodiKegiatanDetailShowController::class, 'show'])->defaults('jenis', 'mahasiswa')->name('kaprodi.kegiatan.mahasiswa.show');
+    Route::get('/kegiatan/dosen/{id}', [KaprodiKegiatanDetailShowController::class, 'show'])->defaults('jenis', 'dosen')->name('kaprodi.kegiatan.dosen.show');
+    Route::get('/kegiatan/prodi/{id}', [KaprodiKegiatanDetailShowController::class, 'show'])->defaults('jenis', 'prodi')->name('kaprodi.kegiatan.prodi.show');
 
     Route::get('berita', [KaprodiBeritaController::class, 'index'])->name('kaprodi.berita');
     Route::get('berita/tambah', [KaprodiBeritaController::class, 'create'])->name('kaprodi.berita.create');
@@ -333,7 +332,6 @@ Route::prefix('kaprodi')->middleware(KaprodiOnly::class)->group(function () {
         ->where('jenis', 'utama|footer')
         ->name('kaprodi.prodi.profil.logo.destroy');
 
-    Route::get('/kegiatan/dosen/{id}', [KaprodiKegiatanDosenDetailShowController::class, 'show'])->name('kaprodi.kegiatan.dosen.show');
     Route::delete('/kegiatan/dosen/{id}', [AdminKaprodiKegiatanHapusController::class, 'dosen'])->name('kaprodi.kegiatan.dosen.destroy');
     Route::delete('/kegiatan/mahasiswa/{id}', [AdminKaprodiKegiatanHapusController::class, 'mahasiswa'])->name('kaprodi.kegiatan.mahasiswa.destroy');
 
@@ -365,6 +363,7 @@ Route::prefix('kaprodi')->middleware(KaprodiOnly::class)->group(function () {
         'kaprodi.kegiatan.create',
         'kaprodi.kegiatan.dosen',
         'kaprodi.kegiatan.mahasiswa',
+        'kaprodi.kegiatan.prodi',
         'kaprodi.kegiatan.kategori-kegiatan',
         'kaprodi.kegiatan.jenis-dokumen',
         'kaprodi.kegiatan.kelompok-bidang',

@@ -275,7 +275,7 @@
         semua:     null,   // tab Semua memakai URL sesuai jenis tiap baris
         dosen:     @json(route('kaprodi.kegiatan.dosen.show', ['id' => '__ID__'])),
         mahasiswa: @json(route('kaprodi.kegiatan.mahasiswa.show', ['id' => '__ID__'])),
-        prodi:     null   // detail kegiatan prodi menyusul (Fase C)
+        prodi:     @json(route('kaprodi.kegiatan.prodi.show', ['id' => '__ID__']))
     };
     var URL_DELETE = {
         semua:     null,

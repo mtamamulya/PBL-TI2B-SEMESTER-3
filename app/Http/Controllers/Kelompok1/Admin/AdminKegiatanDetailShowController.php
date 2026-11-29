@@ -11,14 +11,21 @@ use Carbon\Carbon;
  * Detail satu kegiatan (baca saja) untuk SEMUA jenis: dosen, mahasiswa, prodi.
  * Menggantikan AdminKegiatanDosenDetailShowController dan AdminKegiatanMahasiswaDetailShowController.
  * Jenis datang dari route (->defaults('jenis', ...)), data dari API GET /admin/kegiatan/{id}.
+ * Dipakai juga oleh kaprodi (KaprodiKegiatanDetailShowController) dengan mengganti $tampilan dan $awalan.
  */
 class AdminKegiatanDetailShowController extends Controller
 {
     private const JENIS = [
-        'dosen' => ['label' => 'Kegiatan dosen', 'tab' => 'Kegiatan Dosen', 'rute' => 'admin.kegiatan.dosen', 'pengaju' => 'Pengaju'],
-        'mahasiswa' => ['label' => 'Kegiatan mahasiswa', 'tab' => 'Kegiatan Mahasiswa', 'rute' => 'admin.kegiatan.mahasiswa', 'pengaju' => 'Pengaju'],
-        'prodi' => ['label' => 'Kegiatan prodi', 'tab' => 'Kegiatan Prodi', 'rute' => null, 'pengaju' => 'Penanggung jawab'],
+        'dosen' => ['label' => 'Kegiatan dosen', 'tab' => 'Kegiatan Dosen', 'pengaju' => 'Pengaju'],
+        'mahasiswa' => ['label' => 'Kegiatan mahasiswa', 'tab' => 'Kegiatan Mahasiswa', 'pengaju' => 'Pengaju'],
+        'prodi' => ['label' => 'Kegiatan prodi', 'tab' => 'Kegiatan Prodi', 'pengaju' => 'Penanggung jawab'],
     ];
+
+    /** View detail. Kaprodi menimpa nilai ini. */
+    protected string $tampilan = 'admin.kegiatan-detail';
+
+    /** Awalan nama route ('admin' atau 'kaprodi'). Kaprodi menimpa nilai ini. */
+    protected string $awalan = 'admin';
 
     public function show(string $id, string $jenis)
     {
@@ -35,7 +42,7 @@ class AdminKegiatanDetailShowController extends Controller
             }
             \Log::error('Gagal memuat detail kegiatan: '.$e->getMessage().' (Code: '.$e->getStatusCode().')');
 
-            return redirect()->route('admin.kegiatan.index', ['tab' => $jenis])
+            return redirect()->route($this->awalan.'.kegiatan.index', ['tab' => $jenis])
                 ->with('error', 'Gagal mengambil data dari API: '.$e->getMessage());
         }
 
@@ -46,7 +53,7 @@ class AdminKegiatanDetailShowController extends Controller
 
         $d = $this->susunDetail($row, $jenis);
 
-        return view('admin.kegiatan-detail', compact('d'));
+        return view($this->tampilan, compact('d'));
     }
 
     private function teks(array $row, string $kunci, string $default = '-'): string
@@ -157,7 +164,7 @@ class AdminKegiatanDetailShowController extends Controller
             'tanggal' => $tanggal,
             'tambahan' => $tambahan,
             'tab_label' => $cfg['tab'],
-            'rute_daftar' => $cfg['rute'],
+            'rute_daftar' => $this->awalan.'.kegiatan.'.$jenis,
             'info' => $info,
             'anggota' => $anggota || $pencatat ? $anggota : [['nama' => $pengaju, 'status' => $cfg['pengaju']]],
             'dokumen' => $dokumen,
