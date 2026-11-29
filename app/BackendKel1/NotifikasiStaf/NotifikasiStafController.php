@@ -21,9 +21,9 @@ class NotifikasiStafController extends Controller
 
     public function jumlah(Request $request): JsonResponse
     {
-        $daftar = $this->sumber->daftar($request->user(), $this->peran($request));
-
-        return ApiResponse::ok(['belum_dibaca' => count(array_filter($daftar, fn (array $item): bool => $item['unread']))]);
+        return ApiResponse::ok([
+            'belum_dibaca' => $this->sumber->jumlahBelumDibaca($request->user(), $this->peran($request)),
+        ]);
     }
 
     public function baca(Request $request, string $id): JsonResponse
