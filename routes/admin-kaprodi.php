@@ -19,7 +19,6 @@ use App\Http\Controllers\Kelompok1\AdminKaprodi\AdminKaprodiTahunAkademikControl
 use App\Http\Controllers\Kelompok1\Admin\AdminKategoriKegiatanController;
 use App\Http\Controllers\Kelompok1\Admin\AdminKegiatanController;
 use App\Http\Controllers\Kelompok1\Admin\AdminKegiatanDetailShowController;
-use App\Http\Controllers\Kelompok1\Admin\AdminKegiatanMahasiswaController;
 use App\Http\Controllers\Kelompok1\AdminKaprodi\AdminKegiatanTambahController;
 use App\Http\Controllers\Kelompok1\Admin\AdminKurikulumController;
 use App\Http\Controllers\Kelompok1\Admin\AdminMahasiswaController;
