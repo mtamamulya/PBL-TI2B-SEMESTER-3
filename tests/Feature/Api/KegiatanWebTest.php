@@ -197,7 +197,9 @@ class KegiatanWebTest extends TestCase
 
         $this->kaprodi()->get(route('kaprodi.kegiatan.mahasiswa.show', 9))
             ->assertOk()
-            ->assertViewHas('d', fn ($d) => $d['judul'] === 'Hackathon' && $d['jenis'] === 'Kegiatan mahasiswa');
+            ->assertViewHas('d', fn ($d) => $d['judul'] === 'Hackathon'
+                && $d['jenis'] === 'mahasiswa'
+                && $d['info']['Jenis'] === 'Kegiatan mahasiswa');
     }
 
     public function test_detail_tanpa_pemilik_menampilkan_pencatat_dengan_daftar_anggota_kosong(): void
