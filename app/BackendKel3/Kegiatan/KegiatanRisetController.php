@@ -7,6 +7,7 @@ use App\Models\AnggotaKegiatan;
 use App\Models\DetailKegiatan;
 use App\Models\JenisDokumen;
 use App\Models\Kegiatan;
+use App\Models\Skim;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -38,8 +39,47 @@ abstract class KegiatanRisetController extends Controller
     {
         $uid = $request->user()->getKey();
 
+        $statusValid = ['draft', 'diajukan', 'direview', 'direvisi', 'ditolak', 'diterima', 'selesai'];
+        $v = Validator::make($request->all(), [
+            'q' => ['nullable', 'string', 'max:255'],
+            'tahun' => ['nullable', 'integer', 'between:1900,2100'],
+            'status' => ['nullable', 'string', Rule::in($statusValid)],
+            'per_page' => ['nullable', 'integer', 'between:1,100'],
+        ]);
+        if ($v->fails()) {
+            return $this->gagal('Validasi gagal', 422, $v->errors()->toArray());
+        }
+
+        $tahun = $request->filled('tahun') ? (int) $request->input('tahun') : null;
+        $status = $request->filled('status') ? mb_strtolower(trim((string) $request->input('status'))) : null;
+
         $p = $this->dapatDiakses($uid)
             ->when($request->filled('q'), fn ($q) => $q->where('nama_kegiatan', 'like', '%'.$request->input('q').'%'))
+            ->when($tahun !== null, function ($q) use ($tahun) {
+                $q->where(function ($tahunQuery) use ($tahun) {
+                    $tahunQuery->whereExists(function ($sub) use ($tahun) {
+                        $sub->select(DB::raw(1))
+                            ->from('detail_kegiatan as dt')
+                            ->join('isian_kategori as ik', 'ik.id_isian_kategori', '=', 'dt.id_isian_kategori')
+                            ->whereColumn('dt.id_kegiatan', 'kegiatan.id_kegiatan')
+                            ->where('ik.input', 'tanggal_mulai')
+                            ->whereRaw('SUBSTR(COALESCE(dt.isian, \'\'), 1, 4) = ?', [(string) $tahun]);
+                    });
+                    if (Schema::hasColumn('kegiatan', 'tanggal_mulai')) {
+                        $tahunQuery->orWhereBetween('tanggal_mulai', [
+                            sprintf('%04d-01-01', $tahun),
+                            sprintf('%04d-12-31', $tahun),
+                        ]);
+                    }
+                });
+            })
+            ->when($status !== null, function ($q) use ($status) {
+                if ($status === 'draft') {
+                    $q->whereDoesntHave('timeline');
+                } else {
+                    $q->whereHas('statusTerkini', fn ($timeline) => $timeline->where('status', $status));
+                }
+            })
             ->orderByDesc('id_kegiatan')
             ->paginate(max(1, min((int) $request->input('per_page', 15), 100)));
 
@@ -51,7 +91,7 @@ abstract class KegiatanRisetController extends Controller
             'tanggal_mulai' => $this->tgl($this->attr($k, 'tanggal_mulai')),
             'tanggal_selesai' => $this->tgl($this->attr($k, 'tanggal_selesai')),
             'peran' => (int) $k->id_user === (int) $uid ? 'ketua' : 'anggota',
-            'status' => $status[$k->id_kegiatan] ?? null,
+            'status' => $status[$k->id_kegiatan] ?? 'draft',
         ])->values()->all();
 
         return ApiResponse::paginated($p, $items);
@@ -147,7 +187,7 @@ abstract class KegiatanRisetController extends Controller
         $aturan = $this->aturan();
         $aturan['nama_kegiatan'] = ['sometimes', 'required', 'string', 'max:255'];
 
-        $v = Validator::make($this->masukan($request), $aturan);
+        $v = Validator::make($this->masukan($request, (int) $k->id_kategori), $aturan);
         if ($v->fails()) {
             return $this->gagal('Validasi gagal', 422, $v->errors()->toArray());
         }
@@ -209,7 +249,9 @@ abstract class KegiatanRisetController extends Controller
     {
         return [
             'nama_kegiatan' => ['required', 'string', 'max:255'],
-            'id_skim' => ['nullable', 'integer', 'exists:skim,id_skim'],
+            'id_skim' => ['nullable', 'integer', static::LABEL === 'Pengabdian'
+                ? Rule::exists('skim', 'id_skim')->where(fn ($query) => Skim::untukPengabdian($query))
+                : Rule::exists('skim', 'id_skim')],
             'id_kelompok_bidang' => ['nullable', 'integer', 'exists:kelompok_bidang,id_kelompok_bidang'],
             'lokasi' => ['nullable', 'string', 'max:150'],
             'deskripsi' => ['nullable', 'string'],
@@ -423,6 +465,8 @@ abstract class KegiatanRisetController extends Controller
             'id_kegiatan' => $id,
             'id_kategori' => (int) $k->id_kategori,
             'id_skim' => $k->id_skim,
+            'skim' => $k->skim?->nama_skim,
+            'kelompok_bidang' => $k->kelompokBidang?->nama_kelompok_bidang,
             'id_kelompok_bidang' => $k->id_kelompok_bidang,
             'kategori' => DB::table('kategori')->where('id_kategori', $k->id_kategori)->value('nama_kategori'),
             'nama_kegiatan' => $k->nama_kegiatan,
@@ -433,7 +477,7 @@ abstract class KegiatanRisetController extends Controller
             'tanggal_mulai' => $this->tgl($this->attr($k, 'tanggal_mulai')),
             'tanggal_selesai' => $this->tgl($this->attr($k, 'tanggal_selesai')),
             'id_kegiatan_sebelumnya' => $this->attr($k, 'id_kegiatan_sebelumnya'),
-            'status' => $this->statusTerkini([$id])[$id] ?? null,
+            'status' => $this->statusTerkini([$id])[$id] ?? 'draft',
             // jawaban dinamis, termasuk mitra bila ada. Isian yang boleh berulang muncul sebagai beberapa baris.
             'detail' => DB::table('detail_kegiatan as d')
                 ->join('isian_kategori as i', 'i.id_isian_kategori', '=', 'd.id_isian_kategori')
@@ -457,7 +501,7 @@ abstract class KegiatanRisetController extends Controller
     }
 
     /** Peran anggota disamakan ke huruf kecil (model hanya menerima "ketua" dan "anggota"). */
-    private function masukan(Request $request): array
+    private function masukan(Request $request, ?int $kategoriTersimpan = null): array
     {
         $in = $request->all();
         if (! isset($in['id_kategori']) && isset($in['kategori']) && $request->isMethod('post')) {
@@ -469,9 +513,10 @@ abstract class KegiatanRisetController extends Controller
             }
             $in['id_kategori'] = $categories->first();
         }
+        $idKategori = $kategoriTersimpan ?? $in['id_kategori'] ?? null;
         $legacy = $in['detail'] ?? [];
         if (is_array($legacy) && ! array_is_list($legacy)) {
-            $fields = DB::table('isian_kategori')->where('id_kategori', $in['id_kategori'] ?? 0)->get()->keyBy('input');
+            $fields = DB::table('isian_kategori')->where('id_kategori', $idKategori)->get()->keyBy('input');
             $in['detail'] = [];
             foreach (['skim' => ['skim', 'nama_skim', 'id_skim'], 'kelompok_bidang' => ['kelompok_bidang', 'nama_kelompok_bidang', 'id_kelompok_bidang']] as $key => [$table, $name, $pk]) {
                 if (! empty($legacy[$key])) {
@@ -517,7 +562,6 @@ abstract class KegiatanRisetController extends Controller
                 $in['anggota'][$i]['id_user'] = $users->first();
             }
         }
-        $idKategori = $in['id_kategori'] ?? Kegiatan::whereKey($request->route('id') ?? $request->route('penelitian'))->value('id_kategori');
         $details = $in['detail'] ?? [];
         if (is_array($details) && array_is_list($details) && $idKategori) {
             $provided = array_column($details, 'id_isian_kategori');

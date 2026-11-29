@@ -90,8 +90,167 @@ tags:
     description: Kelompok bidang (bertingkat lewat id_rujukan). Baca semua pengguna login, tulis admin dan kaprodi.
   - name: Skim
     description: Master data skim penelitian dan pengabdian.
+  - name: Notifikasi Staf
+    description: Notifikasi kegiatan dan berita untuk Admin dan Kaprodi, termasuk status baca per akun.
 
 paths:
+  /admin/notifikasi:
+    get:
+      tags: [Notifikasi Staf]
+      summary: Daftar 50 notifikasi terbaru untuk Admin
+      description: Hanya untuk akun admin; jumlah lonceng dihitung dari daftar 50 ini. Waktu ISO 8601.
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: Daftar notifikasi.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotifikasiStafDaftarResponse'
+        '401':
+          $ref: '#/components/responses/TidakLogin'
+        '403':
+          $ref: '#/components/responses/DilarangPeran'
+  /admin/notifikasi/jumlah:
+    get:
+      tags: [Notifikasi Staf]
+      summary: Jumlah notifikasi belum dibaca untuk Admin
+      description: Jumlah item unread dalam 50 kejadian terbaru yang sama dengan endpoint daftar.
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: Jumlah notifikasi yang belum dibaca.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotifikasiStafJumlahResponse'
+        '401':
+          $ref: '#/components/responses/TidakLogin'
+        '403':
+          $ref: '#/components/responses/DilarangPeran'
+  /admin/notifikasi/baca-semua:
+    post:
+      tags: [Notifikasi Staf]
+      summary: Tandai seluruh notifikasi belum dibaca untuk Admin
+      description: Mencakup semua kejadian layak yang berusia kurang dari 30 hari, termasuk di luar 50 teratas. Idempoten.
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: Jumlah penanda baca baru yang berhasil disimpan.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotifikasiStafBacaSemuaResponse'
+        '401':
+          $ref: '#/components/responses/TidakLogin'
+        '403':
+          $ref: '#/components/responses/DilarangPeran'
+  /admin/notifikasi/{id}/baca:
+    post:
+      tags: [Notifikasi Staf]
+      summary: Tandai satu notifikasi sudah dibaca untuk Admin
+      description: Kunci harus berada dalam 50 kejadian terbaru penerima ini. Idempoten.
+      security: [{bearerAuth: []}]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[A-Za-z0-9_-]+$'
+            example: k-120
+      responses:
+        '200':
+          description: Notifikasi berhasil ditandai.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotifikasiStafBacaResponse'
+        '401':
+          $ref: '#/components/responses/TidakLogin'
+        '403':
+          $ref: '#/components/responses/DilarangPeran'
+        '404':
+          description: Notifikasi tidak ditemukan atau bukan milik penerima.
+  /kaprodi/notifikasi:
+    get:
+      tags: [Notifikasi Staf]
+      summary: Daftar 50 notifikasi terbaru untuk Kaprodi
+      description: Hanya untuk akun kaprodi; jumlah lonceng dihitung dari daftar 50 ini. Waktu ISO 8601.
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: Daftar notifikasi.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotifikasiStafDaftarResponse'
+        '401':
+          $ref: '#/components/responses/TidakLogin'
+        '403':
+          $ref: '#/components/responses/DilarangPeran'
+  /kaprodi/notifikasi/jumlah:
+    get:
+      tags: [Notifikasi Staf]
+      summary: Jumlah notifikasi belum dibaca untuk Kaprodi
+      description: Jumlah item unread dalam 50 kejadian terbaru yang sama dengan endpoint daftar.
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: Jumlah notifikasi yang belum dibaca.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotifikasiStafJumlahResponse'
+        '401':
+          $ref: '#/components/responses/TidakLogin'
+        '403':
+          $ref: '#/components/responses/DilarangPeran'
+  /kaprodi/notifikasi/baca-semua:
+    post:
+      tags: [Notifikasi Staf]
+      summary: Tandai seluruh notifikasi belum dibaca untuk Kaprodi
+      description: Mencakup semua kejadian layak yang berusia kurang dari 30 hari, termasuk di luar 50 teratas. Idempoten.
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: Jumlah penanda baca baru yang berhasil disimpan.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotifikasiStafBacaSemuaResponse'
+        '401':
+          $ref: '#/components/responses/TidakLogin'
+        '403':
+          $ref: '#/components/responses/DilarangPeran'
+  /kaprodi/notifikasi/{id}/baca:
+    post:
+      tags: [Notifikasi Staf]
+      summary: Tandai satu notifikasi sudah dibaca untuk Kaprodi
+      description: Kunci harus berada dalam 50 kejadian terbaru penerima ini. Idempoten.
+      security: [{bearerAuth: []}]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[A-Za-z0-9_-]+$'
+            example: k-120
+      responses:
+        '200':
+          description: Notifikasi berhasil ditandai.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotifikasiStafBacaResponse'
+        '401':
+          $ref: '#/components/responses/TidakLogin'
+        '403':
+          $ref: '#/components/responses/DilarangPeran'
+        '404':
+          description: Notifikasi tidak ditemukan atau bukan milik penerima.
+
   /ping:
     get:
       tags: [Kesehatan]
@@ -2601,6 +2760,66 @@ components:
                 - Email sudah dipakai akun lain.
 
   schemas:
+    NotifikasiStaf:
+      type: object
+      additionalProperties: false
+      required: [id, type, title, body, time, g, unread, href, waktu_iso]
+      properties:
+        id: {type: string, pattern: '^[A-Za-z0-9_-]+$', example: k-120}
+        type: {type: string, enum: [kegiatan, berita]}
+        title: {type: string}
+        body: {type: string}
+        time: {type: string, example: '14.05'}
+        g: {type: string, enum: [Hari ini, Kemarin, Lebih lama]}
+        unread: {type: boolean}
+        href: {type: string, description: URL relatif aplikasi atau tanda pagar, example: '/admin/pengajuan/12'}
+        waktu_iso: {type: string, format: date-time}
+
+    NotifikasiStafDaftarResponse:
+      type: object
+      properties:
+        success: {type: boolean, example: true}
+        message: {type: string}
+        data:
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/NotifikasiStaf'
+
+    NotifikasiStafJumlahResponse:
+      type: object
+      properties:
+        success: {type: boolean, example: true}
+        message: {type: string}
+        data:
+          type: object
+          required: [belum_dibaca]
+          properties:
+            belum_dibaca: {type: integer, minimum: 0}
+
+    NotifikasiStafBacaResponse:
+      type: object
+      properties:
+        success: {type: boolean, example: true}
+        message: {type: string}
+        data:
+          type: object
+          required: [id, belum_dibaca]
+          properties:
+            id: {type: string, example: 'k-120'}
+            belum_dibaca: {type: boolean, example: false}
+
+    NotifikasiStafBacaSemuaResponse:
+      type: object
+      properties:
+        success: {type: boolean, example: true}
+        message: {type: string}
+        data:
+          type: object
+          required: [jumlah_ditandai]
+          properties:
+            jumlah_ditandai: {type: integer, minimum: 0}
+
 
     KegiatanAdminBaris:
       type: object
