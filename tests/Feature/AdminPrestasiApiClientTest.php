@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Http\Controllers\AdminPrestasiController;
+use App\Http\Controllers\Kelompok1\Admin\AdminPrestasiController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
