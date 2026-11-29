@@ -6,6 +6,7 @@ use App\BackendKel2\Support\RoleGuard;
 use App\Http\Controllers\Controller;
 use App\Models\Kegiatan;
 use App\Models\User;
+use App\Support\ApiResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -26,11 +27,7 @@ class PengajuanMahasiswaController extends Controller
         }
         $data = $query->with(['kategori', 'user'])->latest()->get();
 
-        return response()->json([
-            'success' => true,
-            'message' => 'Daftar pengajuan kegiatan berhasil diambil',
-            'data' => $data,
-        ], 200);
+        return ApiResponse::ok($data, 'Daftar pengajuan kegiatan berhasil diambil');
     }
 
     public function apiStore(Request $request)
@@ -126,11 +123,7 @@ class PengajuanMahasiswaController extends Controller
                 }
             }
 
-            return response()->json([
-                'success' => true,
-                'message' => 'Pengajuan kegiatan berhasil disimpan',
-                'data' => $kegiatan,
-            ], 201);
+            return ApiResponse::ok($kegiatan, 'Pengajuan kegiatan berhasil disimpan', 201);
         });
     }
 
@@ -143,11 +136,7 @@ class PengajuanMahasiswaController extends Controller
         }
         $kegiatan = $query->with(['kategori', 'user'])->findOrFail($id);
 
-        return response()->json([
-            'success' => true,
-            'message' => 'Detail pengajuan kegiatan berhasil diambil',
-            'data' => $kegiatan,
-        ], 200);
+        return ApiResponse::ok($kegiatan, 'Detail pengajuan kegiatan berhasil diambil');
     }
 
     public function apiUpdate(Request $request, $id)
@@ -208,11 +197,7 @@ class PengajuanMahasiswaController extends Controller
                 ]);
             }
 
-            return response()->json([
-                'success' => true,
-                'message' => 'Pengajuan kegiatan berhasil diperbarui',
-                'data' => $kegiatan,
-            ], 200);
+            return ApiResponse::ok($kegiatan, 'Pengajuan kegiatan berhasil diperbarui');
         });
     }
 
@@ -235,10 +220,7 @@ class PengajuanMahasiswaController extends Controller
 
         $kegiatan->delete();
 
-        return response()->json([
-            'success' => true,
-            'message' => 'Pengajuan kegiatan berhasil dihapus',
-        ], 200);
+        return ApiResponse::ok([], 'Pengajuan kegiatan berhasil dihapus');
     }
 
     private function apiUser(Request $request): User
