@@ -200,6 +200,25 @@ class KegiatanWebTest extends TestCase
             ->assertViewHas('d', fn ($d) => $d['judul'] === 'Hackathon' && $d['jenis'] === 'Kegiatan mahasiswa');
     }
 
+    public function test_detail_tanpa_pemilik_menampilkan_pencatat_dengan_daftar_anggota_kosong(): void
+    {
+        Http::fake([
+            '*/admin/kegiatan/12' => Http::response($this->detail([
+                'dicatat_tanpa_pemilik' => true, 'pengaju' => 'admin@test.local', 'anggota' => [],
+            ])),
+            '*/admin/kegiatan/9' => Http::response($this->detail([
+                'jenis' => 'mahasiswa', 'dicatat_tanpa_pemilik' => true, 'pengaju' => 'kaprodi@test.local', 'anggota' => [],
+            ])),
+        ]);
+
+        $this->admin()->get(route('admin.kegiatan.dosen.detail.show', 12))
+            ->assertOk()->assertSeeText('Pencatat')->assertSeeText('Tidak ada anggota.')
+            ->assertViewHas('d', fn ($d) => $d['info']['Pencatat'] === 'admin@test.local' && $d['anggota'] === []);
+        $this->kaprodi()->get(route('kaprodi.kegiatan.mahasiswa.show', 9))
+            ->assertOk()->assertSeeText('Pencatat')->assertSeeText('Tidak ada anggota.')
+            ->assertViewHas('d', fn ($d) => $d['pengaju'] === 'kaprodi@test.local' && $d['anggota'] === []);
+    }
+
     public function test_detail_is_404_when_api_says_so(): void
     {
         Http::fake(['*/admin/kegiatan/999' => Http::response(['success' => false, 'message' => 'Kegiatan tidak ditemukan.', 'errors' => []], 404)]);
@@ -289,6 +308,20 @@ class KegiatanWebTest extends TestCase
 
     // ---------- tambah kegiatan ----------
 
+    public function test_dropdown_master_admin_hanya_memuat_tiga_jenis_kegiatan(): void
+    {
+        Http::fake([
+            '*/jenis-kegiatan' => Http::response(['data' => array_map(
+                fn ($nama) => ['nama_jenis_kegiatan' => $nama],
+                ['Kegiatan Mahasiswa', 'Kegiatan Prodi & Mahasiswa', 'Kegiatan Dosen', 'Kegiatan Prodi'],
+            )]),
+            '*/tipe-isian' => Http::response(['data' => []]),
+        ]);
+
+        $this->admin()->get(route('admin.kegiatan.kategori-kegiatan.create'))->assertOk()
+            ->assertViewHas('jenis', ['Kegiatan Mahasiswa', 'Kegiatan Dosen', 'Kegiatan Prodi']);
+    }
+
     private function form(array $ganti = []): array
     {
         return array_replace([
@@ -366,13 +399,14 @@ class KegiatanWebTest extends TestCase
             'id_kategori' => 3,
             'isian_dinamis' => 1,
             'nama_kegiatan' => 'Kegiatan dinamis',
-            'anggota' => ['Dosen:1'],
+            'pemilik' => 'Dosen:1',
             'detail' => [42 => ['Jawaban pertama', 'Jawaban kedua']],
         ])->assertRedirect(route('kaprodi.kegiatan.create'))
             ->assertSessionHasErrors('detail.43')
             ->assertSessionHasInput('detail.42.1', 'Jawaban kedua');
 
         Http::assertSent(fn (Request $request) => $request['isian_dinamis'] === 1
+            && $request['pemilik'] === 'Dosen:1'
             && $request['detail[42][0]'] === 'Jawaban pertama'
             && $request['detail[42][1]'] === 'Jawaban kedua');
     }
@@ -385,7 +419,6 @@ class KegiatanWebTest extends TestCase
             'id_kategori' => 3,
             'isian_dinamis' => 1,
             'nama_kegiatan' => 'Kegiatan dengan lampiran',
-            'anggota' => ['Dosen:1'],
             'detail' => [
                 42 => ['Semarang'],
                 43 => [UploadedFile::fake()->create('bukti.pdf', 10, 'application/pdf')],
