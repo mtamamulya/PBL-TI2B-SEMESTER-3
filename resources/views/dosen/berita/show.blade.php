@@ -2,7 +2,7 @@
 @section('title', 'Detail Berita')
 
 @section('content')
-<div class="flex flex-wrap items-start justify-between gap-4" x-data="detailBerita()">
+<div class="flex flex-wrap items-start justify-between gap-4">
     <div class="flex flex-col gap-1.5">
         <h1 class="text-3xl font-bold tracking-tight">Detail Berita</h1>
         <p class="text-2xl text-gray-400">Dashboard / Pengajuan / Berita / Detail</p>
@@ -74,12 +74,11 @@
                     </template>
 
                     {{-- Isi Berita --}}
-                    <div class="konten-berita text-[15px] leading-relaxed text-gray-700" x-text="berita.isi"></div>
+                    <div class="konten-berita text-[15px] leading-relaxed text-gray-700" x-html="berita.isi"></div>
                 </article>
 
                 {{-- KANAN --}}
                 <div class="flex flex-col gap-5">
-                    {{-- Draft --}}
                     <template x-if="berita.status === 'Draft'">
                         <section class="flex flex-col gap-4 rounded-lg border border-gray-200 bg-white p-4">
                             <h2 class="text-xl font-semibold">Berita masih draf</h2>
@@ -89,7 +88,6 @@
                         </section>
                     </template>
 
-                    {{-- Diajukan --}}
                     <template x-if="berita.status === 'Diajukan'">
                         <div role="status" class="flex items-start gap-3 rounded-lg border border-blue-200 bg-blue-50 p-4 text-[15px] text-blue-800">
                             <svg class="mt-0.5 size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 7v5l3 2"/></svg>
@@ -100,7 +98,6 @@
                         </div>
                     </template>
 
-                    {{-- Direvisi --}}
                     <template x-if="berita.status === 'Direvisi'">
                         <section class="flex flex-col gap-2 rounded-lg border border-gray-200 bg-white p-4">
                             <h2 class="text-xl font-semibold">Keputusan Admin</h2>
@@ -116,7 +113,6 @@
                         </section>
                     </template>
 
-                    {{-- Ditolak --}}
                     <template x-if="berita.status === 'Ditolak'">
                         <section class="flex flex-col gap-2 rounded-lg border border-red-200 bg-red-50 p-4">
                             <h2 class="flex items-center gap-2 text-xl font-semibold text-red-700">
@@ -127,7 +123,6 @@
                         </section>
                     </template>
 
-                    {{-- Dipublikasikan --}}
                     <template x-if="berita.status === 'Dipublikasikan'">
                         <section class="flex flex-col gap-2 rounded-lg border border-green-200 bg-green-50 p-4">
                             <h2 class="flex items-center gap-2 text-xl font-semibold text-green-700">
@@ -157,8 +152,57 @@
 </style>
 
 @push('scripts')
-@include('dosen.berita._api')
 <script>
+async function apiBerita(path = '', method = 'GET', data = null) {
+    const headers = { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' };
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+    if (method !== 'GET' && csrfToken) { headers['X-CSRF-TOKEN'] = csrfToken; }
+    let body = null;
+    if (data !== null) {
+        if (data instanceof FormData) { body = data; }
+        else { headers['Content-Type'] = 'application/json'; body = JSON.stringify(data); }
+    }
+    const response = await fetch('/api/v1/dosen/berita' + path, { method, headers, credentials: 'same-origin', body });
+    const result = await response.json();
+    if (!response.ok) {
+        if (response.status === 401) { throw new Error('Belum login atau sesi telah berakhir.'); }
+        if (response.status === 403) { throw new Error('Anda tidak memiliki akses.'); }
+        if (response.status === 422 && result.errors) { throw new Error(Object.values(result.errors).flat().join(', ')); }
+        throw new Error(result.message || 'Gagal mengakses berita.');
+    }
+    return result;
+}
+
+function normalisasiUrlSampul(url) {
+    if (!url) return '';
+    if (url.startsWith('http') || url.startsWith('/storage/')) return url;
+    return '/storage/' + url;
+}
+
+const LABEL_STATUS = {
+    'draft': 'Draft',
+    'diajukan': 'Diajukan',
+    'revisi': 'Direvisi',
+    'publish': 'Dipublikasikan',
+    'ditolak': 'Ditolak',
+};
+
+function beritaUntukTampilan(b) {
+    return {
+        id: b.id,
+        judul: b.judul || b.judul_berita || '',
+        kategori: b.kategori || 'Mandiri',
+        tanggal: b.tanggal || '',
+        status: LABEL_STATUS[b.status_code] || LABEL_STATUS[b.status] || b.status || 'Draft',
+        status_code: b.status_code || b.status || 'draft',
+        sampul: normalisasiUrlSampul(b.sampul),
+        isi: b.isi || b.isi_berita || '',
+        sumber: b.sumber || 'mandiri',
+        kegiatan_sebelumnya: b.kegiatan_sebelumnya || '',
+        catatan_revisi: b.catatan_revisi || null,
+    };
+}
+
 document.addEventListener('alpine:init', () => {
     Alpine.data('detailBerita', () => ({
         berita: null,

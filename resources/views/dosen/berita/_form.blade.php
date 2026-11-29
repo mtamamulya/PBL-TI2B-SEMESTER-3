@@ -125,8 +125,10 @@ $chevron      = '<svg class="pointer-events-none absolute top-1/2 right-3.5 size
                     <span class="text-xs text-gray-500">jpg, jpeg, png, webp, maksimal 2 MB.</span>
                 </label>
                 <p x-show="galatFile" x-cloak x-text="galatFile" role="alert" class="text-sm text-red-600"></p>
-                <template x-if="editId && !namaFile">
-                    <p class="text-xs text-gray-500 mt-1">* Biarkan kosong jika tidak ingin mengganti foto yang sudah ada.</p>
+                <template x-if="sampulUrl">
+                    <div class="mt-2">
+                        <img :src="sampulUrl" alt="Preview foto sampul" class="h-40 w-full object-cover rounded-lg border border-gray-200">
+                    </div>
                 </template>
             </div>
         </div>
@@ -146,9 +148,15 @@ $chevron      = '<svg class="pointer-events-none absolute top-1/2 right-3.5 size
 @push('scripts')
 <script src="https://cdn.ckeditor.com/ckeditor5/39.0.1/classic/ckeditor.js"></script>
 <script>
+function normalisasiUrlSampul(url) {
+    if (!url) return '';
+    if (url.startsWith('http') || url.startsWith('/storage/')) return url;
+    return '/storage/' + url;
+}
+
 async function apiBerita(path = '', method = 'GET', data = null) {
     const headers = { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' };
-    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || @js(csrf_token());
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
     if (method !== 'GET' && csrfToken) { headers['X-CSRF-TOKEN'] = csrfToken; }
     let body = null;
     if (data !== null) {
@@ -158,8 +166,8 @@ async function apiBerita(path = '', method = 'GET', data = null) {
     const response = await fetch('/api/v1/dosen/berita' + path, { method, headers, credentials: 'same-origin', body });
     const result = await response.json();
     if (!response.ok) {
-        if (response.status === 401) { throw new Error('Belum login atau sesi telah berakhir. Silakan login ulang.'); }
-        if (response.status === 403) { throw new Error('Anda tidak memiliki akses untuk melakukan ini.'); }
+        if (response.status === 401) { throw new Error('Belum login atau sesi telah berakhir.'); }
+        if (response.status === 403) { throw new Error('Anda tidak memiliki akses.'); }
         if (response.status === 422 && result.errors) { throw new Error(Object.values(result.errors).flat().join(', ')); }
         throw new Error(result.message || 'Gagal mengakses berita.');
     }
@@ -168,134 +176,133 @@ async function apiBerita(path = '', method = 'GET', data = null) {
 
 document.addEventListener('alpine:init', () => {
     Alpine.data('formBerita', () => ({
-        sumber: '', kategori: '', judul: '', isi: '',
-        namaFile: '', galatFile: '', loading: false,
-        kegiatanList: [], kategoriList: [], editId: null,
+        sumber: '',
+        kategori: '',
+        judul: '',
+        isi: '',
+        namaFile: '',
+        galatFile: '',
+        loading: false,
+        kegiatanList: [],
+        kategoriList: [],
+        editId: null,
+        sampulUrl: '',
 
         async init() {
+            // Detect mode edit dari URL
             const pathParts = window.location.pathname.split('/');
             const editIdx = pathParts.indexOf('edit');
-            if (editIdx > 0) { this.editId = parseInt(pathParts[editIdx - 1]); }
+            if (editIdx > 0) {
+                this.editId = parseInt(pathParts[editIdx - 1]);
+            }
 
+            // Fetch data jika mode edit
             if (this.editId) {
                 try {
                     const { data } = await apiBerita(`/${this.editId}`);
-                    this.sumber = data.sumber || '';
+                    this.sumber = data.sumber || 'mandiri';
                     this.kategori = data.kategori || '';
                     this.judul = data.judul || '';
                     this.isi = data.isi || '';
                     this.namaFile = data.sampul ? 'Foto sudah ada (upload baru untuk mengganti)' : '';
-                } catch (e) { console.error('Gagal memuat data berita:', e); }
+                    this.sampulUrl = normalisasiUrlSampul(data.sampul) || '';
+
+                    // Init CKEditor SETELAH data ter-fetch
+                    this.initCKEditor();
+                } catch (e) {
+                    console.error('Gagal memuat data berita:', e);
+                    alert('Gagal memuat data berita: ' + e.message);
+                }
+            } else {
+                // Mode create: init CKEditor langsung
+                this.initCKEditor();
             }
 
+            // Fetch opsi kegiatan dan kategori
             try {
-                const { data } = await apiBerita('/opsi');
-                this.kegiatanList = data.kegiatan || [];
-                this.kategoriList = data.kategori || [];
-            } catch (e) { console.error('Gagal memuat opsi:', e); }
-
-            this.$nextTick(() => {
-                if (!this.$refs.editorIsi || typeof ClassicEditor === 'undefined') return;
-                ClassicEditor.create(this.$refs.editorIsi, {
-                    placeholder: 'Tuliskan isi berita di sini',
-                    toolbar: ['heading', '|', 'bold', 'italic', 'link', 'bulletedList', 'numberedList', 'blockQuote', '|', 'undo', 'redo'],
-                }).then((editor) => {
-                    if (this.isi) editor.setData(this.isi);
-                    editor.model.document.on('change:data', () => { this.isi = editor.getData(); });
-                }).catch((error) => console.error('Gagal memuat CKEditor:', error));
-            });
-        },
-
-        get panjangTeks() {
-            const div = document.createElement('div');
-            div.innerHTML = this.isi || '';
-            return (div.textContent || div.innerText || '').trim().length;
-        },
-
-        pilihFile(e) {
-            const f = e.target.files[0];
-            this.galatFile = '';
-            if (!f) { this.namaFile = ''; return; }
-            if (f.size > 2 * 1024 * 1024) {
-                e.target.value = ''; this.namaFile = '';
-                this.galatFile = 'Ukuran file melebihi 2 MB.'; return;
-            }
-            const validTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
-            if (!validTypes.includes(f.type)) {
-                e.target.value = ''; this.namaFile = '';
-                this.galatFile = 'Format file harus JPG, JPEG, PNG, atau WebP.'; return;
-            }
-            this.namaFile = f.name;
-        },
-
-        async simpanDraft() {
-            if (this.judul.trim() === '') {
-                this.$dispatch('tampil-alert', { tipe: 'peringatan', judul: 'Judul belum diisi', pesan: 'Isi judul berita sebelum menyimpan draf.' });
-                return;
-            }
-            await this.kirimKeAPI('draft');
-        },
-
-        async ajukan() {
-            if (this.panjangTeks === 0) {
-                this.$dispatch('tampil-alert', { tipe: 'peringatan', judul: 'Isi berita belum diisi', pesan: 'Tuliskan isi berita terlebih dahulu.' });
-                return;
-            }
-            if (this.panjangTeks > 1000) {
-                this.$dispatch('tampil-alert', { tipe: 'peringatan', judul: 'Isi terlalu panjang', pesan: 'Maksimal 1.000 karakter.' });
-                return;
-            }
-            await this.kirimKeAPI('diajukan');
-        },
-
-        async kirimKeAPI(status) {
-            if (this.loading) return;
-            this.loading = true;
-
-            try {
-                const formData = new FormData();
-                formData.append('sumber', this.sumber);
-                formData.append('judul', this.judul);
-                formData.append('isi', this.isi);
-                formData.append('status', status);
-
-                if (this.sumber === 'kegiatan') {
-                    const kegiatanInput = document.getElementById('kegiatan-lama');
-                    if (kegiatanInput && kegiatanInput.value) formData.append('kegiatan_sebelumnya', kegiatanInput.value);
-                }
-                if (this.sumber === 'mandiri' && this.kategori) {
-                    formData.append('kategori', this.kategori);
-                }
-
-                const fotoInput = document.querySelector('input[name="foto"]');
-                if (fotoInput && fotoInput.files[0]) {
-                    formData.append('foto', fotoInput.files[0]);
-                }
-
-                // Mode edit: kirim sebagai POST + topeng _method=PUT (bisa upload file)
-                if (this.editId) {
-                    formData.append('_method', 'PUT');
-                    await apiBerita(`/${this.editId}`, 'POST', formData);
-                } else {
-                    await apiBerita('', 'POST', formData);
-                }
-
-                this.$dispatch('tampil-alert', {
-                    tipe: 'sukses',
-                    judul: status === 'diajukan' ? 'Berita berhasil diajukan' : 'Draf tersimpan',
-                    pesan: status === 'diajukan'
-                        ? 'Berita Anda sedang menunggu review admin.'
-                        : 'Draf berhasil disimpan.'
-                });
-
-                setTimeout(() => { window.location.href = '{{ route("berita.index") }}'; }, 1500);
-
+                const { data: opsi } = await apiBerita('/opsi');
+                this.kegiatanList = opsi.kegiatan || [];
+                this.kategoriList = opsi.kategori || [];
             } catch (e) {
-                this.$dispatch('tampil-alert', { tipe: 'error', judul: 'Gagal menyimpan', pesan: e.message });
-            } finally {
-                this.loading = false;
+                console.error('Gagal memuat opsi:', e);
             }
+        },
+
+        // Method terpisah untuk init CKEditor
+    initCKEditor() {
+        this.$nextTick(() => {
+            if (!this.$refs.editorIsi || typeof ClassicEditor === 'undefined') return;
+            ClassicEditor.create(this.$refs.editorIsi, {
+                placeholder: 'Tuliskan isi berita di sini',
+                toolbar: ['heading', '|', 'bold', 'italic', 'link', 'bulletedList', 'numberedList', 'blockQuote', '|', 'undo', 'redo'],
+            }).then((editor) => {
+                // Set data ke editor (akan kosong jika create, terisi jika edit)
+                if (this.isi) {
+                    editor.setData(this.isi);
+                }
+                editor.model.document.on('change:data', () => {
+                    this.isi = editor.getData();
+                });
+            }).catch((error) => {
+                console.error('Gagal memuat CKEditor:', error);
+            });
+        });
+    },
+    
+    async simpanDraft() {
+        if (this.judul.trim() === '') {
+            alert('Judul belum diisi');
+            return;
         }
+        await this.kirimKeAPI('draft');
+    },
+    async ajukan() {
+        if (this.panjangTeks === 0) {
+            alert('Isi berita belum diisi');
+            return;
+        }
+        if (this.panjangTeks > 1000) {
+            alert('Isi berita terlalu panjang (maksimal 1.000 karakter)');
+            return;
+        }
+        await this.kirimKeAPI('diajukan');
+    },
+    async kirimKeAPI(status) {
+        if (this.loading) return;
+        this.loading = true;
+        try {
+            const formData = new FormData();
+            formData.append('sumber', this.sumber);
+            formData.append('judul', this.judul);
+            formData.append('isi', this.isi);
+            formData.append('status', status);
+            if (this.sumber === 'kegiatan') {
+                const kegiatanInput = document.getElementById('kegiatan-lama');
+                if (kegiatanInput && kegiatanInput.value) {
+                    formData.append('kegiatan_sebelumnya', kegiatanInput.value);
+                }
+            }
+            if (this.sumber === 'mandiri' && this.kategori) {
+                formData.append('kategori', this.kategori);
+            }
+            const fotoInput = document.querySelector('input[name="foto"]');
+            if (fotoInput && fotoInput.files[0]) {
+                formData.append('foto', fotoInput.files[0]);
+            }
+            if (this.editId) {
+                formData.append('_method', 'PUT');
+                await apiBerita(`/${this.editId}`, 'POST', formData);
+            } else {
+                await apiBerita('', 'POST', formData);
+            }
+            alert(status === 'diajukan' ? 'Berita berhasil diajukan' : 'Draf berhasil disimpan');
+            window.location.href = '{{ route("berita.index") }}';
+        } catch (e) {
+            alert('Gagal menyimpan: ' + e.message);
+        } finally {
+            this.loading = false;
+        }
+    }
     }));
 });
 </script>

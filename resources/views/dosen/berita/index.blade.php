@@ -43,15 +43,10 @@
         <table class="w-full min-w-[900px] table-fixed border-collapse text-sm">
             <thead>
                 <tr class="bg-gray-100 text-left">
-                    @foreach (['judul' => ['Judul Berita', 'w-[28%]'], 'kategori' => ['Kategori', 'w-1/5'], 'tanggal' => ['Tanggal Diajukan', 'w-1/5'], 'status' => ['Status', 'w-1/6']] as $kolom => [$label, $lebar])
-                        <th scope="col" class="{{ $lebar }} border-b border-gray-300 px-2.5 py-3 font-medium"
-                            :aria-sort="urut === '{{ $kolom }}' ? (arah === 'asc' ? 'ascending' : 'descending') : 'none'">
-                            <button type="button" x-on:click="urutkan('{{ $kolom }}')">
-                                {{ $label }}
-                                <span aria-hidden="true" x-text="urut === '{{ $kolom }}' ? (arah === 'asc' ? '↑' : '↓') : '↕'"></span>
-                            </button>
-                        </th>
-                    @endforeach
+                    <x-th-urut kolom="judul" label="Judul Berita" class="w-[28%] border-b border-gray-300 p-0 font-medium" />
+                    <x-th-urut kolom="kategori" label="Kategori" class="w-1/5 border-b border-gray-300 p-0 font-medium" />
+                    <x-th-urut kolom="tanggal" label="Tanggal Diajukan" class="w-1/5 border-b border-gray-300 p-0 font-medium" />
+                    <x-th-urut kolom="status" label="Status" class="w-1/6 border-b border-gray-300 p-0 font-medium" />
                     <th scope="col" class="border-b border-gray-300 px-2.5 py-3 font-medium">Aksi</th>
                 </tr>
             </thead>
@@ -89,17 +84,22 @@
 
     {{-- Pagination (dengan elipsis "..." untuk halaman banyak). Bekerja lewat tabelData di components/tabel-js. --}}
     <nav aria-label="Halaman" x-show="totalHalaman > 1" class="flex items-center justify-center gap-2.5 pt-1 pb-4">
-        <button type="button" x-on:click="ke(halaman - 1)" :disabled="halaman === 1" aria-label="Halaman sebelumnya"
+        <button type="button" x-on:click="ke(halamanAktif - 1)" :disabled="halamanAktif === 1" aria-label="Halaman sebelumnya"
                 class="flex size-8 cursor-pointer items-center justify-center rounded border border-brand bg-brand text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">
             <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
         </button>
-        <template x-for="n in totalHalaman" :key="n">
-            <button type="button" x-on:click="ke(n)" x-text="n"
-                    :aria-label="`Halaman ${n}`" :aria-current="n === halaman ? 'page' : null"
-                    :class="n === halaman ? 'border-brand bg-white text-brand' : 'border-gray-300 bg-white text-gray-900 hover:bg-gray-50'"
-                    class="flex size-8 cursor-pointer items-center justify-center rounded border text-sm font-semibold"></button>
+
+        <template x-for="(n, i) in nomorHalaman" :key="i">
+            <span>
+                <span x-show="n === '...'" class="flex size-8 items-center justify-center rounded border border-gray-300 bg-white text-sm font-semibold">...</span>
+                <button type="button" x-show="n !== '...'" x-on:click="ke(n)" x-text="n"
+                        :aria-label="`Halaman ${n}`" :aria-current="n === halamanAktif ? 'page' : null"
+                        :class="n === halamanAktif ? 'border-brand bg-white text-brand' : 'border-gray-300 bg-white text-gray-900 hover:bg-gray-50'"
+                        class="flex size-8 cursor-pointer items-center justify-center rounded border text-sm font-semibold"></button>
+            </span>
         </template>
-        <button type="button" x-on:click="ke(halaman + 1)" :disabled="halaman === totalHalaman" aria-label="Halaman berikutnya"
+
+        <button type="button" x-on:click="ke(halamanAktif + 1)" :disabled="halamanAktif === totalHalaman" aria-label="Halaman berikutnya"
                 class="flex size-8 cursor-pointer items-center justify-center rounded border border-brand bg-blue-100 text-brand hover:bg-blue-200 disabled:cursor-not-allowed disabled:opacity-50">
             <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
         </button>
@@ -117,13 +117,7 @@ document.addEventListener('alpine:init', () => {
         cari: '',
         tab: ['Semua', 'Draft', 'Diajukan', 'Direvisi', 'Dipublikasikan', 'Ditolak'],
         aktif: 'Semua',
-        halaman: 1,
-        urut: 'tanggal',
-        arah: 'desc',
-        permintaan: 0,
-        loading: false,
-        totalHalaman: 1,
-        total: 0,
+        // warna badge status (DIPERBAIKI: hapus typo)
         warna: {
             Draft:          'border-gray-300 bg-gray-100 text-gray-700',
             Diajukan:       'border-blue-200 bg-blue-100 text-blue-700',
@@ -136,31 +130,15 @@ document.addEventListener('alpine:init', () => {
             await this.muatData();
         },
 
-        urutkan(kolom) {
-            this.arah = this.urut === kolom && this.arah === 'asc' ? 'desc' : 'asc';
-            this.urut = kolom;
-            this.halaman = 1;
-            return this.muatData();
-        },
-
         async muatData() {
-            const nomor = ++this.permintaan;
-            this.loading = true;
             try {
-                const params = new URLSearchParams({urut: this.urut, arah: this.arah});
-                if (this.aktif !== 'Semua') params.append('status', this.aktif.toLowerCase());
-                if (this.cari) params.append('search', this.cari);
-                params.append('page', this.halaman);
-
-                const { data, meta } = await apiBerita(`?${params.toString()}`);
-                if (nomor !== this.permintaan) return;
+                const params = new URLSearchParams();
+                params.append('per_page', 100); // Ambil semua berita milik dosen untuk sort client-side
+                const { data } = await apiBerita(`?${params.toString()}`);
+                // DIPERBAIKI: mapping data dengan beritaUntukTampilan()
                 this.daftar = data.map(beritaUntukTampilan);
-                this.totalHalaman = meta.last_page;
-                this.total = meta.total;
             } catch (e) {
                 console.error('Gagal memuat data:', e);
-            } finally {
-                if (nomor === this.permintaan) this.loading = false;
             }
         },
 
@@ -171,10 +149,9 @@ document.addEventListener('alpine:init', () => {
                 (q === '' || b.judul.toLowerCase().includes(q) || b.kategori.toLowerCase().includes(q)));
         },
 
-        jumlah(t) {
-            return this.total;
-        }
-    }));
+        // Angka di tab dihitung dari data, jadi selalu cocok dengan isi tabel.
+        jumlah(t) { return t === 'Semua' ? this.daftar.length : this.daftar.filter(b => b.status === t).length; },
+    }, { perHalaman: 5, kunci: { tanggal: (b) => tanggalKeAngka(b.tanggal) } }));
 });
 </script>
 @endpush
