@@ -43,7 +43,7 @@
          savedDetails: @js($savedDetails),
          multiValues: {},
          documents: @js(array_values($initialDocuments)),
-         documentTypes: ['Dokumentasi', 'Surat Mitra', 'Surat Mahasiswa', 'Surat Pengabdian'],
+         documentTypes: @js($documentTypes ?? ['Dokumentasi', 'Surat Mitra', 'Surat Mahasiswa', 'Surat Pengabdian']),
          submitting: false,
          get filteredStudents() {
              const q = this.memberSearch.trim().toLowerCase();
@@ -68,7 +68,7 @@
              this.selectedMemberIds = this.selectedMemberIds.filter(id => Number(id) !== Number(idUser));
          },
          addDocument() {
-             this.documents.push({ name: '', type: 'Dokumentasi', url: '' });
+             this.documents.push({ name: '', type: this.documentTypes[0] ?? 'Dokumentasi', url: '' });
          },
          removeDocument(index) {
              this.documents.splice(index, 1);

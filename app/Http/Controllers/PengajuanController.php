@@ -547,6 +547,7 @@ class PengajuanController extends Controller
             'advisors' => $this->advisorOptions(),
             'categoriesData' => $this->dynamicCategories('mahasiswa', onlySurat: true),
             'mahasiswaList' => $this->mahasiswaOptions(),
+            'documentTypes' => $this->documentTypeOptions(),
         ]);
     }
 
@@ -557,6 +558,7 @@ class PengajuanController extends Controller
             'advisors' => $this->advisorOptions(),
             'categoriesData' => $this->dynamicCategories('mahasiswa', onlySurat: false),
             'mahasiswaList' => $this->mahasiswaOptions(),
+            'documentTypes' => $this->documentTypeOptions(),
             'isActivityHistory' => true,
         ]);
     }
@@ -612,6 +614,12 @@ class PengajuanController extends Controller
                 'advisors' => $this->advisorOptions(),
                 'categoriesData' => $this->dynamicCategories($role, onlySurat: true),
                 'mahasiswaList' => $this->mahasiswaOptions(),
+                'documentTypes' => collect($this->documentTypeOptions())
+                    ->concat(collect($item['documents'] ?? [])->pluck('type'))
+                    ->filter()
+                    ->unique()
+                    ->values()
+                    ->all(),
             ]);
         }
 
@@ -620,12 +628,42 @@ class PengajuanController extends Controller
             'advisors' => $this->advisorOptions(),
             'categoriesData' => $this->dynamicCategories($role, onlySurat: true),
             'mahasiswaList' => $this->mahasiswaOptions(),
+            'documentTypes' => collect($this->documentTypeOptions())
+                ->concat(collect($item['documents'] ?? [])->pluck('type'))
+                ->filter()
+                ->unique()
+                ->values()
+                ->all(),
         ]);
     }
 
     private function advisorOptions(): Collection
     {
         return collect(config('mahasiswa.dosen_mata_kuliah', []));
+    }
+
+    private function documentTypeOptions(): array
+    {
+        $fallback = ['Dokumentasi', 'Surat Mitra', 'Surat Mahasiswa', 'Surat Pengabdian'];
+
+        if (! Schema::hasTable('jenis_dokumen')) {
+            return $fallback;
+        }
+
+        $kolomNama = Schema::hasColumn('jenis_dokumen', 'nama_jenis_dokumen')
+            ? 'nama_jenis_dokumen'
+            : (Schema::hasColumn('jenis_dokumen', 'nama_jenis') ? 'nama_jenis' : 'nama');
+
+        $list = DB::table('jenis_dokumen')
+            ->orderBy($kolomNama)
+            ->pluck($kolomNama)
+            ->map(fn ($nama) => trim((string) $nama))
+            ->filter(fn (string $nama) => $nama !== '' && strcasecmp($nama, 'Surat hasil') !== 0)
+            ->unique()
+            ->values()
+            ->all();
+
+        return $list !== [] ? $list : $fallback;
     }
 
     public function show(int $id)
@@ -905,7 +943,7 @@ class PengajuanController extends Controller
             'documents' => ['nullable', 'array'],
             'documents.*' => ['required', 'array:name,type,url'],
             'documents.*.name' => ['required', 'string', 'max:255'],
-            'documents.*.type' => ['required', Rule::in(['Dokumentasi', 'Surat Mitra', 'Surat Mahasiswa', 'Surat Pengabdian'])],
+            'documents.*.type' => ['required', Rule::in($this->documentTypeOptions())],
             'documents.*.url' => ['required', 'url', 'max:500'],
         ];
 
@@ -1123,7 +1161,7 @@ class PengajuanController extends Controller
             'documents' => ['nullable', 'array'],
             'documents.*' => ['required', 'array:name,type,url'],
             'documents.*.name' => ['required', 'string', 'max:255'],
-            'documents.*.type' => ['required', Rule::in(['Dokumentasi', 'Surat Mitra', 'Surat Mahasiswa', 'Surat Pengabdian'])],
+            'documents.*.type' => ['required', Rule::in($this->documentTypeOptions())],
             'documents.*.url' => ['required', 'url', 'max:500'],
         ];
 
