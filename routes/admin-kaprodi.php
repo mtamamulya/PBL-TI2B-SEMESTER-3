@@ -140,7 +140,7 @@ Route::prefix('admin')->middleware(AdminOnly::class)->group(function () {
     Route::redirect('/kegiatan/mahasiswa', '/admin/kegiatan?tab=mahasiswa')->name('admin.kegiatan.mahasiswa');
     Route::redirect('/kegiatan/prodi', '/admin/kegiatan?tab=prodi')->name('admin.kegiatan.prodi');
 
-        Route::get('/kegiatan/dosen/laporan', [AdminKaprodiKegiatanLaporanController::class, 'dosen'])->name('admin.kegiatan.dosen.laporan');
+    Route::get('/kegiatan/dosen/laporan', [AdminKaprodiKegiatanLaporanController::class, 'dosen'])->name('admin.kegiatan.dosen.laporan');
     Route::get('/kegiatan/mahasiswa/laporan', [AdminKaprodiKegiatanLaporanController::class, 'mahasiswa'])->name('admin.kegiatan.mahasiswa.laporan');
     Route::get('/kegiatan/prodi/laporan', [AdminKaprodiKegiatanLaporanController::class, 'prodi'])->name('admin.kegiatan.prodi.laporan');
     Route::get('/kegiatan/semua/laporan', [AdminKaprodiKegiatanLaporanController::class, 'semua'])->name('admin.kegiatan.semua.laporan');
