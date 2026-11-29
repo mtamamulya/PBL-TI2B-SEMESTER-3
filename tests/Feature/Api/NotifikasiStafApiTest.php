@@ -357,6 +357,120 @@ class NotifikasiStafApiTest extends TestCase
             ->assertJsonPath('data.belum_dibaca', $dariDaftar);
     }
 
+    public function test_riwayat_lama_dan_pendahulu_tepat_tetap_diperiksa(): void
+    {
+        $admin = $this->user(1);
+        $kaprodi = $this->user(2);
+        $kegiatan = $this->kegiatan();
+        // ID yang lebih tinggi tidak selalu berarti waktu yang lebih baru.
+        $ulang = $this->timeline($kegiatan, 'diajukan', 10);
+        $this->timeline($kegiatan, 'direvisi', 31 * 24 * 60, $admin);
+        $this->timeline($kegiatan, 'diajukan', 32 * 24 * 60);
+
+        $diterima = $this->kegiatan();
+        $this->timeline($diterima, 'direview', 30, $admin);
+        $keputusan = $this->timeline($diterima, 'diterima', 30, $kaprodi);
+
+        $bukanKeputusan = $this->kegiatan();
+        $this->timeline($bukanKeputusan, 'direview', 20, $admin);
+        $this->timeline($bukanKeputusan, 'diajukan', 20);
+        $bukan = $this->timeline($bukanKeputusan, 'ditolak', 20, $kaprodi);
+
+        $this->sebagai($admin);
+        $daftar = collect($this->daftar('admin'))->keyBy('id');
+        $this->assertSame('Pengajuan diajukan ulang', $daftar['k-'.$ulang]['title']);
+        $this->assertSame('Kaprodi menyetujui pengajuan', $daftar['k-'.$keputusan]['title']);
+        $this->assertFalse($daftar->has('k-'.$bukan));
+        $this->getJson('/api/v1/admin/notifikasi/jumlah')->assertJsonPath('data.belum_dibaca', 3);
+    }
+
+    public function test_jumlah_dan_daftar_memilih_50_terbaru_gabungan_sebelum_filter_unread(): void
+    {
+        $pengaju = $this->user(4);
+        foreach (['admin' => 1, 'kaprodi' => 2] as $peran => $role) {
+            $penerima = $this->user($role);
+            $kegiatan = $this->kegiatan($pengaju);
+            $statusTimeline = $peran === 'admin' ? 'diajukan' : 'direview';
+            $statusBerita = $peran === 'admin' ? 'diajukan' : 'publish';
+            $harapan = [];
+            for ($i = 0; $i < 55; $i++) {
+                $id = $this->timeline($kegiatan, $statusTimeline, 2 * $i + 1, $pengaju);
+                $berita = $this->berita($peran === 'admin' ? $pengaju : $penerima, $statusBerita);
+                $kolomWaktu = $peran === 'admin' ? 'updated_at' : 'tanggal_publish';
+                DB::table('berita')->where('id_berita', $berita)->update([
+                    $kolomWaktu => now()->subMinutes(2 * $i + 2),
+                ]);
+                $harapan[] = 'k-'.$id;
+                $harapan[] = 'b-'.$berita.'-'.$statusBerita;
+                // Lebih baru, tetapi tidak boleh menghabiskan slot kandidat.
+                $this->timeline($kegiatan, 'selesai', 0);
+                $this->timeline($kegiatan, $statusTimeline, 0, $penerima);
+                $this->berita($penerima, 'draft');
+            }
+
+            $this->sebagai($penerima);
+            $this->assertSame(array_slice($harapan, 0, 50), array_column($this->daftar($peran), 'id'));
+            $this->getJson('/api/v1/'.$peran.'/notifikasi/jumlah')->assertJsonPath('data.belum_dibaca', 50);
+            foreach (array_slice($harapan, 0, 2) as $id) {
+                $this->postJson('/api/v1/'.$peran.'/notifikasi/'.$id.'/baca')->assertOk();
+            }
+            $this->assertSame(48, collect($this->daftar($peran))->where('unread', true)->count());
+            $this->getJson('/api/v1/'.$peran.'/notifikasi/jumlah')->assertJsonPath('data.belum_dibaca', 48);
+            $this->postJson('/api/v1/'.$peran.'/notifikasi/baca-semua')->assertJsonPath('data.jumlah_ditandai', 108);
+            $this->getJson('/api/v1/'.$peran.'/notifikasi/jumlah')->assertJsonPath('data.belum_dibaca', 0);
+        }
+    }
+
+    public function test_waktu_berita_fallback_dan_batas_tepat_30_hari(): void
+    {
+        $kaprodi = $this->user(2);
+        $publish = $this->berita($kaprodi, 'publish');
+        $revisi = $this->berita($kaprodi, 'direvisi');
+        DB::table('berita')->where('id_berita', $publish)->update([
+            'tanggal_publish' => null,
+            'updated_at' => now()->subMinutes(2),
+        ]);
+        DB::table('berita')->where('id_berita', $revisi)->update([
+            'updated_at' => null,
+            'created_at' => now()->subDays(30),
+        ]);
+        $this->sebagai($kaprodi);
+        $daftar = $this->daftar('kaprodi');
+        $this->assertSame(['b-'.$publish.'-publish', 'b-'.$revisi.'-direvisi'], array_column($daftar, 'id'));
+        $this->assertSame([true, false], array_column($daftar, 'unread'));
+        $this->getJson('/api/v1/kaprodi/notifikasi/jumlah')->assertJsonPath('data.belum_dibaca', 1);
+    }
+
+    public function test_jumlah_membatasi_query_dan_tidak_memuat_relasi_tampilan(): void
+    {
+        $this->timeline($this->kegiatan(), 'diajukan');
+        $this->berita($this->user(4), 'diajukan');
+        $this->sebagai($this->user(1));
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        try {
+            $this->getJson('/api/v1/admin/notifikasi/jumlah')->assertJsonPath('data.belum_dibaca', 2);
+            $sql = collect(DB::getQueryLog())->pluck('query')->map(fn ($query) => strtolower($query));
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+
+        foreach (['timeline', 'berita'] as $tabel) {
+            $query = $sql->filter(fn ($q) => preg_match('/\bfrom\s+["`]?'.$tabel.'["`]?\s/i', $q));
+            $this->assertCount(1, $query);
+            $this->assertMatchesRegularExpression('/\blimit\s+50\s*$/', $query->first());
+        }
+        foreach ($sql as $query) {
+            // Subquery EXISTS boleh merujuk kegiatan, tetapi tidak ada SELECT relasi tersendiri.
+            $this->assertDoesNotMatchRegularExpression('/^select\s+[^()]*?\bfrom\s+["`]?(kegiatan|mahasiswa|dosen)["`]?\s/i', $query);
+            $this->assertStringNotContainsString('isi_berita', $query);
+            $this->assertStringNotContainsString('catatan_revisi', $query);
+            $this->assertStringNotContainsString('pernah_direvisi', $query);
+        }
+    }
+
     public function test_keputusan_pengajuan_merekam_id_user_pelaku(): void
     {
         $admin = $this->user(1);
