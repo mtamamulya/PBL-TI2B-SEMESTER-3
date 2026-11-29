@@ -197,25 +197,58 @@ async init() {
         this.editId = parseInt(pathParts[editIdx - 1]);
     }
 
-    // 2. Fetch opsi kegiatan dan kategori DULU (agar list terisi sebelum data)
+    // 2. Fetch opsi kegiatan dan kategori DULU
     try {
         const { data: opsi } = await apiBerita('/opsi');
+        console.log('Response API /opsi:', opsi); // DEBUG
         this.kegiatanList = opsi.kegiatan || [];
-        this.kategoriList = opsi.kategori || [];
+        
+        // Handle berbagai format kategori dari API
+        if (Array.isArray(opsi.kategori)) {
+            this.kategoriList = opsi.kategori;
+        } else if (opsi.kategori && typeof opsi.kategori === 'object') {
+            // Kalau kategori adalah object dengan key-value
+            this.kategoriList = Object.entries(opsi.kategori).map(([id, nama]) => ({
+                id_kategori: id,
+                nama_kategori: nama
+            }));
+        } else {
+            this.kategoriList = [];
+        }
+        
+        console.log('kategoriList setelah fetch opsi:', this.kategoriList); // DEBUG
     } catch (e) {
         console.error('Gagal memuat opsi:', e);
     }
 
-    // 3. Fetch data berita (jika mode edit) SETELAH opsi terisi
+    // 3. Fetch data berita (jika mode edit)
     if (this.editId) {
         try {
             const { data } = await apiBerita(`/${this.editId}`);
+            console.log('Response API /berita/{id}:', data); // DEBUG
+            
             this.sumber = data.sumber || 'mandiri';
-            this.kategori = data.kategori || '';
+            
+            // Handle berbagai format kategori dari API
+            if (typeof data.kategori === 'string') {
+                this.kategori = data.kategori;
+            } else if (data.kategori && typeof data.kategori === 'object') {
+                // Kalau kategori adalah object {id_kategori, nama_kategori}
+                this.kategori = data.kategori.nama_kategori || '';
+            } else if (data.id_kategori) {
+                // Cari kategori dari kategoriList berdasarkan id
+                const kat = this.kategoriList.find(k => k.id_kategori == data.id_kategori);
+                this.kategori = kat ? kat.nama_kategori : '';
+            } else {
+                this.kategori = '';
+            }
+            
             this.judul = data.judul || data.judul_berita || '';
             this.isi = data.isi || data.isi_berita || '';
             this.namaFile = data.sampul ? 'Foto sudah ada (upload baru untuk mengganti)' : '';
             this.sampulUrl = normalisasiUrlSampul(data.sampul) || '';
+            
+            console.log('Kategori yang di-set:', this.kategori); // DEBUG
         } catch (e) {
             console.error('Gagal memuat data berita:', e);
             alert('Gagal memuat data berita: ' + e.message);
