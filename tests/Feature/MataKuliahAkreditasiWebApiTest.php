@@ -4,8 +4,8 @@ namespace Tests\Feature;
 
 use App\Http\Controllers\AdminAkreditasiController;
 use App\Http\Controllers\AdminMataKuliahController;
-use App\Http\Controllers\LandingKel1AkreditasiController;
 use App\Http\Controllers\KaprodiMataKuliahController;
+use App\Http\Controllers\LandingKel1AkreditasiController;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
