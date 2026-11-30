@@ -3,8 +3,8 @@
 namespace App\Http\Controllers\Kelompok1\AdminKaprodi;
 
 use App\Http\Controllers\Controller;
-use App\Support\ApiClient;
 use App\Support\ApiException;
+use App\Support\PanggilApiWeb;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -18,6 +18,8 @@ use Illuminate\Http\Request;
  */
 class AdminKaprodiSkimController extends Controller
 {
+    use PanggilApiWeb;
+
     public function index(Request $request)
     {
         [$prefix, $layout] = $this->peran($request);
@@ -25,7 +27,7 @@ class AdminKaprodiSkimController extends Controller
         if ($this->dummy()) {
             $rows = array_values($this->dummyData($request));
         } else {
-            $hasil = ApiClient::pengguna()->get('/skim', ['per_page' => 100]);
+            $hasil = $this->apiGet('/skim', ['per_page' => 100]);
             $rows = collect($hasil['data'] ?? [])->map(fn (array $i) => $this->bentukBaris($i))->values()->all();
         }
 
@@ -46,7 +48,7 @@ class AdminKaprodiSkimController extends Controller
         }
 
         try {
-            $hasil = ApiClient::pengguna()->post('/skim', ['nama_skim' => $data['name']]);
+            $hasil = $this->apiPost('/skim', ['nama_skim' => $data['name']]);
         } catch (ApiException $e) {
             return $this->responGagalApi($e);
         }
@@ -70,7 +72,7 @@ class AdminKaprodiSkimController extends Controller
         }
 
         try {
-            $hasil = ApiClient::pengguna()->put("/skim/{$id}", ['nama_skim' => $data['name']]);
+            $hasil = $this->apiPut("/skim/{$id}", ['nama_skim' => $data['name']]);
         } catch (ApiException $e) {
             return $this->responGagalApi($e);
         }
@@ -95,7 +97,7 @@ class AdminKaprodiSkimController extends Controller
         }
 
         try {
-            ApiClient::pengguna()->delete("/skim/{$id}");
+            $this->apiDelete("/skim/{$id}");
         } catch (ApiException $e) {
             return $this->responGagalApi($e);
         }
