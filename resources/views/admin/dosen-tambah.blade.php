@@ -1,6 +1,6 @@
 {{--
     resources/views/admin/dosen-tambah.blade.php
-    Form tambah dosen -> POST /admin/dosen (AdminDosenController@store). Tanpa "Status akun" (akun baru otomatis aktif).
+    Form tambah dosen -> POST /admin/dosen (AdminDosenController@store). Tanpa "Status dosen" & "Status akun" (otomatis aktif).
     Nilai terisi ulang otomatis (old) bila validasi gagal.
 --}}
 @extends('layouts.admin')
@@ -43,6 +43,8 @@
                     <h2 class="text-sm font-semibold tracking-[-0.16px] text-[#0A0A0A]">Identitas Dosen</h2>
                 </div>
 
+                <input type="hidden" name="status_dosen" value="aktif">
+
                 <div class="flex flex-col gap-4 md:flex-row md:items-start">
                     <div class="flex min-w-0 flex-1 flex-col gap-2">
                         <label for="nama_lengkap" class="{{ $label }}">Nama lengkap<span class="text-[#FF3F3F]"> *</span></label>
@@ -54,22 +56,6 @@
                         <input id="nip" name="nip" required inputmode="numeric" value="{{ old('nip') }}" class="{{ $field }} h-[36px]">
                         @error('nip') <p class="{{ $error }}">{{ $message }}</p> @enderror
                     </div>
-                </div>
-
-                <div class="flex flex-col gap-4 md:flex-row md:items-start">
-                    <div class="flex min-w-0 flex-1 flex-col gap-2">
-                        <label for="status_dosen" class="{{ $label }}">Status dosen<span class="text-[#FF3F3F]"> *</span></label>
-                        <div class="relative">
-                            <select id="status_dosen" name="status_dosen" class="{{ $field }} h-10 appearance-none pr-10">
-                                @foreach (['aktif' => 'Aktif', 'nonaktif' => 'Tidak Aktif'] as $v => $t)
-                                    <option value="{{ $v }}" @selected(old('status_dosen', 'aktif') === $v)>{{ $t }}</option>
-                                @endforeach
-                            </select>
-                            {!! $chev !!}
-                        </div>
-                        @error('status_dosen') <p class="{{ $error }}">{{ $message }}</p> @enderror
-                    </div>
-                    <div class="hidden flex-1 md:block"></div>
                 </div>
             </section>
 
@@ -84,7 +70,7 @@
                     <div class="flex min-w-0 flex-1 flex-col gap-2">
                         <label for="email" class="{{ $label }}">Email akun<span class="text-[#FF3F3F]"> *</span></label>
                         <input id="email" name="email" type="email" placeholder="nama@polines.ac.id" pattern="[^@\s]+@polines\.ac\.id" title="Gunakan email institusi @polines.ac.id" required value="{{ old('email') }}" class="{{ $field }} h-[36px]">
-                        <p class="{{ $hint }}">Email institusi (@polines.ac.id), harus unik, dan dipakai untuk login.</p>
+                        <p class="{{ $hint }}">Gunakan email institusi (@polines.ac.id)</p>
                         @error('email') <p class="{{ $error }}">{{ $message }}</p> @enderror
                     </div>
                     <div class="flex min-w-0 flex-1 flex-col gap-2">
