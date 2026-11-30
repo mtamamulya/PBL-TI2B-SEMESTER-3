@@ -78,6 +78,9 @@ class IntegrasiKelompok3Test extends TestCase
                 'aksi' => 'setujui', 'nomor_sk' => 'SK/Integrasi/1', 'tanggal_sk' => now()->toDateString(),
             ])->assertOk()->assertJsonPath('data.status', $status);
         }
+        // Server dosen memakai database yang sama dan storage privat yang kosong.
+        Storage::fake('local');
+        $this->assertEmpty(Storage::disk('local')->allFiles());
         $pdf = $this->actingAs($this->owner, 'sanctum')->get("$url/surat/pdf-final")
             ->assertOk()->assertHeader('Content-Type', 'application/pdf');
         $this->assertStringStartsWith('%PDF-', $pdf->getContent());
