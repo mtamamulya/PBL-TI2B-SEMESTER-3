@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class NotifikasiStafApiTest extends TestCase
@@ -488,6 +489,10 @@ class NotifikasiStafApiTest extends TestCase
                 ->assertOk();
             $this->assertSame((int) $admin->getKey(), (int) DB::table('timeline')->where('id_kegiatan', $idKegiatan)->orderByDesc('id_timeline')->value('id_user'));
         }
+        Storage::fake('local');
+        $path = 'kaprodi/tanda-tangan/uji.png';
+        Storage::disk('local')->put($path, 'gambar uji');
+        $kaprodi->update(['tanda_tangan_path' => $path]);
         foreach (['setujui', 'revisi', 'tolak'] as $aksi) {
             $idKegiatan = $this->kegiatan(null, 'Pengajuan kaprodi '.$aksi);
             $this->timeline($idKegiatan, 'direview', 60, $admin);
