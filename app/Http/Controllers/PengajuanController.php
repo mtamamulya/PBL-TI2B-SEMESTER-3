@@ -185,23 +185,25 @@ class PengajuanController extends Controller
 
     private function rows(): Collection
     {
-        return $this->databaseKegiatan()->map(function (Kegiatan $k) {
-            $statusLabel = $this->mapStatusLabel($k->statusTerkini?->status);
-            $categoryName = $k->kategori?->nama_kategori ?? 'Kegiatan';
-            $submittedAt = $k->timeline->first()?->tanggal_status
-                ?? $k->created_at
-                ?? now();
+        return $this->databaseKegiatan()
+            ->filter(fn (Kegiatan $k) => $k->timeline->isNotEmpty())
+            ->map(function (Kegiatan $k) {
+                $statusLabel = $this->mapStatusLabel($k->statusTerkini?->status);
+                $categoryName = $k->kategori?->nama_kategori ?? 'Kegiatan';
+                $submittedAt = $k->timeline->first()?->tanggal_status
+                    ?? $k->created_at
+                    ?? now();
 
-            return [
-                'id' => $k->id_kegiatan,
-                'title' => $k->nama_kegiatan,
-                'category' => $categoryName,
-                'type' => $this->typeFor($categoryName),
-                'status' => $statusLabel,
-                'submitted_at' => Carbon::parse($submittedAt),
-                'editable' => in_array($statusLabel, self::EDITABLE, true),
-            ];
-        })
+                return [
+                    'id' => $k->id_kegiatan,
+                    'title' => $k->nama_kegiatan,
+                    'category' => $categoryName,
+                    'type' => $this->typeFor($categoryName),
+                    'status' => $statusLabel,
+                    'submitted_at' => Carbon::parse($submittedAt),
+                    'editable' => in_array($statusLabel, self::EDITABLE, true),
+                ];
+            })
             ->sortByDesc(fn ($r) => $r['submitted_at']->timestamp * 1000 + $r['id'])
             ->values();
     }
@@ -292,13 +294,13 @@ class PengajuanController extends Controller
         }
 
         return $filtered
-            ->filter(fn (array $category) => $this->kategoriMahasiswaKey($category['nama_kategori'] ?? '') !== null)
-            ->unique(fn (array $category) => $this->kategoriMahasiswaKey($category['nama_kategori'] ?? ''))
-            ->sortBy(fn (array $category) => array_search(
-                $this->kategoriMahasiswaKey($category['nama_kategori'] ?? ''),
-                self::STUDENT_CATEGORY_ORDER,
-                true
-            ))
+            ->unique(fn (array $category) => $this->kategoriMahasiswaKey($category['nama_kategori'] ?? '') ?? ('id-'.$category['id_kategori']))
+            ->sortBy(function (array $category) {
+                $key = $this->kategoriMahasiswaKey($category['nama_kategori'] ?? '');
+                $pos = $key !== null ? array_search($key, self::STUDENT_CATEGORY_ORDER, true) : false;
+
+                return $pos !== false ? $pos : (count(self::STUDENT_CATEGORY_ORDER) + (int) ($category['id_kategori'] ?? 0));
+            })
             ->values();
     }
 
@@ -317,16 +319,22 @@ class PengajuanController extends Controller
 
     private function completeStudentCategories(Collection $categories, bool $onlySurat = false): Collection
     {
-        $apiCategories = $this->filterCategoriesByRole($categories, 'mahasiswa', $onlySurat)
+        $filteredApi = $this->filterCategoriesByRole($categories, 'mahasiswa', $onlySurat);
+        $filteredLocal = $this->localDynamicCategories('mahasiswa', $onlySurat);
+
+        $apiByKey = $filteredApi
+            ->filter(fn (array $category) => $this->kategoriMahasiswaKey($category['nama_kategori'] ?? '') !== null)
             ->keyBy(fn (array $category) => $this->kategoriMahasiswaKey($category['nama_kategori'] ?? ''));
-        $localCategories = $this->localDynamicCategories('mahasiswa', $onlySurat)
+
+        $localByKey = $filteredLocal
+            ->filter(fn (array $category) => $this->kategoriMahasiswaKey($category['nama_kategori'] ?? '') !== null)
             ->keyBy(fn (array $category) => $this->kategoriMahasiswaKey($category['nama_kategori'] ?? ''));
 
         $missingFromApi = collect(self::STUDENT_CATEGORY_ORDER)
-            ->filter(fn (string $key) => ! $apiCategories->has($key))
+            ->filter(fn (string $key) => ! $apiByKey->has($key))
             ->values();
         $missingFromLocal = collect(self::STUDENT_CATEGORY_ORDER)
-            ->filter(fn (string $key) => ! $localCategories->has($key))
+            ->filter(fn (string $key) => ! $localByKey->has($key))
             ->values();
 
         if ($missingFromApi->isNotEmpty()) {
@@ -341,9 +349,15 @@ class PengajuanController extends Controller
             ]);
         }
 
-        return collect(self::STUDENT_CATEGORY_ORDER)
-            ->map(fn (string $key) => $apiCategories->get($key) ?? $localCategories->get($key))
-            ->filter()
+        return $filteredApi
+            ->concat($filteredLocal)
+            ->unique(fn (array $category) => $this->kategoriMahasiswaKey($category['nama_kategori'] ?? '') ?? mb_strtolower(trim((string) ($category['nama_kategori'] ?? ''))))
+            ->sortBy(function (array $category) {
+                $key = $this->kategoriMahasiswaKey($category['nama_kategori'] ?? '');
+                $pos = $key !== null ? array_search($key, self::STUDENT_CATEGORY_ORDER, true) : false;
+
+                return $pos !== false ? $pos : (count(self::STUDENT_CATEGORY_ORDER) + (int) ($category['id_kategori'] ?? 0));
+            })
             ->values();
     }
 
@@ -1087,6 +1101,10 @@ class PengajuanController extends Controller
 
     private function validateDynamicSubmission(Request $request, bool $isUpdate = false): array
     {
+        if (! $request->filled('title') && $request->filled('judul')) {
+            $request->merge(['title' => $request->input('judul')]);
+        }
+
         $idKategori = (int) $request->input('id_kategori');
         $isDosenRoute = $request->routeIs('pengajuan.dosen.*');
         $kategoriApi = $isDosenRoute && $idKategori > 0
@@ -1124,7 +1142,7 @@ class PengajuanController extends Controller
                     $namaKategori = $kategoriApi['nama_kategori']
                         ?? DB::table('kategori')->where('id_kategori', $value)->value('nama_kategori')
                         ?? '';
-                    if ($this->kategoriMahasiswaKey($namaKategori) === null) {
+                    if (trim((string) $namaKategori) === '') {
                         $fail('Pilih salah satu kategori kegiatan mahasiswa yang tersedia.');
                     }
                 }
