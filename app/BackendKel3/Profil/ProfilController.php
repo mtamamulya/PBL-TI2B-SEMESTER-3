@@ -2,14 +2,28 @@
 
 namespace App\BackendKel3\Profil;
 
+use App\BackendKel1\Autentikasi\PemulihanController;
 use App\Http\Controllers\Controller;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 class ProfilController extends Controller
 {
+    public function simpanSandi(Request $request, PemulihanController $pemulihan): JsonResponse
+    {
+        return DB::transaction(function () use ($request, $pemulihan) {
+            $response = $pemulihan->simpanSandiProfilOtp($request);
+            if ($response->isSuccessful() && $request->hasSession() && $request->session()->has('api_token')) {
+                $request->session()->put('api_token', $response->getData()->data->token);
+            }
+
+            return $response;
+        });
+    }
+
     /**
      * GET /api/v1/dosen/profil
      * Mengambil profil dosen yang sedang login beserta pangkat terakhir.
@@ -47,7 +61,7 @@ class ProfilController extends Controller
 
     /**
      * PATCH /api/v1/dosen/profil
-     * Mengubah nama dosen dan (jika dikirim) foto profil user yang login.
+     * Mengubah foto profil user dan/atau nama dosen yang sedang login.
      */
     public function update(UpdateProfilRequest $request): JsonResponse
     {
@@ -58,18 +72,19 @@ class ProfilController extends Controller
             return ApiResponse::gagal('Data profil dosen tidak ditemukan untuk akun ini.', 404);
         }
 
-        $validated = $request->validated();
-
-        $dosen->update([
-            'nama' => $validated['nama'],
-        ]);
+        if ($request->filled('nama')) {
+            $dosen->update([
+                'nama' => $request->input('nama'),
+            ]);
+            $dosen->refresh();
+        }
 
         if ($request->hasFile('foto_profil')) {
             $this->hapusFotoLama($user->foto_profil);
 
             $path = $request->file('foto_profil')->store('foto-profil', 'public');
             $user->update([
-                'foto_profil' => '/storage/'.ltrim($path, '/'),
+                'foto_profil' => ltrim($path, '/'),
             ]);
             $user->refresh();
         }
@@ -93,7 +108,7 @@ class ProfilController extends Controller
             ] : null,
         ];
 
-        return ApiResponse::ok($data, 'Profil dosen berhasil diperbarui.');
+        return ApiResponse::ok($data, 'Profil berhasil diperbarui.');
     }
 
     /**
@@ -135,7 +150,12 @@ class ProfilController extends Controller
             return $fotoProfil;
         }
 
-        return '/'.ltrim($fotoProfil, '/');
+        $normalized = ltrim($fotoProfil, '/');
+        if (str_starts_with($normalized, 'storage/')) {
+            return '/'.$normalized;
+        }
+
+        return '/storage/'.$normalized;
     }
 
     private function hapusFotoLama(?string $fotoProfil): void
@@ -149,9 +169,10 @@ class ProfilController extends Controller
         }
 
         $normalized = ltrim($fotoProfil, '/');
-        if (str_starts_with($normalized, 'storage/')) {
-            $relativePath = substr($normalized, strlen('storage/'));
-            Storage::disk('public')->delete($relativePath);
-        }
+        $relativePath = str_starts_with($normalized, 'storage/')
+            ? substr($normalized, strlen('storage/'))
+            : $normalized;
+
+        Storage::disk('public')->delete($relativePath);
     }
 }

@@ -10,7 +10,7 @@
     $mhsId      = $mahasiswa['id'] ?? request()->route('id');
     $mahasiswa  = $mahasiswa ?? [];
     $tahun      = $tahun ?? range((int) date('Y'), (int) date('Y') - 9);
-    $statusAkad = $statusAkad ?? ['Aktif', 'Cuti', 'Drop Out', 'Skripsi/TA', 'Lulus', 'Meninggal Dunia'];
+    $statusAkad = $statusAkad ?? ($mahasiswa['allowed_statuses'] ?? ['Aktif', 'Cuti', 'Drop Out', 'Meninggal Dunia']);
     $fotoUrl    = $fotoUrl ?? null;
 
     $field  = 'w-full rounded-lg border border-black/[0.06] bg-white px-4 py-1.5 text-base tracking-[-0.18px] text-[#2E2E2E] outline-none placeholder:text-[#A8A8A8] focus:border-[#2277FF]';
@@ -25,7 +25,15 @@
 <main class="flex flex-col gap-8 px-4 py-8 lg:px-6">
     <div class="flex flex-col gap-2">
         <h1 class="text-[32px] font-bold leading-[38px] tracking-[-0.2px]">Edit Mahasiswa</h1>
-        <div class="text-lg font-medium text-[#A8A8A8] lg:text-2xl lg:leading-[30px] lg:tracking-[-0.15px]">Dashboard / Data Mahasiswa / Detail / Edit</div>
+        <nav aria-label="Breadcrumb" class="flex flex-wrap items-center gap-1.5 text-lg font-medium text-[#A8A8A8] lg:text-2xl lg:leading-[30px] lg:tracking-[-0.15px]">
+            <a href="{{ \Illuminate\Support\Facades\Route::has('admin.dashboard') ? route('admin.dashboard', [], false) : '/admin/dashboard' }}" class="transition-colors hover:text-[#2277FF]">Dashboard</a>
+            <span>/</span>
+            <a href="{{ route('admin.mahasiswa', [], false) }}" class="transition-colors hover:text-[#2277FF]">Data Mahasiswa</a>
+            <span>/</span>
+            <a href="{{ route('admin.mahasiswa.show', ['id' => $mhsId], false) }}" class="transition-colors hover:text-[#2277FF]">Detail</a>
+            <span>/</span>
+            <span>Edit</span>
+        </nav>   
     </div>
 
     @if ($errors->any())
@@ -122,7 +130,13 @@
                     {{-- Password baru --}}
                     <div class="flex min-w-0 flex-1 flex-col gap-2">
                         <label for="password" class="{{ $label }}">Password baru<span class="text-[#A8A8A8]"> (opsional)</span></label>
-                        <input id="password" name="password" type="password" autocomplete="new-password" placeholder="kosongkan jika tidak diubah" class="{{ $field }}">
+                        <div class="relative">
+                            <input id="password" name="password" type="password" autocomplete="new-password" placeholder="kosongkan jika tidak diubah" class="{{ $field }} pr-10">
+                            <button type="button" id="toggle-password" aria-label="Tampilkan atau sembunyikan password" class="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer text-[#A8A8A8] transition-colors hover:text-[#2E2E2E]">
+                                <svg id="icon-eye" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" /><path d="M21 12c-2.4 4 -5.4 6 -9 6c-3.6 0 -6.6 -2 -9 -6c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6" /></svg>
+                                <svg id="icon-eye-off" class="hidden" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.585 10.587a2 2 0 0 0 2.829 2.828" /><path d="M16.681 16.673a8.717 8.717 0 0 1 -4.681 1.327c-3.6 0 -6.6 -2 -9 -6c1.272 -2.12 2.712 -3.678 4.32 -4.674m2.86 -1.146a9.055 9.055 0 0 1 1.82 -.18c3.6 0 6.6 2 9 6c-.666 1.11 -1.379 2.067 -2.138 2.87" /><path d="M3 3l18 18" /></svg>
+                            </button>
+                        </div>
                         <div class="{{ $hint }}">Password lama tidak ditampilkan. Isi hanya jika ingin menggantinya.</div>
                         @error('password') <p class="{{ $error }}">{{ $message }}</p> @enderror
                     </div>
@@ -176,6 +190,15 @@
     var errFoto = document.getElementById('err-foto');
     var hapusFoto = document.getElementById('hapus_foto');
     var allowed = ['image/jpeg', 'image/png', 'image/webp'];
+    var selectAngkatan = document.getElementById('angkatan');
+    var selectStatus = document.getElementById('status');
+    var statusAwal = @json($mahasiswa['status'] ?? 'Aktif');
+    var STATUS_REGULER = ['Aktif', 'Cuti', 'Drop Out', 'Meninggal Dunia'];
+    var STATUS_SEMUA = ['Aktif', 'Cuti', 'Drop Out', 'Skripsi/TA', 'Lulus', 'Meninggal Dunia'];
+    var inputPassword = document.getElementById('password');
+    var togglePassword = document.getElementById('toggle-password');
+    var iconEye = document.getElementById('icon-eye');
+    var iconEyeOff = document.getElementById('icon-eye-off');
 
     if (inputFoto) {
         inputFoto.addEventListener('change', function () {
@@ -210,6 +233,40 @@
             inputFoto.value = '';
             preview.classList.add('hidden');
             inisial.classList.remove('hidden');
+        });
+    }
+
+    function hitungSemesterDariAngkatan(angkatan) {
+        var now = new Date();
+        var bulan = now.getMonth() + 1;
+        var tahun = now.getFullYear();
+        var isGenap = bulan < 7;
+        var tahunAwal = isGenap ? tahun - 1 : tahun;
+        return Math.max(1, ((tahunAwal - angkatan) * 2) + (isGenap ? 2 : 1));
+    }
+
+    if (selectAngkatan && selectStatus) {
+        selectAngkatan.addEventListener('change', function () {
+            var angkatan = parseInt(selectAngkatan.value, 10);
+            var sem = hitungSemesterDariAngkatan(angkatan);
+            var pilihanSaatIni = selectStatus.value;
+            var bolehTaLulus = sem > 8 || statusAwal === 'Skripsi/TA' || statusAwal === 'Lulus';
+            var opsi = bolehTaLulus ? STATUS_SEMUA : STATUS_REGULER;
+
+            selectStatus.innerHTML = opsi.map(function (s) {
+                return '<option value="' + s + '">' + s + '</option>';
+            }).join('');
+
+            selectStatus.value = opsi.includes(pilihanSaatIni) ? pilihanSaatIni : opsi[0];
+        });
+    }
+    
+    if (inputPassword && togglePassword) {
+        togglePassword.addEventListener('click', function () {
+            var isHidden = inputPassword.type === 'password';
+            inputPassword.type = isHidden ? 'text' : 'password';
+            iconEye.classList.toggle('hidden', isHidden);
+            iconEyeOff.classList.toggle('hidden', !isHidden);
         });
     }
 })();

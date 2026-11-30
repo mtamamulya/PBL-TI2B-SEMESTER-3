@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Skim;
 use App\Support\ApiException;
 use App\Support\PanggilApiWeb;
 use Illuminate\Contracts\View\View;
@@ -138,9 +139,11 @@ class DosenPengabdianController extends Controller
     private function idKategori(): int
     {
         $id = DB::table('kategori')
-            ->where('nama_kategori', 'like', 'Pengabdian%')
-            ->orderBy('id_kategori')
-            ->value('id_kategori');
+            ->join('jenis_kegiatan', 'jenis_kegiatan.id_jenis_kegiatan', '=', 'kategori.id_jenis_kegiatan')
+            ->where('jenis_kegiatan.nama_jenis_kegiatan', 'Kegiatan Dosen')
+            ->where('kategori.nama_kategori', 'like', 'Pengabdian%')
+            ->orderBy('kategori.id_kategori')
+            ->value('kategori.id_kategori');
 
         abort_unless($id, 404, 'Kategori Pengabdian belum ada di master kategori.');
 
@@ -178,29 +181,25 @@ class DosenPengabdianController extends Controller
             'idKategori' => $idKategori,
             'isian' => $isian,
             'adaAfiliasi' => $definisi->contains('input', 'penyelenggara'),
-            'opsiSkim' => $this->opsiRujukan('skim', 'nama_skim', 'pengabdian'),
+            'opsiSkim' => $this->opsiRujukan('skim', 'nama_skim'),
             'opsiBidang' => $this->opsiRujukan('kelompok_bidang', 'nama_kelompok_bidang'),
             'kandidat' => $kandidat,
             'ketua' => $ketua,
         ];
     }
 
-    /** Daftar nama dari tabel rujukan. Kalau ada kolom ranah, pilihan disaring dulu menurut ranah. */
-    private function opsiRujukan(string $tabel, string $kolom, ?string $ranah = null): array
+    private function opsiRujukan(string $tabel, string $kolom): array
     {
         if (! Schema::hasTable($tabel) || ! Schema::hasColumn($tabel, $kolom)) {
             return [];
         }
 
-        if ($ranah !== null && Schema::hasColumn($tabel, 'ranah')) {
-            $saring = DB::table($tabel)->where('ranah', $ranah)->orderBy($kolom)->pluck($kolom)->all();
-
-            if ($saring !== []) {
-                return $saring;
-            }
+        $query = DB::table($tabel);
+        if ($tabel === 'skim') {
+            Skim::untukPengabdian($query);
         }
 
-        return DB::table($tabel)->orderBy($kolom)->pluck($kolom)->all();
+        return $query->orderBy($kolom)->pluck($kolom)->all();
     }
 
     /** Jawaban isian yang sudah tersimpan, kunci = nama isian. Nominal diberi titik ribuan. */

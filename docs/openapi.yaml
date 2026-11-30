@@ -73,6 +73,8 @@ tags:
     description: Data mahasiswa, status akademik, dan sinkronisasi kelas semester (baca publik/lintas kelompok, kelola khusus admin, ubah profil oleh admin atau mahasiswa pemilik).
   - name: Jenis Dokumen
     description: Jenis dokumen pendukung kegiatan dan prestasi (baca publik, tulis admin dan kaprodi).
+  - name: Profil Prodi
+    description: Profil prodi tunggal (identitas, visi, misi, kontak, sosial media, logo). Baca publik, tulis admin dan kaprodi.
   - name: Berita
     description: Pengelolaan berita prodi (baca publik, tulis admin dan kaprodi, tinjau khusus admin).
 
@@ -88,8 +90,167 @@ tags:
     description: Kelompok bidang (bertingkat lewat id_rujukan). Baca semua pengguna login, tulis admin dan kaprodi.
   - name: Skim
     description: Master data skim penelitian dan pengabdian.
+  - name: Notifikasi Staf
+    description: Notifikasi kegiatan dan berita untuk Admin dan Kaprodi, termasuk status baca per akun.
 
 paths:
+  /admin/notifikasi:
+    get:
+      tags: [Notifikasi Staf]
+      summary: Daftar 50 notifikasi terbaru untuk Admin
+      description: Hanya untuk akun admin; jumlah lonceng dihitung dari daftar 50 ini. Waktu ISO 8601.
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: Daftar notifikasi.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotifikasiStafDaftarResponse'
+        '401':
+          $ref: '#/components/responses/TidakLogin'
+        '403':
+          $ref: '#/components/responses/DilarangPeran'
+  /admin/notifikasi/jumlah:
+    get:
+      tags: [Notifikasi Staf]
+      summary: Jumlah notifikasi belum dibaca untuk Admin
+      description: Jumlah item unread dalam 50 kejadian terbaru yang sama dengan endpoint daftar.
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: Jumlah notifikasi yang belum dibaca.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotifikasiStafJumlahResponse'
+        '401':
+          $ref: '#/components/responses/TidakLogin'
+        '403':
+          $ref: '#/components/responses/DilarangPeran'
+  /admin/notifikasi/baca-semua:
+    post:
+      tags: [Notifikasi Staf]
+      summary: Tandai seluruh notifikasi belum dibaca untuk Admin
+      description: Mencakup semua kejadian layak yang berusia kurang dari 30 hari, termasuk di luar 50 teratas. Idempoten.
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: Jumlah penanda baca baru yang berhasil disimpan.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotifikasiStafBacaSemuaResponse'
+        '401':
+          $ref: '#/components/responses/TidakLogin'
+        '403':
+          $ref: '#/components/responses/DilarangPeran'
+  /admin/notifikasi/{id}/baca:
+    post:
+      tags: [Notifikasi Staf]
+      summary: Tandai satu notifikasi sudah dibaca untuk Admin
+      description: Kunci harus berada dalam 50 kejadian terbaru penerima ini. Idempoten.
+      security: [{bearerAuth: []}]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[A-Za-z0-9_-]+$'
+            example: k-120
+      responses:
+        '200':
+          description: Notifikasi berhasil ditandai.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotifikasiStafBacaResponse'
+        '401':
+          $ref: '#/components/responses/TidakLogin'
+        '403':
+          $ref: '#/components/responses/DilarangPeran'
+        '404':
+          description: Notifikasi tidak ditemukan atau bukan milik penerima.
+  /kaprodi/notifikasi:
+    get:
+      tags: [Notifikasi Staf]
+      summary: Daftar 50 notifikasi terbaru untuk Kaprodi
+      description: Hanya untuk akun kaprodi; jumlah lonceng dihitung dari daftar 50 ini. Waktu ISO 8601.
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: Daftar notifikasi.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotifikasiStafDaftarResponse'
+        '401':
+          $ref: '#/components/responses/TidakLogin'
+        '403':
+          $ref: '#/components/responses/DilarangPeran'
+  /kaprodi/notifikasi/jumlah:
+    get:
+      tags: [Notifikasi Staf]
+      summary: Jumlah notifikasi belum dibaca untuk Kaprodi
+      description: Jumlah item unread dalam 50 kejadian terbaru yang sama dengan endpoint daftar.
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: Jumlah notifikasi yang belum dibaca.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotifikasiStafJumlahResponse'
+        '401':
+          $ref: '#/components/responses/TidakLogin'
+        '403':
+          $ref: '#/components/responses/DilarangPeran'
+  /kaprodi/notifikasi/baca-semua:
+    post:
+      tags: [Notifikasi Staf]
+      summary: Tandai seluruh notifikasi belum dibaca untuk Kaprodi
+      description: Mencakup semua kejadian layak yang berusia kurang dari 30 hari, termasuk di luar 50 teratas. Idempoten.
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: Jumlah penanda baca baru yang berhasil disimpan.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotifikasiStafBacaSemuaResponse'
+        '401':
+          $ref: '#/components/responses/TidakLogin'
+        '403':
+          $ref: '#/components/responses/DilarangPeran'
+  /kaprodi/notifikasi/{id}/baca:
+    post:
+      tags: [Notifikasi Staf]
+      summary: Tandai satu notifikasi sudah dibaca untuk Kaprodi
+      description: Kunci harus berada dalam 50 kejadian terbaru penerima ini. Idempoten.
+      security: [{bearerAuth: []}]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[A-Za-z0-9_-]+$'
+            example: k-120
+      responses:
+        '200':
+          description: Notifikasi berhasil ditandai.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotifikasiStafBacaResponse'
+        '401':
+          $ref: '#/components/responses/TidakLogin'
+        '403':
+          $ref: '#/components/responses/DilarangPeran'
+        '404':
+          description: Notifikasi tidak ditemukan atau bukan milik penerima.
+
   /ping:
     get:
       tags: [Kesehatan]
@@ -1160,38 +1321,6 @@ paths:
         '422':
           description: Tidak ada tahun akademik yang berstatus aktif.
 
-  /mahasiswa/luluskan-ta:
-    post:
-      tags: [Mahasiswa]
-      summary: Luluskan seluruh mahasiswa berstatus Skripsi/TA
-      description: Khusus peran **admin**. Mengubah status akademik seluruh mahasiswa yang sedang berstatus `Skripsi/TA` menjadi `Lulus`.
-      security:
-        - bearerAuth: []
-      responses:
-        '200':
-          description: Proses kelulusan mahasiswa Skripsi/TA selesai dijalankan.
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  success:
-                    type: boolean
-                    example: true
-                  message:
-                    type: string
-                    example: 3 mahasiswa berstatus Skripsi/TA berhasil diluluskan.
-                  data:
-                    type: object
-                    properties:
-                      lulus:
-                        type: integer
-                        example: 3
-        '401':
-          $ref: '#/components/responses/TidakLogin'
-        '403':
-          $ref: '#/components/responses/DilarangPeran'
-
   /jenis-dokumen:
     get:
       tags: [Jenis Dokumen]
@@ -1440,6 +1569,109 @@ paths:
         '409':
           description: Skim masih dipakai kegiatan dan tidak dapat dihapus.
 
+  /prodi/profil:
+    get:
+      tags: [Profil Prodi]
+      summary: Ambil profil prodi
+      description: PUBLIK (tanpa token), dipakai landing page. Jika data belum ada, semua kolom berisi `null` dan daftar `[]`.
+      security: []
+      responses:
+        '200':
+          description: Profil prodi.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfilProdiResponse'
+    put:
+      tags: [Profil Prodi]
+      summary: Ubah profil prodi
+      description: Peran **admin** atau **kaprodi**. Boleh sebagian (kirim hanya kunci yang diubah). `no_wa` dinormalkan ke `62xxxxxxxxxx`. Logo tidak lewat endpoint ini.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfilProdiInput'
+      responses:
+        '200':
+          description: Profil tersimpan.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfilProdiResponse'
+        '401':
+          $ref: '#/components/responses/TidakLogin'
+        '403':
+          $ref: '#/components/responses/DilarangPeran'
+        '422':
+          $ref: '#/components/responses/ValidasiGagal'
+
+  /prodi/profil/logo:
+    post:
+      tags: [Profil Prodi]
+      summary: Unggah logo prodi
+      description: Peran **admin** atau **kaprodi**. Format png, jpg, jpeg, webp, maks 2 MB. Logo lama diganti dan filenya dihapus.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [jenis, file]
+              properties:
+                jenis:
+                  type: string
+                  enum: [utama, footer]
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '201':
+          description: Logo tersimpan.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfilProdiResponse'
+        '401':
+          $ref: '#/components/responses/TidakLogin'
+        '403':
+          $ref: '#/components/responses/DilarangPeran'
+        '404':
+          $ref: '#/components/responses/TidakDitemukan'
+        '422':
+          $ref: '#/components/responses/ValidasiGagal'
+
+  /prodi/profil/logo/{jenis}:
+    delete:
+      tags: [Profil Prodi]
+      summary: Hapus logo prodi
+      description: Peran **admin** atau **kaprodi**. Untuk `footer`, setelah dihapus landing memakai logo utama.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: jenis
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [utama, footer]
+      responses:
+        '200':
+          description: Logo dihapus.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfilProdiResponse'
+        '401':
+          $ref: '#/components/responses/TidakLogin'
+        '403':
+          $ref: '#/components/responses/DilarangPeran'
+        '404':
+          $ref: '#/components/responses/TidakDitemukan'
   /berita:
     get:
       tags: [Berita]
@@ -2528,6 +2760,66 @@ components:
                 - Email sudah dipakai akun lain.
 
   schemas:
+    NotifikasiStaf:
+      type: object
+      additionalProperties: false
+      required: [id, type, title, body, time, g, unread, href, waktu_iso]
+      properties:
+        id: {type: string, pattern: '^[A-Za-z0-9_-]+$', example: k-120}
+        type: {type: string, enum: [kegiatan, berita]}
+        title: {type: string}
+        body: {type: string}
+        time: {type: string, example: '14.05'}
+        g: {type: string, enum: [Hari ini, Kemarin, Lebih lama]}
+        unread: {type: boolean}
+        href: {type: string, description: URL relatif aplikasi atau tanda pagar, example: '/admin/pengajuan/12'}
+        waktu_iso: {type: string, format: date-time}
+
+    NotifikasiStafDaftarResponse:
+      type: object
+      properties:
+        success: {type: boolean, example: true}
+        message: {type: string}
+        data:
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/NotifikasiStaf'
+
+    NotifikasiStafJumlahResponse:
+      type: object
+      properties:
+        success: {type: boolean, example: true}
+        message: {type: string}
+        data:
+          type: object
+          required: [belum_dibaca]
+          properties:
+            belum_dibaca: {type: integer, minimum: 0}
+
+    NotifikasiStafBacaResponse:
+      type: object
+      properties:
+        success: {type: boolean, example: true}
+        message: {type: string}
+        data:
+          type: object
+          required: [id, belum_dibaca]
+          properties:
+            id: {type: string, example: 'k-120'}
+            belum_dibaca: {type: boolean, example: false}
+
+    NotifikasiStafBacaSemuaResponse:
+      type: object
+      properties:
+        success: {type: boolean, example: true}
+        message: {type: string}
+        data:
+          type: object
+          required: [jumlah_ditandai]
+          properties:
+            jumlah_ditandai: {type: integer, minimum: 0}
+
 
     KegiatanAdminBaris:
       type: object
@@ -4467,6 +4759,82 @@ components:
           items:
             $ref: '#/components/schemas/TahunAkademik'
 
+    ProfilProdi:
+      type: object
+      properties:
+        kode_prodi: { type: string, nullable: true, example: TRK }
+        nama_prodi: { type: string, nullable: true, example: Teknologi Rekayasa Komputer }
+        jenjang: { type: string, nullable: true, enum: [D3, D4], example: D4 }
+        deskripsi: { type: string, nullable: true }
+        visi: { type: string, nullable: true }
+        misi:
+          type: array
+          items: { type: string }
+        tujuan:
+          type: array
+          items: { type: string }
+        profil_lulusan:
+          type: array
+          items:
+            type: object
+            properties:
+              judul: { type: string, example: Software Engineer }
+              deskripsi: { type: string, nullable: true }
+        email: { type: string, nullable: true }
+        no_wa: { type: string, nullable: true, example: '6281234567890' }
+        alamat: { type: string, nullable: true }
+        instagram: { type: string, nullable: true }
+        youtube: { type: string, nullable: true }
+        tiktok: { type: string, nullable: true }
+        facebook: { type: string, nullable: true }
+        logo_url: { type: string, nullable: true }
+        logo_footer_url: { type: string, nullable: true }
+
+    ProfilProdiInput:
+      type: object
+      description: Semua kunci opsional (boleh sebagian). URL sosial media hanya http/https.
+      properties:
+        kode_prodi: { type: string, maxLength: 20 }
+        nama_prodi: { type: string, maxLength: 100 }
+        jenjang: { type: string, enum: [D3, D4] }
+        deskripsi: { type: string, nullable: true, maxLength: 2000 }
+        visi: { type: string, nullable: true, maxLength: 1000 }
+        misi:
+          type: array
+          maxItems: 20
+          items: { type: string, maxLength: 500 }
+        tujuan:
+          type: array
+          maxItems: 20
+          items: { type: string, maxLength: 500 }
+        profil_lulusan:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            required: [judul]
+            properties:
+              judul: { type: string, maxLength: 150 }
+              deskripsi: { type: string, nullable: true, maxLength: 1000 }
+        email: { type: string, nullable: true, maxLength: 100 }
+        no_wa: { type: string, nullable: true, example: '0812-3456-7890' }
+        alamat: { type: string, nullable: true, maxLength: 500 }
+        instagram: { type: string, nullable: true, maxLength: 255 }
+        youtube: { type: string, nullable: true, maxLength: 255 }
+        tiktok: { type: string, nullable: true, maxLength: 255 }
+        facebook: { type: string, nullable: true, maxLength: 255 }
+
+    ProfilProdiResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: Data berhasil diambil
+        data:
+          $ref: '#/components/schemas/ProfilProdi'
     Berita:
       type: object
       properties:

@@ -16,6 +16,7 @@ class BeritaRequest extends FormRequest
         }
         if (! $this->hasFile('sampul') && $this->hasFile('foto')) {
             $this->files->set('sampul', $this->file('foto'));
+            $this->convertedFiles = null;
         }
         if (! $this->has('status') && $this->input('intent') === 'submit') {
             $this->merge(['status' => 'diajukan']);
@@ -33,9 +34,11 @@ class BeritaRequest extends FormRequest
         $required = $isUpdate ? 'sometimes' : 'required';
 
         return [
-            'id_kegiatan' => ['nullable', 'integer', 'exists:kegiatan,id_kegiatan'],
+            'id_kegiatan' => ['nullable', 'prohibits:id_prestasi', 'integer', 'exists:kegiatan,id_kegiatan'],
+            'id_prestasi' => ['nullable', 'prohibits:id_kegiatan', 'integer', 'exists:prestasi,id_prestasi'],
+            'id_kategori' => ['nullable', 'integer', 'exists:kategori,id_kategori'],
             'judul_berita' => ["{$required}", 'string', 'max:255'],
-            'isi_berita' => ["{$required}", 'string'],
+            'isi_berita' => $this->input('status') === 'draft' ? ['nullable', 'string'] : ["{$required}", 'string'],
             'sampul' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'status' => ['nullable', Rule::in(['draft', 'diajukan'])],
 

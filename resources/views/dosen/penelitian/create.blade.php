@@ -3,11 +3,11 @@
 @section('title', 'Tambah Penelitian')
 
 @php
-    $inputClass  = 'h-11 w-full rounded-lg border border-gray-200 bg-white px-3.5 text-[15px] text-gray-900 placeholder:text-gray-400';
-    $selectClass = 'h-11 w-full appearance-none rounded-lg border border-gray-200 bg-white pr-10 pl-3.5 text-[15px] text-gray-900';
-    $labelClass  = 'text-[15px] font-medium';
+    $inputClass   = 'h-11 w-full rounded-lg border border-gray-200 bg-white px-3.5 text-[15px] text-gray-900 placeholder:text-gray-400';
+    $selectClass  = 'h-11 w-full appearance-none rounded-lg border border-gray-200 bg-white pr-10 pl-3.5 text-[15px] text-gray-900';
+    $labelClass   = 'text-[15px] font-medium';
     $sectionClass = 'flex flex-col gap-4.5 rounded-lg border border-gray-200 bg-white p-4.5';
-    $numClass    = 'flex size-[26px] shrink-0 items-center justify-center rounded-full bg-brand text-[13px] font-semibold text-white';
+    $numClass     = 'flex size-[26px] shrink-0 items-center justify-center rounded-full bg-brand text-[13px] font-semibold text-white';
 
     $userLogin = auth()->user();
     $namaKetua = $userLogin?->nama ?? $userLogin?->name ?? 'Ketua Penelitian';
@@ -20,7 +20,9 @@
         <p class="text-2xl text-gray-400">Dashboard / Penelitian / Tambah</p>
     </div>
 
-    <form x-data="formPenelitian()" x-on:submit.prevent="simpan()"
+    <form x-data="formPenelitian()"
+          x-init="init()"
+          x-on:submit.prevent="simpan()"
           method="POST" action="#"
           class="flex flex-col gap-5 rounded-lg bg-white p-4.5 shadow-sm">
         @csrf
@@ -36,21 +38,42 @@
                 <h2 id="h-info" class="text-[15px] font-semibold">Informasi Penelitian</h2>
             </div>
 
+            <div class="grid grid-cols-1 gap-4.5 md:grid-cols-2">
+                <div class="flex flex-col gap-2">
+                    <label for="kategori" class="{{ $labelClass }}">Kategori penelitian <span class="text-red-500" aria-label="wajib">*</span></label>
+                    <input id="kategori" name="kategori" type="text" list="daftar-kategori" required
+                           x-model="kategori" x-on:input="sinkronIdKategori()"
+                           placeholder="Contoh: Penelitian (sesuai master kategori)" class="{{ $inputClass }}">
+                    <datalist id="daftar-kategori">
+                        <template x-for="kat in opsiKategori" :key="kat.id_kategori ?? kat.nama_kategori">
+                            <option :value="kat.nama_kategori"></option>
+                        </template>
+                    </datalist>
+                </div>
+
+                <div class="flex flex-col gap-2">
+                    <label for="id_kategori" class="{{ $labelClass }}">ID kategori (opsional jika nama sudah sesuai)</label>
+                    <input id="id_kategori" name="id_kategori" type="number" min="1"
+                           x-model="idKategori" placeholder="Otomatis terisi jika cocok dengan master"
+                           class="{{ $inputClass }}">
+                </div>
+            </div>
+
             <div class="flex flex-col gap-2">
-                <label for="judul" class="{{ $labelClass }}">Judul penelitian</label>
+                <label for="judul" class="{{ $labelClass }}">Judul penelitian <span class="text-red-500" aria-label="wajib">*</span></label>
                 <input id="judul" name="judul" type="text" required x-model="judul"
                        placeholder="Deteksi hoaks dengan machine learning" class="{{ $inputClass }}">
             </div>
 
             <div class="flex flex-col gap-2">
-                <label for="afiliasi" class="{{ $labelClass }}">Afiliasi</label>
+                <label for="afiliasi" class="{{ $labelClass }}">Afiliasi <span class="text-red-500" aria-label="wajib">*</span></label>
                 <input id="afiliasi" name="afiliasi" type="text" required x-model="afiliasi"
                        placeholder="Program Studi / Jurusan / Perguruan Tinggi" class="{{ $inputClass }}">
             </div>
 
             <div class="grid grid-cols-1 gap-4.5 md:grid-cols-2">
                 <div class="flex flex-col gap-2">
-                    <label for="skim" class="{{ $labelClass }}">Skim</label>
+                    <label for="skim" class="{{ $labelClass }}">Skim <span class="text-red-500" aria-label="wajib">*</span></label>
                     <div class="relative">
                         <select id="skim" name="skim" required x-model="skim" class="{{ $selectClass }}">
                             <option value="">Pilih skim</option>
@@ -69,7 +92,7 @@
                 </div>
 
                 <div class="flex flex-col gap-2">
-                    <label for="bidang" class="{{ $labelClass }}">Kelompok bidang</label>
+                    <label for="bidang" class="{{ $labelClass }}">Kelompok bidang <span class="text-red-500" aria-label="wajib">*</span></label>
                     <div class="relative">
                         <select id="bidang" name="kelompok_bidang" required x-model="bidang" class="{{ $selectClass }}">
                             <option value="">Pilih kelompok bidang</option>
@@ -118,30 +141,30 @@
                     </div>
                 </div>
                 <div class="flex flex-col gap-2">
-                    <label for="tahunKe" class="{{ $labelClass }}">Tahun pelaksanaan ke-</label>
+                    <label for="tahunKe" class="{{ $labelClass }}">Tahun pelaksanaan ke- <span class="text-red-500" aria-label="wajib">*</span></label>
                     <input id="tahunKe" name="tahun_pelaksanaan_ke" type="number" min="1" required x-model="tahunKe"
                            placeholder="1" class="{{ $inputClass }}">
                 </div>
                 <div class="flex flex-col gap-2">
-                    <label for="lama" class="{{ $labelClass }}">Lama kegiatan (tahun)</label>
+                    <label for="lama" class="{{ $labelClass }}">Lama kegiatan (tahun) <span class="text-red-500" aria-label="wajib">*</span></label>
                     <input id="lama" name="lama_kegiatan" type="number" min="1" required x-model="lama"
                            placeholder="1" class="{{ $inputClass }}">
                 </div>
             </div>
 
             <div class="flex flex-col gap-2">
-                <label for="lokasi" class="{{ $labelClass }}">Lokasi</label>
+                <label for="lokasi" class="{{ $labelClass }}">Lokasi <span class="text-red-500" aria-label="wajib">*</span></label>
                 <input id="lokasi" name="lokasi" type="text" required x-model="lokasi"
                        placeholder="Kota / kabupaten lokasi kegiatan" class="{{ $inputClass }}">
             </div>
 
             <div class="grid grid-cols-1 gap-4.5 md:grid-cols-2">
                 <div class="flex flex-col gap-2">
-                    <label for="noSk" class="{{ $labelClass }}">Nomor SK penugasan</label>
+                    <label for="noSk" class="{{ $labelClass }}">Nomor SK penugasan <span class="text-red-500" aria-label="wajib">*</span></label>
                     <input id="noSk" name="nomor_sk" type="text" required x-model="nomorSk" placeholder="Nomor SK" class="{{ $inputClass }}">
                 </div>
                 <div class="flex flex-col gap-2">
-                    <label for="tglSk" class="{{ $labelClass }}">Tanggal SK penugasan</label>
+                    <label for="tglSk" class="{{ $labelClass }}">Tanggal SK penugasan <span class="text-red-500" aria-label="wajib">*</span></label>
                     <input id="tglSk" name="tanggal_sk" type="date" required x-model="tanggalSk" class="{{ $inputClass }}">
                 </div>
             </div>
@@ -279,6 +302,9 @@
 <script>
     document.addEventListener('alpine:init', () => {
         Alpine.data('formPenelitian', () => ({
+            kategori: '',
+            idKategori: '',
+            opsiKategori: [],
             judul: '', afiliasi: '', skim: '', bidang: '', sebelumnya: '',
             tahunAnggaran: '2026', tahunKe: '', lama: '', lokasi: '',
             nomorSk: '', tanggalSk: '', mitra: '',
@@ -296,6 +322,26 @@
             },
             get ranah() { return this.ranahMap[this.skim] || ''; },
 
+            bersihkanAngka(val) {
+                if (val === null || val === undefined || val === '') return 0;
+                const clean = String(val).replace(/\D/g, '');
+                return clean ? Number(clean) : 0;
+            },
+
+            sinkronIdKategori() {
+                const target = (this.kategori || '').trim().toLowerCase();
+                if (!target) {
+                    this.idKategori = '';
+                    return;
+                }
+                const cocok = this.opsiKategori.find(
+                    k => String(k.nama_kategori || '').trim().toLowerCase() === target
+                );
+                if (cocok && cocok.id_kategori) {
+                    this.idKategori = String(cocok.id_kategori);
+                }
+            },
+
             daftarSebelumnya: [],
             async init() {
                 try {
@@ -307,6 +353,21 @@
                     const json = await res.json();
                     const items = Array.isArray(json.data) ? json.data : (json.data?.data || []);
                     this.daftarSebelumnya = items;
+
+                    const kategoriMap = new Map();
+                    for (const item of items) {
+                        if (item.id_kategori && item.nama_kategori) {
+                            kategoriMap.set(String(item.id_kategori), {
+                                id_kategori: item.id_kategori,
+                                nama_kategori: item.nama_kategori,
+                            });
+                        }
+                    }
+                    this.opsiKategori = Array.from(kategoriMap.values());
+                    if (this.opsiKategori.length === 1 && !this.kategori) {
+                        this.kategori = this.opsiKategori[0].nama_kategori;
+                        this.idKategori = String(this.opsiKategori[0].id_kategori);
+                    }
                 } catch (_) {
                     this.daftarSebelumnya = [];
                 }
@@ -324,6 +385,8 @@
                     const d = json.data || {};
                     if (d.nama_kegiatan) this.judul = d.nama_kegiatan;
                     if (d.lokasi) this.lokasi = d.lokasi;
+                    if (d.id_kategori) this.idKategori = String(d.id_kategori);
+                    if (d.nama_kategori) this.kategori = d.nama_kategori;
                     if (d.id_kegiatan) this.sebelumnya = String(d.id_kegiatan);
                     if (Array.isArray(d.detail)) {
                         for (const row of d.detail) {
@@ -369,6 +432,8 @@
                 this.errorMsg = '';
 
                 const payload = {
+                    ...(this.idKategori ? { id_kategori: Number(this.idKategori) } : {}),
+                    ...(this.kategori.trim() !== '' ? { kategori: this.kategori.trim() } : {}),
                     nama_kegiatan: this.judul,
                     lokasi: this.lokasi,
                     nomor_sk: this.nomorSk || null,
@@ -377,14 +442,15 @@
                     detail: {
                         afiliasi: this.afiliasi,
                         skim: this.skim,
+                        ranah: this.ranah,
                         kelompok_bidang: this.bidang,
                         tahun_anggaran: this.tahunAnggaran,
                         tahun_pelaksanaan_ke: this.tahunKe,
                         lama_kegiatan: this.lama,
-                        dana_dikti: this.dana.dana_dikti,
-                        dana_perguruan_tinggi: this.dana.dana_perguruan_tinggi,
-                        dana_institusi_lain: this.dana.dana_institusi_lain,
-                        in_kind: this.dana.in_kind,
+                        dana_dikti: this.bersihkanAngka(this.dana.dana_dikti),
+                        dana_perguruan_tinggi: this.bersihkanAngka(this.dana.dana_perguruan_tinggi),
+                        dana_institusi_lain: this.bersihkanAngka(this.dana.dana_institusi_lain),
+                        in_kind: this.bersihkanAngka(this.dana.in_kind),
                         mitra: this.mitra,
                     },
                     anggota: this.anggota.map(a => ({
