@@ -66,7 +66,7 @@
 
             <div class="grid grid-cols-1 gap-4.5 md:grid-cols-2">
                 <div class="flex flex-col gap-2">
-                    <label for="kategori" class="{{ $labelClass }}">Kategori</label>
+                    <label for="kategori" class="{{ $labelClass }}">Kategori <span class="text-red-500" aria-label="wajib">*</span></label>
                     <div class="relative">
                         <select id="kategori" name="id_kategori" required x-model="kategoriId" class="{{ $selectClass }}">
                             <option value="">Pilih kategori</option>
@@ -86,13 +86,13 @@
                 </div>
 
                 <div class="flex flex-col gap-2 md:col-span-2">
-                    <label for="nama" class="{{ $labelClass }}">Nama kegiatan</label>
+                    <label for="nama" class="{{ $labelClass }}">Nama kegiatan <span class="text-red-500" aria-label="wajib">*</span></label>
                     <input id="nama" name="nama_kegiatan" type="text" required
                            placeholder="Seminar nasional AI 2026" class="{{ $inputClass }}">
                 </div>
 
                 <div class="flex flex-col gap-2">
-                    <label for="penyelenggara" class="{{ $labelClass }}" x-text="labelPenyelenggara">Penyelenggara</label>
+                    <label for="penyelenggara" class="{{ $labelClass }}"><span x-text="labelPenyelenggara">Penyelenggara</span> <span class="text-red-500" aria-label="wajib">*</span></label>
                     <input id="penyelenggara" name="penyelenggara" type="text" required
                            :placeholder="placeholderPenyelenggara" placeholder="Nama institusi" class="{{ $inputClass }}">
                 </div>
@@ -109,11 +109,11 @@
                 </div>
 
                 <div class="flex flex-col gap-2">
-                    <label for="mulai" class="{{ $labelClass }}">Tanggal mulai</label>
+                    <label for="mulai" class="{{ $labelClass }}">Tanggal mulai <span class="text-red-500" aria-label="wajib">*</span></label>
                     <input id="mulai" name="tanggal_mulai" type="date" required x-model="mulai" class="{{ $inputClass }}">
                 </div>
                 <div class="flex flex-col gap-2">
-                    <label for="selesai" class="{{ $labelClass }}">Tanggal selesai</label>
+                    <label for="selesai" class="{{ $labelClass }}">Tanggal selesai <span class="text-red-500" aria-label="wajib">*</span></label>
                     {{-- tidak boleh sebelum tanggal mulai --}}
                     <input id="selesai" name="tanggal_selesai" type="date" required x-model="selesai" :min="mulai" class="{{ $inputClass }}">
                 </div>
@@ -221,12 +221,12 @@
                     <div class="flex flex-col gap-4 p-3.5">
                         <div class="grid grid-cols-1 gap-4.5 md:grid-cols-2">
                             <div class="flex flex-col gap-2">
-                                <label :for="`nama-${d.id}`" class="{{ $labelClass }}">Nama dokumen</label>
+                                <label :for="`nama-${d.id}`" class="{{ $labelClass }}">Nama dokumen <span class="text-red-500" aria-label="wajib">*</span></label>
                                 <input :id="`nama-${d.id}`" :name="`dokumen[${i}][nama]`" type="text" required x-model="d.nama"
                                        placeholder="Contoh : Proposal kegiatan" class="{{ $inputClass }}">
                             </div>
                             <div class="flex flex-col gap-2">
-                                <label :for="`jenis-${d.id}`" class="{{ $labelClass }}">Jenis dokumen</label>
+                                <label :for="`jenis-${d.id}`" class="{{ $labelClass }}">Jenis dokumen <span class="text-red-500" aria-label="wajib">*</span></label>
                                 <div class="relative">
                                     <select :id="`jenis-${d.id}`" :name="`dokumen[${i}][jenis]`" required x-model="d.jenis" class="{{ $selectClass }}">
                                         <option value="">Pilih jenis dokumen</option>
@@ -250,7 +250,7 @@
                         </div> -->
 
                         <div class="flex flex-col gap-2">
-                            <label :for="`tautan-${d.id}`" class="{{ $labelClass }}">Tautan dokumen</label>
+                            <label :for="`tautan-${d.id}`" class="{{ $labelClass }}">Tautan dokumen <span class="text-red-500" aria-label="wajib">*</span></label>
                             <input :id="`tautan-${d.id}`" :name="`dokumen[${i}][tautan]`" type="url" required x-model="d.tautan"
                                    placeholder="https://drive.google.com/..." class="{{ $inputClass }}">
                             <p class="text-[13px] text-gray-500">Tempel tautan Google Drive, OneDrive, atau cloud lain. Pastikan akses tautan dibuka untuk yang memiliki tautan.</p>

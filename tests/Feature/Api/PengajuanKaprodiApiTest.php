@@ -8,8 +8,10 @@ use App\Models\Kegiatan;
 use App\Models\Mahasiswa;
 use App\Models\Timeline;
 use App\Models\User;
+use App\Repositories\SuratPersetujuanStore;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class PengajuanKaprodiApiTest extends TestCase
@@ -108,7 +110,17 @@ class PengajuanKaprodiApiTest extends TestCase
     {
         $k = $this->buatPengajuan('direview', 'Kompetisi Nasional');
 
-        $this->sebagai()->postJson(self::API.'/'.$k->id_kegiatan.'/keputusan', [
+        Storage::fake('local');
+        $kaprodi = $this->pengguna('kaprodi');
+        $this->actingAs($kaprodi, 'sanctum')->postJson(self::API.'/'.$k->id_kegiatan.'/keputusan', [
+            'aksi' => 'setujui',
+        ])->assertUnprocessable()->assertJsonValidationErrors('tanda_tangan');
+        $this->assertSame('direview', $k->fresh()->statusTerkini->status);
+
+        $path = 'kaprodi/tanda-tangan/uji.png';
+        Storage::disk('local')->put($path, 'gambar uji');
+        $kaprodi->update(['tanda_tangan_path' => $path]);
+        $this->postJson(self::API.'/'.$k->id_kegiatan.'/keputusan', [
             'aksi' => 'setujui',
         ])->assertOk()
             ->assertJsonPath('data.status', 'diterima');
@@ -117,6 +129,10 @@ class PengajuanKaprodiApiTest extends TestCase
             'id_kegiatan' => $k->id_kegiatan,
             'status' => 'diterima',
         ]);
+
+        $snap = app(SuratPersetujuanStore::class)->find((string) $k->getKey());
+        Storage::disk('local')->delete($path);
+        $this->assertSame('gambar uji', Storage::disk('local')->get($snap['tanda_tangan_path']));
 
         // Tidak bisa disetujui ulang jika sudah diterima
         $this->sebagai()->postJson(self::API.'/'.$k->id_kegiatan.'/keputusan', [

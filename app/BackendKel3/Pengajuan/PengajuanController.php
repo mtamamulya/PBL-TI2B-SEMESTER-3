@@ -56,7 +56,7 @@ class PengajuanController extends Controller
     {
         $idUser = (int) $request->user()->getKey();
 
-        $kegiatan = Kegiatan::with(['kategori', 'timeline', 'statusTerkini'])
+        $kegiatan = Kegiatan::with(['kategori', 'timeline', 'statusTerkini', 'skim', 'kelompokBidang'])
             ->where('id_kegiatan', $id) // Sesuai kolom id_kegiatan[cite: 7]
             ->where('id_user', $idUser)
             ->firstOrFail();
@@ -67,6 +67,8 @@ class PengajuanController extends Controller
                 'id_kegiatan' => $kegiatan->id_kegiatan,
                 'nama_kegiatan' => $kegiatan->nama_kegiatan,
                 'kategori' => $kegiatan->kategori,
+                'skim' => $kegiatan->skim?->nama_skim,
+                'kelompok_bidang' => $kegiatan->kelompokBidang?->nama_kelompok_bidang,
                 'status_terkini' => $kegiatan->statusTerkini?->status,
                 'riwayat_tahapan' => $kegiatan->timeline->map(function ($item) {
                     return [
