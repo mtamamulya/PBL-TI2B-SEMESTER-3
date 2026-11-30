@@ -5,6 +5,17 @@
 @section('content')
 <link rel="stylesheet" href="https://cdn.datatables.net/2.1.8/css/dataTables.dataTables.min.css">
 <style>
+    #tabel-wrap {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+    }
+    #tabel-wrap .dt-container {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        justify-content: space-between;
+    }
     #tabel-wrap .dt-layout-row { margin: 0; }
     #tabel-wrap .dt-layout-row.dt-layout-table {
         border: 1px solid rgb(0 0 47 / .15);
@@ -31,17 +42,17 @@
     #tabel.dataTable > thead > tr > th .dt-column-title { flex-grow: 0 !important; }
 
     #tabel.dataTable > tbody > tr > td {
-        height: 56px; padding: 8px; text-align: left;
+        height: 50px; padding: 8px; text-align: left;
         border-top: 1px solid rgb(0 0 47 / .15);
         box-shadow: none;
     }
     #tabel.dataTable > tbody > tr:first-child > td { border-top: 0; }
-    #tabel.dataTable > tbody > tr > td.dt-empty { padding: 24px; text-align: center; color: #A8A8A8; }
+    #tabel.dataTable > tbody > tr > td.dt-empty { padding: 20px; text-align: center; color: #A8A8A8; }
 
     #tabel.dataTable > thead > tr > th:first-child,
     #tabel.dataTable > tbody > tr > td:first-child:not(.dt-empty) { padding-left: 20px; }
 
-    #tabel-wrap .dt-layout-row:not(.dt-layout-table) { padding: 24px 0 0; justify-content: center; }
+#tabel-wrap .dt-layout-row:not(.dt-layout-table) { padding: 18px 0 0; justify-content: center; }
     #tabel-wrap .dt-layout-row:not(.dt-layout-table) .dt-layout-cell { width: 100%; padding: 0; display: flex; justify-content: center; }
     #tabel-wrap .dt-paging nav { display: flex; align-items: center; justify-content: center; gap: 8px; }
 
@@ -108,7 +119,7 @@
     $tahunAjaranAwal = old('tahun_ajaran', $defaultTahunAjaran ?? (date('Y') . '/' . (date('Y') + 1)));
 @endphp
 
-<main class="p-4 pb-10 sm:p-6" x-data="{
+<main class="flex flex-col p-4 sm:p-6" style="min-height: calc(100vh - 84px);" x-data="{
     semester: @js($semesterAwal),
     tahunAjaran: @js($tahunAjaranAwal),
     get previewLabel() {
@@ -117,12 +128,12 @@
 }">
     <div class="flex flex-wrap items-start justify-between gap-4">
         <div>
-            <h1 class="mt-[6px] text-[32px] font-bold leading-10 tracking-[-0.3px]">Tahun Akademik</h1>
-            <x-admin.breadcrumb :items="[['Dashboard', 'admin.dashboard'], ['Kurikulum', 'admin.kurikulum.trk'], ['Tahun Akademik']]" />
+            <h1 class="mt-[2px] text-[32px] font-bold leading-10 tracking-[-0.3px]">Tahun Akademik</h1>
+            <x-admin.breadcrumb :items="[['Dashboard', 'admin.dashboard'], ['Kurikulum'], ['Tahun Akademik']]" />
         </div>
 
         @if($tahunAkademikAktif)
-            <div class="mt-2 inline-flex items-center gap-2 rounded-md border border-[#D6EDB5] bg-[#E6F3D3] px-4 py-2 text-sm text-[#4C7D08]">
+            <div class="mt-1 inline-flex items-center gap-2 rounded-md border border-[#D6EDB5] bg-[#E6F3D3] px-4 py-2 text-sm text-[#4C7D08]">
                 <span class="h-2 w-2 rounded-full bg-[#3A8A1E]"></span>
                 <span>Aktif saat ini: <strong>{{ $tahunAkademikAktif['tahun_akademik'] }}</strong></span>
             </div>
@@ -137,7 +148,7 @@
 
     @if ($errors->any())
         <div class="mt-4 rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
-            <ul class="list-disc pl-5 space-y-1">
+            <ul class="list-disc space-y-1 pl-5">
                 @foreach ($errors->all() as $error)
                     <li>{{ $error }}</li>
                 @endforeach
@@ -145,49 +156,64 @@
         </div>
     @endif
 
-    <div class="mt-6 grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+    <div class="mt-5 grid flex-1 grid-cols-1 gap-6 lg:grid-cols-12">
         {{-- Form Tambah Tahun Akademik --}}
-        <section class="rounded-lg bg-white p-5 shadow-[0_1px_4px_rgba(0,0,0,0.06)] lg:col-span-4">
-            <h2 class="text-base font-semibold text-[#1C2024]">Tambah Tahun Akademik</h2>
-            <p class="mt-1 text-xs text-[#55555C]">
-                Periode baru otomatis aktif dan menonaktifkan periode sebelumnya.
-            </p>
+        <section class="flex flex-col rounded-lg bg-white p-5 shadow-[0_1px_4px_rgba(0,0,0,0.06)] lg:col-span-4">
+            <div>
+                <h2 class="text-base font-semibold text-[#1C2024]">Tambah Tahun Akademik</h2>
+                <p class="mt-1 text-xs text-[#55555C]">
+                    Buat periode semester baru untuk program studi.
+                </p>
+            </div>
 
-            <form id="formTahunAkademik" action="{{ route('admin.kurikulum.tahun-akademik.store') }}" method="POST" class="mt-4 space-y-4">
+            <form id="formTahunAkademik" action="{{ route('admin.kurikulum.tahun-akademik.store') }}" method="POST" class="mt-4 flex flex-1 flex-col justify-between gap-4">
                 @csrf
 
-                <div>
-                    <label for="semester" class="block text-sm font-medium text-[#1C2024]">Semester</label>
-                    <select id="semester" name="semester" x-model="semester"
-                            class="mt-1.5 h-10 w-full rounded-md border border-[#E4E4E7] bg-white px-3.5 text-sm text-[#1C2024] outline-none focus:border-[#1F73FF]">
-                        <option value="Ganjil" @selected($semesterAwal === 'Ganjil')>Ganjil</option>
-                        <option value="Genap" @selected($semesterAwal === 'Genap')>Genap</option>
-                    </select>
+                <div class="space-y-3.5">
+                    <div>
+                        <label for="semester" class="block text-sm font-medium text-[#1C2024]">Semester</label>
+                        <select id="semester" name="semester" x-model="semester"
+                                class="mt-1.5 h-10 w-full rounded-md border border-[#E4E4E7] bg-white px-3.5 text-sm text-[#1C2024] outline-none focus:border-[#1F73FF]">
+                            <option value="Ganjil" @selected($semesterAwal === 'Ganjil')>Ganjil</option>
+                            <option value="Genap" @selected($semesterAwal === 'Genap')>Genap</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="tahun_ajaran" class="block text-sm font-medium text-[#1C2024]">Tahun Ajaran</label>
+                        <input type="text" id="tahun_ajaran" name="tahun_ajaran" x-model="tahunAjaran"
+                               value="{{ $tahunAjaranAwal }}"
+                               placeholder="2026/2027"
+                               class="mt-1.5 h-10 w-full rounded-md border border-[#E4E4E7] bg-white px-3.5 text-sm text-[#1C2024] outline-none placeholder:text-[#B3B3B8] focus:border-[#1F73FF]"
+                               required>
+                        <p class="mt-1.5 text-xs text-[#8A8A90]">Format: YYYY/YYYY (contoh: 2026/2027)</p>
+                    </div>
+
+                    <div class="rounded-md border border-[#E4E4E7]/70 bg-[#F9F9FC] px-3.5 py-2.5 text-xs text-[#55555C]">
+                        Pratinjau: <strong class="text-[#1C2024]" x-text="previewLabel">{{ $semesterAwal }} {{ $tahunAjaranAwal }}</strong>
+                    </div>
                 </div>
 
-                <div>
-                    <label for="tahun_ajaran" class="block text-sm font-medium text-[#1C2024]">Tahun Ajaran</label>
-                    <input type="text" id="tahun_ajaran" name="tahun_ajaran" x-model="tahunAjaran"
-                           value="{{ $tahunAjaranAwal }}"
-                           placeholder="2026/2027"
-                           class="mt-1.5 h-10 w-full rounded-md border border-[#E4E4E7] bg-white px-3.5 text-sm text-[#1C2024] outline-none placeholder:text-[#B3B3B8] focus:border-[#1F73FF]"
-                           required>
-                    <p class="mt-1 text-xs text-[#8A8A90]">Format: YYYY/YYYY (contoh: 2026/2027 atau 2027/2028)</p>
-                </div>
+                <div class="space-y-3">
+                    <div class="flex items-start gap-2.5 rounded-md border border-[#AAC8F8]/60 bg-[#F4F8FF] px-3 py-2.5 text-xs leading-[18px] text-[#3B5998]">
+                        <svg class="mt-0.5 size-4 shrink-0 text-[#2277FF]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="12" cy="12" r="9" />
+                            <path d="M12 8h.01" />
+                            <path d="M11 12h1v4h1" />
+                        </svg>
+                        <span>Periode baru otomatis aktif dan menonaktifkan periode sebelumnya secara permanen.</span>
+                    </div>
 
-                <div class="rounded-md bg-[#F9F9FC] px-3.5 py-2.5 text-xs text-[#55555C]">
-                    Pratinjau: <strong class="text-[#1C2024]" x-text="previewLabel">{{ $semesterAwal }} {{ $tahunAjaranAwal }}</strong>
+                    <button type="button" id="btnBukaModalTA"
+                            class="h-10 w-full cursor-pointer rounded-md bg-[#1F73FF] px-4 text-sm font-medium text-white transition hover:bg-[#1A66E0]">
+                        Simpan &amp; Aktifkan
+                    </button>
                 </div>
-
-                <button type="button" id="btnBukaModalTA"
-                        class="h-10 w-full cursor-pointer rounded-md bg-[#1F73FF] px-4 text-sm font-medium text-white transition hover:bg-[#1A66E0]">
-                    Simpan &amp; Aktifkan
-                </button>
             </form>
         </section>
 
         {{-- Daftar Riwayat Tahun Akademik --}}
-        <section class="rounded-lg bg-white p-5 shadow-[0_1px_4px_rgba(0,0,0,0.06)] lg:col-span-8">
+        <section class="flex flex-col rounded-lg bg-white p-5 shadow-[0_1px_4px_rgba(0,0,0,0.06)] lg:col-span-8">
             <div class="flex items-center justify-between gap-2">
                 <div>
                     <h2 class="text-base font-semibold text-[#1C2024]">Daftar Tahun Akademik</h2>
