@@ -25,7 +25,7 @@
 
             <div class="grid grid-cols-1 gap-4.5 md:grid-cols-2">
                 <div class="flex flex-col gap-2">
-                    <label for="tahunAkademik" class="{{ $labelClass }}">Tahun akademik</label>
+                    <label for="tahunAkademik" class="{{ $labelClass }}">Tahun akademik <span class="text-red-500" aria-label="wajib">*</span></label>
                     <div class="relative">
                         <select id="tahunAkademik" required x-model="tahun" class="{{ $selectClass }}">
                             <option value="">Pilih tahun</option>
@@ -43,7 +43,7 @@
                 </div>
 
                 <div class="flex flex-col gap-2">
-                    <label for="prodi" class="{{ $labelClass }}">Program studi</label>
+                    <label for="prodi" class="{{ $labelClass }}">Program studi <span class="text-red-500" aria-label="wajib">*</span></label>
                     <div class="relative">
                         <select id="prodi" required x-model="prodi" class="{{ $selectClass }}">
                             <option value="">Pilih program studi</option>
@@ -56,7 +56,7 @@
                 </div>
 
                 <div class="flex flex-col gap-2">
-                    <label for="kelas" class="{{ $labelClass }}">Kelas</label>
+                    <label for="kelas" class="{{ $labelClass }}">Kelas <span class="text-red-500" aria-label="wajib">*</span></label>
                     <div class="relative">
                         <select id="kelas" required x-model="rombel" class="{{ $selectClass }}">
                             <option value="">Pilih kelas</option>
@@ -83,7 +83,7 @@
             <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
                 {{-- Dropdown Kurikulum (GET /kurikulum) --}}
                 <div class="flex flex-col gap-1.5">
-                    <label for="kurikulum" class="text-sm font-medium text-gray-800">Kurikulum</label>
+                    <label for="kurikulum" class="text-sm font-medium text-gray-800">Kurikulum <span class="text-red-500" aria-label="wajib">*</span></label>
                     <div class="relative">
                         <select id="kurikulum" x-model="kurikulum"
                                 class="h-11 w-full appearance-none rounded-lg border border-gray-300 bg-white pr-10 pl-3.5 text-sm text-gray-900 focus:border-brand focus:ring-2 focus:ring-brand/20 focus:outline-none">
@@ -100,7 +100,7 @@
 
                 {{-- Dropdown Mata Kuliah (GET /kurikulum/{id}/mata-kuliah) --}}
                 <div class="flex flex-col gap-1.5">
-                    <label for="matkul" class="text-sm font-medium text-gray-800">Mata kuliah</label>
+                    <label for="matkul" class="text-sm font-medium text-gray-800">Mata kuliah <span class="text-red-500" aria-label="wajib">*</span></label>
                     <div class="relative">
                         <select id="matkul" required x-model="matkul" :disabled="!kurikulum || isLoadingMatkul"
                                 class="h-11 w-full appearance-none rounded-lg border border-gray-300 bg-white pr-10 pl-3.5 text-sm text-gray-900 focus:border-brand focus:ring-2 focus:ring-brand/20 focus:outline-none disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-500">
@@ -164,7 +164,7 @@
                     <div class="flex flex-col gap-4 p-3.5">
                         <div class="grid grid-cols-1 gap-4.5 md:grid-cols-2">
                             <div class="flex flex-col gap-2">
-                                <label :for="`nama-${d.id}`" class="{{ $labelClass }}">Nama dokumen</label>
+                                <label :for="`nama-${d.id}`" class="{{ $labelClass }}">Nama dokumen <span class="text-red-500" aria-label="wajib">*</span></label>
                                 <input :id="`nama-${d.id}`" type="text" required x-model="d.nama"
                                        placeholder="Contoh : RPS Pemrograman Web" class="{{ $inputClass }}">
                                 <template x-if="errors[`dokumen.${i}.nama`]">
@@ -172,7 +172,7 @@
                                 </template>
                             </div>
                             <div class="flex flex-col gap-2">
-                                <label :for="`jenis-${d.id}`" class="{{ $labelClass }}">Jenis dokumen</label>
+                                <label :for="`jenis-${d.id}`" class="{{ $labelClass }}">Jenis dokumen <span class="text-red-500" aria-label="wajib">*</span></label>
                                 <div class="relative">
                                     <select :id="`jenis-${d.id}`" required x-model="d.id_jenis_dokumen" class="{{ $selectClass }}">
                                         <option value="">Pilih jenis dokumen</option>
@@ -189,7 +189,7 @@
                         </div>
 
                         <div class="flex flex-col gap-2">
-                            <label :for="`tautan-${d.id}`" class="{{ $labelClass }}">Tautan dokumen</label>
+                            <label :for="`tautan-${d.id}`" class="{{ $labelClass }}">Tautan dokumen <span class="text-red-500" aria-label="wajib">*</span></label>
                             <input :id="`tautan-${d.id}`" type="url" required x-model="d.tautan"
                                    placeholder="https://drive.google.com/..." class="{{ $inputClass }}">
                             <p class="text-[13px] text-gray-500">Tempel tautan Google Drive, OneDrive, atau cloud lain. Pastikan akses tautan dibuka untuk yang memiliki tautan.</p>

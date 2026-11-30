@@ -5,10 +5,14 @@
     $href = \Illuminate\Support\Facades\Route::has($prefix.'.notifikasi')
         ? route($prefix.'.notifikasi')
         : '#';
+    $labelAwal = ($jumlah ?? 0) > 0
+        ? "Notifikasi, {$jumlah} belum dibaca"
+        : 'Notifikasi';
 @endphp
 
 <a href="{{ $href }}"
-   aria-label="Notifikasi"
+   aria-label="{{ $labelAwal }}"
+   :aria-label="n > 0 ? `Notifikasi, ${n} belum dibaca` : 'Notifikasi'"
    x-data="{ n: {{ (int) ($jumlah ?? 0) }} }"
    x-on:notif-count.window="n = $event.detail"
    class="relative ml-auto inline-flex size-9 min-h-[36px] min-w-[36px] shrink-0 items-center justify-center rounded-lg text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900">
@@ -17,16 +21,14 @@
         <path d="M9 17v1a3 3 0 0 0 6 0v-1" />
     </svg>
 
-    <span class="sr-only" x-text="n > 0 ? `Notifikasi, ${n} belum dibaca` : 'Notifikasi'">
-        {{ ($jumlah ?? 0) > 0 ? "Notifikasi, {$jumlah} belum dibaca" : 'Notifikasi' }}
-    </span>
+    <span class="sr-only" x-text="n > 0 ? `Notifikasi, ${n} belum dibaca` : 'Notifikasi'">{{ $labelAwal }}</span>
 
-    @if ($jumlah !== null)
+    @if (in_array($prefix, \App\Support\NotifikasiStaf::PERAN, true))
         <span data-notif-badge
               x-show="n > 0"
-              @if ($jumlah <= 0) style="display: none;" @endif
+              @if (($jumlah ?? 0) <= 0) style="display: none;" @endif
               x-text="n > 99 ? '99+' : n"
               aria-hidden="true"
-              class="pointer-events-none absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#EF4444] px-1 text-[10px] font-bold leading-none text-white ring-2 ring-white">{{ $jumlah > 0 ? ($jumlah > 99 ? '99+' : $jumlah) : '' }}</span>
+              class="pointer-events-none absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#EF4444] px-1 text-[10px] font-bold leading-none text-white ring-2 ring-white">{{ ($jumlah ?? 0) > 0 ? ($jumlah > 99 ? '99+' : $jumlah) : '' }}</span>
     @endif
 </a>

@@ -42,7 +42,7 @@
 
         <div class="grid grid-cols-1 gap-4.5 md:grid-cols-2">
             <div class="flex flex-col gap-2 md:col-span-2">
-                <label for="nama_kegiatan" class="{{ $labelClass }}">Nama kegiatan</label>
+                <label for="nama_kegiatan" class="{{ $labelClass }}">Nama kegiatan <span class="text-red-500" aria-label="wajib">*</span></label>
                 <input id="nama_kegiatan" name="nama_kegiatan" type="text" required
                        value="{{ old('nama_kegiatan', data_get($k, 'nama_kegiatan')) }}"
                        placeholder="Pelatihan Web Desa" class="{{ $inputClass }}">
@@ -59,7 +59,7 @@
 
             @if (count($opsiSkim) > 0)
                 <div class="flex flex-col gap-2">
-                    <label for="skim" class="{{ $labelClass }}">Skim</label>
+                    <label for="skim" class="{{ $labelClass }}">Skim <span class="text-red-500" aria-label="wajib">*</span></label>
                     <div class="relative">
                         <select id="skim" name="detail[skim]" required class="{{ $selectClass }}">
                             <option value="">Pilih skim</option>
@@ -74,7 +74,7 @@
 
             @if (count($opsiBidang) > 0)
                 <div class="flex flex-col gap-2">
-                    <label for="kelompok_bidang" class="{{ $labelClass }}">Kelompok bidang</label>
+                    <label for="kelompok_bidang" class="{{ $labelClass }}">Kelompok bidang <span class="text-red-500" aria-label="wajib">*</span></label>
                     <div class="relative">
                         <select id="kelompok_bidang" name="detail[kelompok_bidang]" required class="{{ $selectClass }}">
                             <option value="">Pilih kelompok bidang</option>
@@ -88,23 +88,23 @@
             @endif
 
             <div class="flex flex-col gap-2">
-                <label for="tanggal_mulai" class="{{ $labelClass }}">Tanggal mulai</label>
+                <label for="tanggal_mulai" class="{{ $labelClass }}">Tanggal mulai <span class="text-red-500" aria-label="wajib">*</span></label>
                 <input id="tanggal_mulai" name="tanggal_mulai" type="date" required
                        value="{{ old('tanggal_mulai', $tgl(data_get($k, 'tanggal_mulai'))) }}" class="{{ $inputClass }}">
             </div>
             <div class="flex flex-col gap-2">
-                <label for="tanggal_selesai" class="{{ $labelClass }}">Tanggal selesai</label>
+                <label for="tanggal_selesai" class="{{ $labelClass }}">Tanggal selesai <span class="text-red-500" aria-label="wajib">*</span></label>
                 <input id="tanggal_selesai" name="tanggal_selesai" type="date" required
                        value="{{ old('tanggal_selesai', $tgl(data_get($k, 'tanggal_selesai'))) }}" class="{{ $inputClass }}">
             </div>
 
             <div class="flex flex-col gap-2">
-                <label for="nomor_sk" class="{{ $labelClass }}">Nomor SK penugasan</label>
+                <label for="nomor_sk" class="{{ $labelClass }}">Nomor SK penugasan <span class="text-red-500" aria-label="wajib">*</span></label>
                 <input id="nomor_sk" name="detail[nomor_sk]" type="text" required
                        value="{{ old('detail.nomor_sk', data_get($k, 'nomor_sk')) }}" placeholder="Nomor SK" class="{{ $inputClass }}">
             </div>
             <div class="flex flex-col gap-2">
-                <label for="tanggal_sk" class="{{ $labelClass }}">Tanggal SK penugasan</label>
+                <label for="tanggal_sk" class="{{ $labelClass }}">Tanggal SK penugasan <span class="text-red-500" aria-label="wajib">*</span></label>
                 <input id="tanggal_sk" name="detail[tanggal_sk]" type="date" required
                        value="{{ old('detail.tanggal_sk', $tgl(data_get($k, 'tanggal_sk'))) }}" class="{{ $inputClass }}">
             </div>
@@ -123,7 +123,7 @@
                 @foreach ($isian as $f)
                     @php $isi = old('detail.'.$f['nama'], $nilai[$f['nama']] ?? ''); @endphp
                     <div class="flex flex-col gap-2">
-                        <label for="d-{{ $f['nama'] }}" class="{{ $labelClass }}">{{ $f['label'] }}@unless ($f['wajib']) (opsional)@endunless</label>
+                        <label for="d-{{ $f['nama'] }}" class="{{ $labelClass }}">{{ $f['label'] }}@if ($f['wajib']) <span class="text-red-500" aria-label="wajib">*</span> @else (opsional)@endif</label>
 
                         @if ($f['tipe'] === 'rupiah')
                             <input id="d-{{ $f['nama'] }}" name="detail[{{ $f['nama'] }}]" type="text" inputmode="numeric"

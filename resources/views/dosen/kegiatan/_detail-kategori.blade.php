@@ -15,7 +15,7 @@
 
 <template x-for="f in medan" :key="kategori + '-' + f.nama">
     <div class="flex flex-col gap-2">
-        <label :for="`d-${f.nama}`" class="{{ $labelClass }}" x-text="f.label"></label>
+        <label :for="`d-${f.nama}`" class="{{ $labelClass }}"><span x-text="f.label"></span> <span x-show="f.wajib" class="text-red-500" aria-label="wajib">*</span></label>
 
         {{-- Dropdown --}}
         <template x-if="f.tipe === 'pilihan'">

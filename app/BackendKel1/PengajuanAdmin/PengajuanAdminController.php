@@ -152,7 +152,7 @@ class PengajuanAdminController extends Controller
             }
         }
 
-        DB::transaction(function () use ($k, $data, $lampiranIds) {
+        DB::transaction(function () use ($k, $data, $lampiranIds, $request) {
             $terakhir = $k->statusTerkini;
             $waktuStatus = ($terakhir?->tanggal_status && now()->lte($terakhir->tanggal_status))
                 ? $terakhir->tanggal_status->copy()->addSecond()
@@ -164,12 +164,14 @@ class PengajuanAdminController extends Controller
                     'tanggal_sk' => $data['tanggal_sk'] ?? $waktuStatus->toDateString(),
                 ]);
 
-                $timeline = Timeline::create([
+                $timeline = new Timeline;
+                $timeline->forceFill([
                     'id_kegiatan' => $k->id_kegiatan,
                     'status' => 'direview',
                     'tanggal_status' => $waktuStatus,
                     'catatan_revisi' => null,
-                ]);
+                    'id_user' => $request->user()->getKey(),
+                ])->save();
 
                 $k->dokumen()->update(['is_lampiran' => false]);
                 if ($lampiranIds !== []) {
@@ -194,12 +196,13 @@ class PengajuanAdminController extends Controller
 
             $k->dokumen()->update(['is_lampiran' => false]);
 
-            Timeline::create([
+            (new Timeline)->forceFill([
                 'id_kegiatan' => $k->id_kegiatan,
                 'status' => $statusBaru,
                 'tanggal_status' => $waktuStatus,
                 'catatan_revisi' => trim((string) $data['catatan_revisi']),
-            ]);
+                'id_user' => $request->user()->getKey(),
+            ])->save();
         });
 
         $pesan = match ($data['aksi']) {
