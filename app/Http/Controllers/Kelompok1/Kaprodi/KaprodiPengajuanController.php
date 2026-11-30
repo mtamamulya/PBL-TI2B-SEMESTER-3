@@ -109,20 +109,8 @@ class KaprodiPengajuanController extends Controller
         ]);
 
         if ($data['aksi'] === 'setujui') {
-            $salinan = $this->ttd->salinKeSurat(TandaTanganStore::kunci(), $id);
-            if (! $salinan) {
-                return back()->withErrors(['tanda_tangan' => 'Unggah tanda tangan terlebih dahulu.']);
-            }
-
             $respons = $this->apiPost("/kaprodi/pengajuan/{$id}/keputusan", [
                 'aksi' => 'setujui',
-            ]);
-
-            [$nama, $nip] = $this->identitasKaprodi(null, false);
-            $this->surat->save($id, [
-                'tanda_tangan_path' => $salinan,
-                'ditandatangani_pada' => Carbon::now()->toIso8601String(),
-                'kaprodi' => ['nama' => $nama, 'nip' => $nip],
             ]);
 
             return redirect()

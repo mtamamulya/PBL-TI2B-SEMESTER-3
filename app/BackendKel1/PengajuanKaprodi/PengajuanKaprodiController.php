@@ -6,6 +6,7 @@ use App\BackendKel1\PengajuanAdmin\PengajuanAdminController;
 use App\Http\Controllers\Controller;
 use App\Models\Kegiatan;
 use App\Models\Timeline;
+use App\Repositories\SuratPersetujuanStore;
 use App\Support\ApiResponse;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -115,7 +116,9 @@ class PengajuanKaprodiController extends Controller
         ]);
 
         DB::transaction(function () use ($k, $data, $request) {
+            $k = Kegiatan::lockForUpdate()->findOrFail($k->getKey());
             $terakhir = $k->statusTerkini;
+            abort_unless($terakhir?->status === 'direview', 409, 'Pengajuan sudah diproses.');
             $waktuStatus = ($terakhir?->tanggal_status && now()->lte($terakhir->tanggal_status))
                 ? $terakhir->tanggal_status->copy()->addSecond()
                 : now();
@@ -128,6 +131,7 @@ class PengajuanKaprodiController extends Controller
                     'catatan_revisi' => null,
                     'id_user' => $request->user()->getKey(),
                 ])->save();
+                app(SuratPersetujuanStore::class)->tandatangani((string) $k->getKey(), $request->user());
 
                 return;
             }

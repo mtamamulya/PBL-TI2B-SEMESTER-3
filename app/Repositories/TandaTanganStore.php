@@ -112,7 +112,9 @@ class TandaTanganStore
         }
 
         $tujuan = 'surat/tanda-tangan/'.$idPengajuan.'-'.Str::random(8).'.png';
-        Storage::disk('local')->copy($row['path'], $tujuan);
+        if (! Storage::disk('local')->copy($row['path'], $tujuan)) {
+            throw new \RuntimeException('Penyalinan tanda tangan ke surat gagal.');
+        }
 
         return $tujuan;
     }
