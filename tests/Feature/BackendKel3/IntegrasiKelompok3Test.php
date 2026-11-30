@@ -67,6 +67,12 @@ class IntegrasiKelompok3Test extends TestCase
                 'id_role' => DB::table('roles')->insertGetId(['nama_role' => $role], 'id_role'),
                 'email' => "$role@test.local", 'password' => 'password', 'status' => true,
             ]);
+            if ($role === 'kaprodi') {
+                Storage::fake('local');
+                $path = 'kaprodi/tanda-tangan/uji.png';
+                Storage::disk('local')->put($path, base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGAAAAAEAAH2FzhVAAAAAElFTkSuQmCC'));
+                $reviewer->update(['tanda_tangan_path' => $path]);
+            }
             $this->travel(1)->minutes();
             $this->actingAs($reviewer, 'sanctum')->postJson("/api/v1/$role/pengajuan/$id/keputusan", [
                 'aksi' => 'setujui', 'nomor_sk' => 'SK/Integrasi/1', 'tanggal_sk' => now()->toDateString(),
@@ -75,6 +81,7 @@ class IntegrasiKelompok3Test extends TestCase
         $pdf = $this->actingAs($this->owner, 'sanctum')->get("$url/surat/pdf-final")
             ->assertOk()->assertHeader('Content-Type', 'application/pdf');
         $this->assertStringStartsWith('%PDF-', $pdf->getContent());
+        $this->assertMatchesRegularExpression('~/Subtype\s*/Image~', $pdf->getContent());
     }
 
     public function test_semua_modul_baru_memerlukan_dosen_aktif(): void
