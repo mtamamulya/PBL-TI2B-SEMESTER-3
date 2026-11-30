@@ -14,12 +14,12 @@
                 @foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach
             </ul>
         @endif
-        <label class="grid gap-2">Nama kegiatan
+        <label class="grid gap-2"><span>Nama kegiatan <span class="text-red-500" aria-label="wajib">*</span></span>
             <input name="nama_kegiatan" required maxlength="255" class="rounded-lg border p-3" value="{{ old('nama_kegiatan', $kegiatan->nama_kegiatan) }}">
         </label>
         @foreach ($fields as $field)
-            <label class="grid gap-2">{{ ucfirst(str_replace('_', ' ', $field->input)) }}
-                <input name="detail[{{ $field->getKey() }}]" class="rounded-lg border p-3"
+            <label class="grid gap-2"><span>{{ ucfirst(str_replace('_', ' ', $field->input)) }} @if ($field->aturan === 'NOT NULL')<span class="text-red-500" aria-label="wajib">*</span>@endif</span>
+                <input name="detail[{{ $field->getKey() }}]" @required($field->aturan === 'NOT NULL') class="rounded-lg border p-3"
                        type="{{ match ($field->jenis_input) { 'tanggal' => 'date', 'angka', 'rupiah' => 'number', default => 'text' } }}"
                        @if (in_array($field->jenis_input, ['angka', 'rupiah'])) step="any" @endif
                        value="{{ old('detail.'.$field->getKey(), $kegiatan->detail->firstWhere('id_isian_kategori', $field->getKey())?->isian) }}">
@@ -37,7 +37,7 @@
                 <form method="POST" enctype="multipart/form-data" action="{{ route('dosen.kegiatan.dokumen.update', [$kegiatan, $dokumen]) }}" class="my-4 grid gap-3 rounded-lg border bg-white p-4">
                     @csrf
                     @method('PUT')
-                    <label>Ganti lampiran {{ $dokumen->nama_file }}
+                    <label>Ganti lampiran {{ $dokumen->nama_file }} <span class="text-red-500" aria-label="wajib">*</span>
                         <input type="file" name="file" required accept=".pdf,.doc,.docx,.jpg,.jpeg,.png">
                     </label>
                     <p class="text-sm">PDF, Word, JPG, atau PNG. Maksimal 5 MB.</p>

@@ -129,6 +129,8 @@
                     <div class="col-span-2 flex flex-col gap-2"><dt>Nama kegiatan</dt><dd class="font-medium" x-text="info.nama || '-'"></dd></div>
                     <div class="flex flex-col gap-2"><dt>Jenis kegiatan</dt><dd class="font-medium">Kegiatan Dosen</dd></div>
                     <div class="flex flex-col gap-2"><dt>Kategori</dt><dd class="font-medium" x-text="info.kategori || '-'"></dd></div>
+                    <div x-show="info.skim" class="flex flex-col gap-2"><dt>Skim</dt><dd x-text="info.skim"></dd></div>
+                    <div x-show="info.bidang" class="flex flex-col gap-2"><dt>Kelompok bidang</dt><dd x-text="info.bidang"></dd></div>
                     <div class="col-span-2 flex flex-col gap-2"><dt>Diajukan oleh</dt><dd class="font-medium" x-text="pengaju"></dd></div>
                 </dl>
             </section>
@@ -152,7 +154,7 @@
             galat: '',
             kembali: false,
             riwayat: [],
-            info: { nama: '', kategori: '' },
+            info: { nama: '', kategori: '', skim: '', bidang: '' },
 
             warnaStatus: {
                 Draft:    'border-gray-200 bg-gray-100 text-gray-700',
@@ -202,6 +204,8 @@
                 .then(res => {
                     if (res.status === 'success' && res.data) {
                         this.info.nama = res.data.nama_kegiatan;
+                        this.info.skim = res.data.skim;
+                        this.info.bidang = res.data.kelompok_bidang;
                         this.info.kategori = res.data.kategori?.nama_kategori || 'Umum';
                         this.statusSekarang = this.formatStatus(res.data.status_terkini);
 
