@@ -82,6 +82,14 @@ class IntegrasiKelompok3Test extends TestCase
             ->assertOk()->assertHeader('Content-Type', 'application/pdf');
         $this->assertStringStartsWith('%PDF-', $pdf->getContent());
         $this->assertMatchesRegularExpression('~/Subtype\s*/Image~', $pdf->getContent());
+
+        config(['api_client.base_url' => null]);
+        $web = route('pengajuan.dosen.surat', $id);
+        $surat = $this->actingAs($this->owner, 'web')->get($web)
+            ->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->assertStringStartsWith('inline', $surat->headers->get('Content-Disposition'));
+        $this->assertMatchesRegularExpression('~/Subtype\s*/Image~', $surat->getContent());
+        $this->actingAs($this->other, 'web')->get($web)->assertNotFound();
     }
 
     public function test_semua_modul_baru_memerlukan_dosen_aktif(): void
