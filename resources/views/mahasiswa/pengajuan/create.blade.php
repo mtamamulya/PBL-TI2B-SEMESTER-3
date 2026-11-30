@@ -187,7 +187,7 @@
                     <label class="text-sm font-medium text-gray-700">
                         Judul Kegiatan <span class="text-red-500">*</span>
                     </label>
-                    <input type="text" name="judul" x-model="title" required class="{{ $input }}" placeholder="Masukkan judul kegiatan...">
+                    <input type="text" name="{{ ($formDosen ?? false) ? 'title' : 'judul' }}" x-model="title" required class="{{ $input }}" placeholder="Masukkan judul kegiatan...">
                     <p class="text-xs text-gray-500">Judul harus singkat, jelas, dan mudah dipahami.</p>
                     @error('judul')<p class="text-xs text-red-500">{{ $message }}</p>@enderror
                 </div>
@@ -276,7 +276,7 @@
                 <template x-for="field in nonFileFields" :key="field.id_isian_kategori">
                     <div class="flex flex-col gap-2">
                         <label class="text-sm font-medium text-gray-700">
-                            <span x-text="field.input"></span>
+                            <span x-text="field.input === 'kelompok_bidang' ? 'Kelompok bidang' : (field.input === 'skim' ? 'Skim' : field.input)"></span>
                             <span x-show="field.wajib" class="text-red-500">*</span>
                             <span x-show="!field.wajib" class="font-normal text-gray-400">(opsional)</span>
                         </label>
@@ -412,6 +412,14 @@
 
             <div class="flex flex-col gap-5">
                 {{-- Berkas Wajib/Opsional dari Kategori Admin --}}
+                @if ($formDosen ?? false)
+                    <div class="grid gap-2">
+                        <label for="lampiran" class="text-sm font-medium text-gray-700">Lampiran pengajuan <span class="text-red-500">*</span></label>
+                        <input type="file" id="lampiran" name="lampiran" required accept=".pdf,.jpg,.jpeg,.png" aria-describedby="lampiran-hint"
+                               class="block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm">
+                        <p id="lampiran-hint" class="text-xs text-gray-500">PDF, JPG, atau PNG. Maksimal 2 MB.</p>
+                    </div>
+                @endif
                 <template x-if="fileFields.length > 0">
                     <div class="flex flex-col gap-4">
                         <p class="text-sm text-gray-500">Unggah berkas pendukung sesuai persyaratan kategori (format PDF, JPG, JPEG, atau PNG).</p>

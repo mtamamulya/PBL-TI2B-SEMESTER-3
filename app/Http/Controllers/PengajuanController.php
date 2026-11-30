@@ -6,6 +6,7 @@ use App\BackendKel2\PengajuanMahasiswa\PengajuanMahasiswaController;
 use App\BackendKel3\Pengajuan\AlurPengajuan;
 use App\Models\JenisDokumen;
 use App\Models\Kegiatan;
+use App\Models\Skim;
 use App\Models\Timeline;
 use App\Models\User;
 use App\Repositories\SuratPersetujuanStore;
@@ -577,12 +578,47 @@ class PengajuanController extends Controller
         ]);
     }
 
+    private function denganMasterRiset(array $kategori): array
+    {
+        $ranah = strtolower(trim($kategori['nama_kategori'] ?? ''));
+        if (! in_array($ranah, ['penelitian', 'pengabdian'], true)) {
+            return $kategori;
+        }
+
+        $skim = DB::table('skim');
+        if ($ranah === 'pengabdian') {
+            Skim::untukPengabdian($skim);
+        } elseif (Schema::hasColumn('skim', 'ranah')) {
+            $skim->where('ranah', 'penelitian');
+        } else {
+            $skim->where('nama_skim', 'not like', 'Pengabdian%');
+        }
+
+        $fields = collect($kategori['isian'] ?? []);
+        foreach ([
+            'skim' => $skim->orderBy('nama_skim')->pluck('id_skim', 'nama_skim'),
+            'kelompok_bidang' => DB::table('kelompok_bidang')->orderBy('nama_kelompok_bidang')->pluck('id_kelompok_bidang', 'nama_kelompok_bidang'),
+        ] as $nama => $master) {
+            $index = $fields->search(fn ($field) => $field['input'] === $nama);
+            $field = $index === false
+                ? ['input' => $nama, 'id_isian_kategori' => $nama, 'wajib' => false]
+                : $fields[$index];
+            $field['jenis_input'] = 'pilihan';
+            $field['jumlah_isian'] = 1;
+            $field['pilihan'] = $master->map(fn ($id, $label) => ['nilai' => $label, 'label' => $label, 'id' => $id])->values()->all();
+            $fields->put($index === false ? $fields->count() : $index, $field);
+        }
+        $kategori['isian'] = $fields->values()->all();
+
+        return $kategori;
+    }
+
     public function createDosen()
     {
         return view('dosen.pengajuan.create', [
             'item' => null,
             'advisors' => $this->advisorOptions(),
-            'categoriesData' => $this->dynamicCategories('dosen', onlySurat: true),
+            'categoriesData' => $this->dynamicCategories('dosen', onlySurat: true)->map(fn ($kategori) => $this->denganMasterRiset($kategori)),
         ]);
     }
 
@@ -1079,6 +1115,8 @@ class PengajuanController extends Controller
             $kegiatan = DB::transaction(function () use ($validated, $file, $path, $user) {
                 $kegiatan = Kegiatan::create([
                     'id_kategori' => $validated['id_kategori'], 'id_user' => $user->getKey(),
+                    'id_skim' => $validated['id_skim'] ?? null,
+                    'id_kelompok_bidang' => $validated['id_kelompok_bidang'] ?? null,
                     'nama_kegiatan' => $validated['title'],
                 ]);
                 $this->syncDetailKegiatan($kegiatan->getKey(), $validated['detail']);
@@ -1111,6 +1149,9 @@ class PengajuanController extends Controller
             ? ($this->apiGet('/kategori-kegiatan/'.$idKategori)['data'] ?? [])
             : $this->detailKategoriApi($idKategori);
 
+        if ($isDosenRoute && $kategoriApi) {
+            $kategoriApi = $this->denganMasterRiset($kategoriApi);
+        }
         $rules = [
             'id_kategori' => ['required', 'integer', function ($attr, $value, $fail) use ($request, $kategoriApi, $isDosenRoute) {
                 if (empty($kategoriApi)) {
@@ -1223,6 +1264,7 @@ class PengajuanController extends Controller
                 $messages["detail.{$idIsian}.*.required"] = "Semua baris {$label} wajib diisi.";
             } else {
                 $typeRule = match ($jenisInput) {
+                    'pilihan' => $isDosenRoute && in_array($label, ['skim', 'kelompok_bidang'], true) && isset($isian['pilihan']) ? ['string', Rule::in(array_column($isian['pilihan'], 'nilai'))] : ['string', 'max:2000'],
                     'angka' => ['numeric'],
                     'tanggal' => ['date'],
                     default => ['string', 'max:2000'],
@@ -1237,6 +1279,17 @@ class PengajuanController extends Controller
         $detail = $validated['detail'] ?? [];
         $validated['uploaded_paths'] = [];
         if ($isDosenRoute) {
+            foreach ($kategoriApi['isian'] ?? [] as $field) {
+                if (! in_array($field['input'], ['skim', 'kelompok_bidang'], true) || ! isset($field['pilihan'])) {
+                    continue;
+                }
+                $key = $field['id_isian_kategori'];
+                $selected = collect($field['pilihan'])->firstWhere('nilai', $detail[$key] ?? null);
+                $validated['id_'.$field['input']] = $selected['id'] ?? null;
+                if (! is_numeric($key)) {
+                    unset($detail[$key]);
+                }
+            }
             $detail = array_intersect_key($detail, array_flip(array_column($kategoriApi['isian'] ?? [], 'id_isian_kategori')));
         }
 
