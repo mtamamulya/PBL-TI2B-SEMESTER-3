@@ -145,20 +145,18 @@
         <section class="{{ $sectionClass }}" aria-labelledby="h-dokumen">
             <div class="flex items-center gap-2.5">
                 <span class="{{ $numClass }}">3</span>
-                <h2 id="h-dokumen" class="text-[15px] font-semibold">Dokumen Pendukung</h2>
+                <h2 id="h-dokumen" class="text-[15px] font-semibold">Dokumen Pendukung (opsional)</h2>
             </div>
 
             <template x-for="(d, i) in dokumen" :key="d.id">
                 <div class="overflow-hidden rounded-lg border border-gray-200">
                     <div class="flex items-center justify-between gap-3 bg-[#02215c] px-3.5 py-3 text-white">
                         <h3 class="text-sm font-semibold" x-text="`Dokumen ${i + 1}`"></h3>
-                        <template x-if="i > 0">
-                            <button type="button" x-on:click="hapusDokumen(i)" :aria-label="`Hapus Dokumen ${i + 1}`"
-                                    class="flex cursor-pointer items-center gap-1.5 rounded-md bg-red-500 px-3.5 py-1.5 text-sm font-medium text-white hover:bg-red-600">
-                                <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12M10 11v5M14 11v5"/></svg>
-                                Hapus
-                            </button>
-                        </template>
+                        <button type="button" x-on:click="hapusDokumen(i)" :aria-label="`Hapus Dokumen ${i + 1}`"
+                                class="flex cursor-pointer items-center gap-1.5 rounded-md bg-red-500 px-3.5 py-1.5 text-sm font-medium text-white hover:bg-red-600">
+                            <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12M10 11v5M14 11v5"/></svg>
+                            Hapus
+                        </button>
                     </div>
 
                     <div class="flex flex-col gap-4 p-3.5">
@@ -269,8 +267,8 @@
                 return [m && m.label, r && `Kelas ${r.kelas}`, r && r.prodi, t && t.label].filter(Boolean).join(' · ');
             },
 
-            dokumen: [{ id: 1, nama: '', id_jenis_dokumen: '', tautan: '' }],
-            urutDokumen: 1,
+            dokumen: [],
+            urutDokumen: 0,
             tambahDokumen() {
                 this.urutDokumen++;
                 this.dokumen.push({ id: this.urutDokumen, nama: '', id_jenis_dokumen: '', tautan: '' });
