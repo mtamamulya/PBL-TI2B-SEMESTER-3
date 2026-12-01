@@ -16,14 +16,15 @@
 
 <section class="flex flex-col gap-6 rounded-lg bg-white p-4 shadow-sm" x-data="beritaDaftar()">
     {{-- Tab status. Angka biru hanya tampil di tab yang aktif. --}}
-    <div role="tablist" aria-label="Status berita" class="flex gap-x-2 overflow-x-auto border-b border-gray-200 pb-px [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+   <div role="tablist" aria-label="Status berita" class="flex gap-x-2 overflow-x-auto border-b border-gray-200 pb-px [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <template x-for="t in tab" :key="t">
             <button type="button" role="tab" :aria-selected="aktif === t" x-on:click="aktif = t; halaman = 1"
                     :class="aktif === t ? 'border-brand text-gray-900' : 'border-transparent text-gray-400 hover:text-gray-700'"
                     class="-mb-px flex shrink-0 cursor-pointer items-center gap-2 border-b-2 px-3 py-2.5 text-sm">
                 <span x-text="t"></span>
-                <span x-show="aktif === t" x-cloak
-                      class="flex h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1.5 text-xs text-white"
+                <span x-cloak
+                      :class="aktif === t ? 'bg-brand text-white' : 'bg-gray-200 text-gray-600'"
+                      class="flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-xs font-medium"
                       x-text="jumlah(t)"></span>
             </button>
         </template>

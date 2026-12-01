@@ -28,15 +28,17 @@ $chevron      = '<svg class="pointer-events-none absolute top-1/2 right-3.5 size
       class="flex flex-col gap-5 rounded-lg bg-white p-4.5 shadow-sm">
     @csrf
 
+
     {{-- 1. SUMBER KEGIATAN --}}
-    <section class="{{ $sectionClass }}">
+    <section class="{{ $sectionClass }}" aria-labelledby="h-sumber">
         <div class="flex items-center gap-2.5">
             <span class="{{ $numClass }}">1</span>
             <div>
-                <h2 class="text-[15px] font-semibold">Sumber Kegiatan</h2>
+                <h2 id="h-sumber" class="text-[15px] font-semibold">Sumber Kegiatan</h2>
                 <p class="{{ $hintClass }}">Kegiatan terkait bersifat opsional. Anda tetap dapat membuat berita secara mandiri.</p>
             </div>
         </div>
+
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label class="{{ $radioKartu }}">
                 <input type="radio" name="sumber" value="kegiatan" x-model="sumber" required class="size-4 accent-[#1f66e5]"> Dari kegiatan sebelumnya
@@ -62,10 +64,10 @@ $chevron      = '<svg class="pointer-events-none absolute top-1/2 right-3.5 size
             <div class="flex flex-col gap-2">
                 <label for="kategori" class="{{ $labelClass }}">Kategori Kegiatan</label>
                 <div class="relative">
-                    <select id="kategori" name="kategori" x-model="kategori" :disabled="sumber !== 'mandiri'" :required="sumber === 'mandiri'" class="{{ $selectClass }}">
+                    <select id="kategori" name="id_kategori" x-model="idKategori" :disabled="sumber !== 'mandiri'" :required="sumber === 'mandiri'" class="{{ $selectClass }}">
                         <option value="">Pilih kategori kegiatan</option>
                         <template x-for="k in kategoriList" :key="k.id_kategori">
-                            <option :value="k.nama_kategori" x-text="k.nama_kategori"></option>
+                            <option :value="k.id_kategori" x-text="k.nama_kategori"></option>
                         </template>
                     </select>
                     {!! $chevron !!}
@@ -156,8 +158,9 @@ function normalisasiUrlSampul(url) {
 
 async function apiBerita(path = '', method = 'GET', data = null) {
     const headers = { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' };
-    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
-    if (method !== 'GET' && csrfToken) { headers['X-CSRF-TOKEN'] = csrfToken; }
+    // PERBAIKAN MASALAH 1: token diambil langsung dari Blade (pola prestasi),
+    // bukan dari meta tag yang memang tidak ada di layout dosen.
+    if (method !== 'GET') headers['X-CSRF-TOKEN'] = @js(csrf_token());
     let body = null;
     if (data !== null) {
         if (data instanceof FormData) { body = data; }
@@ -168,6 +171,7 @@ async function apiBerita(path = '', method = 'GET', data = null) {
     if (!response.ok) {
         if (response.status === 401) { throw new Error('Belum login atau sesi telah berakhir.'); }
         if (response.status === 403) { throw new Error('Anda tidak memiliki akses.'); }
+        if (response.status === 419) { throw new Error('Sesi kedaluwarsa, silakan muat ulang halaman.'); }
         if (response.status === 422 && result.errors) { throw new Error(Object.values(result.errors).flat().join(', ')); }
         throw new Error(result.message || 'Gagal mengakses berita.');
     }
@@ -176,18 +180,18 @@ async function apiBerita(path = '', method = 'GET', data = null) {
 
 document.addEventListener('alpine:init', () => {
     Alpine.data('formBerita', () => ({
-        sumber: '',
-        kategori: '',
-        judul: '',
-        isi: '',
-        namaFile: '',
-        galatFile: '',
-        loading: false,
-        kegiatanList: [],
-        kategoriList: [],
-        editId: null,
-        sampulUrl: '',
-        editorInstance: null,
+    sumber: '',
+    idKategori: '',
+    idKegiatan: '',
+    judul: '',
+    isi: '',
+    namaFile: '',
+    galatFile: '',
+    loading: false,
+    kegiatanList: [],
+    kategoriList: [],
+    editId: null,
+    sampulUrl: '',
 
 async init() {
     // 1. Detect mode edit dari URL
@@ -338,27 +342,38 @@ initCKEditor() {
                 formData.append('isi', this.isi);
                 formData.append('status', status);
 
-                if (this.sumber === 'kegiatan') {
-                    const kegiatanInput = document.getElementById('kegiatan-lama');
-                    if (kegiatanInput && kegiatanInput.value) {
-                        formData.append('kegiatan_sebelumnya', kegiatanInput.value);
-                    }
-                }
-                if (this.sumber === 'mandiri' && this.kategori) {
-                    formData.append('kategori', this.kategori);
-                }
-
-                const fotoInput = document.querySelector('input[name="foto"]');
-                if (fotoInput && fotoInput.files[0]) {
-                    formData.append('foto', fotoInput.files[0]);
-                }
-
-                if (this.editId) {
-                    formData.append('_method', 'PUT');
-                    await apiBerita(`/${this.editId}`, 'POST', formData);
-                } else {
-                    await apiBerita('', 'POST', formData);
-                }
+                // 1. Sumber kegiatan: resolve nama → id, kirim id_kegiatan (integer)
+            if (this.sumber === 'kegiatan') {
+                const kegiatanInput = document.getElementById('kegiatan-lama');
+                const nama = kegiatanInput ? kegiatanInput.value.trim() : '';
+                const k = this.kegiatanList.find(x => x.nama === nama);
+                const idFinal = k ? k.id : (nama === '' ? this.idKegiatan : null);
+                if (idFinal) formData.append('id_kegiatan', idFinal);
+            }
+            
+            // 2. Sumber mandiri: kirim id_kategori (integer), BUKAN nama
+            if (this.sumber === 'mandiri' && this.idKategori) {
+                formData.append('id_kategori', this.idKategori);
+            }
+            
+            // 3. Foto: name input adalah "sampul" (sesuai controller), bukan "foto"
+            const fotoInput = document.querySelector('input[name="sampul"]');
+            if (fotoInput && fotoInput.files[0]) {
+                formData.append('sampul', fotoInput.files[0]);
+            }
+            
+            // 4. Intent: 'submit' untuk ajukan (auto jadi status=diajukan di backend)
+            if (status === 'diajukan') {
+                formData.append('intent', 'submit');
+            }
+            
+            // 5. Submit
+            if (this.editId) {
+                formData.append('_method', 'PUT');
+                await apiBerita(`/${this.editId}`, 'POST', formData);
+            } else {
+                await apiBerita('', 'POST', formData);
+            }
 
                 alert(status === 'diajukan' ? 'Berita berhasil diajukan' : 'Draf berhasil disimpan');
                 window.location.href = '{{ route("berita.index") }}';

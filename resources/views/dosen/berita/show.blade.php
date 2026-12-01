@@ -64,7 +64,7 @@
 
                     {{-- Foto Sampul --}}
                     <template x-if="berita.sampul">
-                        <img :src="berita.sampul.startsWith('berita/') ? '/storage/' + berita.sampul : berita.sampul" alt="Foto sampul" class="h-56 w-full object-cover rounded-lg">
+                        <img :src="berita.sampul" alt="Foto sampul" class="h-56 w-full object-cover rounded-lg">
                     </template>
                     <template x-if="!berita.sampul">
                         <div class="flex h-56 items-center justify-center gap-2 rounded-lg bg-gray-200 text-sm text-gray-600">
@@ -155,8 +155,8 @@
 <script>
 async function apiBerita(path = '', method = 'GET', data = null) {
     const headers = { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' };
-    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
-    if (method !== 'GET' && csrfToken) { headers['X-CSRF-TOKEN'] = csrfToken; }
+    // PERBAIKAN MASALAH 1: token dari Blade, bukan meta tag (layout dosen tidak punya meta itu).
+    if (method !== 'GET') headers['X-CSRF-TOKEN'] = @js(csrf_token());
     let body = null;
     if (data !== null) {
         if (data instanceof FormData) { body = data; }
@@ -167,6 +167,7 @@ async function apiBerita(path = '', method = 'GET', data = null) {
     if (!response.ok) {
         if (response.status === 401) { throw new Error('Belum login atau sesi telah berakhir.'); }
         if (response.status === 403) { throw new Error('Anda tidak memiliki akses.'); }
+        if (response.status === 419) { throw new Error('Sesi kedaluwarsa, silakan muat ulang halaman.'); }
         if (response.status === 422 && result.errors) { throw new Error(Object.values(result.errors).flat().join(', ')); }
         throw new Error(result.message || 'Gagal mengakses berita.');
     }
@@ -183,22 +184,23 @@ const LABEL_STATUS = {
     'draft': 'Draft',
     'diajukan': 'Diajukan',
     'revisi': 'Direvisi',
+    'direvisi': 'Direvisi',   // PERBAIKAN MASALAH 2: admin/seeder menulis 'direvisi', sebelumnya tidak terpetakan
     'publish': 'Dipublikasikan',
     'ditolak': 'Ditolak',
 };
 
 function beritaUntukTampilan(b) {
     return {
-        id: b.id,
+        id: b.id || b.id_berita,
         judul: b.judul || b.judul_berita || '',
-        kategori: b.kategori || 'Mandiri',
-        tanggal: b.tanggal || '',
-        status: LABEL_STATUS[b.status_code] || LABEL_STATUS[b.status] || b.status || 'Draft',
+        kategori: (b.kategori && typeof b.kategori === 'object') ? (b.kategori.nama_kategori || 'Mandiri') : (b.kategori || 'Mandiri'),
+        tanggal: b.tanggal || (b.created_at ? new Date(b.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) : ''),
+        status: LABEL_STATUS[b.status] || LABEL_STATUS[b.status_code] || b.status || 'Draft',
         status_code: b.status_code || b.status || 'draft',
         sampul: normalisasiUrlSampul(b.sampul),
         isi: b.isi || b.isi_berita || '',
-        sumber: b.sumber || 'mandiri',
-        kegiatan_sebelumnya: b.kegiatan_sebelumnya || '',
+        sumber: b.sumber || (b.id_kegiatan ? 'kegiatan' : 'mandiri'),
+        kegiatan_sebelumnya: b.kegiatan_sebelumnya || (b.kegiatan && b.kegiatan.nama_kegiatan) || '',
         catatan_revisi: b.catatan_revisi || null,
     };
 }

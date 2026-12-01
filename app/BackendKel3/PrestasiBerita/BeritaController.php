@@ -123,7 +123,33 @@ class BeritaController extends Controller
             ->with(['kegiatan.kategori', 'kategori'])
             ->findOrFail($id);
 
-        return response()->json(['success' => true, 'message' => 'Detail berita berhasil diambil.', 'data' => $berita]);
+        return response()->json([
+            'success' => true,
+            'message' => 'Detail berita berhasil diambil.',
+            'data' => [
+                'id_berita' => $berita->id_berita,
+                'id' => $berita->id_berita,
+                'judul_berita' => $berita->judul_berita,
+                'isi_berita' => $berita->isi_berita,
+                'status' => $berita->status,
+                'sampul' => $berita->sampul,
+                'catatan_revisi' => $berita->catatan_revisi,
+                'created_at' => $berita->created_at,
+                'id_kegiatan' => $berita->id_kegiatan,
+                'id_kategori' => $berita->id_kategori,
+                'kategori' => $berita->kategori ? [
+                    'id_kategori' => $berita->kategori->id_kategori,
+                    'nama_kategori' => $berita->kategori->nama_kategori,
+                ] : null,
+                'kegiatan' => $berita->kegiatan ? [
+                    'id_kegiatan' => $berita->kegiatan->id_kegiatan,
+                    'nama_kegiatan' => $berita->kegiatan->nama_kegiatan,
+                    'kategori' => $berita->kegiatan->kategori ? [
+                        'nama_kategori' => $berita->kegiatan->kategori->nama_kategori,
+                    ] : null,
+                ] : null,
+            ],
+        ]);
     }
 
     public function update(BeritaRequest $request, int $id)
