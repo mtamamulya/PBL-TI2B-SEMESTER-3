@@ -31,8 +31,15 @@
         border-radius: 0.5rem 0.5rem 0 0 !important;
         background-color: #F9FAFB !important;
     }
+    .ck.ck-sticky-panel .ck-sticky-panel__content_sticky {
+        top: 70px !important;
+        z-index: 20 !important;
+        width: var(--ck-sticky-width, 100%) !important;
+        max-width: var(--ck-sticky-width, 100%) !important;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06) !important;
+    }
     .ck.ck-editor__main > .ck-editor__editable {
-        min-height: 240px;
+        min-height: 320px;
         border-color: #E5E7EB !important;
         border-radius: 0 0 0.5rem 0.5rem !important;
         padding: 0.75rem 1rem !important;
@@ -307,6 +314,11 @@
         ClassicEditor.create(textarea, {
             placeholder: 'Tuliskan isi berita atau sisipkan foto dokumentasi kegiatan di sini...',
             extraPlugins: [BeritaUploadAdapterPlugin],
+            ui: {
+                viewportOffset: {
+                    top: 70
+                }
+            },
             toolbar: [
                 'heading', '|',
                 'bold', 'italic', 'link', 'uploadImage', '|',
@@ -315,6 +327,20 @@
             ]
         }).then(function (editor) {
             ckInstance = editor;
+            var editorEl = editor.ui.view.element;
+
+            function sinkronLebarToolbar() {
+                if (editorEl && editorEl.offsetWidth > 0) {
+                    editorEl.style.setProperty('--ck-sticky-width', editorEl.offsetWidth + 'px');
+                }
+            }
+
+            sinkronLebarToolbar();
+            if (typeof ResizeObserver !== 'undefined' && editorEl) {
+                new ResizeObserver(sinkronLebarToolbar).observe(editorEl);
+            }
+            window.addEventListener('resize', sinkronLebarToolbar);
+
             counter.textContent = hitungTeks(editor.getData());
             editor.model.document.on('change:data', function () {
                 var html = editor.getData();

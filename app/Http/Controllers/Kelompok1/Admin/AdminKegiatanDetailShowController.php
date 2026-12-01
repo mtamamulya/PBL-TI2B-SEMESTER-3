@@ -95,7 +95,11 @@ class AdminKegiatanDetailShowController extends Controller
             if (! is_array($i) || ! isset($i['input'])) {
                 continue;
             }
-            $label = $this->labelDari((string) $i['input']);
+            $input = trim((string) $i['input']);
+            if (strcasecmp($input, 'documents') === 0) {
+                continue; // Metadata lampiran lama, bukan isian informasi kegiatan.
+            }
+            $label = $this->labelDari($input);
             $nilai = is_scalar($i['isian'] ?? null) ? trim((string) $i['isian']) : '';
             if ($nilai === '') {
                 continue;

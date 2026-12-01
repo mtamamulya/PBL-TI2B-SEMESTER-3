@@ -57,7 +57,7 @@ class LandingKel1BeritaController extends Controller
                             'id' => $t['id_berita'],
                             'slug' => (string) $t['id_berita'],
                             'judul' => $t['judul_berita'] ?? 'Tanpa Judul',
-                            'gambar' => ! empty($t['sampul']) ? asset('storage/'.$t['sampul']) : asset('images/logo.png'),
+                            'gambar' => ! empty($t['sampul']) ? asset('storage/'.$t['sampul']) : null,
                             'tanggal_ringkas' => $tgl ? $tgl->translatedFormat('d M Y') : '-',
                         ];
                     })->all();
@@ -77,7 +77,7 @@ class LandingKel1BeritaController extends Controller
                 $berita['waktu_baca'] = max(1, (int) ceil($kata / 200)).' menit';
                 $terkait = collect($configBerita)
                     ->except($slug)
-                    ->take(5)
+                    ->take(4)
                     ->all();
             }
         }
@@ -126,8 +126,9 @@ class LandingKel1BeritaController extends Controller
         $isHtml = strip_tags($isi) !== $isi;
         $isiHtml = $isHtml ? BeritaController::bersihkanHtml($isi) : null;
 
-        // Bersihkan teks untuk ringkasan/cuplikan cuplikan (tanpa kode HTML, tag gambar, atau &nbsp;)
-        $teksMurni = html_entity_decode(strip_tags($isi), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        // Bersihkan teks untuk ringkasan/cuplikan (beri spasi antar-tag blok agar kata tidak menempel)
+        $teksBerjarak = str_replace(['<', '>'], [' <', '> '], $isi);
+        $teksMurni = html_entity_decode(strip_tags($teksBerjarak), ENT_QUOTES | ENT_HTML5, 'UTF-8');
         $teksMurni = trim(preg_replace('/\s+/u', ' ', $teksMurni));
         $ringkasan = Str::limit($teksMurni, 260);
 
@@ -165,7 +166,7 @@ class LandingKel1BeritaController extends Controller
             'jam' => $tgl->format('H:i'),
             'dilihat' => 0,
             'waktu_baca' => $waktuBaca,
-            'gambar' => ! empty($b['sampul']) ? asset('storage/'.$b['sampul']) : asset('images/logo.png'),
+            'gambar' => ! empty($b['sampul']) ? asset('storage/'.$b['sampul']) : null,
             'paragraf' => $paragraf,
             'ringkasan' => $ringkasan,
             'isi_html' => $isiHtml,
