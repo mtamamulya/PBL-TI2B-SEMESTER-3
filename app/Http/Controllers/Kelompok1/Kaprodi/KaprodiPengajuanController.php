@@ -38,7 +38,7 @@ class KaprodiPengajuanController extends Controller
         $snap = $this->surat->find($id);
 
         $status = $this->labelStatus($p['status'] ?? 'direview');
-        $sudahTtd = $status === 'Disetujui' && ! empty($snap['tanda_tangan_path']);
+        $sudahTtd = $status === 'Disetujui' && $snap !== null;
         $bisaTtd = $status === 'Menunggu Tanda Tangan';
         $ttdAktif = $this->ttd->aktif(TandaTanganStore::kunci()) !== null;
 
@@ -109,20 +109,8 @@ class KaprodiPengajuanController extends Controller
         ]);
 
         if ($data['aksi'] === 'setujui') {
-            $salinan = $this->ttd->salinKeSurat(TandaTanganStore::kunci(), $id);
-            if (! $salinan) {
-                return back()->withErrors(['tanda_tangan' => 'Unggah tanda tangan terlebih dahulu.']);
-            }
-
             $respons = $this->apiPost("/kaprodi/pengajuan/{$id}/keputusan", [
                 'aksi' => 'setujui',
-            ]);
-
-            [$nama, $nip] = $this->identitasKaprodi(null, false);
-            $this->surat->save($id, [
-                'tanda_tangan_path' => $salinan,
-                'ditandatangani_pada' => Carbon::now()->toIso8601String(),
-                'kaprodi' => ['nama' => $nama, 'nip' => $nip],
             ]);
 
             return redirect()
@@ -148,11 +136,11 @@ class KaprodiPengajuanController extends Controller
         $this->apiGet("/kaprodi/pengajuan/{$id}");
 
         $snap = $this->surat->find($id);
-        $path = $snap['tanda_tangan_path'] ?? null;
+        $png = $this->surat->gambar($id, $snap);
+        abort_unless($png, 404);
 
-        abort_unless($path && Storage::disk('local')->exists($path), 404);
-
-        return Storage::disk('local')->response($path, null, [
+        return response($png, 200, [
+            'Content-Type' => 'image/png',
             'Cache-Control' => 'private, no-cache',
             'X-Content-Type-Options' => 'nosniff',
         ]);

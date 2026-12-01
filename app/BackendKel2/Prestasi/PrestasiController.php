@@ -3,6 +3,7 @@
 namespace App\BackendKel2\Prestasi;
 
 use App\Http\Controllers\Controller;
+use App\Support\ApiResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -76,10 +77,7 @@ class PrestasiController extends Controller
             ];
         })->values();
 
-        return response()->json([
-            'status' => 'success',
-            'data' => $data,
-        ]);
+        return ApiResponse::ok($data, 'Daftar prestasi berhasil diambil.');
     }
 
     public function simpan(Request $request)
@@ -126,10 +124,9 @@ class PrestasiController extends Controller
 
             if (! $kegiatanMilikUser || strtolower((string) $statusTerakhir) !== 'diterima') {
                 if ($request->expectsJson() || $request->is('api/*')) {
-                    return response()->json([
-                        'message' => 'Kegiatan yang dipilih tidak valid atau belum diterima.',
-                        'errors' => ['kegiatan' => ['Kegiatan yang dipilih tidak valid atau belum diterima.']],
-                    ], 422);
+                    return ApiResponse::gagal('Kegiatan yang dipilih tidak valid atau belum diterima.', 422, [
+                        'kegiatan' => ['Kegiatan yang dipilih tidak valid atau belum diterima.'],
+                    ]);
                 }
 
                 return back()->withInput()->withErrors([
@@ -187,11 +184,7 @@ class PrestasiController extends Controller
             DB::commit();
 
             if ($request->expectsJson() || $request->is('api/*')) {
-                return response()->json([
-                    'status' => 'success',
-                    'message' => 'Prestasi berhasil disimpan.',
-                    'id_prestasi' => $idPrestasi,
-                ], 201);
+                return ApiResponse::ok(['id_prestasi' => $idPrestasi], 'Prestasi berhasil disimpan.', 201);
             }
 
             return redirect()->route('mahasiswa.prestasi')->with('status', 'Prestasi berhasil disimpan.');
@@ -199,10 +192,7 @@ class PrestasiController extends Controller
             DB::rollBack();
 
             if ($request->expectsJson() || $request->is('api/*')) {
-                return response()->json([
-                    'status' => 'error',
-                    'message' => 'Gagal menyimpan data: '.$e->getMessage(),
-                ], 500);
+                return ApiResponse::gagal('Gagal menyimpan data: '.$e->getMessage(), 500);
             }
 
             return back()->withInput()->withErrors(['error' => 'Gagal menyimpan data: '.$e->getMessage()]);

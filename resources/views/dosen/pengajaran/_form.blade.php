@@ -25,7 +25,7 @@
 
             <div class="grid grid-cols-1 gap-4.5 md:grid-cols-2">
                 <div class="flex flex-col gap-2">
-                    <label for="tahunAkademik" class="{{ $labelClass }}">Tahun akademik</label>
+                    <label for="tahunAkademik" class="{{ $labelClass }}">Tahun akademik <span class="text-red-500" aria-label="wajib">*</span></label>
                     <div class="relative">
                         <select id="tahunAkademik" required x-model="tahun" class="{{ $selectClass }}">
                             <option value="">Pilih tahun</option>
@@ -43,7 +43,7 @@
                 </div>
 
                 <div class="flex flex-col gap-2">
-                    <label for="prodi" class="{{ $labelClass }}">Program studi</label>
+                    <label for="prodi" class="{{ $labelClass }}">Program studi <span class="text-red-500" aria-label="wajib">*</span></label>
                     <div class="relative">
                         <select id="prodi" required x-model="prodi" class="{{ $selectClass }}">
                             <option value="">Pilih program studi</option>
@@ -56,7 +56,7 @@
                 </div>
 
                 <div class="flex flex-col gap-2">
-                    <label for="kelas" class="{{ $labelClass }}">Kelas</label>
+                    <label for="kelas" class="{{ $labelClass }}">Kelas <span class="text-red-500" aria-label="wajib">*</span></label>
                     <div class="relative">
                         <select id="kelas" required x-model="rombel" class="{{ $selectClass }}">
                             <option value="">Pilih kelas</option>
@@ -83,7 +83,7 @@
             <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
                 {{-- Dropdown Kurikulum (GET /kurikulum) --}}
                 <div class="flex flex-col gap-1.5">
-                    <label for="kurikulum" class="text-sm font-medium text-gray-800">Kurikulum</label>
+                    <label for="kurikulum" class="text-sm font-medium text-gray-800">Kurikulum <span class="text-red-500" aria-label="wajib">*</span></label>
                     <div class="relative">
                         <select id="kurikulum" x-model="kurikulum"
                                 class="h-11 w-full appearance-none rounded-lg border border-gray-300 bg-white pr-10 pl-3.5 text-sm text-gray-900 focus:border-brand focus:ring-2 focus:ring-brand/20 focus:outline-none">
@@ -100,7 +100,7 @@
 
                 {{-- Dropdown Mata Kuliah (GET /kurikulum/{id}/mata-kuliah) --}}
                 <div class="flex flex-col gap-1.5">
-                    <label for="matkul" class="text-sm font-medium text-gray-800">Mata kuliah</label>
+                    <label for="matkul" class="text-sm font-medium text-gray-800">Mata kuliah <span class="text-red-500" aria-label="wajib">*</span></label>
                     <div class="relative">
                         <select id="matkul" required x-model="matkul" :disabled="!kurikulum || isLoadingMatkul"
                                 class="h-11 w-full appearance-none rounded-lg border border-gray-300 bg-white pr-10 pl-3.5 text-sm text-gray-900 focus:border-brand focus:ring-2 focus:ring-brand/20 focus:outline-none disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-500">
@@ -145,26 +145,24 @@
         <section class="{{ $sectionClass }}" aria-labelledby="h-dokumen">
             <div class="flex items-center gap-2.5">
                 <span class="{{ $numClass }}">3</span>
-                <h2 id="h-dokumen" class="text-[15px] font-semibold">Dokumen Pendukung</h2>
+                <h2 id="h-dokumen" class="text-[15px] font-semibold">Dokumen Pendukung (opsional)</h2>
             </div>
 
             <template x-for="(d, i) in dokumen" :key="d.id">
                 <div class="overflow-hidden rounded-lg border border-gray-200">
                     <div class="flex items-center justify-between gap-3 bg-[#02215c] px-3.5 py-3 text-white">
                         <h3 class="text-sm font-semibold" x-text="`Dokumen ${i + 1}`"></h3>
-                        <template x-if="i > 0">
-                            <button type="button" x-on:click="hapusDokumen(i)" :aria-label="`Hapus Dokumen ${i + 1}`"
-                                    class="flex cursor-pointer items-center gap-1.5 rounded-md bg-red-500 px-3.5 py-1.5 text-sm font-medium text-white hover:bg-red-600">
-                                <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12M10 11v5M14 11v5"/></svg>
-                                Hapus
-                            </button>
-                        </template>
+                        <button type="button" x-on:click="hapusDokumen(i)" :aria-label="`Hapus Dokumen ${i + 1}`"
+                                class="flex cursor-pointer items-center gap-1.5 rounded-md bg-red-500 px-3.5 py-1.5 text-sm font-medium text-white hover:bg-red-600">
+                            <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12M10 11v5M14 11v5"/></svg>
+                            Hapus
+                        </button>
                     </div>
 
                     <div class="flex flex-col gap-4 p-3.5">
                         <div class="grid grid-cols-1 gap-4.5 md:grid-cols-2">
                             <div class="flex flex-col gap-2">
-                                <label :for="`nama-${d.id}`" class="{{ $labelClass }}">Nama dokumen</label>
+                                <label :for="`nama-${d.id}`" class="{{ $labelClass }}">Nama dokumen <span class="text-red-500" aria-label="wajib">*</span></label>
                                 <input :id="`nama-${d.id}`" type="text" required x-model="d.nama"
                                        placeholder="Contoh : RPS Pemrograman Web" class="{{ $inputClass }}">
                                 <template x-if="errors[`dokumen.${i}.nama`]">
@@ -172,7 +170,7 @@
                                 </template>
                             </div>
                             <div class="flex flex-col gap-2">
-                                <label :for="`jenis-${d.id}`" class="{{ $labelClass }}">Jenis dokumen</label>
+                                <label :for="`jenis-${d.id}`" class="{{ $labelClass }}">Jenis dokumen <span class="text-red-500" aria-label="wajib">*</span></label>
                                 <div class="relative">
                                     <select :id="`jenis-${d.id}`" required x-model="d.id_jenis_dokumen" class="{{ $selectClass }}">
                                         <option value="">Pilih jenis dokumen</option>
@@ -189,7 +187,7 @@
                         </div>
 
                         <div class="flex flex-col gap-2">
-                            <label :for="`tautan-${d.id}`" class="{{ $labelClass }}">Tautan dokumen</label>
+                            <label :for="`tautan-${d.id}`" class="{{ $labelClass }}">Tautan dokumen <span class="text-red-500" aria-label="wajib">*</span></label>
                             <input :id="`tautan-${d.id}`" type="url" required x-model="d.tautan"
                                    placeholder="https://drive.google.com/..." class="{{ $inputClass }}">
                             <p class="text-[13px] text-gray-500">Tempel tautan Google Drive, OneDrive, atau cloud lain. Pastikan akses tautan dibuka untuk yang memiliki tautan.</p>
@@ -269,8 +267,8 @@
                 return [m && m.label, r && `Kelas ${r.kelas}`, r && r.prodi, t && t.label].filter(Boolean).join(' · ');
             },
 
-            dokumen: [{ id: 1, nama: '', id_jenis_dokumen: '', tautan: '' }],
-            urutDokumen: 1,
+            dokumen: [],
+            urutDokumen: 0,
             tambahDokumen() {
                 this.urutDokumen++;
                 this.dokumen.push({ id: this.urutDokumen, nama: '', id_jenis_dokumen: '', tautan: '' });
