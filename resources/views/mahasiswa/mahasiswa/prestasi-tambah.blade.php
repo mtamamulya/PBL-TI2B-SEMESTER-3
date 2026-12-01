@@ -45,11 +45,12 @@
     <div class="flex flex-wrap items-start justify-between gap-4">
         <div class="flex flex-col gap-1.5">
             <h1 class="text-3xl font-bold tracking-tight text-gray-900">{{ $edit ? 'Edit prestasi' : 'Tambah prestasi' }}</h1>
-            <div class="flex flex-wrap items-center gap-2 text-2xl font-normal text-gray-400">
-                <a href="{{ route('mahasiswa.prestasi') }}" class="transition hover:text-gray-600">Prestasi</a>
-                <span>/</span>
-                <span class="font-medium text-brand">{{ $edit ? 'Edit prestasi' : 'Tambah prestasi' }}</span>
-            </div>
+            <x-mahasiswa.breadcrumb :items="[
+                ['Dashboard', 'mahasiswa.dashboard'],
+                ['Mahasiswa', 'mahasiswa.index'],
+                ['Prestasi Mahasiswa', 'mahasiswa.prestasi'],
+                [$edit ? 'Edit prestasi' : 'Tambah prestasi'],
+            ]" />
             <p class="text-sm text-gray-500">{{ $edit ? 'Perbarui informasi pencapaian dan bukti pendukung.' : 'Lengkapi informasi pencapaian dan tautan bukti pendukung.' }}</p>
         </div>
 
