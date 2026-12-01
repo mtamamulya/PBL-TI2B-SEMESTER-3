@@ -34,6 +34,7 @@
          categories: @js($categoriesList),
          allStudents: @js($mahasiswaOptionsList),
          selectedCategoryId: @js($initialCategoryId),
+         categoryOpen: false,
          title: @js($initialTitle),
          participation: @js($initialParticipation),
          selectedMemberIds: @js($initialMemberIds),
@@ -73,6 +74,23 @@
          submitting: false,
          get activeCategory() {
              return this.categories.find(c => String(c.id_kategori) === String(this.selectedCategoryId)) || null;
+         },
+         categoryKey(cat) {
+             const name = String(cat.nama_kategori || '').toLowerCase().replace(/\s*\([^)]*\)\s*$/, '').trim();
+             return name === 'kuliah kerja lapangan' ? 'kkl' : name;
+         },
+         categoryTitle(cat) {
+             return ({ lomba: 'Lomba', volunteer: 'Volunteer', kkl: 'KKL', magang: 'Magang', pengabdian: 'Pengabdian', penelitian: 'Penelitian' })[this.categoryKey(cat)] || cat.nama_kategori;
+         },
+         categoryInfo(cat) {
+             return ({
+                 lomba: { icon: 'ti-trophy', iconBg: 'bg-[#EFF6FF] text-[#2563EB]', description: 'Kompetisi, perlombaan, atau pencapaian mahasiswa.' },
+                 volunteer: { icon: 'ti-heart-handshake', iconBg: 'bg-[#FFF7ED] text-[#EA580C]', description: 'Kegiatan kerelawanan dan kontribusi sosial.' },
+                 kkl: { icon: 'ti-building-community', iconBg: 'bg-[#ECFDF5] text-[#059669]', description: 'Kuliah Kerja Lapangan dan kegiatan kunjungan lapangan.' },
+                 magang: { icon: 'ti-briefcase', iconBg: 'bg-[#F5F3FF] text-[#7C3AED]', description: 'Praktik kerja atau pengalaman magang profesional.' },
+                 pengabdian: { icon: 'ti-users-group', iconBg: 'bg-[#FDF2F8] text-[#DB2777]', description: 'Kegiatan pengabdian kepada masyarakat.' },
+                 penelitian: { icon: 'ti-microscope', iconBg: 'bg-[#ECFEFF] text-[#0891B2]', description: 'Riset, penelitian, dan kegiatan ilmiah mahasiswa.' }
+             })[this.categoryKey(cat)] || { icon: 'ti-clipboard-list', iconBg: 'bg-[#F3F4F6] text-[#4B5563]', description: cat.deskripsi || 'Pilih kategori yang sesuai dengan kegiatan Anda.' };
          },
          initMultiValues() {
              if (!this.activeCategory) return;
@@ -126,31 +144,67 @@
     @endif
 
     <form method="POST" action="{{ $formAction }}" enctype="multipart/form-data"
-          @submit="submitting = true"
-          class="overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white shadow-[1px_0_3px_rgba(0,0,0,0.02),5px_2px_6px_rgba(0,0,0,0.02)]">
+          @submit="if (!activeCategory) { categoryOpen = true; $refs.categoryTrigger.focus(); $event.preventDefault(); } else { submitting = true; }"
+          class="overflow-visible rounded-2xl border border-[#E5E7EB] bg-white shadow-[1px_0_3px_rgba(0,0,0,0.02),5px_2px_6px_rgba(0,0,0,0.02)]">
         @csrf
         @if ($item) @method('PUT') @endif
 
         <div class="flex flex-col gap-5 p-5 sm:p-7">
-            {{-- PILIH KATEGORI DARI ADMIN --}}
-            <div class="flex flex-col gap-1.5">
-                <label class="text-[13px] font-semibold leading-5 text-[#374151]">
+            {{-- PILIH KATEGORI KEGIATAN --}}
+            <div class="flex flex-col gap-2">
+                <label for="id_kategori" class="text-[13px] font-semibold leading-5 text-[#374151]">
                     Kategori Kegiatan <span class="text-[#FF3F3F]">*</span>
                 </label>
-                <div class="relative">
-                    <select name="id_kategori" x-model="selectedCategoryId" required class="{{ $select }}">
-                        <option value="">Pilih kategori kegiatan...</option>
-                        <template x-for="cat in categories" :key="cat.id_kategori">
-                            <option :value="String(cat.id_kategori)"
-                                    :selected="String(cat.id_kategori) === String(selectedCategoryId)"
-                                    x-text="cat.nama_kategori + (cat.jenis ? ' (' + cat.jenis + ')' : '')"></option>
+                <input id="id_kategori" type="hidden" name="id_kategori" x-model="selectedCategoryId">
+                <div class="relative" x-bind:class="categoryOpen ? 'z-40' : ''" x-on:click.outside="categoryOpen = false" x-on:keydown.escape.window="categoryOpen = false">
+                    <button x-ref="categoryTrigger" type="button" aria-label="Pilih kategori kegiatan"
+                            aria-controls="kategori-dropdown" :aria-expanded="categoryOpen"
+                            x-on:click="categoryOpen = !categoryOpen"
+                            class="flex min-h-[68px] w-full items-center gap-3 rounded-xl border border-[#D1D5DB] bg-white p-3 text-left transition hover:border-[#93B4F5] focus:border-[#2277FF] focus:outline-none focus:ring-4 focus:ring-[#2277FF]/10">
+                        <span class="flex size-10 shrink-0 items-center justify-center rounded-xl text-lg"
+                              :class="activeCategory ? categoryInfo(activeCategory).iconBg : 'bg-[#F3F4F6] text-[#6B7280]'">
+                            <i class="ti" :class="activeCategory ? categoryInfo(activeCategory).icon : 'ti-category'" aria-hidden="true"></i>
+                        </span>
+                        <span class="min-w-0 flex-1">
+                            <span class="block text-sm font-semibold text-[#111827]"
+                                  x-text="activeCategory ? categoryTitle(activeCategory) : 'Pilih kategori kegiatan'"></span>
+                            <span class="mt-0.5 block truncate text-xs text-[#6B7280]"
+                                  x-text="activeCategory ? categoryInfo(activeCategory).description : 'Pilih salah satu dari enam kategori kegiatan mahasiswa.'"></span>
+                        </span>
+                        <i class="ti ti-chevron-down shrink-0 text-[#6B7280] transition-transform" :class="categoryOpen ? 'rotate-180' : ''" aria-hidden="true"></i>
+                    </button>
+                    <div id="kategori-dropdown" x-show="categoryOpen" x-cloak x-transition
+                         class="absolute left-0 right-0 top-full z-40 mt-2 max-h-96 overscroll-contain overflow-y-auto rounded-xl border border-[#E5E7EB] bg-white p-2 shadow-xl"
+                         aria-label="Daftar kategori kegiatan">
+                        <template x-if="categories.length === 0">
+                            <p class="rounded-lg bg-[#F9FAFB] px-3 py-4 text-center text-xs text-[#6B7280]">
+                                Kategori kegiatan belum tersedia. Silakan muat ulang halaman.
+                            </p>
                         </template>
-                    </select>
-                    <i class="ti ti-chevron-down pointer-events-none absolute right-3 top-3 text-base"></i>
+                        <template x-for="cat in categories" :key="cat.id_kategori">
+                            <button type="button"
+                                    x-on:click="selectedCategoryId = String(cat.id_kategori); categoryOpen = false"
+                                    :aria-pressed="String(selectedCategoryId) === String(cat.id_kategori)"
+                                    class="flex w-full items-start gap-3 rounded-lg border border-transparent p-3 text-left transition hover:border-[#DCE7FB] hover:bg-[#F8FAFF]"
+                                    :class="String(selectedCategoryId) === String(cat.id_kategori) ? 'border-[#C9DAFF] bg-[#F5F9FF]' : ''">
+                                <span class="flex size-10 shrink-0 items-center justify-center rounded-xl text-lg"
+                                      :class="categoryInfo(cat).iconBg">
+                                    <i class="ti" :class="categoryInfo(cat).icon" aria-hidden="true"></i>
+                                </span>
+                                <span class="min-w-0 flex-1">
+                                    <span class="flex items-center justify-between gap-2">
+                                        <span class="text-sm font-bold text-[#111827]" x-text="categoryTitle(cat)"></span>
+                                        <i x-show="String(selectedCategoryId) === String(cat.id_kategori)"
+                                           class="ti ti-circle-check-filled text-lg text-[#2277FF]" aria-hidden="true"></i>
+                                    </span>
+                                    <span class="mt-1 block text-xs leading-5 text-[#6B7280]" x-text="categoryInfo(cat).description"></span>
+                                    <span class="mt-2 inline-flex rounded-full bg-[#F3F4F6] px-2 py-0.5 text-[10px] font-medium text-[#6B7280]"
+                                          x-text="cat.jenis || 'Kegiatan Mahasiswa'"></span>
+                                </span>
+                            </button>
+                        </template>
+                    </div>
                 </div>
-                <template x-if="activeCategory && activeCategory.deskripsi">
-                    <p class="text-xs leading-[18px] text-[#6B7280]" x-text="activeCategory.deskripsi"></p>
-                </template>
                 @error('id_kategori')<p class="text-xs text-[#FF3F3F]">{{ $message }}</p>@enderror
             </div>
 
