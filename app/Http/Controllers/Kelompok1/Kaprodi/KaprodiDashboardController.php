@@ -6,7 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Models\Kegiatan;
 use App\Models\User;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 
 class KaprodiDashboardController extends Controller
@@ -18,20 +20,32 @@ class KaprodiDashboardController extends Controller
         // 1. Hitung Dosen Aktif (Wajib punya profil fisik di tabel 'dosen')
         $dosenAktif = User::whereHas('dosen')->where('status', true)->count();
 
-        // 2. Hitung Mahasiswa Aktif (Wajib punya profil fisik di tabel 'mahasiwa')
+        // 2. Hitung Mahasiswa Aktif (Wajib punya profil fisik di tabel 'mahasiswa')
         $mahasiswaAktif = User::whereHas('mahasiswa')->where('status', true)->count();
 
-        // 3. Hitung Jumlah Kegiatan (Resmi = Disetujui)
-        $jumlahKegiatan = Kegiatan::whereHas('statusTerkini', function ($q) {
-            $q->where('status', 'diterima');
-        })->count();
+        // Filter status terakhir berdasarkan id_timeline terbaru per kegiatan
+        $filterStatusTerakhir = function (Builder $query, array $statuses): Builder {
+            return $query->whereIn('id_kegiatan', function ($sub) use ($statuses) {
+                $sub->select('t.id_kegiatan')
+                    ->from('timeline as t')
+                    ->whereRaw('t.id_timeline = (SELECT MAX(t2.id_timeline) FROM timeline as t2 WHERE t2.id_kegiatan = t.id_kegiatan)')
+                    ->whereIn(DB::raw('LOWER(t.status)'), array_map('strtolower', $statuses));
+            });
+        };
 
-        // 4. Hitung Pengajuan (Menunggu Validasi = Diajukan)
-        $menungguValidasi = Kegiatan::whereHas('statusTerkini', function ($q) {
-            $q->where('status', 'Diajukan');
-        })->count();
+        // 3. Hitung Jumlah Kegiatan (Resmi = Disetujui / diterima, termasuk Prodi, Dosen, Mahasiswa)
+        $kegiatanDisetujuiQuery = Kegiatan::with(['detail.isianKategori', 'statusTerkini']);
+        $filterStatusTerakhir($kegiatanDisetujuiQuery, ['diterima']);
+        $kegiatanDisetujui = $kegiatanDisetujuiQuery->get();
 
-        // Sesuaikan route link dengan awalan 'kaprodi.'
+        $jumlahKegiatan = $kegiatanDisetujui->count();
+
+        // 4. Hitung Pengajuan Kaprodi (Menunggu Tanda Tangan Kaprodi = status terakhir 'direview')
+        $pengajuanQuery = Kegiatan::with(['user.dosen', 'user.mahasiswa', 'statusTerkini']);
+        $filterStatusTerakhir($pengajuanQuery, ['direview']);
+
+        $menungguValidasi = (clone $pengajuanQuery)->count();
+
         $stats = [
             ['label' => 'Dosen Aktif',       'value' => $dosenAktif, 'url' => $url('kaprodi.dosen')],
             ['label' => 'Mahasiswa Aktif',   'value' => $mahasiswaAktif, 'url' => $url('kaprodi.mahasiswa')],
@@ -39,31 +53,33 @@ class KaprodiDashboardController extends Controller
             ['label' => 'Menunggu Validasi', 'value' => $menungguValidasi, 'url' => $url('kaprodi.pengajuan'), 'red' => $menungguValidasi > 0],
         ];
 
-        // 5. Data Grafik Kegiatan Per Tahun (Hanya yang Disetujui)
-        $kegiatanRaw = Kegiatan::denganTanggal()->whereHas('statusTerkini', function ($q) {
-            $q->where('status', 'diterima');
-        })
-            ->whereNotNull('tanggal_mulai')
-            ->selectRaw('substr(tanggal_mulai, 1, 4) as tahun, count(*) as jumlah')
-            ->groupBy('tahun')
-            ->orderBy('tahun', 'asc')
-            ->pluck('jumlah', 'tahun')
-            ->toArray();
+        // 5. Data Grafik Kegiatan Per Tahun (pakai tanggal_mulai -> fallback tanggal_status -> fallback created_at)
+        $kegiatanRaw = [];
+        foreach ($kegiatanDisetujui as $item) {
+            $tanggal = $item->tanggal_mulai
+                ?? $item->statusTerkini?->tanggal_status
+                ?? $item->created_at;
+
+            $tahun = $tanggal ? (string) Carbon::parse($tanggal)->year : (string) date('Y');
+            $kegiatanRaw[$tahun] = ($kegiatanRaw[$tahun] ?? 0) + 1;
+        }
+        ksort($kegiatanRaw);
 
         $kegiatanPerTahun = empty($kegiatanRaw) ? [date('Y') => 0] : $kegiatanRaw;
 
-        // 6. Data Tabel 5 Pengajuan Terbaru
-        $pengajuanTerbaru = Kegiatan::with(['user.dosen', 'user.mahasiswa', 'statusTerkini'])
-            ->whereHas('statusTerkini', function ($q) {
-                $q->where('status', 'Diajukan');
-            })
+        // 6. Data Tabel 5 Pengajuan Terbaru yang menunggu persetujuan Kaprodi ('direview')
+        $pengajuanTerbaru = $pengajuanQuery
             ->latest('created_at')
             ->limit(5)
             ->get();
 
-        Carbon::setLocale('id'); // Bahasa Indonesia untuk format waktu
+        Carbon::setLocale('id');
         $rows = $pengajuanTerbaru->map(function ($item) {
-            $pengaju = $item->user?->dosen?->nama ?? $item->user?->mahasiswa?->nama ?? 'Tanpa Nama';
+            $pengaju = $item->user?->dosen?->nama
+                ?? $item->user?->mahasiswa?->nama
+                ?? $item->user?->email
+                ?? 'Tanpa Nama';
+
             $namaKegiatan = $item->nama_kegiatan ?? $item->nama ?? 'Tanpa Judul';
 
             return [
