@@ -261,7 +261,7 @@ class DokumenSuratController extends Controller
             ->where('is_lampiran', true)
             ->get();
 
-        $ttdBase64 = $this->ambilTtdBase64($k, $timelineAkhir);
+        $ttdBase64 = $this->ambilTtdBase64($k);
 
         $pdf = Pdf::loadView('backend_kel3.pdf.surat_final', [
             'kegiatan' => $k,
@@ -279,21 +279,25 @@ class DokumenSuratController extends Controller
         return $pdf->download($namaFile);
     }
 
-    private function ambilTtdBase64(Kegiatan $kegiatan, mixed $timelineAkhir): ?string
+    private function ambilTtdBase64(Kegiatan $kegiatan): ?string
     {
         $id = (string) $kegiatan->getKey();
-        $surat = app(SuratPersetujuanStore::class)->find($id);
+        $store = app(SuratPersetujuanStore::class);
+        $surat = $store->find($id);
         if ($surat !== null) {
-            $path = $surat['tanda_tangan_path'] ?? '';
-            abort_unless(is_string($path) && preg_match('#^surat/tanda-tangan/'.preg_quote($id, '#').'-[a-zA-Z0-9]+\.png$#D', $path), 409, 'Referensi tanda tangan surat tidak valid.');
-            $gambar = Storage::disk('local')->get($path);
+            $gambar = $store->gambar($id, $surat);
             abort_unless(is_string($gambar) && $gambar !== '', 409, 'Berkas tanda tangan surat belum tersedia.');
 
             return 'data:image/png;base64,'.base64_encode($gambar);
         }
 
-        $penandatangan = $this->resolvePenandatanganBerwenang($kegiatan, $timelineAkhir);
-        $rawPath = $penandatangan?->tanda_tangan_path;
+        // Surat dengan persetujuan reviewer harus memakai salinan tanda tangan surat itu.
+        $reviewer = $kegiatan->timeline()->reorder()->where('status', 'diterima')
+            ->latest('tanggal_status')->latest('id_timeline')->value('id_user');
+        if ($reviewer && (int) $reviewer !== (int) $kegiatan->id_user) {
+            return null;
+        }
+        $rawPath = $kegiatan->user?->tanda_tangan_path;
 
         if (! is_string($rawPath) || trim($rawPath) === '') {
             return null;
@@ -317,22 +321,6 @@ class DokumenSuratController extends Controller
 
                 return "data:{$mime};base64,{$data}";
             }
-        }
-
-        return null;
-    }
-
-    private function resolvePenandatanganBerwenang(Kegiatan $kegiatan, mixed $timelineAkhir): ?User
-    {
-        if ($timelineAkhir?->id_user) {
-            $approver = User::find($timelineAkhir->id_user);
-            if ($approver && $this->userBerwenangTtd($approver, $kegiatan)) {
-                return $approver;
-            }
-        }
-
-        if ($kegiatan->user && $this->userBerwenangTtd($kegiatan->user, $kegiatan)) {
-            return $kegiatan->user;
         }
 
         return null;
