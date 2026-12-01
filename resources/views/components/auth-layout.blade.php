@@ -48,9 +48,12 @@
         </section>
 
         {{-- Panel kanan --}}
-        <section class="relative flex flex-1 flex-col items-center justify-center gap-6 px-2 py-8 lg:min-h-0 lg:py-0">
-            <div class="w-full max-w-[440px]">{{ $slot }}</div>
-            <p class="text-center text-sm font-medium tracking-[-0.18px] text-[#757575] lg:bottom-[clamp(12px,3vh,40px)]">Perlu bantuan? Hubungi admin TRK.</p>
+        {{-- m-auto: di tengah bila muat; bila layar pendek, bagian atas tidak terpotong dan panel bisa di-scroll --}}
+        <section class="relative flex flex-1 flex-col px-2 py-8 lg:min-h-0 lg:overflow-y-auto lg:py-4">
+            <div class="m-auto flex w-full flex-col items-center gap-6">
+                <div class="w-full max-w-[440px]">{{ $slot }}</div>
+                <p class="text-center text-sm font-medium tracking-[-0.18px] text-[#757575]">Perlu bantuan? Hubungi admin TRK.</p>
+            </div>
         </section>
     </div>
 </div>
