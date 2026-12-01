@@ -53,8 +53,11 @@
                 </div>
 
                 <dl class="grid grid-cols-1 gap-4.5 md:grid-cols-2">
+                    <x-detail-field label="Kurikulum" x-text="p.kurikulum" />
                     <x-detail-field label="Mata kuliah" x-text="p.matkul" />
-                    <x-detail-field label="Dosen pengampu" x-text="p.dosen" locked />
+                    <div class="md:col-span-2">
+                        <x-detail-field label="Dosen pengampu" x-text="p.dosen" locked />
+                    </div>
                 </dl>
 
                 {{-- Rincian mata kuliah --}}
@@ -149,6 +152,7 @@
                 semester: '-',
                 prodi: '-',
                 kelas: '-',
+                kurikulum: '-',
                 matkul: '-',
                 dosen: '-',
                 kode: '-',
@@ -178,7 +182,7 @@
                     const json = await res.json();
 
                     if (json.status === 'success') {
-                        this.p = json.data.detail;
+                        this.p = { ...this.p, ...json.data.detail };
                         this.dokumen = json.data.dokumen;
                     }
                 } catch (error) {

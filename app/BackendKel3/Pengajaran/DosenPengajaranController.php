@@ -8,6 +8,7 @@ use App\Models\EnrollmentKelasMataKuliah;
 use App\Models\EnrollmentMataKuliah;
 use App\Models\EnrollmentTingkatKelas;
 use App\Models\JenisDokumen;
+use App\Models\Kurikulum;
 use App\Models\Pengajaran;
 use App\Models\TahunAkademik;
 use Illuminate\Http\Request;
@@ -286,12 +287,19 @@ class DosenPengajaranController extends Controller
         $ta = $item->enrollmentMataKuliah->tahunAkademik->tahun_akademik;
         $pecah = $this->pecahTahun($ta);
 
+        $kurikulum = $mk?->id_kurikulum ? Kurikulum::find($mk->id_kurikulum) : null;
+        $tahunTerbit = $kurikulum?->getAttribute('tahun_terbit');
+        $namaKurikulum = $kurikulum
+            ? $kurikulum->nama_kurikulum.($tahunTerbit ? ' ('.$tahunTerbit.')' : '')
+            : '-';
+
         return [
             'tahun_akademik' => $pecah['tahun'].' '.$pecah['semester'],
             'tahun' => $pecah['tahun'],
             'semester' => $pecah['semester'],
             'prodi' => $item->enrollmentTingkatKelas->prodi->nama_prodi,
             'kelas' => 'Kelas '.$this->namaKelas($item),
+            'kurikulum' => $namaKurikulum,
             'matkul' => $mk->nama_mk,
             'dosen' => $item->dosen->nama.' (akun Anda)',
             'kode' => $mk->kode_mk,
