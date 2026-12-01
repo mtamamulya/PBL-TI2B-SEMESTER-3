@@ -79,37 +79,77 @@ class KaprodiPrestasiController extends Controller
     private function bentukBaris(array $item): array
     {
         $keg = is_array($item['kegiatan'] ?? null) ? $item['kegiatan'] : null;
-        $usr = is_array($keg['user'] ?? null) ? $keg['user'] : null;
 
-        $namaPengunggah = $usr ? ($usr['nama'] ?? 'User Tidak Diketahui') : 'Sistem';
+        // Ambil user dari prestasi langsung (mandiri), fallback ke kegiatan->user atau creator
+        $usr = collect([
+            $item['user'] ?? null,
+            $keg['user'] ?? null,
+            $item['creator'] ?? null,
+        ])->first(fn ($u) => is_array($u));
+
+        $namaPengunggah = is_array($usr)
+            ? ($usr['nama'] ?? $usr['name'] ?? 'User Tidak Diketahui')
+            : ($item['pemilik_prestasi'] ?? 'Sistem');
 
         $tipeUser = 'Mahasiswa';
-        if ($usr) {
-            if (isset($usr['role']) && strtolower((string) $usr['role']) === 'dosen') {
-                $tipeUser = 'Dosen';
-            } elseif (! empty($usr['is_dosen'])) {
+        if (is_array($usr)) {
+            $role = strtolower((string) ($usr['role'] ?? $usr['peran'] ?? ''));
+            if ($role === 'dosen' || ! empty($usr['is_dosen']) || ! empty($usr['dosen'])) {
                 $tipeUser = 'Dosen';
             }
         }
 
-        $tanggalMulai = ! empty($keg['tanggal_mulai'])
-            ? Carbon::parse($keg['tanggal_mulai'])
-            : now();
+        // Prioritaskan judul lomba/prestasi dari tabel prestasi sebelum fallback ke nama_kegiatan
+        $namaPrestasi = collect([
+            $item['nama_lomba'] ?? null,
+            $item['nama_prestasi'] ?? null,
+            $item['nama'] ?? null,
+            $keg['nama_kegiatan'] ?? null,
+        ])->first(fn ($v) => is_string($v) && trim($v) !== '') ?? 'Tidak Ada Judul';
+
+        // Samakan dengan formatRow(): prioritaskan tanggal_selesai sebelum tanggal_mulai
+        $rawTanggal = collect([
+            $item['tanggal_selesai'] ?? null,
+            $item['tanggal_mulai'] ?? null,
+            $keg['tanggal_selesai'] ?? null,
+            $keg['tanggal_mulai'] ?? null,
+            $item['created_at'] ?? null,
+        ])->first(fn ($v) => ! empty($v));
+
+        $tanggalMulai = $rawTanggal ? Carbon::parse($rawTanggal) : now();
 
         $bulanAngka = (int) $tanggalMulai->format('n');
         $namaBulan = ['', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
         $stringTanggal = $tanggalMulai->format('j').' '.$namaBulan[$bulanAngka].' '.$tanggalMulai->format('Y');
         $semester = ($bulanAngka >= 8 || $bulanAngka <= 1) ? 'Ganjil' : 'Genap';
 
+        // Gabungkan pengunggah dengan daftar anggota tim jika ada
+        $daftarAnggota = collect($item['anggota'] ?? ($keg['anggota'] ?? []))
+            ->map(function ($a) {
+                if (is_string($a)) {
+                    return trim($a);
+                }
+                if (is_array($a)) {
+                    return $a['user']['nama'] ?? $a['nama'] ?? $a['name'] ?? null;
+                }
+
+                return null;
+            })
+            ->filter(fn ($nama) => is_string($nama) && trim($nama) !== '')
+            ->prepend($namaPengunggah)
+            ->unique()
+            ->values()
+            ->all();
+
         return [
             'id' => $item['id_prestasi'] ?? null,
-            'nama' => $keg['nama_kegiatan'] ?? 'Tidak Ada Judul',
-            'kategori' => $item['jenis_prestasi'] ?? 'Lomba',
+            'nama' => $namaPrestasi,
+            'kategori' => ! empty($item['jenis_prestasi']) ? ucfirst((string) $item['jenis_prestasi']) : 'Lomba',
             'pengunggah' => $namaPengunggah,
             'tipe' => $tipeUser,
-            'anggota' => [$namaPengunggah],
+            'anggota' => $daftarAnggota,
             'tanggal' => $stringTanggal,
-            'raw_date' => $tanggalMulai->toDateString(),
+            'raw_date' => $rawTanggal ? $tanggalMulai->toDateString() : null,
             'semester' => $semester,
         ];
     }
@@ -126,10 +166,12 @@ class KaprodiPrestasiController extends Controller
             'id_prestasi' => $item['id_prestasi'] ?? null,
             'id_kegiatan' => $item['id_kegiatan'] ?? null,
             'id_prodi' => $item['id_prodi'] ?? null,
+            'nama_lomba' => $item['nama_lomba'] ?? null,
             'jenis_prestasi' => $item['jenis_prestasi'] ?? null,
             'bidang_lomba' => $item['bidang_lomba'] ?? null,
             'capaian' => $item['capaian'] ?? null,
-            'catatan' => $item['catatan'] ?? null,
+            'deskripsi' => $item['deskripsi'] ?? null,
+            'catatan' => $item['catatan'] ?? ($item['deskripsi'] ?? null),
         ]);
 
         if (is_array($item['kegiatan'] ?? null)) {
