@@ -30,7 +30,7 @@ class KegiatanController extends Controller
                 'id' => $isDosen ? $k->getKey() : 'kegiatan-'.$k->getKey(),
                 'name' => $k->nama_kegiatan,
                 'peran' => (int) $k->id_user === (int) auth()->id() ? 'Ketua' : 'Anggota',
-                'editable' => $isDosen && $this->canEdit($k),
+                'editable' => $this->canEdit($k),
                 'type' => $k->kategori?->nama_kategori ?? '—',
                 'date' => $k->tanggal_mulai?->locale('id')->translatedFormat('d M Y') ?? '—',
                 'raw_date' => $k->tanggal_mulai?->toDateString() ?? '',
@@ -50,6 +50,13 @@ class KegiatanController extends Controller
                 'jenis' => $k->prestasi->first()?->jenis_prestasi ?? '—',
                 'bentuk' => $k->nilaiIsian('bentuk_partisipasi') ?? ($k->anggota_count > 1 ? 'Tim' : 'Individu'),
                 'detail_url' => $isDosen ? route('dosen.kegiatan.show', $k->getKey()) : null,
+                'edit_url' => ! $this->canEdit($k) ? null : (
+                    $isDosen
+                        ? route('dosen.kegiatan.edit', $k->getKey())
+                        : ($k->statusTerkini?->status === 'direvisi'
+                            ? route('pengajuan.edit', $k->getKey())
+                            : route('kegiatan.edit', $k->getKey()))
+                ),
                 'file_name' => $k->dokumen->first()?->nama_file,
                 'members' => $members,
                 'documents' => $k->dokumen->map(fn ($document) => [
@@ -105,8 +112,15 @@ class KegiatanController extends Controller
     {
         $kegiatan = Kegiatan::with(['kategori.isianKategori', 'detail', 'statusTerkini', 'dokumen' => fn ($q) => $q->withExists('buktiHistory')])->findOrFail($id);
         abort_unless($this->canEdit($kegiatan), 403);
+        if (request()->routeIs('kegiatan.*') && $kegiatan->statusTerkini?->status === 'direvisi') {
+            return redirect()->route('pengajuan.edit', $id);
+        }
 
-        return view('dosen.kegiatan.edit', ['kegiatan' => $kegiatan, 'fields' => $this->editableFields($kegiatan)]);
+        return view('dosen.kegiatan.edit', [
+            'kegiatan' => $kegiatan,
+            'fields' => $this->editableFields($kegiatan),
+            'isStudent' => request()->routeIs('kegiatan.*'),
+        ]);
     }
 
     public function update(Request $request, int $id)
@@ -114,6 +128,11 @@ class KegiatanController extends Controller
         DB::transaction(function () use ($request, $id) {
             $kegiatan = Kegiatan::with(['kategori.isianKategori', 'detail'])->lockForUpdate()->findOrFail($id);
             abort_unless($this->canEdit($kegiatan), 403);
+            abort_unless(
+                ! $request->routeIs('kegiatan.*') || $kegiatan->statusTerkini?->status !== 'direvisi',
+                403,
+                'Pengajuan revisi harus diperbarui melalui formulir pengajuan.'
+            );
 
             $rules = ['nama_kegiatan' => ['required', 'string', 'max:255']];
             $fields = $this->editableFields($kegiatan);
@@ -146,7 +165,12 @@ class KegiatanController extends Controller
             }
         });
 
-        return redirect()->route('dosen.kegiatan.show', $id)->with('success', 'Perubahan kegiatan berhasil disimpan.');
+        $destination = $request->routeIs('kegiatan.*')
+            ? 'kegiatan.index'
+            : 'dosen.kegiatan.show';
+
+        return redirect()->route($destination, $destination === 'kegiatan.index' ? [] : [$id])
+            ->with('success', 'Perubahan kegiatan berhasil disimpan.');
     }
 
     public function gantiLampiran(Request $request, int $id, int $dokumenId)

@@ -11,10 +11,10 @@
         'Perlu revisi' => ['badge' => 'bg-orange-100 text-orange-700', 'note' => 'Pengajuan perlu diperbaiki sebelum diproses.'],
     ];
     $cards = [
-        ['Total Pengajuan', $all->count(), false],
-        ['Disetujui', $counts['Disetujui'] ?? 0, false],
-        ['Direview', ($counts['Direview'] ?? 0) + ($counts['Diajukan'] ?? 0), false],
-        ['Selesai', $counts['Selesai'] ?? 0, false],
+        ['Total Pengajuan', $all->count(), route('pengajuan.index', ['semua' => 1])],
+        ['Disetujui', $counts['Disetujui'] ?? 0, route('pengajuan.index', ['status' => 'Disetujui'])],
+        ['Direview', $counts['Direview'] ?? 0, route('pengajuan.index', ['status' => 'Direview'])],
+        ['Selesai', $counts['Selesai'] ?? 0, route('pengajuan.index', ['status' => 'Selesai'])],
     ];
     $guide = [
         'Pastikan semua dokumen pendukung sudah lengkap.',
@@ -25,6 +25,7 @@
     $rangeLabel = $from && $to ? $fmt($from).' - '.$fmt($to) : ($from ? 'Mulai '.$fmt($from) : ($to ? 'Sampai '.$fmt($to) : 'Semua tanggal'));
     $cur = $rows->currentPage();
     $last = $rows->lastPage();
+    $lihatSemua = request()->boolean('semua');
     $pages = collect(range(1, $last))->filter(fn ($p) => $p === 1 || $p === $last || abs($p - $cur) <= 1);
     $btn = 'flex h-9 items-center justify-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-700 hover:bg-gray-50';
     $dateInput = 'h-10 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm outline-none focus:border-brand';
@@ -33,23 +34,28 @@
 <div class="flex flex-col gap-6 px-3 py-5 sm:px-5 sm:py-6 lg:px-8 lg:py-7">
     {{-- Judul halaman (Style Halaman Dosen) --}}
     <div class="flex flex-col gap-1.5">
-        <h1 class="text-3xl font-bold tracking-tight text-gray-900">Pengajuan</h1>
+        <h1 class="text-3xl font-bold tracking-tight text-gray-900">Kegiatan Mahasiswa</h1>
         <p class="text-2xl text-gray-400">Ringkasan pengajuan kegiatan Anda</p>
+        <x-mahasiswa.breadcrumb :items="[
+            ['Dashboard', 'mahasiswa.dashboard'],
+            ['Pengajuan', 'pengajuan.dashboard'],
+            ['Kegiatan Mahasiswa'],
+        ]" />
     </div>
 
     {{-- Kartu ringkasan (Style Halaman Dosen) --}}
     <div class="flex flex-wrap gap-6">
-        @foreach ($cards as [$label, $value, $alert])
+        @foreach ($cards as [$label, $value, $url])
             <div class="flex min-h-41 min-w-0 flex-[1_1_220px] flex-col justify-between rounded-lg bg-white p-3 shadow-sm">
                 <div class="flex items-start justify-between gap-2">
                     <span class="text-xl font-medium text-gray-900">{{ $label }}</span>
-                    <a href="{{ route('pengajuan.create') }}" aria-label="{{ $label }}" class="flex rounded-full text-gray-900 hover:text-brand">
+                    <a href="{{ $url }}" aria-label="Lihat {{ $label }}" class="flex rounded-full text-gray-900 hover:text-brand">
                         <svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <circle cx="12" cy="12" r="9.5"/><path d="M9 15l6-6M10 9h5v5"/>
                         </svg>
                     </a>
                 </div>
-                <div class="text-5xl leading-none font-bold text-gray-900 {{ $alert ? 'text-red-600' : '' }}">{{ $value }}</div>
+                <div class="text-5xl leading-none font-bold text-gray-900">{{ $value }}</div>
             </div>
         @endforeach
     </div>
@@ -79,7 +85,7 @@
             <div x-data="{
                      open: false,
                      value: @js($status),
-                     options: @js(array_merge([''], array_keys($styles))),
+                     options: @js(array_merge(['', 'Aktif'], array_keys($styles))),
                      pick(v) {
                          this.value = v;
                          this.open = false;
@@ -242,7 +248,11 @@
 
         {{-- Paginasi --}}
         <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div class="text-sm text-gray-500">{{ $rows->count() }} pengajuan ditampilkan • Total {{ $all->count() }} pengajuan</div>
+            <div class="text-sm text-gray-500">
+                {{ $rows->count() }} pengajuan ditampilkan
+                @if (! $lihatSemua) • Total {{ $all->count() }} pengajuan @endif
+            </div>
+            @unless ($lihatSemua)
             <nav class="flex flex-wrap items-center gap-2" aria-label="Halaman">
                 @if ($rows->onFirstPage())
                     <span class="flex h-9 items-center justify-center gap-1.5 rounded-lg border border-gray-300 bg-gray-50 px-3 text-sm text-gray-400"><i class="ti ti-chevron-left"></i><span class="hidden sm:inline">Sebelumnya</span></span>
@@ -263,6 +273,7 @@
                     <span class="flex h-9 items-center justify-center gap-1.5 rounded-lg border border-gray-300 bg-gray-50 px-3 text-sm text-gray-400"><span class="hidden sm:inline">Berikutnya</span><i class="ti ti-chevron-right"></i></span>
                 @endif
             </nav>
+            @endunless
         </div>
     </section>
 </div>

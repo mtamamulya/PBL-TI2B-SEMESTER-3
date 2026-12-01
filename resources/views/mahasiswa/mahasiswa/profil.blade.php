@@ -30,18 +30,16 @@
      x-data="profilMahasiswa()"
      x-on:keydown.escape.window="close(); openPhotoModal = false">
 
-    {{-- Tombol Kembali --}}
-    <a href="{{ url('/mahasiswa/dashboard') }}"
-       class="inline-flex w-fit items-center gap-1.5 text-xs font-semibold text-[#6B7280] transition hover:text-[#111827]">
-        <svg class="size-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
-        Kembali
-    </a>
-
     {{-- Judul & tombol aksi --}}
     <div class="flex flex-wrap items-center justify-between gap-4">
         <div>
             <h1 class="text-xl font-bold text-[#111827] sm:text-2xl">Profil mahasiswa</h1>
             <p class="mt-0.5 text-xs text-[#6B7280]">Informasi identitas dan status akademikmu dalam satu tempat.</p>
+            <x-mahasiswa.breadcrumb :items="[
+                ['Dashboard', 'mahasiswa.dashboard'],
+                ['Mahasiswa', 'mahasiswa.index'],
+                ['Profil Mahasiswa'],
+            ]" />
         </div>
 
         <div class="flex items-center gap-2">
@@ -63,10 +61,16 @@
         </div>
     </div>
 
+    @if (! empty($profileIncomplete))
+        <div role="status" class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+            Data profil mahasiswa belum terhubung ke akun ini. Beberapa informasi seperti NIM, angkatan, dan program studi belum tersedia. Silakan hubungi admin akademik untuk menyinkronkan data.
+        </div>
+    @endif
+
     {{-- Kartu foto profil --}}
     <section class="flex flex-col items-center gap-3 rounded-2xl border border-[#E5E7EB] bg-white p-6 text-center shadow-xs sm:p-8">
         <div class="relative size-20 sm:size-24">
-            <div class="flex size-full items-center justify-center overflow-hidden rounded-2xl border border-[#E5E7EB] bg-[#E0E7FF] text-2xl font-bold text-[#2563EB] shadow-xs sm:text-3xl">
+            <div class="flex size-full items-center justify-center overflow-hidden rounded-full border border-[#E5E7EB] bg-[#E0E7FF] text-2xl font-bold text-[#2563EB] shadow-xs sm:text-3xl">
                 <template x-if="previewPhoto">
                     <img :src="previewPhoto" alt="Foto profil" class="size-full object-cover">
                 </template>
@@ -211,7 +215,7 @@
 
             <div class="flex flex-col items-center gap-4 py-4">
                 {{-- Bingkai canvas kotak --}}
-                <div class="relative flex size-60 cursor-grab items-center justify-center overflow-hidden rounded-2xl border border-[#E5E7EB] bg-[#F3F4F6] select-none active:cursor-grabbing sm:size-64"
+                <div class="relative flex size-60 cursor-grab items-center justify-center overflow-hidden rounded-full border border-[#E5E7EB] bg-[#F3F4F6] select-none active:cursor-grabbing sm:size-64"
                      x-on:mousedown="startDrag($event)"
                      x-on:mousemove="onDrag($event)"
                      x-on:mouseup="stopDrag()"
@@ -221,7 +225,7 @@
                      x-on:touchend="stopDrag()"
                      x-on:wheel="handleWheel($event)">
 
-                    <canvas x-ref="cropCanvas" width="300" height="300" class="size-full" x-show="imageLoaded"></canvas>
+                    <canvas x-ref="cropCanvas" width="300" height="300" class="size-full rounded-full" x-show="imageLoaded"></canvas>
 
                     <template x-if="!imageLoaded">
                         <div class="flex flex-col items-center gap-2 text-[#9CA3AF]">
@@ -488,11 +492,7 @@
             pesanError: '',
 
             init() {
-                try {
-                    this.previewPhoto = localStorage.getItem('user_avatar');
-                } catch (e) {
-                    this.previewPhoto = null;
-                }
+                this.previewPhoto = @js($mahasiswa->foto_profil);
             },
 
             get rules() {
@@ -891,26 +891,53 @@
                 ctx.drawImage(this.imgObj, x, y, w, h);
             },
 
-            savePhoto() {
+            async savePhoto() {
                 const canvas = this.$refs.cropCanvas;
                 if (!canvas || !this.imageLoaded) return;
 
                 const out = document.createElement('canvas');
                 out.width = 300;
                 out.height = 300;
-                out.getContext('2d').drawImage(canvas, 0, 0, 300, 300);
+                const ctx = out.getContext('2d');
+                ctx.beginPath();
+                ctx.arc(150, 150, 150, 0, Math.PI * 2);
+                ctx.closePath();
+                ctx.clip();
+                ctx.drawImage(canvas, 0, 0, 300, 300);
 
-                const dataUrl = out.toDataURL('image/png');
-                this.previewPhoto = dataUrl;
-                try {
-                    localStorage.setItem('user_avatar', dataUrl);
-                } catch (e) {
-                    // penyimpanan penuh atau diblokir: foto tetap tampil untuk sesi ini
+                const blob = await new Promise((resolve) => out.toBlob(resolve, 'image/png'));
+                if (!blob) return;
+
+                const form = new FormData();
+                form.append('foto', blob, 'foto-profil.png');
+
+                const response = await fetch(@js(route('mahasiswa.profil.foto')), {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: {
+                        Accept: 'application/json',
+                        'X-CSRF-TOKEN': @js(csrf_token()),
+                    },
+                    body: form,
+                });
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok) {
+                    alert(data.message || 'Foto profil gagal disimpan.');
+                    return;
                 }
-                window.dispatchEvent(new CustomEvent('avatar-updated', { detail: dataUrl }));
+
+                const photoUrl = data.data?.foto_profil;
+                this.previewPhoto = photoUrl;
+                try {
+                    localStorage.setItem('user_avatar', photoUrl);
+                } catch (e) {
+                    // Penyimpanan lokal bersifat opsional.
+                }
+                window.dispatchEvent(new CustomEvent('avatar-updated', { detail: photoUrl }));
 
                 this.openPhotoModal = false;
                 this.resetCropState();
+                window.location.reload();
             },
         };
     }

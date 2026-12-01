@@ -58,6 +58,11 @@
         <div class="flex flex-col gap-1">
             <h1 class="text-3xl font-bold tracking-tight text-gray-900">Prestasi Mahasiswa</h1>
             <p class="text-2xl text-gray-400">Kelola catatan pencapaian akademik dan nonakademik Anda.</p>
+            <x-mahasiswa.breadcrumb :items="[
+                ['Dashboard', 'mahasiswa.dashboard'],
+                ['Mahasiswa', 'mahasiswa.index'],
+                ['Prestasi Mahasiswa'],
+            ]" />
         </div>
         <a href="{{ route('mahasiswa.prestasi.tambah') }}" class="inline-flex items-center gap-2 rounded-md bg-blue-100 px-4 py-2 text-sm font-medium text-brand transition hover:bg-blue-200">
             {!! $icon('plus', 'size-4') !!}
@@ -70,11 +75,12 @@
         <div class="{{ $statCardCls }}">
             <div class="flex items-center justify-between gap-2">
                 <span class="text-lg font-medium text-gray-900">Total prestasi</span>
-                <span class="flex size-7 items-center justify-center rounded-full text-gray-700" aria-hidden="true">
+                <button type="button" x-on:click="reset(); $nextTick(() => $refs.daftar.scrollIntoView({ behavior: 'smooth', block: 'start' }))"
+                        aria-label="Lihat semua prestasi" class="flex size-7 items-center justify-center rounded-full text-gray-700 transition hover:bg-blue-50 hover:text-brand">
                     <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
                         <circle cx="12" cy="12" r="9.5"/><path d="M9 15l6-6M10 9h5v5"/>
                     </svg>
-                </span>
+                </button>
             </div>
             <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1 pt-4">
                 <span class="{{ $angkaCls }}" x-text="semua.length">{{ $total }}</span>
@@ -85,11 +91,12 @@
         <div class="{{ $statCardCls }}">
             <div class="flex items-center justify-between gap-2">
                 <span class="text-lg font-medium text-gray-900">Akademik</span>
-                <span class="flex size-7 items-center justify-center rounded-full text-gray-700" aria-hidden="true">
+                <button type="button" x-on:click="reset(); jenis = 'Akademik'; $nextTick(() => $refs.daftar.scrollIntoView({ behavior: 'smooth', block: 'start' }))"
+                        aria-label="Lihat prestasi akademik" class="flex size-7 items-center justify-center rounded-full text-gray-700 transition hover:bg-blue-50 hover:text-brand">
                     <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
                         <circle cx="12" cy="12" r="9.5"/><path d="M9 15l6-6M10 9h5v5"/>
                     </svg>
-                </span>
+                </button>
             </div>
             <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1 pt-4">
                 <span class="{{ $angkaCls }}" x-text="hitung('Akademik')">{{ $akademik }}</span>
@@ -100,11 +107,12 @@
         <div class="{{ $statCardCls }}">
             <div class="flex items-center justify-between gap-2">
                 <span class="text-lg font-medium text-gray-900">Nonakademik</span>
-                <span class="flex size-7 items-center justify-center rounded-full text-gray-700" aria-hidden="true">
+                <button type="button" x-on:click="reset(); jenis = 'Nonakademik'; $nextTick(() => $refs.daftar.scrollIntoView({ behavior: 'smooth', block: 'start' }))"
+                        aria-label="Lihat prestasi nonakademik" class="flex size-7 items-center justify-center rounded-full text-gray-700 transition hover:bg-blue-50 hover:text-brand">
                     <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
                         <circle cx="12" cy="12" r="9.5"/><path d="M9 15l6-6M10 9h5v5"/>
                     </svg>
-                </span>
+                </button>
             </div>
             <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1 pt-4">
                 <span class="{{ $angkaCls }}" x-text="hitung('Nonakademik')">{{ $nonakademik }}</span>
@@ -114,7 +122,7 @@
     </div>
 
     {{-- Daftar prestasi: kartu putih bergaya Pengajuan --}}
-    <section class="flex flex-col gap-4 rounded-lg bg-white p-4 shadow-sm sm:p-5">
+    <section x-ref="daftar" class="scroll-mt-6 flex flex-col gap-4 rounded-lg bg-white p-4 shadow-sm sm:p-5">
         <div class="flex flex-col gap-0.5">
             <h2 class="text-xl font-medium text-gray-900">Daftar Prestasi</h2>
             <p class="text-sm text-gray-500">Semua prestasi beserta capaian, penyelenggara, dan bukti pendukung.</p>

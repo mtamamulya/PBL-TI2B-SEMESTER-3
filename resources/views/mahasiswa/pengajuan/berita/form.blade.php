@@ -9,11 +9,12 @@
 <div class="mx-auto flex w-full max-w-5xl flex-col gap-5 px-4 pb-10 pt-7 sm:px-6">
     <div>
         <h1 class="text-[26px] font-bold leading-9">{{ $item ? 'Edit Berita' : 'Ajukan Berita' }}</h1>
-        <div class="mt-1 flex flex-wrap gap-1 text-[13px] text-[#9CA3AF]">
-            <a href="{{ route('pengajuan.index') }}" class="hover:text-[#2563EB]">Dashboard</a>
-            <span>/</span><a href="{{ route('pengajuan.berita.index') }}" class="hover:text-[#2563EB]">Pengajuan</a>
-            <span>/</span><span>Berita</span>
-        </div>
+        <x-mahasiswa.breadcrumb :items="[
+            ['Dashboard', 'mahasiswa.dashboard'],
+            ['Pengajuan', 'pengajuan.index'],
+            ['Berita', 'pengajuan.berita.index'],
+            [$item ? 'Edit Berita' : 'Ajukan Berita'],
+        ]" />
     </div>
 
     <form method="POST" enctype="multipart/form-data" x-data="{ sourceType: @js($value('source_type', 'previous')) }"
