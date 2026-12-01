@@ -407,7 +407,7 @@
                             <div
                                 class="absolute inset-x-0 bottom-0 flex flex-col gap-1 bg-[linear-gradient(180deg,rgba(153,125,20,0)_-70%,#FFD121_30%)] px-4 pb-2.5 pt-2.5">
 
-                                <h3 class="line-clamp-2 text-[13px] font-bold leading-tight text-black md:text-sm">{{ $n['title'] }}
+                                <h3 class="line-clamp-2 h-[36px] overflow-hidden text-[13px] font-bold leading-[18px] text-black md:h-[40px] md:text-sm md:leading-[20px]">{{ $n['title'] }}
                                 </h3>
 
                                 {{-- Teks deskripsi dihapus/disembunyikan di sini --}}
