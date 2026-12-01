@@ -278,14 +278,19 @@ class DosenController extends Controller
 
     private function aktivitas(array $row): array
     {
+        $dariStore = $this->store->aktivitas((string) $row['id']);
+        if ($dariStore !== null) {
+            return $dariStore;
+        }
+
         $strukturKosong = [
             'penelitian' => ['label' => 'Penelitian', 'items' => []],
             'pengabdian' => ['label' => 'Pengabdian', 'items' => []],
             'pengajaran' => ['label' => 'Pengajaran', 'items' => []],
-            'kegiatan' => ['label' => 'Kegiatan', 'items' => []],
+            'kegiatan' => ['label' => 'Kegiatan',   'items' => []],
         ];
 
-        if (config('admin.data_source', 'json') === 'database' || (int) $row['id'] > 100) {
+        if ((int) $row['id'] > 100) {
             return $strukturKosong;
         }
 
