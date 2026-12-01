@@ -196,10 +196,12 @@
                 <article class="min-w-0 flex-1">
                     {{-- Foto sampul --}}
                     <div class="mb-6 w-full overflow-hidden rounded-lg bg-[#E4EDFB] sm:rounded-xl">
-                        <img src="{{ $berita['gambar'] }}" alt="{{ $berita['judul'] }}"
-                             onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden'); this.nextElementSibling.classList.add('flex');"
-                             class="aspect-[16/9] h-auto w-full object-cover">
-                        <div aria-hidden="true" class="hidden aspect-[16/9] w-full items-center justify-center bg-[#E4EDFB]">
+                        @if (! empty($berita['gambar']))
+                            <img src="{{ $berita['gambar'] }}" alt="{{ $berita['judul'] }}"
+                                 onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden'); this.nextElementSibling.classList.add('flex');"
+                                 class="aspect-[16/9] h-auto w-full object-cover">
+                        @endif
+                        <div aria-hidden="true" class="{{ ! empty($berita['gambar']) ? 'hidden' : 'flex' }} aspect-[16/9] w-full items-center justify-center bg-[#E4EDFB]">
                             <x-icon name="news" :size="56" :stroke="1.3" class="text-[#8A8A90]" />
                         </div>
                     </div>
@@ -304,14 +306,16 @@
                         <div class="mt-1 h-0.5 bg-gradient-to-r from-[#3979BA] to-[#9CB7D5]"></div>
 
                         <div class="mt-3 flex flex-col gap-2.5">
-                            @forelse (collect($terkait)->take(5) as $item)
+                            @forelse (collect($terkait)->take(4) as $item)
                                 <a href="{{ route('publik.berita.show', $item['id'] ?? $item['slug'] ?? '') }}"
                                    class="group flex items-center gap-2.5 rounded-lg p-1 transition-colors hover:bg-[#F8FAFC]">
                                     <div class="h-[52px] w-[78px] shrink-0 overflow-hidden rounded-md bg-[#E4EDFB]">
-                                        <img src="{{ $item['gambar'] }}" alt="{{ $item['judul'] }}" loading="lazy"
-                                             onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden'); this.nextElementSibling.classList.add('flex');"
-                                             class="h-full w-full object-cover transition-transform group-hover:scale-105">
-                                        <div aria-hidden="true" class="hidden h-full w-full items-center justify-center bg-[#E4EDFB]">
+                                        @if (! empty($item['gambar']))
+                                            <img src="{{ $item['gambar'] }}" alt="{{ $item['judul'] }}" loading="lazy"
+                                                 onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden'); this.nextElementSibling.classList.add('flex');"
+                                                 class="h-full w-full object-cover transition-transform group-hover:scale-105">
+                                        @endif
+                                        <div aria-hidden="true" class="{{ ! empty($item['gambar']) ? 'hidden' : 'flex' }} h-full w-full items-center justify-center bg-[#E4EDFB]">
                                             <x-icon name="news" :size="22" :stroke="1.4" class="text-[#8A8A90]" />
                                         </div>
                                     </div>
