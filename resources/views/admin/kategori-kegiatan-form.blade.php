@@ -117,12 +117,8 @@
 
                     <div id="kk-chips-wrap">
                         <p class="mt-2 text-xs text-[#8A8A90]">Klik variabel untuk menyisipkannya di posisi kursor:</p>
-                        <div id="kk-chips" class="mt-1.5 flex flex-wrap gap-1.5">
-                            @foreach (['NAMA_PENGAJU', 'IDENTITAS', 'NAMA_KEGIATAN', 'TANGGAL', 'LOKASI', 'NOMOR_SURAT', 'TANGGAL_SURAT'] as $v)
-                                <button type="button" data-var="[{{ $v }}]"
-                                        class="rounded-md bg-[#E3EDFF] px-2 py-1 text-[11px] font-semibold text-[#2277FF] hover:brightness-95">[{{ $v }}]</button>
-                            @endforeach
-                        </div>
+                        {{-- Isinya dirender otomatis lewat JavaScript (renderChips) --}}
+                        <div id="kk-chips" class="mt-1.5 flex flex-wrap gap-1.5"></div>
                     </div>
                 </div>
             </div>
@@ -377,6 +373,8 @@
         jml.classList.toggle('hidden', isian.length === 0);
 
         renderForm();
+        renderChips();      // chip variabel ikut diperbarui
+        renderPratinjau();  // pratinjau surat ikut diperbarui
     }
 
     // Pratinjau form pengaju
@@ -474,6 +472,8 @@
         f.label = e.target.value;
         segarkanBaris(i);
         renderForm();
+        renderChips();      // chip variabel langsung muncul saat admin mengetik nama isian
+        renderPratinjau();
     });
 
     $('ik-daftar').addEventListener('change', (e) => {
@@ -501,9 +501,33 @@
     $('kk-jenis').addEventListener('change', renderDaftar);
     document.querySelectorAll('input[name="kk-kebutuhan"]').forEach((input) => input.addEventListener('change', renderDaftar));
 
-    // ---------- Pratinjau surat ----------
+    // ---------- Pratinjau surat & chip variabel dinamis ----------
+    const VAR_BAWAAN = ['NAMA_PENGAJU', 'IDENTITAS', 'NAMA_KEGIATAN', 'TANGGAL', 'LOKASI', 'NOMOR_SURAT', 'TANGGAL_SURAT'];
+    const jadiVar = (teks) => String(teks ?? '')
+        .trim()
+        .toUpperCase()
+        .replace(/[^A-Z0-9]+/g, '_')
+        .replace(/^_|_$/g, '');
+
+    function daftarVariabel() {
+        // Anggota Kegiatan & Unggah berkas tidak punya nilai teks di surat, jadi tidak dibuatkan chip
+        const dinamis = isian
+            .filter((f) => !['anggota_kegiatan', 'berkas'].includes(f.tipe))
+            .map((f) => jadiVar(f.label))
+            .filter((v) => v && !VAR_BAWAAN.includes(v));
+        return [...new Set([...VAR_BAWAAN, ...dinamis])];
+    }
+
+    function renderChips() {
+        $('kk-chips').innerHTML = daftarVariabel()
+            .map((v) => `<button type="button" data-var="[${v}]" class="rounded-md bg-[#E3EDFF] px-2 py-1 text-[11px] font-semibold text-[#2277FF] hover:brightness-95">[${v}]</button>`)
+            .join('');
+    }
+
     function nilaiContoh(nama) {
-        return nama in SAMPLE ? SAMPLE[nama] : null;
+        if (nama in SAMPLE) return SAMPLE[nama];
+        const ketemu = isian.find((f) => jadiVar(f.label) === nama);
+        return ketemu ? `Contoh ${ketemu.label.trim()}` : null;
     }
 
     function renderPratinjau() {
@@ -516,7 +540,8 @@
         }
 
         // Escape dulu (aman XSS), baru ganti variabel dengan span
-        $('pv-isi').innerHTML = esc(teks).replace(/\[([A-Z][A-Z0-9_]*)\]/g, (m, nama) => {
+        // Pola [A-Z0-9_]+ (bukan wajib diawali huruf) supaya variabel dari isian berawalan angka, mis. [2_TIM], tetap terbaca
+        $('pv-isi').innerHTML = esc(teks).replace(/\[([A-Z0-9_]+)\]/g, (m, nama) => {
             const nilai = nilaiContoh(nama);
             if (nilai === null) return m;
             return raw
@@ -529,6 +554,7 @@
     $('kk-raw').addEventListener('change', renderPratinjau);
 
     // ---------- Sisipkan variabel di posisi kursor ----------
+    // Memakai delegasi event karena tombol chip dirender ulang oleh renderChips()
     $('kk-chips-wrap').addEventListener('click', (e) => {
         const b = e.target.closest('button[data-var]');
         if (!b) return;
@@ -552,8 +578,7 @@
     // Default "Butuh surat" (perilaku sekarang); data lama tanpa kebutuhan ikut default
     const kebAwal = ROW?.kebutuhan === 'kegiatan' ? 'kegiatan' : 'surat';
     document.querySelector(`input[name="kk-kebutuhan"][value="${kebAwal}"]`).checked = true;
-    renderDaftar();
-    renderPratinjau();
+    renderDaftar();   // sudah memanggil renderChips() dan renderPratinjau()
     bukaTab('data');
 
     // ---------- Simpan ----------
