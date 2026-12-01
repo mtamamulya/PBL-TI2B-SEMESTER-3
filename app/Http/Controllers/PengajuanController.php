@@ -1688,8 +1688,7 @@ class PengajuanController extends Controller
 
         $isiSurat = nl2br(e(str_replace(array_keys($pemetaan), array_values($pemetaan), $template)));
 
-        $ttdPath = $snap['tanda_tangan_path'] ?? null;
-        $ttdUrl = ($ttdPath && Storage::disk('local')->exists($ttdPath))
+        $ttdUrl = $snap !== null
             ? route('pengajuan.surat.ttd', $id)
             : null;
 
@@ -1738,12 +1737,12 @@ class PengajuanController extends Controller
     {
         Kegiatan::untukUser(Auth::user())->findOrFail($id);
 
-        $snap = app(SuratPersetujuanStore::class)->find((string) $id);
-        $path = $snap['tanda_tangan_path'] ?? null;
+        $store = app(SuratPersetujuanStore::class);
+        $png = $store->gambar((string) $id, $store->find((string) $id));
+        abort_unless($png, 404);
 
-        abort_unless($path && Storage::disk('local')->exists($path), 404);
-
-        return Storage::disk('local')->response($path, null, [
+        return response($png, 200, [
+            'Content-Type' => 'image/png',
             'Cache-Control' => 'private, no-cache',
             'X-Content-Type-Options' => 'nosniff',
         ]);

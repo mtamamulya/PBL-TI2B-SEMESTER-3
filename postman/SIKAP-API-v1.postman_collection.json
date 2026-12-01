@@ -883,6 +883,215 @@
           }
         }
       ]
+    },
+    {
+      "name": "Dashboard dan Notifikasi Dosen",
+      "description": "Aktifkan environment lokal dan jalankan Auth → Login dengan akun dosen aktif untuk mengisi {{token}}. Jalankan Daftar notifikasi sebelum Tandai satu agar id_timeline_dosen terisi. Kedua POST menyimpan status baca akun tersebut.",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{token}}",
+            "type": "string"
+          }
+        ]
+      },
+      "item": [
+        {
+          "name": "Dashboard dosen",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/dosen/dashboard",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "dosen",
+                "dashboard"
+              ],
+              "query": [
+                {
+                  "key": "tahun_akademik",
+                  "value": "7",
+                  "disabled": true,
+                  "description": "Opsional. Aktifkan dan masukkan ID tahun akademik untuk penugasan mengajar."
+                }
+              ]
+            },
+            "description": "Empat kartu web memakai ringkasan API yang juga memuat total_kegiatan dan perlu_revisi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 OK', function () { pm.response.to.have.status(200); });",
+                  "const json = pm.response.json();",
+                  "pm.test('Respons sukses', function () { pm.expect(json.success).to.eql(true); });",
+                  "const data = json.data;",
+                  "pm.test('Enam nilai ringkasan dan tujuh tahun grafik', function () {",
+                  "  pm.expect(data.ringkasan).to.include.all.keys('penugasan_mengajar', 'penelitian', 'pengabdian', 'pengajuan_menunggu', 'perlu_revisi', 'total_kegiatan');",
+                  "  pm.expect(data.daftar_menunggu).to.have.lengthOf(data.ringkasan.pengajuan_menunggu);",
+                  "  pm.expect(Object.keys(data.grafik_per_tahun)).to.have.lengthOf(7);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Daftar notifikasi",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/dosen/notifikasi",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "dosen",
+                "notifikasi"
+              ]
+            },
+            "description": "Maksimal 30 kejadian terbaru. Menyimpan ID timeline yang belum dibaca terlebih dahulu, atau yang terbaru bila semuanya sudah dibaca."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset('id_timeline_dosen');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 OK', function () { pm.response.to.have.status(200); });",
+                  "const json = pm.response.json();",
+                  "pm.test('Respons sukses', function () { pm.expect(json.success).to.eql(true); });",
+                  "const data = json.data;",
+                  "pm.test('Daftar maksimal 30 kejadian', function () { pm.expect(data).to.be.an('array'); pm.expect(data.length).to.be.at.most(30); });",
+                  "const item = data.find(n => n.belum_dibaca) || data[0];",
+                  "if (item) pm.collectionVariables.set('id_timeline_dosen', String(item.id_timeline));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tandai satu sudah dibaca",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/dosen/notifikasi/{{id_timeline_dosen}}/baca",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "dosen",
+                "notifikasi",
+                "{{id_timeline_dosen}}",
+                "baca"
+              ]
+            },
+            "description": "Gunakan ID timeline dari daftar. Tanpa body. Mengirim ulang tetap berhasil. ID yang tidak ada atau tidak dapat diakses menghasilkan 404."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('id_timeline_dosen')) {",
+                  "  console.info('Jalankan Daftar notifikasi dengan akun dosen yang memiliki timeline.');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 OK', function () { pm.response.to.have.status(200); });",
+                  "const json = pm.response.json();",
+                  "pm.test('Respons sukses', function () { pm.expect(json.success).to.eql(true); });",
+                  "const data = json.data;",
+                  "pm.test('Timeline yang dipilih sudah dibaca', function () {",
+                  "  pm.expect(data.id_timeline).to.eql(Number(pm.variables.get('id_timeline_dosen')));",
+                  "  pm.expect(data.belum_dibaca).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tandai semua sudah dibaca",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/dosen/notifikasi/baca-semua",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "dosen",
+                "notifikasi",
+                "baca-semua"
+              ]
+            },
+            "description": "Tanpa body. Mencakup seluruh timeline yang dapat dilihat dosen. jumlah_ditandai juga menghitung timeline yang sudah dibaca."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 OK', function () { pm.response.to.have.status(200); });",
+                  "const json = pm.response.json();",
+                  "pm.test('Respons sukses', function () { pm.expect(json.success).to.eql(true); });",
+                  "const data = json.data;",
+                  "pm.test('Jumlah timeline yang dicakup', function () { pm.expect(data.jumlah_ditandai).to.be.a('number').and.at.least(0); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
     }
   ]
 }
