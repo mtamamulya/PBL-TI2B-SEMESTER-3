@@ -8,6 +8,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
@@ -189,6 +190,42 @@ class KegiatanWebTest extends TestCase
             ->assertViewHas('d', fn ($d) => count($d['anggota']) === 2
                 && $d['dokumen'][0]['url'] === 'https://contoh.test/a.pdf'
                 && $d['riwayat'] === ['Diajukan — 1 Oktober 2026']);
+    }
+
+    public static function kombinasiDetailKegiatan(): iterable
+    {
+        foreach (['admin' => 1, 'kaprodi' => 2] as $role => $idRole) {
+            foreach (['dosen', 'mahasiswa', 'prodi'] as $jenis) {
+                yield "$role $jenis" => [$role, $idRole, $jenis];
+            }
+        }
+    }
+
+    #[DataProvider('kombinasiDetailKegiatan')]
+    public function test_detail_menyembunyikan_metadata_lampiran_dan_menonaktifkan_aksi_tanpa_url(string $role, int $idRole, string $jenis): void
+    {
+        $detail = $this->detail([
+            'jenis' => $jenis,
+            'dokumen' => [
+                ['nama' => 'Lampiran tanpa alamat', 'kategori' => 'Dokumentasi', 'url' => null],
+                ['nama' => 'Lampiran alamat kosong', 'kategori' => 'Dokumentasi', 'url' => ' '],
+                ['nama' => 'Surat Tugas.pdf', 'kategori' => 'Surat Tugas', 'url' => 'https://contoh.test/surat.pdf'],
+            ],
+        ]);
+        $detail['data']['isian'][] = ['input' => ' Documents ', 'isian' => '[{"name":"Metadata lama tersembunyi"}]'];
+        Http::fake(['*/admin/kegiatan/12' => Http::response($detail)]);
+
+        $response = $this->masuk($idRole, $role)->get("/$role/kegiatan/$jenis/12")
+            ->assertOk()
+            ->assertViewIs("$role.kegiatan-detail")
+            ->assertViewHas('d', fn ($d) => ! array_key_exists('Documents', $d['info']) && $d['info']['Penyelenggara'] === 'Polines')
+            ->assertDontSeeText('Metadata lama tersembunyi')
+            ->assertSeeText('Lampiran tanpa alamat')
+            ->assertSeeText('Lampiran alamat kosong')
+            ->assertSee('href="https://contoh.test/surat.pdf" target="_blank"', false)
+            ->assertDontSee('href="#" target="_blank"', false);
+
+        $this->assertSame(2, substr_count($response->getContent(), '<button type="button" disabled title="Tautan dokumen tidak tersedia"'));
     }
 
     public function test_kaprodi_detail_of_a_student_activity(): void

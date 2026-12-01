@@ -221,6 +221,7 @@ Route::prefix('admin')->middleware(AdminOnly::class)->group(function () {
         'admin.kegiatan.create',
         'admin.kurikulum.trk',
         'admin.kurikulum.mata-kuliah',
+        'admin.kurikulum.tahun-akademik',
         'admin.dosen',
         'admin.mahasiswa',
         'admin.kegiatan.mahasiswa',
