@@ -165,6 +165,14 @@ class DokumenSuratController extends Controller
         return $this->renderSuratPdf($request, $id, false);
     }
 
+    public function bukaSurat(Request $request, int $id): Response|JsonResponse
+    {
+        $response = $this->renderSuratPdf($request, $id, true);
+        $response->headers->set('Cache-Control', 'private, no-store');
+
+        return $response;
+    }
+
     public function simpanTandaTangan(Request $request, int $id): JsonResponse
     {
         $user = $request->user();

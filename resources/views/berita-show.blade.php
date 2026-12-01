@@ -195,9 +195,13 @@
                 {{-- ── Kolom Artikel ─────────────────────────── --}}
                 <article class="min-w-0 flex-1">
                     {{-- Foto sampul --}}
-                    <div class="mb-6 w-full overflow-hidden rounded-lg bg-[#F3F4F6] sm:rounded-xl">
+                    <div class="mb-6 w-full overflow-hidden rounded-lg bg-[#E4EDFB] sm:rounded-xl">
                         <img src="{{ $berita['gambar'] }}" alt="{{ $berita['judul'] }}"
+                             onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden'); this.nextElementSibling.classList.add('flex');"
                              class="aspect-[16/9] h-auto w-full object-cover">
+                        <div aria-hidden="true" class="hidden aspect-[16/9] w-full items-center justify-center bg-[#E4EDFB]">
+                            <x-icon name="news" :size="56" :stroke="1.3" class="text-[#8A8A90]" />
+                        </div>
                     </div>
 
                     {{-- Konten berita --}}
@@ -303,9 +307,13 @@
                             @forelse (collect($terkait)->take(5) as $item)
                                 <a href="{{ route('publik.berita.show', $item['id'] ?? $item['slug'] ?? '') }}"
                                    class="group flex items-center gap-2.5 rounded-lg p-1 transition-colors hover:bg-[#F8FAFC]">
-                                    <div class="h-[52px] w-[78px] shrink-0 overflow-hidden rounded-md bg-[#F3F4F6]">
-                                        <img src="{{ $item['gambar'] }}" alt="{{ $item['judul'] }}"
-                                             class="h-full w-full object-cover transition-transform group-hover:scale-105" loading="lazy">
+                                    <div class="h-[52px] w-[78px] shrink-0 overflow-hidden rounded-md bg-[#E4EDFB]">
+                                        <img src="{{ $item['gambar'] }}" alt="{{ $item['judul'] }}" loading="lazy"
+                                             onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden'); this.nextElementSibling.classList.add('flex');"
+                                             class="h-full w-full object-cover transition-transform group-hover:scale-105">
+                                        <div aria-hidden="true" class="hidden h-full w-full items-center justify-center bg-[#E4EDFB]">
+                                            <x-icon name="news" :size="22" :stroke="1.4" class="text-[#8A8A90]" />
+                                        </div>
                                     </div>
                                     <div class="flex min-w-0 flex-col gap-0.5">
                                         <span class="line-clamp-2 text-[12px] font-bold leading-[17px] tracking-[-0.15px] text-[#071E38] group-hover:text-[#2277FF]">

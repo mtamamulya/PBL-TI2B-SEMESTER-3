@@ -22,7 +22,7 @@ info:
   title: API SIKAP / TRK
   version: 1.0.0
   description: |
-    Dokumentasi API aplikasi SIKAP Prodi TRK (Kelompok 1: landing page, admin, kaprodi).
+    Dokumentasi API aplikasi SIKAP Prodi TRK untuk landing page, admin, kaprodi, serta dashboard dan notifikasi dosen.
 
     ## Format respons
     Sukses: `{ "success": true, "message": "...", "data": ..., "meta": ... }`
@@ -92,8 +92,96 @@ tags:
     description: Master data skim penelitian dan pengabdian.
   - name: Notifikasi Staf
     description: Notifikasi kegiatan dan berita untuk Admin dan Kaprodi, termasuk status baca per akun.
+  - name: Dashboard dan Notifikasi Dosen
+    description: Ringkasan kegiatan dan notifikasi milik akun dosen aktif. Untuk Postman gunakan token Bearer Sanctum dari login dosen.
 
 paths:
+  /dosen/dashboard:
+    get:
+      tags: [Dashboard dan Notifikasi Dosen]
+      summary: Ringkasan dashboard dosen
+      description: Mencakup kegiatan milik dosen dan kegiatan yang diikuti sebagai anggota. Empat kartu web memakai penugasan_mengajar, penelitian, pengabdian, dan pengajuan_menunggu. API juga mengembalikan total_kegiatan dan perlu_revisi.
+      security: [{bearerAuth: []}]
+      parameters:
+        - name: tahun_akademik
+          in: query
+          description: ID tahun akademik untuk penugasan mengajar saja. Jika kosong atau ID tidak ditemukan, dipakai tahun aktif terbaru, lalu tahun terbaru yang tersedia.
+          required: false
+          schema: {type: integer}
+      responses:
+        '200':
+          description: Ringkasan dashboard dosen.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardDosenResponse'
+        '401':
+          $ref: '#/components/responses/TidakLogin'
+        '403':
+          $ref: '#/components/responses/AksesDosenDitolak'
+  /dosen/notifikasi:
+    get:
+      tags: [Dashboard dan Notifikasi Dosen]
+      summary: Daftar notifikasi dosen
+      description: Mengembalikan maksimal 30 kejadian timeline, diurutkan dari tanggal status terbaru lalu ID timeline terbesar. Status baca tersimpan per akun. Kejadian berusia 30 hari atau lebih dianggap sudah dibaca. Lonceng web menghitung dari maksimal 50 kejadian.
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: Daftar notifikasi dosen.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotifikasiDosenResponse'
+        '401':
+          $ref: '#/components/responses/TidakLogin'
+        '403':
+          $ref: '#/components/responses/AksesDosenDitolak'
+  /dosen/notifikasi/{idTimeline}/baca:
+    post:
+      tags: [Dashboard dan Notifikasi Dosen]
+      summary: Tandai satu notifikasi dosen sudah dibaca
+      description: Gunakan id_timeline dari daftar notifikasi. POST tanpa body ini idempoten dan hanya mengubah status baca akun dosen yang memanggil.
+      security: [{bearerAuth: []}]
+      parameters:
+        - name: idTimeline
+          in: path
+          required: true
+          description: ID timeline, berbeda dari ID kegiatan.
+          schema: {type: integer, example: 101}
+      responses:
+        '200':
+          description: Tandai satu notifikasi dosen sudah dibaca.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BacaNotifikasiDosenResponse'
+        '401':
+          $ref: '#/components/responses/TidakLogin'
+        '403':
+          $ref: '#/components/responses/AksesDosenDitolak'
+        '404':
+          description: Timeline tidak ditemukan atau kegiatannya tidak dapat diakses oleh dosen ini.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/GalatUmum'}
+              example: {success: false, message: Notifikasi tidak ditemukan., errors: {}}
+  /dosen/notifikasi/baca-semua:
+    post:
+      tags: [Dashboard dan Notifikasi Dosen]
+      summary: Tandai semua notifikasi dosen sudah dibaca
+      description: POST tanpa body ini menandai seluruh timeline kegiatan yang dapat dilihat dosen, termasuk di luar 30 terbaru. jumlah_ditandai adalah jumlah timeline dalam cakupan, termasuk yang sudah dibaca, sehingga pemanggilan ulang dapat menghasilkan angka yang sama.
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: Tandai semua notifikasi dosen sudah dibaca.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BacaSemuaNotifikasiDosenResponse'
+        '401':
+          $ref: '#/components/responses/TidakLogin'
+        '403':
+          $ref: '#/components/responses/AksesDosenDitolak'
   /admin/notifikasi:
     get:
       tags: [Notifikasi Staf]
@@ -2025,7 +2113,7 @@ paths:
       security:
         - bearerAuth: []
       responses:
-        '200': { description: Daftar ringkas (id, nama, id_rujukan). }
+        '200': { description: 'Daftar ringkas (id, nama, id_rujukan).' }
         '401': { $ref: '#/components/responses/TidakLogin' }
 
   /kelompok-bidang/{id}:
@@ -2655,6 +2743,16 @@ components:
         default: 1
 
   responses:
+    AksesDosenDitolak:
+      description: Akun tidak aktif atau perannya selain dosen.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/GalatUmum'}
+          examples:
+            nonaktif:
+              value: {success: false, message: Akun tidak aktif. Hubungi admin., errors: {}}
+            peran:
+              value: {success: false, message: Akses ini khusus dosen., errors: {}}
     TidakLogin:
       description: Belum login atau token tidak valid/kedaluwarsa.
       content:
@@ -2760,6 +2858,93 @@ components:
                 - Email sudah dipakai akun lain.
 
   schemas:
+    DashboardDosenResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success: {type: boolean, enum: [true]}
+        message: {type: string, example: Data dashboard dosen berhasil dimuat.}
+        data:
+          type: object
+          required: [tahun_akademik, id_tahun_akademik, ringkasan, daftar_menunggu, grafik_per_tahun]
+          properties:
+            tahun_akademik: {type: string, nullable: true, example: Ganjil 2026/2027}
+            id_tahun_akademik: {type: integer, nullable: true, example: 7}
+            ringkasan:
+              type: object
+              required: [penugasan_mengajar, penelitian, pengabdian, pengajuan_menunggu, perlu_revisi, total_kegiatan]
+              properties:
+                penugasan_mengajar: {type: integer, example: 2}
+                penelitian: {type: integer, example: 1}
+                pengabdian: {type: integer, example: 0}
+                pengajuan_menunggu: {type: integer, example: 1}
+                perlu_revisi: {type: integer, example: 1}
+                total_kegiatan: {type: integer, example: 1}
+            daftar_menunggu:
+              type: array
+              items:
+                type: object
+                required: [id_kegiatan, judul, kategori, status, tanggal_update, detail_url]
+                properties:
+                  id_kegiatan: {type: integer, example: 42}
+                  judul: {type: string, example: Riset sensor suhu}
+                  kategori: {type: string, nullable: true, example: Penelitian}
+                  status: {type: string, enum: [diajukan, direview, direvisi], example: direvisi}
+                  tanggal_update: {type: string, format: date-time, nullable: true}
+                  detail_url: {type: string, format: uri, example: 'http://localhost:8000/dosen/kegiatan/42'}
+            grafik_per_tahun:
+              type: object
+              description: Jumlah kegiatan per tahun kalender untuk tujuh tahun hingga tahun berjalan. Acuan tanggal mulai kegiatan, atau tanggal pembuatan jika kosong.
+              additionalProperties: {type: integer, minimum: 0}
+              example: {'2020': 0, '2021': 0, '2022': 0, '2023': 0, '2024': 0, '2025': 0, '2026': 1}
+    NotifikasiDosenResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success: {type: boolean, enum: [true]}
+        message: {type: string, example: Daftar notifikasi berhasil dimuat.}
+        data:
+          type: array
+          maxItems: 30
+          items:
+            type: object
+            required: [id_timeline, id_kegiatan, judul_kegiatan, jenis, judul, isi, status, catatan_revisi, belum_dibaca, waktu, waktu_human, tautan_detail]
+            properties:
+              id_timeline: {type: integer, example: 101}
+              id_kegiatan: {type: integer, example: 42}
+              judul_kegiatan: {type: string, example: Riset sensor suhu}
+              jenis: {type: string, enum: [pengajuan, tim], description: Pengajuan untuk pemilik dan tim untuk anggota.}
+              judul: {type: string, example: Pengajuan perlu direvisi}
+              isi: {type: string, example: 'Kegiatan "Riset sensor suhu" dikembalikan untuk diperbaiki. Catatan: Lengkapi lampiran.'}
+              status: {type: string, example: direvisi}
+              catatan_revisi: {type: string, nullable: true, example: Lengkapi lampiran.}
+              belum_dibaca: {type: boolean, example: true}
+              waktu: {type: string, format: date-time, nullable: true, example: '2026-11-27T08:00:00+07:00', description: Waktu dalam WIB.}
+              waktu_human: {type: string, example: 2 jam yang lalu}
+              tautan_detail: {type: string, example: 'http://localhost:8000/dosen/kegiatan/42'}
+    BacaNotifikasiDosenResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success: {type: boolean, enum: [true]}
+        message: {type: string, example: Notifikasi ditandai sudah dibaca.}
+        data:
+          type: object
+          required: [id_timeline, belum_dibaca]
+          properties:
+            id_timeline: {type: integer, example: 101}
+            belum_dibaca: {type: boolean, enum: [false]}
+    BacaSemuaNotifikasiDosenResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success: {type: boolean, enum: [true]}
+        message: {type: string, example: Semua notifikasi ditandai sudah dibaca.}
+        data:
+          type: object
+          required: [jumlah_ditandai]
+          properties:
+            jumlah_ditandai: {type: integer, minimum: 0, example: 1}
     NotifikasiStaf:
       type: object
       additionalProperties: false
