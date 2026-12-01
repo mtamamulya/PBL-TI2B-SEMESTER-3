@@ -202,7 +202,6 @@
             @endforelse
         </div>
 
-        {{ $mataKuliah->links('mahasiswa.mahasiswa.pagination.mahasiswa') }}
     </section>
 </div>
 @endsection
