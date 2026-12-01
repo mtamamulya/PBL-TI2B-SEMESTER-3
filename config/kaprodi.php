@@ -21,9 +21,15 @@ return [
         ['label' => 'Kurikulum',
             'icon' => '<path d="M3 12m0 1a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z" /><path d="M9 8m0 1a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z" /><path d="M15 4m0 1a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v14a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z" /><path d="M4 20l14 0" />',
             'children' => [
-                ['label' => 'Kurikulum TRK', 'route' => 'kaprodi.kurikulum.trk', 'url' => 'kurikulum/trk'],
+                [
+                    'label' => 'Kurikulum TRK',
+                    'route' => 'kaprodi.kurikulum.trk',
+                    'url' => 'kurikulum/trk',
+                    'active' => ['kaprodi.kurikulum.trk', 'kaprodi.kurikulum.trk.*', 'kaprodi.kurikulum.store', 'kaprodi.kurikulum.update', 'kaprodi.kurikulum.destroy', 'kaprodi.kurikulum.status'],
+                ],
                 ['label' => 'Mata Kuliah', 'route' => 'kaprodi.kurikulum.mata-kuliah', 'url' => 'kurikulum/mata-kuliah'],
-                ['label' => 'Tahun Akademik', 'route' => 'kaprodi.kurikulum.tahun-akademik', 'url' => 'kurikulum/tahun-akademik'],            ]],
+                ['label' => 'Tahun Akademik', 'route' => 'kaprodi.kurikulum.tahun-akademik', 'url' => 'kurikulum/tahun-akademik'],
+            ]],
 
         ['label' => 'Data Prodi', 'route' => 'kaprodi.prodi.profil', 'url' => 'prodi/profil',
             'icon' => '<path d="M3 21l18 0" /><path d="M9 8l1 0" /><path d="M9 12l1 0" /><path d="M9 16l1 0" /><path d="M14 8l1 0" /><path d="M14 12l1 0" /><path d="M14 16l1 0" /><path d="M5 21v-16a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v16" />'],
@@ -37,7 +43,24 @@ return [
         ['label' => 'Kegiatan',
             'icon' => '<path d="M4 13a8 8 0 0 1 7 7a6 6 0 0 0 3 -5a9 9 0 0 0 6 -8a3 3 0 0 0 -3 -3a9 9 0 0 0 -8 6a6 6 0 0 0 -5 3" /><path d="M7 14a6 6 0 0 0 -3 6a6 6 0 0 0 6 -3" /><path d="M15 9m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" />',
             'children' => [
-                ['label' => 'Data Kegiatan', 'route' => 'kaprodi.kegiatan.index', 'url' => 'kegiatan'],
+                [
+                    'label' => 'Data Kegiatan',
+                    'route' => 'kaprodi.kegiatan.index',
+                    'url' => 'kegiatan',
+                    'active' => [
+                        'kaprodi.kegiatan.index',
+                        'kaprodi.kegiatan.create',
+                        'kaprodi.kegiatan.create.*',
+                        'kaprodi.kegiatan.store',
+                        'kaprodi.kegiatan.dosen',
+                        'kaprodi.kegiatan.dosen.*',
+                        'kaprodi.kegiatan.mahasiswa',
+                        'kaprodi.kegiatan.mahasiswa.*',
+                        'kaprodi.kegiatan.prodi',
+                        'kaprodi.kegiatan.prodi.*',
+                        'kaprodi.kegiatan.semua.*',
+                    ],
+                ],
                 ['label' => 'Jenis Dokumen', 'route' => 'kaprodi.kegiatan.jenis-dokumen', 'url' => 'kegiatan/jenis-dokumen'],
                 ['label' => 'Kategori Kegiatan', 'route' => 'kaprodi.kegiatan.kategori-kegiatan', 'url' => 'kegiatan/kategori-kegiatan'],
                 ['label' => 'Kelompok Bidang', 'route' => 'kaprodi.kegiatan.kelompok-bidang', 'url' => 'kegiatan/kelompok-bidang'],
