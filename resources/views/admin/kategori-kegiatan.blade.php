@@ -117,17 +117,11 @@
     .modal-btn-hapus:disabled { opacity: .7; cursor: not-allowed; }
 </style>
 
-<div class="px-6 pb-8 pt-4 md:px-8" data-clear-category-status>
-    <h1 class="text-[32px] font-bold leading-[38px] tracking-[-0.2px]">Kategori Kegiatan</h1>
+<main class="p-4 pb-10 sm:p-6" data-clear-category-status>
+    <h1 class="mt-[6px] text-[32px] font-bold leading-10 tracking-[-0.3px]">Kategori Kegiatan</h1>
 
-    {{-- Breadcrumb --}}
-    <nav aria-label="Breadcrumb" class="mt-0.5 text-2xl leading-8 text-[#A8A8A8]">
-        <a href="{{ route('admin.dashboard') }}" class="transition-colors hover:text-[#2277FF] hover:underline">Dashboard</a>
-        <span class="mx-1">/</span>
-        <a href="{{ route('admin.kegiatan.mahasiswa') }}" class="transition-colors hover:text-[#2277FF] hover:underline">Kegiatan</a>
-        <span class="mx-1">/</span>
-        <span class="text-[#6E6E76]" aria-current="page">Kategori Kegiatan</span>
-    </nav>
+    {{-- Breadcrumb: Dashboard & Kegiatan bisa diklik, halaman aktif tidak --}}
+    <x-admin.breadcrumb :items="[['Dashboard', 'admin.dashboard'], ['Kegiatan', 'admin.kegiatan.mahasiswa'], ['Kategori Kegiatan']]" />
 
     @if (!empty($apiError))
         <div class="mt-4 rounded-md border border-[#FAA8A8] bg-[#FBCBCB] px-4 py-3 text-sm text-[#B00000]" role="alert">

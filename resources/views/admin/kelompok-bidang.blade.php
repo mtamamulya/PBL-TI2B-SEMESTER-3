@@ -114,16 +114,11 @@
     .modal-btn-hapus:disabled { opacity: .7; cursor: not-allowed; }
 </style>
 
-<div class="px-6 pb-8 pt-4 md:px-8">
-    <h1 class="text-[32px] font-bold leading-tight text-[#111]">Kelompok Bidang</h1>
-    {{-- Breadcrumb: Dashboard & Kegiatan bisa diklik (hover biru underline), halaman aktif tidak --}}
-    <nav aria-label="Breadcrumb" class="mt-[7px] text-xl leading-[26px] text-[#B9B9BF]">
-        <a href="{{ route(($prefix ?? 'admin').'.dashboard') }}" class="transition-colors hover:text-[#226CFF] hover:underline">Dashboard</a>
-        <span class="mx-1">/</span>
-        <a href="{{ route(($prefix ?? 'admin').'.kegiatan.index') }}" class="transition-colors hover:text-[#226CFF] hover:underline">Kegiatan</a>
-        <span class="mx-1">/</span>
-        <span class="text-[#6E6E76]" aria-current="page">Kelompok Bidang</span>
-    </nav>
+@php $pfx = $prefix ?? 'admin'; @endphp
+<main class="p-4 pb-10 sm:p-6">
+    <h1 class="mt-[6px] text-[32px] font-bold leading-10 tracking-[-0.3px]">Kelompok Bidang</h1>
+    {{-- Breadcrumb: Dashboard & Kegiatan bisa diklik, halaman aktif tidak --}}
+    <x-admin.breadcrumb :items="[['Dashboard', $pfx.'.dashboard'], ['Kegiatan', $pfx.'.kegiatan.index'], ['Kelompok Bidang']]" />
 
     {{-- Alert Error API (Jika ada) --}}
     @if(!empty($apiError))
@@ -132,7 +127,7 @@
     </div>
     @endif
 
-    <section class="mt-[26px] max-w-[1152px] rounded-lg border border-[#EFEFF1] bg-white p-[25px] shadow-[0_1px_3px_rgba(0,0,0,0.07)]">
+    <section class="mt-6 max-w-[1152px] rounded-lg border border-[#EFEFF1] bg-white p-[25px] shadow-[0_1px_3px_rgba(0,0,0,0.07)]">
         <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
                 <h3 class="text-base font-medium leading-6 text-[#111]">Daftar Kelompok Bidang</h3>
@@ -166,7 +161,7 @@
             </table>
         </div>
     </section>
-</div>
+</main>
 
 {{-- Pop-up tambah / edit --}}
 <div id="kb-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true">
