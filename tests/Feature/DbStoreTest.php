@@ -239,16 +239,36 @@ class DbStoreTest extends TestCase
         $this->buatKegiatan($idUserB, 'Kegiatan dosen lain', 'Penelitian', 'Ketua');
 
         $tab = $store->aktivitas($a['id']);
-        $this->assertCount(3, $tab['kegiatan']['items']);
-        $this->assertSame('Deteksi hoaks', $tab['kegiatan']['items'][2]['title']);
-        $this->assertSame('Penelitian', $tab['kegiatan']['items'][2]['type']);
-        $this->assertSame('Ketua', $tab['kegiatan']['items'][2]['role']);
-        $this->assertSame('2025', $tab['kegiatan']['items'][2]['year']);
 
+        // Tab Penelitian
+        $this->assertCount(1, $tab['penelitian']['items']);
+        $this->assertSame('Deteksi hoaks', $tab['penelitian']['items'][0]['title']);
+        $this->assertSame('Penelitian', $tab['penelitian']['items'][0]['type']);
+        $this->assertSame('Ketua', $tab['penelitian']['items'][0]['role']);
+        $this->assertSame('2025', $tab['penelitian']['items'][0]['year']);
+
+        // Tab Pengabdian
+        $this->assertCount(1, $tab['pengabdian']['items']);
+        $this->assertSame('Pelatihan sensor', $tab['pengabdian']['items'][0]['title']);
+        $this->assertSame('Pengabdian', $tab['pengabdian']['items'][0]['type']);
+        $this->assertSame('Anggota', $tab['pengabdian']['items'][0]['role']);
+        $this->assertSame('2025', $tab['pengabdian']['items'][0]['year']);
+
+        // Tab Kegiatan (hanya Seminar)
+        $this->assertCount(1, $tab['kegiatan']['items']);
+        $this->assertSame('Seminar Nasional AI', $tab['kegiatan']['items'][0]['title']);
+        $this->assertSame('Seminar', $tab['kegiatan']['items'][0]['type']);
+        $this->assertSame('Pemateri', $tab['kegiatan']['items'][0]['role']);
+        $this->assertSame('2025', $tab['kegiatan']['items'][0]['year']);
+
+        // Tab Pengajaran kosong
         $this->assertSame([], $tab['pengajaran']['items']);
 
-        // Kegiatan dosen lain tidak ikut tampil pada dosen A
-        $this->assertCount(1, $store->aktivitas($b['id'])['kegiatan']['items']);
+        // Kegiatan dosen lain masuk ke tab Penelitian dosen B dan tidak ikut tampil pada dosen A
+        $tabB = $store->aktivitas($b['id']);
+        $this->assertCount(1, $tabB['penelitian']['items']);
+        $this->assertSame('Kegiatan dosen lain', $tabB['penelitian']['items'][0]['title']);
+        $this->assertSame([], $tabB['kegiatan']['items']);
     }
 
     public function test_dosen_aktivitas_pengajaran_dari_enrollment_kelas_mata_kuliah(): void

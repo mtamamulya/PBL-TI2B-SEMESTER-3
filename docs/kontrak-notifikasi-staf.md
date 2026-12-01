@@ -45,7 +45,10 @@ Respons `baca-semua`: `{"ok":true,"data":{"jumlah_ditandai":5}}`. Id tidak diken
 `NotifikasiStaf::jumlahBelumDibaca($peran)`: `int` atau `null`. `null` = tampil lonceng **tanpa angka**,
 halaman tidak boleh error. Angka ikut berubah lewat event window `notif-count` (sama seperti Kelompok 3).
 
-## Rencana fase berikutnya (belum dikerjakan)
+## Integrasi API
 
-- Fase 2: migrasi tabel penanda dibaca + API Kelompok 1 `GET /api/v1/{admin|kaprodi}/notifikasi`, `.../jumlah`, `POST .../{id}/baca`, `.../baca-semua`. Bentuk item = tabel di atas.
-- Fase 3: `NotifikasiStaf::daftar()` dan `jumlahBelumDibaca()` diganti panggilan API (+ cache 60 detik per akun), `NOTIF_DUMMY=false`.
+Web memanggil API Kelompok 1 dengan token akun dari sesi. Daftar tersedia di `GET /api/v1/{peran}/notifikasi` dan angka di `GET /api/v1/{peran}/notifikasi/jumlah`. Angka disimpan selama 60 detik per akun dan peran.
+
+Pastikan penerbitan token saat login aktif (`API_TOKEN_SESI=true`) dan URL API dapat dijangkau dari server web.
+
+Aksi baca diteruskan ke `POST /api/v1/{peran}/notifikasi/{id}/baca` atau `POST /api/v1/{peran}/notifikasi/baca-semua`. API menyimpan status baca di `notifikasi_staf_dibaca`. Tampilan memperbarui status dan cache angka setelah API mengonfirmasi keberhasilan.

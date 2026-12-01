@@ -111,10 +111,11 @@
     #tabel-wrap .dt-paging .dt-paging-button.next:hover:not(.disabled) { background-color: #BBD2F6 !important; }
 </style>
 
-<main class="flex flex-col gap-10 px-4 py-8 sm:px-6">
-    <div class="flex flex-col gap-2">
-        <h1 class="text-[32px] font-bold leading-[38px] tracking-[-0.2px]">Prestasi</h1>
-        <p class="text-xl font-medium leading-[30px] tracking-[-0.15px] text-[#A8A8A8] sm:text-2xl">Dashboard / Prestasi</p>
+<main class="flex flex-col gap-6 p-4 pb-10 sm:p-6">
+    <div>
+        <h1 class="mt-[6px] text-[32px] font-bold leading-10 tracking-[-0.3px]">Prestasi</h1>
+        {{-- Breadcrumb: Dashboard bisa diklik, halaman aktif tidak --}}
+        <x-admin.breadcrumb :items="[['Dashboard', 'kaprodi.dashboard'], ['Prestasi']]" />
     </div>
 
     <div class="flex flex-col gap-8 rounded-lg bg-white p-4 pb-6 shadow-sm">

@@ -23,12 +23,12 @@
 
     <span class="sr-only" x-text="n > 0 ? `Notifikasi, ${n} belum dibaca` : 'Notifikasi'">{{ $labelAwal }}</span>
 
-    @if ($jumlah !== null)
+    @if (in_array($prefix, \App\Support\NotifikasiStaf::PERAN, true))
         <span data-notif-badge
               x-show="n > 0"
-              @if ($jumlah <= 0) style="display: none;" @endif
+              @if (($jumlah ?? 0) <= 0) style="display: none;" @endif
               x-text="n > 99 ? '99+' : n"
               aria-hidden="true"
-              class="pointer-events-none absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#EF4444] px-1 text-[10px] font-bold leading-none text-white ring-2 ring-white">{{ $jumlah > 0 ? ($jumlah > 99 ? '99+' : $jumlah) : '' }}</span>
+              class="pointer-events-none absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#EF4444] px-1 text-[10px] font-bold leading-none text-white ring-2 ring-white">{{ ($jumlah ?? 0) > 0 ? ($jumlah > 99 ? '99+' : $jumlah) : '' }}</span>
     @endif
 </a>

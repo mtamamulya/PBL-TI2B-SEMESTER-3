@@ -60,11 +60,14 @@ class KurikulumWebApiTest extends TestCase
         Http::fake([
             '*page=1*' => Http::response($this->amplop([$this->item()], ['last_page' => 2])),
             '*page=2*' => Http::response($this->amplop([$this->item(['id_kurikulum' => 8])], ['last_page' => 2])),
+            '*/kaprodi/notifikasi/jumlah' => Http::response($this->amplop(['belum_dibaca' => 0])),
         ]);
         $this->masuk(2);
 
         $this->get('/kaprodi/kurikulum/trk')->assertOk();
-        Http::assertSentCount(2);
+        $panggilanKurikulum = Http::recorded(fn (HttpRequest $r) => $r->method() === 'GET'
+            && str_ends_with(parse_url($r->url(), PHP_URL_PATH), '/kurikulum'));
+        $this->assertCount(2, $panggilanKurikulum);
     }
 
     public function test_tambah_mengirim_nama_field_api(): void
