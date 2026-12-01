@@ -27,27 +27,83 @@
         })();
     </script>
 </head>
-<body class="bg-[#F5F5F5] font-['Plus_Jakarta_Sans',sans-serif] text-[#111] antialiased">
+<body class="bg-[#F5F5F5] font-['Plus_Jakarta_Sans',sans-serif] text-[#111] antialiased"
+      x-data="{
+          menuBuka: false,
+          layarSempit: window.innerWidth < 1024,
+          perbaruiLayar() {
+              this.layarSempit = window.innerWidth < 1024;
+              if (!this.layarSempit && this.menuBuka) {
+                  this.menuBuka = false;
+                  document.body.classList.remove('overflow-hidden');
+              }
+          },
+          bukaMenu() {
+              this.menuBuka = true;
+              if (this.layarSempit) {
+                  document.body.classList.add('overflow-hidden');
+              }
+              this.$nextTick(() => {
+                  this.$refs.tombolTutupMenu?.focus();
+              });
+          },
+          tutupMenu(kembalikanFokus = true) {
+              this.menuBuka = false;
+              document.body.classList.remove('overflow-hidden');
+              if (kembalikanFokus) {
+                  this.$nextTick(() => {
+                      this.$refs.tombolMenu?.focus();
+                  });
+              }
+          },
+          toggleMenu() {
+              this.menuBuka ? this.tutupMenu(true) : this.bukaMenu();
+          }
+      }"
+      x-on:resize.window="perbaruiLayar()"
+      x-on:keydown.escape.window="if (menuBuka) tutupMenu(true)">
 
-    {{-- Sidebar mobile dibuka/tutup lewat checkbox ini (tanpa JavaScript) --}}
-    <input type="checkbox" id="kaprodi-menu" class="peer hidden">
-
-    <aside class="fixed inset-y-0 left-0 z-40 flex w-60 -translate-x-full flex-col overflow-y-hidden overscroll-y-contain bg-[linear-gradient(180deg,#1F66E5_0%,#1550BD_50%,#0B2F7A_100%)] text-white shadow-[2px_0_12px_rgba(0,0,0,0.18)] transition-transform peer-checked:translate-x-0 lg:translate-x-0 lg:shadow-none">
-        <a href="{{ route('kaprodi.dashboard') }}" class="flex h-[70px] shrink-0 items-center justify-center px-6">
-            {{-- Logo: public/images/logo_trk remove.png (dibuat putih lewat filter supaya terbaca di atas sidebar biru) --}}
-            <img src="{{ asset('images/logo-trk new.png') }}" alt="Teknologi Rekayasa Komputer" class="h-13 w-auto object-contain">
-        </a>
+    <aside id="sidebar-kaprodi"
+           x-bind:inert="!menuBuka && layarSempit"
+           :class="menuBuka ? 'translate-x-0 visible' : '-translate-x-full invisible lg:visible lg:translate-x-0'"
+           class="fixed inset-y-0 left-0 z-50 flex w-60 -translate-x-full invisible flex-col overflow-y-hidden overscroll-y-contain bg-[linear-gradient(180deg,#1F66E5_0%,#1550BD_50%,#0B2F7A_100%)] text-white shadow-[2px_0_12px_rgba(0,0,0,0.18)] transition-transform lg:visible lg:translate-x-0 lg:shadow-none">
+        <div class="flex h-[70px] shrink-0 items-center justify-between gap-2 px-4 lg:justify-center lg:px-6">
+            <a href="{{ route('kaprodi.dashboard') }}" class="flex items-center justify-center">
+                <img src="{{ asset('images/logo-trk new.png') }}" alt="Teknologi Rekayasa Komputer" class="h-13 w-auto object-contain">
+            </a>
+            <button type="button"
+                    x-ref="tombolTutupMenu"
+                    x-on:click="tutupMenu(true)"
+                    aria-label="Tutup menu navigasi"
+                    class="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-md text-white/90 transition-colors hover:bg-white/15 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white lg:hidden">
+                <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                    <path d="M6 6l12 12M18 6l-12 12"/>
+                </svg>
+            </button>
+        </div>
         <x-kaprodi.sidebar />
     </aside>
 
-    <label for="kaprodi-menu" class="fixed inset-0 z-30 hidden bg-black/40 peer-checked:block lg:peer-checked:hidden" aria-label="Tutup menu"></label>
+    <div x-show="menuBuka"
+         x-cloak
+         x-on:click="tutupMenu(true)"
+         aria-hidden="true"
+         class="fixed inset-0 z-40 bg-black/40 lg:hidden"></div>
 
     <div class="relative min-w-0 lg:ml-60">
         {{-- Header --}}
-        <header class="sticky top-0 z-20 flex h-[70px] items-center gap-4 bg-white px-3">
-            <label for="kaprodi-menu" class="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-md border border-[#E4E4E7] lg:hidden" aria-label="Buka menu">
-                <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
-            </label>
+        <header class="sticky top-0 z-30 flex h-[70px] items-center gap-4 bg-white px-3">
+            <button type="button"
+                    x-ref="tombolMenu"
+                    x-on:click="toggleMenu()"
+                    :aria-expanded="menuBuka.toString()"
+                    aria-controls="sidebar-kaprodi"
+                    :aria-label="menuBuka ? 'Tutup menu navigasi' : 'Buka menu navigasi'"
+                    class="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-md border border-[#E4E4E7] text-[#111] transition-colors hover:bg-gray-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1F66E5] lg:hidden">
+                <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                    <path d="M4 6h16M4 12h16M4 18h16"/>
+                </svg>
+            </button>
 
             <x-notifikasi-lonceng prefix="kaprodi" />
 

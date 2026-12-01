@@ -401,7 +401,7 @@
                 default:
                     // Tipe pilihan baku (daftar dari API); isinya bisa kosong bila diambil dari tabel (mis. dosen)
                     kontrol = (f.tipe in BAKU)
-                        ? `<select disabled class="${dasar}"><option>Pilih ${esc(f.label.toLowerCase())}</option>${BAKU[f.tipe].map((o) => `<option>${esc(o)}</option>`).join('')}</select>`
+                        ? `<select disabled class="${dasar}"><option>Pilih ${esc(f.label.toLowerCase())}</option>${BAKU[f.tipe].map((o) => `<option>${esc(typeof o === 'object' ? o.label : o)}</option>`).join('')}</select>`
                         : `<input type="text" disabled class="${dasar}">`;
             }
             // Isian "lebih dari satu" (selain berkas): kontrol + tombol tambah, seperti Anggota tim
