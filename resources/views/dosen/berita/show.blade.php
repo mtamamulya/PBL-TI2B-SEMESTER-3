@@ -230,7 +230,7 @@ document.addEventListener('alpine:init', () => {
             const statusMap = {
                 'Diajukan': ['a', 'm', 'm', 'm'],
                 'Direvisi': ['d', 'd', 'a', 'm'],
-                'Ditolak': ['d', 'd', 'a', 'm'],
+                'Ditolak': ['d', 'd', 'h', 'm'],
                 'Dipublikasikan': ['d', 'd', 'd', 'h'],
             };
             this.alurLangkah = statusMap[this.berita.status] || [];
