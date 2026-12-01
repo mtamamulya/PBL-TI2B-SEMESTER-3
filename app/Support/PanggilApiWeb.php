@@ -34,8 +34,11 @@ trait PanggilApiWeb
     {
         $adaTokenSesi = is_string(session('api_token')) && session('api_token') !== '';
 
-        $apiLokal = blank(config('api_client.base_url')) && preg_match('~^/(?:(?:admin|kaprodi)/pengajuan|kategori-kegiatan)(?:/|$)~', $path)
-            && auth('web')->user()?->exists;
+        $skim = $path === '/skim' || str_starts_with($path, '/skim/');
+        $lokal = $skim
+            ? ApiClient::satuAplikasi()
+            : blank(config('api_client.base_url')) && preg_match('~^/(?:(?:admin|kaprodi)/pengajuan|kategori-kegiatan)(?:/|$)~', $path);
+        $apiLokal = $lokal && auth('web')->user()?->exists;
         if (! $apiLokal && (! app()->runningUnitTests() || $adaTokenSesi)) {
             return match ($metode) {
                 'GET' => ApiClient::pengguna()->get($path, $data),

@@ -132,12 +132,36 @@ class PengajuanKaprodiApiTest extends TestCase
 
         $snap = app(SuratPersetujuanStore::class)->find((string) $k->getKey());
         Storage::disk('local')->delete($path);
-        $this->assertSame('gambar uji', Storage::disk('local')->get($snap['tanda_tangan_path']));
+        $this->assertSame('gambar uji', app(SuratPersetujuanStore::class)->gambar((string) $k->getKey(), $snap));
 
         // Tidak bisa disetujui ulang jika sudah diterima
         $this->sebagai()->postJson(self::API.'/'.$k->id_kegiatan.'/keputusan', [
             'aksi' => 'setujui',
         ])->assertStatus(409);
+    }
+
+    public function test_impor_arsip_asli_tidak_menimpa_surat_dan_tetap_terbaca_di_server_lain(): void
+    {
+        Storage::fake('local');
+        $id = (string) $this->buatPengajuan('diterima')->getKey();
+        $store = app(SuratPersetujuanStore::class);
+        $this->artisan('surat:impor-ttd', ['id' => $id])->assertFailed();
+        $this->assertDatabaseMissing('tanda_tangan_surat', ['id_kegiatan' => $id]);
+
+        $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGAAAAAEAAH2FzhVAAAAAElFTkSuQmCC');
+        $path = "surat/tanda-tangan/{$id}-asli.png";
+        Storage::disk('local')->put($path, $png);
+        Storage::disk('local')->put("surat/persetujuan/{$id}.json", json_encode([
+            'tanda_tangan_path' => $path,
+            'ditandatangani_pada' => now()->subMinute()->toIso8601String(),
+            'kaprodi' => ['nama' => 'Kaprodi Uji', 'nip' => '-'],
+        ]));
+        $this->artisan('surat:impor-ttd', ['id' => $id])->assertSuccessful();
+        Storage::fake('local');
+        $this->artisan('surat:impor-ttd', ['id' => $id])->assertSuccessful();
+        $snap = $store->find($id);
+        $this->assertSame($png, $store->gambar($id, $snap));
+        $this->assertSame('Kaprodi Uji', $snap['kaprodi']['nama']);
     }
 
     public function test_kaprodi_revision_returns_submission_to_admin_and_clears_sk(): void
