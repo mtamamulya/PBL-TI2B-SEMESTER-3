@@ -78,10 +78,21 @@ class IntegrasiKelompok3Test extends TestCase
                 'aksi' => 'setujui', 'nomor_sk' => 'SK/Integrasi/1', 'tanggal_sk' => now()->toDateString(),
             ])->assertOk()->assertJsonPath('data.status', $status);
         }
+        // Server dosen memakai database yang sama dan storage privat yang kosong.
+        Storage::fake('local');
+        $this->assertEmpty(Storage::disk('local')->allFiles());
         $pdf = $this->actingAs($this->owner, 'sanctum')->get("$url/surat/pdf-final")
             ->assertOk()->assertHeader('Content-Type', 'application/pdf');
         $this->assertStringStartsWith('%PDF-', $pdf->getContent());
         $this->assertMatchesRegularExpression('~/Subtype\s*/Image~', $pdf->getContent());
+
+        config(['api_client.base_url' => null]);
+        $web = route('pengajuan.dosen.surat', $id);
+        $surat = $this->actingAs($this->owner, 'web')->get($web)
+            ->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->assertStringStartsWith('inline', $surat->headers->get('Content-Disposition'));
+        $this->assertMatchesRegularExpression('~/Subtype\s*/Image~', $surat->getContent());
+        $this->actingAs($this->other, 'web')->get($web)->assertNotFound();
     }
 
     public function test_semua_modul_baru_memerlukan_dosen_aktif(): void
