@@ -23,3 +23,4 @@ require __DIR__.'/KegiatanAdmin/routes.php';
 require __DIR__.'/KelompokBidang/routes.php';
 require __DIR__.'/Skim/routes.php';
 require __DIR__.'/Kelas/routes.php';
+require __DIR__.'/NotifikasiStaf/routes.php';

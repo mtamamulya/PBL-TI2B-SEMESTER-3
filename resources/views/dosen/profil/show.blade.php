@@ -281,7 +281,7 @@
                     </div>
 
                     <div class="flex flex-col gap-2">
-                        <label for="sandi-baru" class="text-base font-medium">Kata sandi baru</label>
+                        <label for="sandi-baru" class="text-base font-medium">Kata sandi baru <span class="text-red-500" aria-label="wajib">*</span></label>
                         <div class="relative">
                             <input id="sandi-baru" name="password" x-ref="inputSandiBaru" x-model="sandiBaru"
                                    :type="lihatSandi1 ? 'text' : 'password'" autocomplete="new-password"
@@ -315,7 +315,7 @@
                     </div>
 
                     <div class="flex flex-col gap-2">
-                        <label for="sandi-konfirmasi" class="text-base font-medium">Konfirmasi kata sandi baru</label>
+                        <label for="sandi-konfirmasi" class="text-base font-medium">Konfirmasi kata sandi baru <span class="text-red-500" aria-label="wajib">*</span></label>
                         <div class="relative">
                             <input id="sandi-konfirmasi" name="password_confirmation" x-model="konfirmasiSandi"
                                    :type="lihatSandi2 ? 'text' : 'password'" autocomplete="new-password"
@@ -343,7 +343,7 @@
 
                     <div class="flex flex-col gap-3">
                         <div class="flex items-center justify-between">
-                            <span id="label-otp" class="text-base font-medium">Kode OTP</span>
+                            <span id="label-otp" class="text-base font-medium">Kode OTP <span class="text-red-500" aria-label="wajib">*</span></span>
                             <span class="text-base tabular-nums" :class="otpKedaluwarsa ? 'text-red-600' : ''" x-text="waktuOtp" aria-live="off"></span>
                         </div>
 

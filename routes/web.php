@@ -4,10 +4,11 @@ use App\BackendKel2\Mahasiswa\ProfilMahasiswaController;
 use App\BackendKel3\Autentikasi\PastikanDosenAktif;
 use App\BackendKel3\Dashboard\DosenDashboardController;
 use App\BackendKel3\Dashboard\NotifikasiController;
+use App\Http\Controllers\BackendKel3\DokumenSurat\DokumenSuratController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DosenPengabdianController;
-use App\Http\Controllers\HomeController;
 use App\Http\Controllers\KegiatanController;
+use App\Http\Controllers\Kelompok1\Landing\LandingKel1HomeController;
 use App\Http\Controllers\MahasiswaController;
 use App\Http\Controllers\PengajuanController;
 use App\Http\Middleware\MahasiswaOnly;
@@ -16,7 +17,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 // Landing Page TRK
-Route::get('/', [HomeController::class, 'index'])->name('home');
+Route::get('/', [LandingKel1HomeController::class, 'index'])->name('home');
 
 $redirectByRole = static function (string $dosen, string $mahasiswa) {
     return static function (Request $request, ?string $id = null) use ($dosen, $mahasiswa) {
@@ -80,7 +81,11 @@ Route::middleware(['auth', PastikanDosenAktif::class])->group(function () {
     Route::post('/pengajuan/dosen', [PengajuanController::class, 'storeDosen'])->name('pengajuan.dosen.store');
     Route::view('/pengajuan/dosen', 'dosen.pengajuan.dosen')->name('pengajuan.dosen');
     Route::view('/pengajuan/dosen/{id}', 'dosen.pengajuan.show', ['asal' => 'dosen'])->whereNumber('id')->name('pengajuan.dosen.show');
-    Route::get('/pengajuan/dosen/{id}/surat', function (int $id) {
+    Route::get('/pengajuan/dosen/{id}/surat', function (Request $request, int $id) {
+        if (ApiClient::satuAplikasi()) {
+            return app(DokumenSuratController::class)->bukaSurat($request, $id);
+        }
+
         $pdf = ApiClient::pengguna()->pdf("/dosen/pengajuan/{$id}/surat/pdf-final");
 
         return response($pdf, 200, [
