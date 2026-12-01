@@ -16,16 +16,12 @@
 
     <style>[x-cloak]{display:none!important}</style>
 
-    <div class="px-6 pb-8 pt-4 md:px-8" x-data="notifikasi(@js($notifikasi ?? []), @js($konfig))">
-        {{-- Header & Breadcrumb mengikuti pola halaman admin --}}
+    <div class="p-4 pb-10 sm:p-6" x-data="notifikasi(@js($notifikasi ?? []), @js($konfig))">
+        {{-- Header & Breadcrumb: sama dengan halaman Kurikulum TRK --}}
         <div class="flex max-w-[1152px] flex-wrap items-end justify-between gap-3">
             <div>
-                <h1 class="text-[32px] font-bold leading-tight text-[#111]">Notifikasi</h1>
-                <nav aria-label="Breadcrumb" class="mt-[7px] text-xl leading-[26px] text-[#B9B9BF]">
-                    <a href="{{ route($prefixAktif.'.dashboard') }}" class="transition-colors hover:text-[#226CFF] hover:underline">Dashboard</a>
-                    <span class="mx-1">/</span>
-                    <span class="text-[#6E6E76]" aria-current="page">Notifikasi</span>
-                </nav>
+                <h1 class="mt-[6px] text-[32px] font-bold leading-10 tracking-[-0.3px]">Notifikasi</h1>
+                <x-admin.breadcrumb :items="[['Dashboard', $prefixAktif.'.dashboard'], ['Notifikasi']]" />
             </div>
 
             <button type="button" x-on:click="tandaiSemua()" :disabled="!aksiDiizinkan || belumDibaca === 0 || sedangMenandaiSemua || aksiBerjalan > 0"
@@ -47,7 +43,7 @@
            class="mt-4 max-w-[1152px] rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
            x-text="aksiError"></p>
 
-        <div class="mt-[26px] flex max-w-[1152px] flex-col gap-5">
+        <div class="mt-6 flex max-w-[1152px] flex-col gap-5">
             {{-- Filter --}}
             <div role="group" aria-label="Filter notifikasi" class="flex flex-wrap gap-2">
                 <template x-for="c in chip" :key="c.kunci">

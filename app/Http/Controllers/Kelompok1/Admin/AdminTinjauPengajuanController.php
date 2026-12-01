@@ -40,10 +40,13 @@ class AdminTinjauPengajuanController extends Controller
             'info' => $info,
         ];
 
-        $isiSurat = $this->buatIsiSurat($p['template_surat'] ?? null, $k, $nomorSurat);
+        // Tanggal surat dihitung lebih dulu supaya [TANGGAL_SURAT] di isi surat
+        // memakai tanggal_sk (bukan tanggal hari ini) setelah pengajuan disetujui.
         $tanggalSurat = ! empty($p['tanggal_sk'])
             ? Carbon::parse($p['tanggal_sk'])->locale('id')->translatedFormat('j F Y')
             : null;
+
+        $isiSurat = $this->buatIsiSurat($p['template_surat'] ?? null, $k, $nomorSurat, $tanggalSurat);
 
         // Lampiran terpilih dari status is_lampiran di database atau old input saat validasi gagal
         $lampiranTerpilih = [];
@@ -130,12 +133,22 @@ class AdminTinjauPengajuanController extends Controller
             : null;
         $tanggal = ($selesai && $selesai !== $mulai) ? "{$mulai} s.d. {$selesai}" : $mulai;
 
-        $isianMap = [];
+        // Kumpulkan isian per nama. Isian "lebih dari satu" muncul sebagai beberapa
+        // item dengan nama sama, jadi nilainya digabung (bukan saling menimpa).
+        $isianMap = [];   // kunci huruf kecil => nilai gabungan
+        $labelAsli = [];  // kunci huruf kecil => label asli (huruf besar/kecil dipertahankan)
         foreach (($p['isian'] ?? []) as $item) {
-            if (! empty($item['input'])) {
-                $isianMap[strtolower($item['input'])] = $item['isian'] ?? '-';
+            $nama = trim((string) ($item['input'] ?? ''));
+            if ($nama === '') {
+                continue;
             }
+
+            $kunci = strtolower($nama);
+            $nilai = $item['isian'] ?? '-';
+            $labelAsli[$kunci] ??= $nama;
+            $isianMap[$kunci][] = is_array($nilai) ? implode(', ', $nilai) : (string) $nilai;
         }
+        $isianMap = array_map(fn (array $v) => implode(', ', $v), $isianMap);
 
         $rows = [
             ['Pengaju', $p['pengaju']['nama'] ?? '-'],
@@ -147,13 +160,11 @@ class AdminTinjauPengajuanController extends Controller
             ['Tanggal', $tanggal],
         ];
 
-        // Tambahkan isian dinamis lainnya jika ada
+        // Tambahkan isian dinamis lainnya, memakai label asli (bukan versi huruf kecil)
         $sudahAda = ['penyelenggara', 'lokasi', 'tanggal_mulai', 'tanggal_selesai'];
-        foreach (($p['isian'] ?? []) as $item) {
-            $key = strtolower((string) ($item['input'] ?? ''));
-            if ($key !== '' && ! in_array($key, $sudahAda, true)) {
-                $label = ucwords(str_replace('_', ' ', $key));
-                $rows[] = [$label, $item['isian'] ?? '-'];
+        foreach ($isianMap as $kunci => $nilai) {
+            if (! in_array($kunci, $sudahAda, true)) {
+                $rows[] = [$labelAsli[$kunci], $nilai];
             }
         }
 
@@ -222,13 +233,13 @@ class AdminTinjauPengajuanController extends Controller
         };
     }
 
-    private function buatIsiSurat(?string $template, array $k, ?string $nomorSurat): string
+    private function buatIsiSurat(?string $template, array $k, ?string $nomorSurat, ?string $tanggalSurat = null): string
     {
         if (! $template) {
             return e('Kategori ini tidak memiliki template surat balasan.');
         }
 
-        $isi = nl2br(e($this->isiTeks($template, $k, self::TOKEN_NOMOR)));
+        $isi = nl2br(e($this->isiTeks($template, $k, self::TOKEN_NOMOR, $tanggalSurat)));
         $nomor = trim((string) $nomorSurat);
         $tampil = $nomor !== '' ? e($nomor) : '[nomor surat belum diisi]';
 
@@ -253,6 +264,15 @@ class AdminTinjauPengajuanController extends Controller
             '[NOMOR_SURAT]' => $nomor,
         ];
 
-        return str_replace(array_keys($pemetaan), array_values($pemetaan), $template);
+        // Hubungkan semua isian kategori dinamis ke variabel [NAMA_ISIAN].
+        // Aturan penamaan sama dengan jadiVar() di JavaScript form kategori.
+        foreach ($infoMap as $label => $nilai) {
+            $kunci = '['.trim(strtoupper(preg_replace('/[^A-Za-z0-9]+/', '_', (string) $label)), '_').']';
+            $pemetaan[$kunci] ??= $nilai;
+        }
+
+        // strtr() tidak memindai ulang hasil penggantian, jadi teks seperti "[LOKASI]"
+        // yang diketik pengaju di salah satu isian tidak ikut diganti lagi.
+        return strtr($template, array_map('strval', $pemetaan));
     }
 }
