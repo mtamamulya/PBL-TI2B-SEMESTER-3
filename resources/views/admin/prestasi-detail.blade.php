@@ -159,17 +159,30 @@
             <hr class="border-[#0A0A0A]/[0.06]">
 
             <div class="flex flex-col gap-3">
-                <h2 class="text-xl font-bold text-[#1C2024]">Anggota Kegiatan Terkait</h2>
+                <h2 class="text-xl font-bold text-[#1C2024]">
+                    Peraih Prestasi
+                </h2>
+
                 <ul class="flex flex-col gap-2">
-                    @forelse ($prestasi['anggota'] as $idx => $anggota)
+                    @forelse (($prestasi['peraih'] ?? []) as $idx => $peraih)
                         <li class="flex items-center gap-3 rounded-lg border border-[#E8E8EC] bg-[#FAFAFA] p-3">
+
                             <span class="flex size-7 items-center justify-center rounded-full bg-[#2277FF]/10 text-xs font-bold text-[#2277FF]">
                                 {{ $idx + 1 }}
                             </span>
-                            <span class="text-base font-medium text-[#1C2024]">{{ $anggota }}</span>
+
+                            <span class="flex-1 text-base font-medium text-[#1C2024]">
+                                {{ $peraih['nama'] ?? '-' }}
+                            </span>
+
+                            <span class="text-xs text-[#6B7280]">
+                                {{ $peraih['peran'] ?? '-' }}
+                            </span>
                         </li>
                     @empty
-                        <li class="text-sm text-[#6B7280]">Belum ada anggota kegiatan yang tercatat.</li>
+                        <li class="text-sm text-[#6B7280]">
+                            Belum ada peraih prestasi yang tercatat.
+                        </li>
                     @endforelse
                 </ul>
             </div>
@@ -187,7 +200,7 @@
                         <p class="text-base font-medium text-[#1C2024]">{{ $prestasi['kategori'] }}</p>
                     </div>
                     <div>
-                        <span class="text-xs font-semibold uppercase tracking-wider text-[#A8A8A8]">Tipe Pemilik Kegiatan</span>
+                        <span class="text-xs font-semibold uppercase tracking-wider text-[#A8A8A8]">Tipe Peraih</span>
                         <p class="mt-1">
                             <span class="inline-flex rounded-lg border px-2.5 py-1 text-xs font-semibold {{ $prestasi['tipe'] === 'Dosen' ? 'border-[#D8C8F5] bg-[#EADFFB] text-[#6A3FC7]' : ($prestasi['tipe'] === 'Mahasiswa' ? 'border-[#B7E0E0] bg-[#D9F1F1] text-[#0E7C7B]' : 'border-[#E5E7EB] bg-[#F9FAFB] text-[#6B7280]') }}">
                                 {{ $prestasi['tipe'] }}
@@ -195,8 +208,26 @@
                         </p>
                     </div>
                     <div>
-                        <span class="text-xs font-semibold uppercase tracking-wider text-[#A8A8A8]">Pemilik Prestasi</span>
-                        <p class="text-base font-medium text-[#1C2024]">{{ $prestasi['pemilik_prestasi'] ?? '-' }}</p>
+                        <span class="text-xs font-semibold uppercase tracking-wider text-[#A8A8A8]">
+                            Pengunggah
+                        </span>
+
+                        <p class="text-base font-medium text-[#1C2024]">
+                            {{ $prestasi['pengunggah'] ?? '-' }}
+                        </p>
+
+                        <p class="text-xs text-[#6B7280]">
+                            {{ $prestasi['tipe_pengunggah'] ?? '-' }}
+                        </p>
+                    </div>
+                    <div>
+                        <span class="text-xs font-semibold uppercase tracking-wider text-[#A8A8A8]">
+                            Bentuk Partisipasi
+                        </span>
+
+                        <p class="text-base font-medium text-[#1C2024]">
+                            {{ $prestasi['bentuk'] ?? '-' }}
+                        </p>
                     </div>
                     @if (($prestasi['semester'] ?? '-') !== '-')
                         <div>
