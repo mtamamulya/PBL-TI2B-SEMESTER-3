@@ -29,7 +29,9 @@ class SkimWebTest extends TestCase
             ['id_role' => $idRole, 'password' => 'password', 'status' => true]
         );
 
-        return $this->actingAs($user)->withSession([$prefix => ['nama' => ucfirst($prefix)]]);
+        config(['api_client.base_url' => 'http://api.test/api/v1']);
+
+        return $this->actingAs($user)->withSession([$prefix => ['nama' => ucfirst($prefix)], 'api_token' => 'token-uji']);
     }
 
     private function item(int $id, string $nama, int $total = 0): array
@@ -130,7 +132,22 @@ class SkimWebTest extends TestCase
             ->assertJson(['message' => 'Skim masih dipakai kegiatan dan tidak dapat dihapus.']);
     }
 
-    public function test_api_mati_menghasilkan_503(): void
+    #[DataProvider('peran')]
+    public function test_skim_satu_server_memakai_api_lokal_dengan_sesi_web(string $prefix, int $idRole): void
+    {
+        $this->masuk($prefix, $idRole)->withSession(['api_token' => null]);
+        config(['api_client.base_url' => null]);
+        Http::preventStrayRequests();
+        $url = route("{$prefix}.kegiatan.skim");
+        $id = $this->postJson($url, ['name' => 'Skim uji lokal'])->assertOk()->json('row.id');
+        $this->get($url)->assertOk()->assertSee('Skim uji lokal');
+        $this->putJson("$url/$id", ['name' => 'Skim diubah'])->assertOk();
+        $this->deleteJson("$url/$id")->assertOk();
+        $this->assertDatabaseMissing('skim', ['id_skim' => $id]);
+        Http::assertNothingSent();
+    }
+
+    public function test_api_terpisah_mati_menghasilkan_503(): void
     {
         Http::fake(fn () => throw new ConnectionException('refused'));
 

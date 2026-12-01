@@ -394,18 +394,14 @@
                         <article
                             class="relative h-[200px] overflow-hidden rounded-[12px] bg-white shadow-sm transition-transform hover:-translate-y-1">
                             @if ($n['img'])
-                                <img src="{{ asset('storage/' . $n['img']) }}" alt="{{ $n['title'] }}"
+                                <img src="{{ asset('storage/' . $n['img']) }}" alt="{{ $n['title'] }}" loading="lazy"
+                                    onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden'); this.nextElementSibling.classList.add('flex');"
                                     class="absolute inset-0 h-full w-full object-cover">
-                            @else
-                                <div class="absolute inset-0 flex items-center justify-center bg-[#E4EDFB]">
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none"
-                                        stroke="#8A8A90" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
-                                        <rect x="3" y="4" width="18" height="16" rx="2" />
-                                        <circle cx="9" cy="10" r="2" />
-                                        <path d="M21 16l-5-5-8 8" />
-                                    </svg>
-                                </div>
                             @endif
+                            <div aria-hidden="true"
+                                class="absolute inset-0 {{ $n['img'] ? 'hidden' : 'flex' }} items-center justify-center bg-[#E4EDFB] pb-12">
+                                <x-icon name="news" :size="48" :stroke="1.3" class="text-[#8A8A90]" />
+                            </div>
 
                             {{-- Tinggi kotak dikurangi menjadi 80px agar foto lebih lega --}}
                             <div

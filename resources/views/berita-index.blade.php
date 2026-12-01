@@ -28,9 +28,14 @@
                         @forelse ($berita as $item)
                             <div class="flex flex-col gap-[18px] pt-2.5">
                                 <div class="flex flex-col items-start gap-[15px] sm:flex-row sm:items-center">
-                                    <a href="{{ route('publik.berita.show', $item['id'] ?? $item['slug']) }}" class="w-full shrink-0 sm:w-[280px]">
-                                        <img src="{{ $item['gambar'] }}" alt="{{ $item['judul'] }}"
-                                            class="h-[170px] w-full rounded-xl object-cover">
+                                    <a href="{{ route('publik.berita.show', $item['id'] ?? $item['slug']) }}"
+                                        class="relative block h-[170px] w-full shrink-0 overflow-hidden rounded-xl bg-[#E4EDFB] sm:w-[280px]">
+                                        <img src="{{ $item['gambar'] }}" alt="{{ $item['judul'] }}" loading="lazy"
+                                            onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden'); this.nextElementSibling.classList.add('flex');"
+                                            class="h-full w-full object-cover">
+                                        <div aria-hidden="true" class="hidden h-full w-full items-center justify-center bg-[#E4EDFB]">
+                                            <x-icon name="news" :size="44" :stroke="1.3" class="text-[#8A8A90]" />
+                                        </div>
                                     </a>
                                     <div class="flex min-w-0 flex-1 flex-col gap-[5px]">
                                         <h2 class="text-base font-semibold leading-[22px] tracking-[-0.18px]">
@@ -145,8 +150,13 @@
                                 @forelse ($daftarBlok as $s)
                                     <a href="{{ route('publik.berita.show', $s['id'] ?? $s['slug']) }}"
                                         class="group flex items-center gap-[11px] rounded-lg p-1 transition-colors hover:bg-[#F8FAFC]">
-                                        <div class="h-[64px] w-[96px] shrink-0 overflow-hidden rounded-lg bg-[#F3F4F6]">
-                                            <img src="{{ $s['gambar'] }}" alt="" class="h-full w-full object-cover transition-transform group-hover:scale-105" loading="lazy">
+                                        <div class="h-[64px] w-[96px] shrink-0 overflow-hidden rounded-lg bg-[#E4EDFB]">
+                                            <img src="{{ $s['gambar'] }}" alt="" loading="lazy"
+                                                onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden'); this.nextElementSibling.classList.add('flex');"
+                                                class="h-full w-full object-cover transition-transform group-hover:scale-105">
+                                            <div aria-hidden="true" class="hidden h-full w-full items-center justify-center bg-[#E4EDFB]">
+                                                <x-icon name="news" :size="24" :stroke="1.4" class="text-[#8A8A90]" />
+                                            </div>
                                         </div>
                                         <div class="flex min-w-0 flex-col gap-[5px]">
                                             <p
