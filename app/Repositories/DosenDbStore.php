@@ -155,8 +155,8 @@ class DosenDbStore extends DosenStore
 
     /**
      * Aktivitas dosen untuk 4 tab halaman detail.
-     * Mengambil kegiatan langsung dari tabel `kegiatan`, `kategori`, dan `anggota_kegiatan`
-     * tanpa melalukan join ke tabel `kegiatan_dosen` dan `skim` yang sudah dihapus.
+     * Mengambil data nyata dari tabel `kegiatan` (penelitian, pengabdian, kegiatan umum)
+     * dan `enrollment_kelas_mata_kuliah` (pengajaran).
      */
     public function aktivitas(string $id): ?array
     {
@@ -172,7 +172,6 @@ class DosenDbStore extends DosenStore
             return $tab;
         }
 
-        // Query kegiatan tanpa join ke kegiatan_dosen dan skim
         $rows = DB::query()->fromSub(Kegiatan::tabelDenganTanggal(), 'k')
             ->leftJoin('anggota_kegiatan as a', fn ($j) => $j->on('a.id_kegiatan', '=', 'k.id_kegiatan')->where('a.id_user', '=', $idUser))
             ->leftJoin('kategori as kt', 'kt.id_kategori', '=', 'k.id_kategori')
@@ -181,7 +180,16 @@ class DosenDbStore extends DosenStore
             ->get(['k.nama_kegiatan', 'k.tanggal_mulai', 'kt.nama_kategori', 'a.peran']);
 
         foreach ($rows as $r) {
-            $tab['kegiatan']['items'][] = [
+            $kategori = trim(mb_strtolower((string) ($r->nama_kategori ?? '')));
+            $ranah = 'kegiatan';
+
+            if (str_contains($kategori, 'penelitian')) {
+                $ranah = 'penelitian';
+            } elseif (str_contains($kategori, 'pengabdian')) {
+                $ranah = 'pengabdian';
+            }
+
+            $tab[$ranah]['items'][] = [
                 'title' => $r->nama_kegiatan,
                 'year' => $r->tanggal_mulai ? substr((string) $r->tanggal_mulai, 0, 4) : '-',
                 'type' => $r->nama_kategori ?? '-',
@@ -189,7 +197,6 @@ class DosenDbStore extends DosenStore
             ];
         }
 
-        // Query pengajaran dari enrollment kelas & mata kuliah
         $pengajaran = DB::table('enrollment_kelas_mata_kuliah as ekm')
             ->join('enrollment_mata_kuliah as emk', 'emk.id_enrollment_mk', '=', 'ekm.id_enrollment_mk')
             ->join('mata_kuliah as mk', 'mk.id_mk', '=', 'emk.id_mk')

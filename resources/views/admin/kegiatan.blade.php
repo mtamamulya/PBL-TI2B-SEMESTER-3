@@ -33,14 +33,26 @@
     }
     #tabel-wrap .dt-layout-table .dt-layout-cell { width: 100%; padding: 0; overflow-x: auto; }
 
-    #tabel { width: 100%; min-width: 960px; table-layout: fixed; border-collapse: collapse; margin: 0 !important; font-size: 14px; color: #1C2024; }
+    /* Tabel muat satu layar (tanpa scroll samping di desktop). Lebar kolom dibagi per kelas,
+       jumlah tiap mode = 100%. Tab Semua punya kolom Jenis (7 kolom), tab lain 6 kolom. */
+    #tabel { width: 100%; min-width: 820px; table-layout: fixed; border-collapse: collapse; margin: 0 !important; font-size: 14px; color: #1C2024; }
 
-    #tabel.dataTable > thead > tr > th:nth-child(1) { width: 26%; }
-    #tabel.dataTable > thead > tr > th:nth-child(2) { width: 17%; }
-    #tabel.dataTable > thead > tr > th:nth-child(3) { width: 17%; }
-    #tabel.dataTable > thead > tr > th:nth-child(4) { width: 17%; }
-    #tabel.dataTable > thead > tr > th:nth-child(5) { width: 12%; }
-    #tabel.dataTable > thead > tr > th:nth-child(6) { width: 11%; }
+    /* Tab Semua (7 kolom) */
+    #tabel.tab-semua.dataTable > thead > tr > th.kol-nama     { width: 23%; }
+    #tabel.tab-semua.dataTable > thead > tr > th.kol-jenis    { width: 11%; }
+    #tabel.tab-semua.dataTable > thead > tr > th.kol-kategori { width: 14%; }
+    #tabel.tab-semua.dataTable > thead > tr > th.kol-pengaju  { width: 19%; }
+    #tabel.tab-semua.dataTable > thead > tr > th.kol-tanggal  { width: 13%; }
+    #tabel.tab-semua.dataTable > thead > tr > th.kol-status   { width: 10%; }
+    #tabel.tab-semua.dataTable > thead > tr > th.kol-aksi     { width: 10%; }
+
+    /* Tab Dosen / Mahasiswa / Prodi (6 kolom) */
+    #tabel:not(.tab-semua).dataTable > thead > tr > th.kol-nama     { width: 27%; }
+    #tabel:not(.tab-semua).dataTable > thead > tr > th.kol-kategori { width: 17%; }
+    #tabel:not(.tab-semua).dataTable > thead > tr > th.kol-pengaju  { width: 21%; }
+    #tabel:not(.tab-semua).dataTable > thead > tr > th.kol-tanggal  { width: 15%; }
+    #tabel:not(.tab-semua).dataTable > thead > tr > th.kol-status   { width: 10%; }
+    #tabel:not(.tab-semua).dataTable > thead > tr > th.kol-aksi     { width: 10%; }
 
     #tabel.dataTable > thead > tr > th:first-child,
     #tabel.dataTable > tbody > tr > td:first-child:not(.dt-empty) { padding-left: 20px; }
@@ -228,7 +240,7 @@
 
         {{-- Tabel Data --}}
         <div id="tabel-wrap">
-            <table id="tabel">
+            <table id="tabel" class="{{ $tab === 'semua' ? 'tab-semua' : '' }}">
                 <thead>
                     <tr>
                         <th>Nama Kegiatan</th>
@@ -332,32 +344,32 @@
         pageLength: 10,
         order: [],
         columns: [
-            { data: 'nama', render: TXT, className: 'truncate' },
+            { data: 'nama', render: TXT, className: 'truncate kol-nama' },
             {
-                data: 'jenis', visible: tab === 'semua',
+                data: 'jenis', visible: tab === 'semua', className: 'kol-jenis',
                 render: function (d, type) {
                     if (type !== 'display') return LABEL_JENIS[d] || d;
                     return '<span class="inline-flex rounded-lg border px-2 py-0.5 text-xs font-medium ' + (WARNA_JENIS[d] || '') + '">' + esc(LABEL_JENIS[d] || d) + '</span>';
                 }
             },
-            { data: 'kategori', render: TXT, className: 'truncate' },
-            { data: 'pengaju', render: TXT, className: 'truncate' },
+            { data: 'kategori', render: TXT, className: 'truncate kol-kategori' },
+            { data: 'pengaju', render: TXT, className: 'truncate kol-pengaju' },
             { 
-                data: 'tanggal', className: 'truncate',
+                data: 'tanggal', className: 'truncate kol-tanggal',
                 render: function (d, type, row) {
                     if (type === 'sort' || type === 'type') return tglKeAngka(row);
                     return esc(d);
                 }
             },
             {
-                data: 'status',
+                data: 'status', className: 'kol-status',
                 render: function (d, type) {
                     if (type !== 'display') return d;
                     return '<span class="inline-flex rounded-lg border px-2 py-0.5 text-xs font-medium ' + (STATUS[d] || '') + '">' + esc(d) + '</span>';
                 }
             },
             {
-                data: null, orderable: false, searchable: false,
+                data: null, orderable: false, searchable: false, className: 'kol-aksi',
                 render: function (d, type, r) {
                     var lihatBtn = URL_DETAIL[r.jenis]
                         ? '<a href="' + URL_DETAIL[r.jenis].replace('__ID__', encodeURIComponent(r.id)) + '" title="Lihat" class="rounded-md bg-[#CDDEF9] p-1.5 text-[#2277FF] hover:bg-[#BBD2F6] cursor-pointer">' + I_EYE + '</a>'
@@ -367,7 +379,7 @@
                         ? '<button type="button" title="Hapus" data-act="delete" data-id="' + esc(r.id) + '" class="rounded-md bg-[#FFD9D9] p-1.5 text-[#E5484D] hover:bg-[#FFC9C9] cursor-pointer">' + I_TRASH + '</button>'
                         : '';
 
-                    return '<div class="flex items-center gap-3">' + lihatBtn + hapusBtn + '</div>';
+                    return '<div class="flex items-center gap-2">' + lihatBtn + hapusBtn + '</div>';
                 }
             }
         ],
@@ -423,6 +435,7 @@
 
     function switchTab(targetTab) {
         tab = targetTab;
+        $('tabel').classList.toggle('tab-semua', tab === 'semua');   // pilih set lebar kolom (7 atau 6 kolom)
         document.getElementById('thPengaju').textContent = PENGAJU[tab];
         
         // Update Form Laporan Dinamis
