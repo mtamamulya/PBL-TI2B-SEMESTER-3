@@ -2,16 +2,17 @@
 
 namespace App\BackendKel1\KategoriKegiatan;
 
-use App\Models\Dosen;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
  * Tipe isian "pilihan baku": daftar pilihannya ditentukan sistem dari enum tabel
- * atau tabel master terkait (seperti tabel dosen) supaya data tetap konsisten.
+ * atau tabel master terkait (skim, kelompok bidang, mahasiswa, jenis dokumen, dosen)
+ * supaya data tetap konsisten.
  */
 final class PilihanBaku
 {
+    /** Sumber pilihan dari kolom ENUM tabel di database. */
     public const DAFTAR = [
         'tingkat_kejuaraan' => [
             'label' => 'Pilihan: Tingkat kejuaraan',
@@ -27,6 +28,41 @@ final class PilihanBaku
         ],
     ];
 
+    /** Sumber pilihan dari tabel master (nilai = primary key, teks = label dropdown). */
+    public const MASTER = [
+        'skim' => [
+            'label' => 'Pilihan: Skim',
+            'tabel' => 'skim',
+            'nilai' => 'id_skim',
+            'teks' => 'nama_skim',
+        ],
+        'kelompok_bidang' => [
+            'label' => 'Pilihan: Kelompok bidang',
+            'tabel' => 'kelompok_bidang',
+            'nilai' => 'id_kelompok_bidang',
+            'teks' => 'nama_kelompok_bidang',
+        ],
+        'mahasiswa' => [
+            'label' => 'Pilihan: Mahasiswa',
+            'tabel' => 'mahasiswa',
+            'nilai' => 'id_mahasiswa',
+            'teks' => 'nama',
+            'awalan' => 'nim',
+        ],
+        'jenis_dokumen' => [
+            'label' => 'Pilihan: Jenis dokumen',
+            'tabel' => 'jenis_dokumen',
+            'nilai' => 'id_jenis_dokumen',
+            'teks' => 'nama_jenis_dokumen',
+        ],
+        'dosen' => [
+            'label' => 'Pilihan: Dosen',
+            'tabel' => 'dosen',
+            'nilai' => 'id_dosen',
+            'teks' => 'nama',
+        ],
+    ];
+
     /** Tipe isian biasa yang diketik atau diunggah pengaju. */
     public const BIASA = [
         'teks' => 'Teks pendek',
@@ -39,18 +75,28 @@ final class PilihanBaku
     /** Semua nilai jenis_input yang sah. */
     public static function semuaJenis(): array
     {
-        return array_merge(array_keys(self::BIASA), array_keys(self::DAFTAR), ['dosen']);
+        return array_merge(
+            array_keys(self::BIASA),
+            array_keys(self::DAFTAR),
+            array_keys(self::MASTER)
+        );
     }
 
-    /** Daftar nilai mentah untuk tipe baku, atau null jika bukan tipe baku. */
+    /** Daftar nilai mentah untuk tipe baku (ID string untuk master, nilai enum untuk daftar), atau null jika bukan tipe baku. */
     public static function nilai(string $jenis): ?array
     {
-        if ($jenis === 'dosen') {
-            return Dosen::query()
-                ->orderBy('nama')
-                ->pluck('id_dosen')
-                ->map(fn ($id) => (string) $id)
-                ->all();
+        if (isset(self::MASTER[$jenis])) {
+            $m = self::MASTER[$jenis];
+
+            try {
+                return DB::table($m['tabel'])
+                    ->orderBy($m['teks'])
+                    ->pluck($m['nilai'])
+                    ->map(fn ($id) => (string) $id)
+                    ->all();
+            } catch (\Throwable) {
+                return [];
+            }
         }
 
         if (! isset(self::DAFTAR[$jenis])) {
@@ -65,15 +111,29 @@ final class PilihanBaku
     /** Daftar pasangan nilai dan label untuk opsi dropdown pilihan baku. */
     public static function opsi(string $jenis): ?array
     {
-        if ($jenis === 'dosen') {
-            return Dosen::query()
-                ->orderBy('nama')
-                ->get(['id_dosen', 'nama'])
-                ->map(fn (Dosen $d) => [
-                    'nilai' => (string) $d->id_dosen,
-                    'label' => $d->nama,
-                ])
-                ->all();
+        if (isset(self::MASTER[$jenis])) {
+            $m = self::MASTER[$jenis];
+            $kolom = array_values(array_filter([$m['nilai'], $m['teks'], $m['awalan'] ?? null]));
+
+            try {
+                return DB::table($m['tabel'])
+                    ->orderBy($m['teks'])
+                    ->get($kolom)
+                    ->map(function ($row) use ($m) {
+                        $teks = (string) $row->{$m['teks']};
+                        if (! empty($m['awalan']) && ! empty($row->{$m['awalan']})) {
+                            $teks = $row->{$m['awalan']}.' - '.$teks;
+                        }
+
+                        return [
+                            'nilai' => (string) $row->{$m['nilai']},
+                            'label' => $teks,
+                        ];
+                    })
+                    ->all();
+            } catch (\Throwable) {
+                return [];
+            }
         }
 
         $nilai = self::nilai($jenis);
@@ -105,12 +165,14 @@ final class PilihanBaku
             ];
         }
 
-        $out[] = [
-            'nilai' => 'dosen',
-            'label' => 'Pilihan: Dosen',
-            'baku' => true,
-            'pilihan' => self::opsi('dosen'),
-        ];
+        foreach (self::MASTER as $nilai => $info) {
+            $out[] = [
+                'nilai' => $nilai,
+                'label' => $info['label'],
+                'baku' => true,
+                'pilihan' => self::opsi($nilai),
+            ];
+        }
 
         return $out;
     }

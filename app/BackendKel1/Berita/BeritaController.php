@@ -143,7 +143,7 @@ class BeritaController extends Controller
             ->where('status', 'publish')
             ->where('id_berita', '!=', $berita->id_berita)
             ->orderByDesc('tanggal_publish')
-            ->limit(5)
+            ->limit(4)
             ->get()
             ->map(function (Berita $item) {
                 $pathSampul = $item->sampul ? preg_replace('#^(?:https?://[^/]+)?/storage/#', '', $item->sampul) : null;
