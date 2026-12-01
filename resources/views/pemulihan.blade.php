@@ -226,5 +226,18 @@
             </div>
         </div>
     @endif
+
+    {{-- Tautan keluar yang dekat dengan formulir (tombol "Kembali" di panel kiri terlalu jauh) --}}
+    @unless ($done)
+        <p class="mt-3 text-center text-xs leading-5 text-[#6B7280] -mb-3">
+            @if ($step === 1)
+                <a href="{{ route('login') }}" class="font-medium text-[#2277FF] hover:underline">&larr; Kembali ke halaman masuk</a>
+            @else
+                <a href="{{ route('password.request', ['mulai' => 1]) }}" class="font-medium text-[#2277FF] hover:underline">&larr; Mulai dari awal</a>
+                <span class="mx-1.5" aria-hidden="true">&middot;</span>
+                <a href="{{ route('login') }}" class="font-medium text-[#2277FF] hover:underline">Kembali ke halaman masuk</a>
+            @endif
+        </p>
+    @endunless
 </x-auth-layout>
 @endsection
