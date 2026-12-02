@@ -3,6 +3,7 @@
 namespace App\BackendKel1\Berita;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Kelompok1\Landing\LandingKel1BeritaController;
 use App\Models\Berita;
 use App\Models\Dokumen;
 use App\Models\GambarBerita;
@@ -11,6 +12,7 @@ use App\Models\Kegiatan;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -197,6 +199,7 @@ class BeritaController extends Controller
 
         $this->sinkronkanGambarBerita($berita, $request->user()?->id_user);
         $berita->load(['kegiatan.kategori', 'kategori', 'user', 'gambarBerita']);
+        $this->lupakanCachePublik();
 
         return ApiResponse::ok(self::bentuk($berita), 'Berita berhasil disimpan.', 201);
     }
@@ -247,6 +250,7 @@ class BeritaController extends Controller
         $berita->save();
         $this->sinkronkanGambarBerita($berita, $request->user()?->id_user);
         $berita->load(['kegiatan.kategori', 'kategori', 'user', 'gambarBerita']);
+        $this->lupakanCachePublik();
 
         return ApiResponse::ok(self::bentuk($berita), 'Berita berhasil diperbarui.');
     }
@@ -290,6 +294,7 @@ class BeritaController extends Controller
 
         $berita->save();
         $berita->load(['kegiatan.kategori', 'kategori', 'user', 'gambarBerita']);
+        $this->lupakanCachePublik();
 
         return ApiResponse::ok(self::bentuk($berita), $pesan);
     }
@@ -323,8 +328,18 @@ class BeritaController extends Controller
         }
 
         $berita->delete();
+        $this->lupakanCachePublik();
 
         return ApiResponse::ok(null, 'Berita berhasil dihapus.');
+    }
+
+    private function lupakanCachePublik(): void
+    {
+        try {
+            Cache::store('file')->forget(LandingKel1BeritaController::CACHE_DAFTAR_KEY);
+        } catch (\Throwable) {
+            // Abaikan bila cache lokal tidak tersedia
+        }
     }
 
     public static function bentuk(Berita $b): array
