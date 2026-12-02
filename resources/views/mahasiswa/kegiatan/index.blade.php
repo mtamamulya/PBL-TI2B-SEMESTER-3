@@ -382,13 +382,8 @@
                 </div>
             </div>
 
-<<<<<<< HEAD
             <div class="mt-6 flex justify-end gap-2 border-t border-gray-200 pt-4">
                 <a x-show="activeItem?.editable && activeItem?.edit_url" :href="activeItem?.edit_url"
-=======
-            <div class="mt-6 flex justify-end gap-3 border-t border-gray-200 pt-4">
-                <a x-show="activeItem?.edit_url" :href="activeItem?.edit_url"
->>>>>>> origin/develop
                    class="flex h-10 items-center rounded-lg bg-brand px-5 text-sm font-medium text-white transition hover:bg-blue-700">
                     Edit kegiatan
                 </a>

@@ -35,11 +35,11 @@
                             Status Akun: <strong class="text-[#047857] group-hover:text-white">{{ $statusAkun }}</strong>
                         </span>
                         <span>•</span>
-<<<<<<< HEAD
-                        <span>Terakhir login: <strong class="text-[#374151] group-hover:text-white">{{ $user?->last_login?->timezone(config('app.timezone'))->locale('id')->translatedFormat('d M Y, H:i') ?? 'Belum tersedia' }}</strong></span>
-=======
-                        <span>Terakhir login: <strong class="text-[#374151] group-hover:text-white">{{ $lastLoginAt?->locale('id')->translatedFormat('d F Y, H:i') ?? 'Belum tersedia' }}@if ($lastLoginAt) WIB @endif</strong></span>
->>>>>>> origin/develop
+                        @php
+                            $loginSource = $lastLoginAt ?? $user?->last_login;
+                            $loginFormatted = $loginSource?->timezone(config('app.timezone'))?->locale('id')->translatedFormat('d F Y, H:i');
+                        @endphp
+                        <span>Terakhir login: <strong class="text-[#374151] group-hover:text-white">{{ $loginFormatted ?? 'Belum tersedia' }}</strong></span>
                     </div>
                 </div>
             </div>
@@ -55,7 +55,6 @@
     </div>
 
     <!-- Grid Ringkasan 3 Stat Dashboard -->
-<<<<<<< HEAD
     <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
         <div class="group relative flex min-w-0 items-center justify-between gap-2 overflow-hidden rounded-2xl border border-[#BFDBFE] bg-linear-to-br from-white to-[#EFF6FF] p-3 pl-4 shadow-[0_2px_8px_rgba(37,99,235,0.08)] transition duration-200 hover:-translate-y-1 hover:border-[#93C5FD] hover:shadow-lg active:-translate-y-1 active:shadow-lg sm:gap-3 sm:p-5 sm:pl-6">
             <span class="absolute inset-y-0 left-0 w-1.5 bg-[#2277FF]" aria-hidden="true"></span>
@@ -78,32 +77,27 @@
                 <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
                     <span class="text-xs font-semibold text-[#4B5563] sm:text-[13px]">Total kegiatan</span>
                     <span class="rounded-md bg-[#FEF3C7] px-2 py-0.5 text-[10px] font-semibold text-[#D97706] sm:text-[11px]">{{ $totalKegiatan }} kegiatan</span>
-=======
-    <div class="flex flex-wrap gap-6">
-        @php
-            $studentStats = [
-                ['label' => 'Total pengajuan', 'value' => $totalPengajuan, 'keterangan' => 'Semua data', 'url' => route('pengajuan.index', ['semua' => 1]), 'aria' => 'Lihat semua pengajuan', 'alert' => false],
-                ['label' => 'Total kegiatan', 'value' => $totalKegiatan, 'keterangan' => 'Kegiatan tercatat', 'url' => route('kegiatan.index'), 'aria' => 'Lihat kegiatan', 'alert' => false],
-                ['label' => 'Prestasi mahasiswa', 'value' => $totalPrestasi, 'keterangan' => 'Semua data', 'url' => route('mahasiswa.prestasi'), 'aria' => 'Lihat prestasi', 'alert' => false],
-            ];
-        @endphp
-        @foreach ($studentStats as $s)
-            <div class="flex min-h-41 min-w-0 flex-[1_1_220px] flex-col justify-between rounded-lg bg-white p-3 shadow-sm">
-                <div class="flex items-start justify-between gap-2">
-                    <span class="text-xl font-medium text-gray-900">{{ $s['label'] }}</span>
-                    <a href="{{ $s['url'] }}" aria-label="{{ $s['aria'] }}" class="flex rounded-full text-gray-900 hover:text-brand">
-                        <svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <circle cx="12" cy="12" r="9.5"/><path d="M9 15l6-6M10 9h5v5"/>
-                        </svg>
-                    </a>
                 </div>
-                <div class="flex flex-col gap-1.5">
-                    <div class="text-5xl leading-none font-bold text-gray-900">{{ $s['value'] }}</div>
-                    <p class="text-xs text-gray-500">{{ $s['keterangan'] }}</p>
->>>>>>> origin/develop
-                </div>
+                <span class="text-2xl font-bold leading-none text-[#D97706] sm:text-3xl">{{ $totalKegiatan }}</span>
             </div>
-        @endforeach
+            <span class="flex size-8 shrink-0 items-center justify-center rounded-xl bg-[#FEF3C7] text-[#D97706] sm:size-11">
+                <svg class="size-4 sm:size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 7V3m8 4V3M5 11h14M5 5h14a2 2 0 0 1 2 2v12H3V7a2 2 0 0 1 2-2z"/></svg>
+            </span>
+        </div>
+
+        <div class="group relative flex min-w-0 items-center justify-between gap-2 overflow-hidden rounded-2xl border border-[#D1FAE5] bg-linear-to-br from-white to-[#ECFDF5] p-3 pl-4 shadow-[0_2px_8px_rgba(5,150,105,0.08)] transition duration-200 hover:-translate-y-1 hover:border-[#A7F3D0] hover:shadow-lg active:-translate-y-1 active:shadow-lg sm:gap-3 sm:p-5 sm:pl-6">
+            <span class="absolute inset-y-0 left-0 w-1.5 bg-[#10B981]" aria-hidden="true"></span>
+            <div class="flex min-w-0 flex-col gap-2">
+                <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                    <span class="text-xs font-semibold text-[#4B5563] sm:text-[13px]">Prestasi mahasiswa</span>
+                    <span class="rounded-md bg-[#D1FAE5] px-2 py-0.5 text-[10px] font-semibold text-[#059669] sm:text-[11px]">Tercatat</span>
+                </div>
+                <span class="text-2xl font-bold leading-none text-[#059669] sm:text-3xl">{{ $totalPrestasi }}</span>
+            </div>
+            <span class="flex size-8 shrink-0 items-center justify-center rounded-xl bg-[#D1FAE5] text-[#059669] sm:size-11">
+                <svg class="size-4 sm:size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v4a5 5 0 0 1-10 0V4z"/><path d="M7 6H4v2a4 4 0 0 0 4 4M17 6h3v2a4 4 0 0 1-4 4"/></svg>
+            </span>
+        </div>
     </div>
 
     <!-- Section Panduan Singkat Proses Pengajuan -->

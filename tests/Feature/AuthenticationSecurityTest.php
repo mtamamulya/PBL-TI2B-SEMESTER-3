@@ -64,7 +64,7 @@ class AuthenticationSecurityTest extends TestCase
         $lastLogin = $user->fresh()->last_login
             ->timezone(config('app.timezone'))
             ->locale('id')
-            ->translatedFormat('d M Y, H:i');
+            ->translatedFormat('d F Y, H:i');
         $this->get(route('mahasiswa.dashboard'))
             ->assertOk()
             ->assertSee($lastLogin)

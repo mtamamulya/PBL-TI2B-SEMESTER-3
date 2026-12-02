@@ -826,7 +826,7 @@ class PengajuanController extends Controller
 
                 if (is_array($apiData) && ! empty($apiData)) {
                     if ($isActivityHistory) {
-                        abort_unless((int) ($apiData['id_user'] ?? 0) === $currentUserId, 403);
+                        abort_unless((int) ($apiData['id_user'] ?? 0) === $currentUserId, 404);
                     }
 
                     $timelines = collect($apiData['timeline'] ?? []);
@@ -2042,7 +2042,7 @@ class PengajuanController extends Controller
         }
 
         abort_unless(is_array($apiData) && ! empty($apiData), 404);
-        abort_unless((int) ($apiData['id_user'] ?? 0) === (int) Auth::id(), 403);
+        abort_unless((int) ($apiData['id_user'] ?? 0) === (int) Auth::id(), 404);
 
         $timelines = collect($apiData['timeline'] ?? []);
         $status = $this->mapStatusLabel(

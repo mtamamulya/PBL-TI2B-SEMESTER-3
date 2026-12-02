@@ -212,7 +212,6 @@ class PengajuanFormTest extends TestCase
                 && ! $cats->pluck('nama_kategori')->contains('Pengabdian'));
     }
 
-<<<<<<< HEAD
     public function test_student_cards_and_add_activity_options_follow_all_admin_categories(): void
     {
         foreach (['Lomba 17 Agustus', 'Lomba-tim (uji coba)'] as $name) {
@@ -245,7 +244,8 @@ class PengajuanFormTest extends TestCase
         $this->assertCount(8, $adminCategories);
         $this->assertSame($adminCategories, collect($cards)->pluck('label')->all());
         $this->assertSame($adminCategories, $addActivityCategories);
-=======
+    }
+
     public function test_magang_form_groups_duplicate_fields_and_uses_readable_labels(): void
     {
         $this->makeStudentCategoriesRequireLetter();
@@ -286,7 +286,6 @@ class PengajuanFormTest extends TestCase
         $this->assertSame('Durasi Magang (bulan)', $fields->firstWhere('key', 'duration months')['label']);
         $this->assertNotEmpty($fields->firstWhere('key', 'tanggal mulai')['alias_ids']);
         $this->assertTrue($fields->firstWhere('key', 'penyelenggara')['wajib']);
->>>>>>> origin/develop
     }
 
     public function test_dynamic_submission_persists_details_and_rejects_wrong_role_category(): void
@@ -721,7 +720,7 @@ class PengajuanFormTest extends TestCase
             ->assertSee('ti-news')
             ->assertSee('x-data="{ open: true }"', false)
             ->assertSee('pengajuan-student@test.local')
-            ->assertSee($lastLoginAt->timezone(config('app.timezone'))->translatedFormat('d F Y, H:i'))
+            ->assertSee($lastLoginAt->timezone(config('app.timezone'))->locale('id')->translatedFormat('d F Y, H:i'))
             ->assertDontSee('12 Maret 2026')
             ->assertDontSee('Tambah Kegiatan')
             ->assertSee('Pilih kategori kegiatan')

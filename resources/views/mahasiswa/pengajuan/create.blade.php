@@ -146,7 +146,6 @@
     {{-- Header Halaman (Style Halaman Kegiatan Mahasiswa) --}}
     <div class="flex flex-wrap items-start justify-between gap-4">
         <div class="flex flex-col gap-1.5">
-<<<<<<< HEAD
             <h1 class="text-3xl font-bold tracking-tight text-gray-900">{{ $isActivityHistory ? ($item ? 'Edit Kegiatan' : 'Tambah Kegiatan') : ($item ? 'Edit Pengajuan' : 'Pengajuan Kegiatan Baru') }}</h1>
             <p class="text-2xl text-gray-400">
                 <a href="{{ ($formDosen ?? false) ? $cancelUrl : ($isActivityHistory ? route('kegiatan.index') : route('pengajuan.index')) }}" class="hover:text-gray-600">{{ $isActivityHistory ? 'Riwayat Kegiatan' : 'Pengajuan' }}</a>
@@ -154,25 +153,6 @@
                 <span class="font-medium text-brand" x-text="activeCategory ? activeCategory.nama_kategori : 'Pilih Kategori'"></span>
             </p>
             <p class="pt-0.5 text-sm text-gray-500">{{ $isActivityHistory ? ($item ? 'Perbarui data kegiatan Anda, lalu simpan perubahan.' : 'Lengkapi data untuk langsung menambahkan kegiatan ke riwayat Anda.') : ($item ? 'Perbarui isian pengajuan Anda, lalu simpan perubahan.' : 'Lengkapi formulir berikut untuk mengajukan kegiatan baru.') }}</p>
-=======
-            <h1 class="text-3xl font-bold tracking-tight text-gray-900">{{ $isActivityHistory ? 'Tambah Kegiatan' : ($item ? 'Edit Pengajuan' : 'Pengajuan Kegiatan Baru') }}</h1>
-            @if ($isActivityHistory)
-                <x-mahasiswa.breadcrumb :items="[
-                    ['Dashboard', 'mahasiswa.dashboard'],
-                    ['Pengajuan', 'pengajuan.index'],
-                    ['Kegiatan Mahasiswa', 'kegiatan.index'],
-                    ['Tambah Kegiatan'],
-                ]" />
-            @else
-                <x-mahasiswa.breadcrumb :items="[
-                    ['Dashboard', 'mahasiswa.dashboard'],
-                    ['Pengajuan', 'pengajuan.index'],
-                    ['Kegiatan Mahasiswa', 'pengajuan.index'],
-                    [$item ? 'Edit Pengajuan' : 'Pengajuan Baru'],
-                ]" />
-            @endif
-            <p class="pt-0.5 text-sm text-gray-500">{{ $isActivityHistory ? 'Lengkapi data untuk langsung menambahkan kegiatan ke riwayat Anda.' : ($item ? 'Perbarui isian pengajuan Anda, lalu simpan perubahan.' : 'Lengkapi formulir berikut untuk mengajukan kegiatan baru.') }}</p>
->>>>>>> origin/develop
         </div>
         <a href="{{ $cancelUrl }}"
            class="mt-1 flex items-center gap-2 rounded-lg bg-blue-100 px-4 py-2 text-[15px] font-medium text-brand hover:bg-blue-200">

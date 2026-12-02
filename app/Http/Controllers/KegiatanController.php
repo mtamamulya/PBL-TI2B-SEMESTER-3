@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Kegiatan;
 use App\Models\Kategori;
+use App\Models\Kegiatan;
 use App\Support\ApiClient;
 use App\Support\ApiException;
 use Illuminate\Http\Request;
@@ -37,12 +37,8 @@ class KegiatanController extends Controller
                 'category_id' => (int) $k->id_kategori,
                 'name' => $k->nama_kegiatan,
                 'peran' => (int) $k->id_user === (int) auth()->id() ? 'Ketua' : 'Anggota',
-<<<<<<< HEAD
                 'editable' => $editable,
                 'edit_url' => ! $isDosen && $editable ? route('kegiatan.edit', $k->getKey()) : null,
-=======
-                'editable' => $this->canEdit($k),
->>>>>>> origin/develop
                 'type' => $k->kategori?->nama_kategori ?? '—',
                 'date' => $k->tanggal_mulai?->locale('id')->translatedFormat('d M Y') ?? '—',
                 'raw_date' => $k->tanggal_mulai?->toDateString() ?? '',
@@ -62,13 +58,9 @@ class KegiatanController extends Controller
                 'jenis' => $k->prestasi->first()?->jenis_prestasi ?? '—',
                 'bentuk' => $k->nilaiIsian('bentuk_partisipasi') ?? ($k->anggota_count > 1 ? 'Tim' : 'Individu'),
                 'detail_url' => $isDosen ? route('dosen.kegiatan.show', $k->getKey()) : null,
-                'edit_url' => ! $this->canEdit($k) ? null : (
-                    $isDosen
-                        ? route('dosen.kegiatan.edit', $k->getKey())
-                        : ($k->statusTerkini?->status === 'direvisi'
-                            ? route('pengajuan.edit', $k->getKey())
-                            : route('kegiatan.edit', $k->getKey()))
-                ),
+                'edit_url' => $isDosen
+                    ? ($this->canEdit($k) ? route('dosen.kegiatan.edit', $k->getKey()) : null)
+                    : ($this->canStudentEdit($k) ? route('kegiatan.edit', $k->getKey()) : null),
                 'file_name' => $k->dokumen->first()?->nama_file,
                 'members' => $members,
                 'documents' => $k->dokumen->map(fn ($document) => [
