@@ -35,8 +35,6 @@ class PengajuanController extends Controller
 
     private const EDITABLE = ['Diajukan', 'Direview', 'Perlu revisi', 'Direvisi'];
 
-    private const STUDENT_CATEGORY_ORDER = ['lomba', 'volunteer', 'kkl', 'magang', 'pengabdian', 'penelitian'];
-
     private function canUseExternalApi(): bool
     {
         return ! app()->runningUnitTests() && filled(session('api_token'));
@@ -377,7 +375,7 @@ class PengajuanController extends Controller
             $jenisLower = mb_strtolower($kat['jenis']);
 
             return match ($targetRole) {
-                'mahasiswa' => str_contains($jenisLower, 'mahasiswa'),
+                'mahasiswa' => $jenisLower === 'kegiatan mahasiswa',
                 'dosen' => str_contains($jenisLower, 'dosen'),
                 default => true,
             };
@@ -388,56 +386,7 @@ class PengajuanController extends Controller
         }
 
         return $filtered
-            ->unique(fn (array $category) => $this->kategoriMahasiswaKey($category['nama_kategori'] ?? '') ?? ('id-'.$category['id_kategori']))
-            ->sortBy(function (array $category) {
-                $key = $this->kategoriMahasiswaKey($category['nama_kategori'] ?? '');
-                $pos = $key !== null ? array_search($key, self::STUDENT_CATEGORY_ORDER, true) : false;
-
-                return $pos !== false ? $pos : (count(self::STUDENT_CATEGORY_ORDER) + (int) ($category['id_kategori'] ?? 0));
-            })
-            ->values();
-    }
-
-    private function kategoriMahasiswaKey(string $nama): ?string
-    {
-        $nama = mb_strtolower(trim(preg_replace('/\s*\([^)]*\)\s*$/u', '', $nama) ?? $nama));
-        $nama = match ($nama) {
-            'kuliah kerja lapangan' => 'kkl',
-            default => $nama,
-        };
-
-        return in_array($nama, self::STUDENT_CATEGORY_ORDER, true)
-            ? $nama
-            : null;
-    }
-
-    private function completeStudentCategories(Collection $categories, bool $onlySurat = false): Collection
-    {
-        $filteredApi = $this->filterCategoriesByRole($categories, 'mahasiswa', $onlySurat);
-
-        $apiKeys = $filteredApi
-            ->map(fn (array $category) => $this->kategoriMahasiswaKey($category['nama_kategori'] ?? ''))
-            ->filter()
-            ->values();
-
-        $hasMissing = ! $onlySurat && collect(self::STUDENT_CATEGORY_ORDER)
-            ->contains(fn (string $key) => ! $apiKeys->contains($key));
-
-        if (! $hasMissing && $filteredApi->isNotEmpty()) {
-            return $filteredApi;
-        }
-
-        $filteredLocal = $this->localDynamicCategories('mahasiswa', $onlySurat);
-
-        return $filteredApi
-            ->concat($filteredLocal)
-            ->unique(fn (array $category) => $this->kategoriMahasiswaKey($category['nama_kategori'] ?? '') ?? mb_strtolower(trim((string) ($category['nama_kategori'] ?? ''))))
-            ->sortBy(function (array $category) {
-                $key = $this->kategoriMahasiswaKey($category['nama_kategori'] ?? '');
-                $pos = $key !== null ? array_search($key, self::STUDENT_CATEGORY_ORDER, true) : false;
-
-                return $pos !== false ? $pos : (count(self::STUDENT_CATEGORY_ORDER) + (int) ($category['id_kategori'] ?? 0));
-            })
+            ->sortBy(fn (array $category) => (int) ($category['id_kategori'] ?? 0))
             ->values();
     }
 
@@ -532,13 +481,9 @@ class PengajuanController extends Controller
                         ]);
                     });
 
-                if ($targetRole === 'mahasiswa') {
-                    return $this->completeStudentCategories($roleFiltered, $onlySurat);
-                }
-
                 $filteredCategories = $this->filterCategoriesByRole($roleFiltered, $targetRole, $onlySurat);
 
-                return $filteredCategories->isEmpty()
+                return $filteredCategories->isEmpty() && $targetRole !== 'mahasiswa'
                     ? $this->localDynamicCategories($targetRole, $onlySurat)
                     : $filteredCategories;
             } catch (ApiException $e) {
@@ -781,6 +726,7 @@ class PengajuanController extends Controller
 
     public function edit(int $id)
     {
+        $isActivityHistory = request()->routeIs('kegiatan.edit');
         $role = request()->routeIs('pengajuan.dosen.*') ? 'dosen' : 'mahasiswa';
         $currentUserId = (int) (Auth::id() ?? 0);
 
@@ -789,6 +735,10 @@ class PengajuanController extends Controller
                 $apiData = ApiClient::pengguna()->get('/pengajuan-mahasiswa/'.$id)['data'] ?? null;
 
                 if (is_array($apiData) && ! empty($apiData)) {
+                    if ($isActivityHistory) {
+                        abort_unless((int) ($apiData['id_user'] ?? 0) === $currentUserId, 403);
+                    }
+
                     $timelines = collect($apiData['timeline'] ?? []);
                     $rawStatus = $apiData['status_terkini']['status']
                         ?? ($timelines->last()['status'] ?? 'diajukan');
@@ -851,7 +801,7 @@ class PengajuanController extends Controller
                     return view('mahasiswa.pengajuan.create', [
                         'item' => $item,
                         'advisors' => $this->advisorOptions(),
-                        'categoriesData' => $this->dynamicCategories($role, onlySurat: true),
+                        'categoriesData' => $this->dynamicCategories($role, onlySurat: ! $isActivityHistory),
                         'mahasiswaList' => $this->mahasiswaOptions(),
                         'documentTypes' => collect($this->documentTypeOptions())
                             ->concat(collect($item['documents'] ?? [])->pluck('type'))
@@ -859,6 +809,7 @@ class PengajuanController extends Controller
                             ->unique()
                             ->values()
                             ->all(),
+                        'isActivityHistory' => $isActivityHistory,
                     ]);
                 }
             } catch (ApiException $e) {
@@ -872,6 +823,9 @@ class PengajuanController extends Controller
         }
 
         $kegiatan = Kegiatan::where('id_user', Auth::id())->with(['kategori', 'dokumen'])->find($id);
+        if ($isActivityHistory && ! $kegiatan) {
+            abort(404);
+        }
 
         if ($kegiatan) {
             $backend = new PengajuanMahasiswaController;
@@ -908,7 +862,7 @@ class PengajuanController extends Controller
             return view('mahasiswa.pengajuan.create', [
                 'item' => $item,
                 'advisors' => $this->advisorOptions(),
-                'categoriesData' => $this->dynamicCategories($role, onlySurat: true),
+                'categoriesData' => $this->dynamicCategories($role, onlySurat: ! $isActivityHistory),
                 'mahasiswaList' => $this->mahasiswaOptions(),
                 'documentTypes' => collect($this->documentTypeOptions())
                     ->concat(collect($item['documents'] ?? [])->pluck('type'))
@@ -916,6 +870,7 @@ class PengajuanController extends Controller
                     ->unique()
                     ->values()
                     ->all(),
+                'isActivityHistory' => $isActivityHistory,
             ]);
         }
 
@@ -932,6 +887,7 @@ class PengajuanController extends Controller
                 ->unique()
                 ->values()
                 ->all(),
+            'isActivityHistory' => $isActivityHistory,
         ]);
     }
 
@@ -1880,7 +1836,15 @@ class PengajuanController extends Controller
 
     public function update(Request $request, int $id)
     {
+        $isActivityHistory = $request->routeIs('kegiatan.update');
+        if ($isActivityHistory && $this->canUseExternalApi()) {
+            return $this->updateActivityThroughApi($request, $id);
+        }
+
         $kegiatan = Kegiatan::where('id_user', Auth::id())->find($id);
+        if ($isActivityHistory && ! $kegiatan) {
+            abort(404);
+        }
 
         if ($kegiatan) {
             $backend = new PengajuanMahasiswaController;
@@ -1890,7 +1854,9 @@ class PengajuanController extends Controller
             abort_unless(in_array($status, self::EDITABLE, true), 403, 'Pengajuan dengan status '.$status.' tidak dapat diedit.');
 
             $validated = $this->validateDynamicSubmission($request, isUpdate: true);
-            $showRoute = request()->routeIs('pengajuan.dosen.*') ? 'pengajuan.dosen.show' : 'pengajuan.show';
+            $showRoute = $isActivityHistory
+                ? 'kegiatan.index'
+                : (request()->routeIs('pengajuan.dosen.*') ? 'pengajuan.dosen.show' : 'pengajuan.show');
 
             if (! $this->canUseExternalApi()) {
                 $kegiatan->update([
@@ -1912,8 +1878,14 @@ class PengajuanController extends Controller
                     ]);
                 }
 
-                return redirect()->route($showRoute, $id)
-                    ->with('success', 'Perubahan pengajuan berhasil disimpan.');
+                $redirect = $isActivityHistory
+                    ? redirect()->route('kegiatan.index')
+                    : redirect()->route($showRoute, $id);
+
+                return $redirect
+                    ->with('success', $isActivityHistory
+                        ? 'Perubahan kegiatan berhasil disimpan.'
+                        : 'Perubahan pengajuan berhasil disimpan.');
             }
 
             $berkasApi = $this->extractFlatDetailFiles($request);
@@ -1965,6 +1937,56 @@ class PengajuanController extends Controller
 
         return redirect()->route('pengajuan.show', $id)
             ->with('success', 'Perubahan pengajuan berhasil disimpan.');
+    }
+
+    private function updateActivityThroughApi(Request $request, int $id)
+    {
+        try {
+            $apiData = ApiClient::pengguna()->get('/pengajuan-mahasiswa/'.$id)['data'] ?? null;
+        } catch (ApiException $e) {
+            if ($e->getStatusCode() === 401) {
+                throw $e;
+            }
+
+            return back()->withInput()->with('error', 'Gagal memuat kegiatan dari API: '.$e->getMessage());
+        }
+
+        abort_unless(is_array($apiData) && ! empty($apiData), 404);
+        abort_unless((int) ($apiData['id_user'] ?? 0) === (int) Auth::id(), 403);
+
+        $timelines = collect($apiData['timeline'] ?? []);
+        $status = $this->mapStatusLabel(
+            $apiData['status_terkini']['status'] ?? ($timelines->last()['status'] ?? 'diajukan')
+        );
+        abort_unless(in_array($status, self::EDITABLE, true), 403, 'Kegiatan dengan status '.$status.' tidak dapat diedit.');
+
+        $validated = $this->validateDynamicSubmission($request, isUpdate: true);
+        $berkasApi = $this->extractFlatDetailFiles($request);
+        $detailTeks = collect($validated['detail'])
+            ->reject(fn ($value, $idIsian) => isset($request->file('detail_files', [])[$idIsian]))
+            ->all();
+
+        try {
+            ApiClient::pengguna()->post('/pengajuan-mahasiswa/'.$id, [
+                'id_kategori' => $validated['kategori_api']['id_kategori'],
+                'nama_kegiatan' => $validated['title'],
+                'participation' => $validated['participation'],
+                'member_ids' => $validated['member_ids'],
+                'detail' => $detailTeks,
+                'documents' => $validated['documents'] ?? [],
+            ], $berkasApi);
+
+            return redirect()->route('kegiatan.index')
+                ->with('success', 'Perubahan kegiatan berhasil disimpan melalui API.');
+        } catch (ApiException $e) {
+            if ($e->getStatusCode() === 401) {
+                throw $e;
+            }
+
+            return back()
+                ->withInput()
+                ->with('error', 'Gagal memperbarui kegiatan melalui API: '.$e->getMessage());
+        }
     }
 
     public function surat(int $id)

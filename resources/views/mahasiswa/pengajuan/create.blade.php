@@ -1,5 +1,5 @@
 @extends(($formDosen ?? false) ? 'layouts.app' : 'layouts.pengajuan-app')
-@section('title', request()->routeIs('kegiatan.create') ? 'Tambah Kegiatan' : ($item ? 'Edit Pengajuan' : 'Pengajuan Kegiatan Baru'))
+@section('title', request()->routeIs('kegiatan.create') ? 'Tambah Kegiatan' : (request()->routeIs('kegiatan.edit') ? 'Edit Kegiatan' : ($item ? 'Edit Pengajuan' : 'Pengajuan Kegiatan Baru')))
 @section('content')
 @php
     $isActivityHistory = $isActivityHistory ?? false;
@@ -20,10 +20,10 @@
     $select       = $input.' appearance-none pr-10';
 
     $cancelUrl = $item
-        ? route('pengajuan.show', $item['id'])
+        ? ($isActivityHistory ? route('kegiatan.index') : route('pengajuan.show', $item['id']))
         : ($isActivityHistory ? route('kegiatan.index') : route('pengajuan.index'));
     $formAction = $item
-        ? route('pengajuan.update', $item['id'])
+        ? ($isActivityHistory ? route('kegiatan.update', $item['id']) : route('pengajuan.update', $item['id']))
         : ($isActivityHistory ? route('kegiatan.store') : route('pengajuan.store'));
     if ($formDosen ?? false) {
         $cancelUrl = route('pengajuan.dosen');
@@ -77,24 +77,28 @@
          get activeCategory() {
              return this.categories.find(c => String(c.id_kategori) === String(this.selectedCategoryId)) || null;
          },
-<<<<<<< HEAD
          categoryKey(cat) {
              const name = String(cat.nama_kategori || '').toLowerCase().replace(/\s*\([^)]*\)\s*$/, '').trim();
              return name === 'kuliah kerja lapangan' ? 'kkl' : name;
          },
          categoryTitle(cat) {
-             return ({ lomba: 'Lomba', volunteer: 'Volunteer', kkl: 'KKL', magang: 'Magang', pengabdian: 'Pengabdian', penelitian: 'Penelitian' })[this.categoryKey(cat)] || cat.nama_kategori;
+             return cat.nama_kategori;
          },
          categoryInfo(cat) {
-             return ({
+             const preset = {
                  lomba: { icon: 'ti-trophy', iconBg: 'bg-[#EFF6FF] text-[#2563EB]', description: 'Kompetisi, perlombaan, atau pencapaian mahasiswa.' },
                  volunteer: { icon: 'ti-heart-handshake', iconBg: 'bg-[#FFF7ED] text-[#EA580C]', description: 'Kegiatan kerelawanan dan kontribusi sosial.' },
                  kkl: { icon: 'ti-building-community', iconBg: 'bg-[#ECFDF5] text-[#059669]', description: 'Kuliah Kerja Lapangan dan kegiatan kunjungan lapangan.' },
                  magang: { icon: 'ti-briefcase', iconBg: 'bg-[#F5F3FF] text-[#7C3AED]', description: 'Praktik kerja atau pengalaman magang profesional.' },
                  pengabdian: { icon: 'ti-users-group', iconBg: 'bg-[#FDF2F8] text-[#DB2777]', description: 'Kegiatan pengabdian kepada masyarakat.' },
                  penelitian: { icon: 'ti-microscope', iconBg: 'bg-[#ECFEFF] text-[#0891B2]', description: 'Riset, penelitian, dan kegiatan ilmiah mahasiswa.' }
-             })[this.categoryKey(cat)] || { icon: 'ti-clipboard-list', iconBg: 'bg-[#F3F4F6] text-[#4B5563]', description: cat.deskripsi || 'Pilih kategori yang sesuai dengan kegiatan Anda.' };
-=======
+             };
+             const name = this.categoryKey(cat);
+             const match = Object.keys(preset).find(key => name === key || name.includes(key));
+             const info = preset[match] || { icon: 'ti-category', iconBg: 'bg-[#F3F4F6] text-[#4B5563]', description: 'Pilih kategori yang sesuai dengan kegiatan Anda.' };
+
+             return { ...info, description: cat.deskripsi || info.description };
+         },
          get nonFileFields() {
              if (!this.activeCategory || !Array.isArray(this.activeCategory.isian)) return [];
              return this.activeCategory.isian.filter(f => f.jenis_input !== 'berkas');
@@ -102,7 +106,6 @@
          get fileFields() {
              if (!this.activeCategory || !Array.isArray(this.activeCategory.isian)) return [];
              return this.activeCategory.isian.filter(f => f.jenis_input === 'berkas');
->>>>>>> 79ecc3bc80bf8087e0a5a0c4cb5102d87f64d6b4
          },
          initMultiValues() {
              if (!this.activeCategory || !Array.isArray(this.activeCategory.isian)) return;
@@ -133,13 +136,13 @@
     {{-- Header Halaman (Style Halaman Kegiatan Mahasiswa) --}}
     <div class="flex flex-wrap items-start justify-between gap-4">
         <div class="flex flex-col gap-1.5">
-            <h1 class="text-3xl font-bold tracking-tight text-gray-900">{{ $isActivityHistory ? 'Tambah Kegiatan' : ($item ? 'Edit Pengajuan' : 'Pengajuan Kegiatan Baru') }}</h1>
+            <h1 class="text-3xl font-bold tracking-tight text-gray-900">{{ $isActivityHistory ? ($item ? 'Edit Kegiatan' : 'Tambah Kegiatan') : ($item ? 'Edit Pengajuan' : 'Pengajuan Kegiatan Baru') }}</h1>
             <p class="text-2xl text-gray-400">
                 <a href="{{ ($formDosen ?? false) ? $cancelUrl : ($isActivityHistory ? route('kegiatan.index') : route('pengajuan.index')) }}" class="hover:text-gray-600">{{ $isActivityHistory ? 'Riwayat Kegiatan' : 'Pengajuan' }}</a>
-                / {{ $isActivityHistory ? 'Tambah Kegiatan' : ($item ? 'Edit Pengajuan' : 'Pengajuan Baru') }} /
+                / {{ $isActivityHistory ? ($item ? 'Edit Kegiatan' : 'Tambah Kegiatan') : ($item ? 'Edit Pengajuan' : 'Pengajuan Baru') }} /
                 <span class="font-medium text-brand" x-text="activeCategory ? activeCategory.nama_kategori : 'Pilih Kategori'"></span>
             </p>
-            <p class="pt-0.5 text-sm text-gray-500">{{ $isActivityHistory ? 'Lengkapi data untuk langsung menambahkan kegiatan ke riwayat Anda.' : ($item ? 'Perbarui isian pengajuan Anda, lalu simpan perubahan.' : 'Lengkapi formulir berikut untuk mengajukan kegiatan baru.') }}</p>
+            <p class="pt-0.5 text-sm text-gray-500">{{ $isActivityHistory ? ($item ? 'Perbarui data kegiatan Anda, lalu simpan perubahan.' : 'Lengkapi data untuk langsung menambahkan kegiatan ke riwayat Anda.') : ($item ? 'Perbarui isian pengajuan Anda, lalu simpan perubahan.' : 'Lengkapi formulir berikut untuk mengajukan kegiatan baru.') }}</p>
         </div>
         <a href="{{ $cancelUrl }}"
            class="mt-1 flex items-center gap-2 rounded-lg bg-blue-100 px-4 py-2 text-[15px] font-medium text-brand hover:bg-blue-200">
@@ -161,19 +164,7 @@
 
     {{-- Kontainer Utama Form (Style Halaman Kegiatan Mahasiswa) --}}
     <form method="POST" action="{{ $formAction }}" enctype="multipart/form-data"
-<<<<<<< HEAD
           @submit="if (!activeCategory) { categoryOpen = true; $refs.categoryTrigger.focus(); $event.preventDefault(); } else { submitting = true; }"
-          class="overflow-visible rounded-2xl border border-[#E5E7EB] bg-white shadow-[1px_0_3px_rgba(0,0,0,0.02),5px_2px_6px_rgba(0,0,0,0.02)]">
-        @csrf
-        @if ($item) @method('PUT') @endif
-
-        <div class="flex flex-col gap-5 p-5 sm:p-7">
-            {{-- PILIH KATEGORI KEGIATAN --}}
-            <div class="flex flex-col gap-2">
-                <label for="id_kategori" class="text-[13px] font-semibold leading-5 text-[#374151]">
-                    Kategori Kegiatan <span class="text-[#FF3F3F]">*</span>
-=======
-          @submit="submitting = true"
           class="flex flex-col gap-5 rounded-lg bg-white p-4 shadow-sm">
         @csrf
         @if ($item) @method('PUT') @endif
@@ -188,7 +179,6 @@
             <div class="flex flex-col gap-2">
                 <label class="text-sm font-medium text-gray-700">
                     Kategori Kegiatan <span class="text-red-500">*</span>
->>>>>>> 79ecc3bc80bf8087e0a5a0c4cb5102d87f64d6b4
                 </label>
                 <input id="id_kategori" type="hidden" name="id_kategori" x-model="selectedCategoryId">
                 <div class="relative" x-bind:class="categoryOpen ? 'z-40' : ''" x-on:click.outside="categoryOpen = false" x-on:keydown.escape.window="categoryOpen = false">
@@ -204,7 +194,7 @@
                             <span class="block text-sm font-semibold text-[#111827]"
                                   x-text="activeCategory ? categoryTitle(activeCategory) : 'Pilih kategori kegiatan'"></span>
                             <span class="mt-0.5 block truncate text-xs text-[#6B7280]"
-                                  x-text="activeCategory ? categoryInfo(activeCategory).description : 'Pilih salah satu dari enam kategori kegiatan mahasiswa.'"></span>
+                                  x-text="activeCategory ? categoryInfo(activeCategory).description : 'Pilih kategori yang tersedia.'"></span>
                         </span>
                         <i class="ti ti-chevron-down shrink-0 text-[#6B7280] transition-transform" :class="categoryOpen ? 'rotate-180' : ''" aria-hidden="true"></i>
                     </button>
@@ -213,10 +203,9 @@
                          aria-label="Daftar kategori kegiatan">
                         <template x-if="categories.length === 0">
                             <p class="rounded-lg bg-[#F9FAFB] px-3 py-4 text-center text-xs text-[#6B7280]">
-                                Kategori kegiatan belum tersedia. Silakan muat ulang halaman.
+                                Kategori kegiatan belum tersedia. Silakan hubungi admin.
                             </p>
                         </template>
-<<<<<<< HEAD
                         <template x-for="cat in categories" :key="cat.id_kategori">
                             <button type="button"
                                     x-on:click="selectedCategoryId = String(cat.id_kategori); categoryOpen = false"
@@ -242,13 +231,6 @@
                     </div>
                 </div>
                 @error('id_kategori')<p class="text-xs text-[#FF3F3F]">{{ $message }}</p>@enderror
-=======
-                    </select>
-                    <i class="ti ti-chevron-down pointer-events-none absolute right-3.5 top-3 text-base text-gray-400"></i>
-                </div>
-                <p class="text-xs text-gray-500"
-                   x-text="activeCategory ? 'Kategori terpilih: ' + activeCategory.nama_kategori + '.' : 'Pilih kategori untuk menampilkan isian pengajuan.'"></p>
-                @error('id_kategori')<p class="text-xs text-red-500">{{ $message }}</p>@enderror
             </div>
         </section>
 
@@ -257,7 +239,6 @@
             <div class="flex items-center gap-2.5">
                 <span class="{{ $numClass }}">2</span>
                 <h2 id="h-detail" class="text-lg font-medium text-gray-900">Detail Kegiatan</h2>
->>>>>>> 79ecc3bc80bf8087e0a5a0c4cb5102d87f64d6b4
             </div>
 
             <div class="flex flex-col gap-5">
@@ -592,7 +573,7 @@
             <a href="{{ $cancelUrl }}" class="flex h-10 items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-medium text-gray-700 hover:bg-gray-50">Batal</a>
             <button type="submit" :disabled="!selectedCategoryId || submitting"
                     class="flex h-10 items-center gap-2 rounded-lg bg-brand px-5 text-sm font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">
-                <span x-text="submitting ? 'Menyimpan...' : '{{ $isActivityHistory ? 'Simpan ke Riwayat' : ($item ? 'Simpan Perubahan' : 'Kirim Pengajuan') }}'"></span>
+                <span x-text="submitting ? 'Menyimpan...' : '{{ $isActivityHistory ? ($item ? 'Simpan Perubahan' : 'Simpan ke Riwayat') : ($item ? 'Simpan Perubahan' : 'Kirim Pengajuan') }}'"></span>
                 <i class="ti text-xs" :class="submitting ? 'ti-loader-2 animate-spin' : 'ti-arrow-right'"></i>
             </button>
         </div>

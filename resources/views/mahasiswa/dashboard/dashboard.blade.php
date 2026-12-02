@@ -35,7 +35,7 @@
                             Status Akun: <strong class="text-[#047857] group-hover:text-white">{{ $statusAkun }}</strong>
                         </span>
                         <span>•</span>
-                        <span>Terakhir login: <strong class="text-[#374151] group-hover:text-white">Belum tersedia</strong></span>
+                        <span>Terakhir login: <strong class="text-[#374151] group-hover:text-white">{{ $user?->last_login?->timezone(config('app.timezone'))->locale('id')->translatedFormat('d M Y, H:i') ?? 'Belum tersedia' }}</strong></span>
                     </div>
                 </div>
             </div>
@@ -56,10 +56,11 @@
             <span class="absolute inset-y-0 left-0 w-1.5 bg-[#2277FF]" aria-hidden="true"></span>
             <div class="flex min-w-0 flex-col gap-2">
                 <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                    <span class="text-xs font-semibold text-[#4B5563] sm:text-[13px]">Total pengajuan</span>
-                    <span class="rounded-md bg-[#DBEAFE] px-2 py-0.5 text-[10px] font-semibold text-[#2563EB] sm:text-[11px]">Bulan ini</span>
+                    <span class="text-xs font-semibold text-[#4B5563] sm:text-[13px]">Pengajuan aktif</span>
+                    <span class="rounded-md bg-[#DBEAFE] px-2 py-0.5 text-[10px] font-semibold text-[#2563EB] sm:text-[11px]">Belum selesai</span>
                 </div>
                 <span class="text-2xl font-bold leading-none text-[#2277FF] sm:text-3xl">{{ $totalPengajuan }}</span>
+                <span class="text-[11px] leading-4 text-[#6B7280]">Diajukan, direview, diterima, atau direvisi</span>
             </div>
             <span class="flex size-8 shrink-0 items-center justify-center rounded-xl bg-[#DBEAFE] text-[#2563EB] sm:size-11">
                 <svg class="size-4 sm:size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M8 13h8M8 17h8"/></svg>

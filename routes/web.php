@@ -110,12 +110,10 @@ Route::middleware(MahasiswaOnly::class)->group(function () {
     Route::get('/mahasiswa/kegiatan/create', [PengajuanController::class, 'createActivity'])->name('kegiatan.create');
     Route::post('/mahasiswa/kegiatan', [PengajuanController::class, 'storeActivity'])->name('kegiatan.store');
 
-    // Mengirimkan semua variabel dummy yang dibutuhkan kegiatan.blade.php
-    Route::view('/mahasiswa/kegiatan/{id}/edit', 'kegiatan', [
-        'allActivities' => [],
-        'categories' => [],
-        'activities' => [],
-    ])->whereNumber('id')->name('kegiatan.edit');
+    Route::get('/mahasiswa/kegiatan/{id}/edit', [PengajuanController::class, 'edit'])
+        ->whereNumber('id')->name('kegiatan.edit');
+    Route::put('/mahasiswa/kegiatan/{id}', [PengajuanController::class, 'update'])
+        ->whereNumber('id')->name('kegiatan.update');
 
     Route::get('/mahasiswa/kegiatan/{id}', [KegiatanController::class, 'show'])->whereNumber('id')->name('kegiatan.show');
     Route::get('/mahasiswa/pengajuan/{id}/surat', [PengajuanController::class, 'surat'])

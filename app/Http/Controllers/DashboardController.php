@@ -40,7 +40,7 @@ class DashboardController extends Controller
         }
 
         $query = Kegiatan::untukUser($user);
-        // Pengajuan adalah kegiatan yang dibuat oleh akun ini, bukan yang hanya diikuti.
+        // Ringkasan aktif mencakup kegiatan yang diikuti; daftar pengajuan terbaru hanya milik akun.
         $pengajuan = Kegiatan::where('id_user', $user->getKey());
         $semesterStart = now()->startOfYear()->month(now()->month >= 8 ? 8 : (now()->month >= 2 ? 2 : 8));
         if (now()->month === 1) {
@@ -57,7 +57,7 @@ class DashboardController extends Controller
             'angkatan' => $angkatan,
             'statusAkun' => $statusAkun,
             'pengajuanRoute' => $user->dosen ? 'pengajuan.dosen' : 'pengajuan.index',
-            'totalPengajuan' => (clone $pengajuan)->whereBetween('created_at', [now()->startOfMonth(), now()->endOfMonth()])->count(),
+            'totalPengajuan' => (clone $query)->pengajuanAktif()->count(),
             'totalKegiatan' => (clone $query)->count(),
             'totalPrestasi' => Prestasi::query()->untukUser($user)
                 ->whereBetween('tanggal_mulai', [$semesterStart->toDateString(), $semesterStart->copy()->addMonths(6)->subDay()->toDateString()])
