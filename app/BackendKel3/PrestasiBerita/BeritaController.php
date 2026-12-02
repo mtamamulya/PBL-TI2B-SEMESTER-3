@@ -80,7 +80,10 @@ class BeritaController extends Controller
         return response()->json(['success' => true, 'message' => 'Opsi form berita berhasil diambil.', 'data' => [
             'kegiatan' => $kegiatan,
             'prestasi' => Prestasi::where('id_user', $user->getKey())->orderBy('nama_lomba')->get(['id_prestasi', 'nama_lomba']),
-            'kategori' => Kategori::orderBy('nama_kategori')->get(['id_kategori', 'nama_kategori']),
+            'kategori' => Kategori::orderBy('nama_kategori')
+                ->orderByRaw("CASE WHEN kebutuhan = 'kegiatan' THEN 0 ELSE 1 END")
+                ->orderBy('id_kategori')
+                ->get(['id_kategori', 'nama_kategori']),
             'status' => ['draft', 'diajukan'],
         ]]);
     }

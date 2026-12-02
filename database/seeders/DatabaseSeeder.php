@@ -24,6 +24,7 @@ class DatabaseSeeder extends Seeder
         $this->call([
             JenisDokumenSeeder::class,
             TingkatKelasSeeder::class,
+            KategoriPrestasiDosenSeeder::class,
         ]);
 
         // 1. Buat 4 Role Utama
