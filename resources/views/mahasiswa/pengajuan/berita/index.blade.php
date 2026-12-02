@@ -25,6 +25,11 @@
         <div class="flex flex-col gap-1.5">
             <h1 class="text-3xl font-bold tracking-tight text-gray-900">Pengajuan Berita</h1>
             <p class="text-2xl text-gray-400">Kelola berita kegiatan dan informasi program studi.</p>
+            <x-mahasiswa.breadcrumb :items="[
+                ['Dashboard', 'mahasiswa.dashboard'],
+                ['Pengajuan', 'pengajuan.index'],
+                ['Berita'],
+            ]" />
         </div>
         <a href="{{ route('pengajuan.berita.create') }}"
            class="mt-1 flex items-center gap-2 rounded-lg bg-blue-100 px-4 py-2 text-[15px] font-medium text-brand hover:bg-blue-200">

@@ -4,6 +4,15 @@ use App\BackendKel2\Berita\AdminBeritaController;
 use App\BackendKel2\Berita\BeritaController;
 use Illuminate\Support\Facades\Route;
 
+Route::prefix('mahasiswa/berita')->middleware('auth:sanctum')->name('api.mahasiswa.berita.')->group(function () {
+    Route::get('/', [BeritaController::class, 'index'])->name('index');
+    Route::post('/', [BeritaController::class, 'store'])->name('store');
+    Route::get('/{berita}', [BeritaController::class, 'show'])->whereNumber('berita')->name('show');
+    Route::put('/{berita}', [BeritaController::class, 'update'])->whereNumber('berita')->name('update');
+    Route::post('/{berita}', [BeritaController::class, 'update'])->whereNumber('berita')->name('update.upload');
+    Route::delete('/{berita}', [BeritaController::class, 'destroy'])->whereNumber('berita')->name('destroy');
+});
+
 Route::middleware('auth:sanctum')->name('api.backendkel2.')->group(function () {
     Route::get('/berita/kategori', [BeritaController::class, 'categories'])->name('berita.kategori.index');
 
