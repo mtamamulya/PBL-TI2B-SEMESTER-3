@@ -190,7 +190,7 @@
 
     var STATUS = {
         'Diajukan':  'border-[#AAC8F8] bg-[#CDDEF9] text-[#2277FF]',
-        'Menunggu Tanda Tangan': 'border-[#DCCBF7] bg-[#EEE5FB] text-[#6B2FC2]',
+        'Menunggu Tanda Tangan': 'border-[#AAC8F8] bg-[#CDDEF9] text-[#2277FF]',
         'Direvisi':  'border-[#FAD4A8] bg-[#FBE5CB] text-[#854700]',
         'Disetujui': 'border-[#D6EDB5] bg-[#E6F3D3] text-[#4C7D08]',
         'Ditolak':   'border-[#FAA8A8] bg-[#FBCBCB] text-[#FF3F3F]'
