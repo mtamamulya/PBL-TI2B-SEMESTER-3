@@ -58,6 +58,12 @@
                     @endif
                 </div>
             </div>
+            <x-mahasiswa.breadcrumb :items="[
+                ['Dashboard', 'mahasiswa.dashboard'],
+                ['Pengajuan', 'pengajuan.index'],
+                ['Kegiatan Mahasiswa', 'pengajuan.index'],
+                ['Detail Pengajuan'],
+            ]" />
             <p class="text-[13px] leading-5 text-[#6B7280]">Informasi dokumen dan perkembangan proses pengajuan Anda.</p>
         </div>
     </div>

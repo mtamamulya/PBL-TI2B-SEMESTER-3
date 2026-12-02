@@ -16,7 +16,11 @@
 
         <div x-data="{ openProfile: false }" class="relative ml-auto">
             <button x-on:click="openProfile = !openProfile" @click.outside="openProfile = false" type="button" class="flex items-center gap-3 rounded-lg p-1 transition hover:bg-[#F3F4F6]">
-                <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#DBEAFE] text-base font-semibold text-[#1f66e5]" aria-hidden="true">{{ strtoupper(\Illuminate\Support\Str::substr($headerNama, 0, 1)) }}</span>
+                @if ($headerUser?->foto_profil)
+                    <img src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($headerUser->foto_profil) }}" alt="Foto profil {{ $headerNama }}" class="size-10 shrink-0 rounded-full object-cover">
+                @else
+                    <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#DBEAFE] text-base font-semibold text-[#1f66e5]" aria-hidden="true">{{ strtoupper(\Illuminate\Support\Str::substr($headerNama, 0, 1)) }}</span>
+                @endif
                 <div class="flex flex-col text-left">
                     <span class="text-xs font-bold leading-tight text-[#111827] sm:text-sm">{{ $headerNama }}</span>
                     <span class="text-xs text-[#6B7280]">Mahasiswa</span>

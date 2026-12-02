@@ -23,7 +23,22 @@
     <div class="flex flex-col gap-1">
         <h1 class="text-[28px] font-bold tracking-tight text-gray-900 leading-tight">Dashboard Mahasiswa</h1>
         <p class="text-base font-normal text-gray-400">Ringkasan kegiatan akademik Anda</p>
+        <x-mahasiswa.breadcrumb :items="[
+            ['Dashboard', 'mahasiswa.dashboard'],
+            ['Akademik'],
+        ]" />
     </div>
+
+    @if (! empty($pesanApi))
+        <div role="alert" class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            {{ $pesanApi }}
+        </div>
+    @endif
+    @if (! empty($pesanData))
+        <div role="status" class="rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800">
+            {{ $pesanData }}
+        </div>
+    @endif
 
     {{-- Kartu Statistik --}}
     <div class="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
@@ -31,11 +46,11 @@
         <div class="{{ $kartuCls }}">
             <div class="flex items-center justify-between gap-2">
                 <span class="{{ $judulCls }}">Tahun Akademik</span>
-                <span class="flex size-7 items-center justify-center rounded-full text-gray-700" aria-hidden="true">
+                <a href="{{ route('mahasiswa.mata-kuliah.berjalan') }}" aria-label="Lihat mata kuliah semester berjalan" class="flex size-7 items-center justify-center rounded-full text-gray-700 transition hover:bg-blue-50 hover:text-brand">
                     <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
                         <circle cx="12" cy="12" r="9.5"/><path d="M9 15l6-6M10 9h5v5"/>
                     </svg>
-                </span>
+                </a>
             </div>
             <div class="flex flex-col gap-1.5 pt-3">
                 <div class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
@@ -50,11 +65,11 @@
         <div class="{{ $kartuCls }}">
             <div class="flex items-center justify-between gap-2">
                 <span class="{{ $judulCls }}">SKS Ditempuh</span>
-                <span class="flex size-7 items-center justify-center rounded-full text-gray-700" aria-hidden="true">
+                <a href="{{ route('mahasiswa.mata-kuliah.riwayat') }}" aria-label="Lihat riwayat mata kuliah" class="flex size-7 items-center justify-center rounded-full text-gray-700 transition hover:bg-blue-50 hover:text-brand">
                     <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
                         <circle cx="12" cy="12" r="9.5"/><path d="M9 15l6-6M10 9h5v5"/>
                     </svg>
-                </span>
+                </a>
             </div>
             <div class="flex flex-col gap-2 pt-3">
                 <div class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
@@ -72,11 +87,11 @@
         <div class="{{ $kartuCls }}">
             <div class="flex items-center justify-between gap-2">
                 <span class="{{ $judulCls }}">Semester Berjalan</span>
-                <span class="flex size-7 items-center justify-center rounded-full text-gray-700" aria-hidden="true">
+                <a href="{{ route('mahasiswa.mata-kuliah.berjalan') }}" aria-label="Lihat semester berjalan" class="flex size-7 items-center justify-center rounded-full text-gray-700 transition hover:bg-blue-50 hover:text-brand">
                     <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
                         <circle cx="12" cy="12" r="9.5"/><path d="M9 15l6-6M10 9h5v5"/>
                     </svg>
-                </span>
+                </a>
             </div>
             <div class="flex flex-col gap-1.5 pt-3">
                 <div class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
@@ -91,7 +106,7 @@
         <div class="{{ $kartuCls }}">
             <div class="flex items-center justify-between gap-2">
                 <span class="{{ $judulCls }}">Pengajuan Aktif</span>
-                <a href="{{ route('pengajuan.index') }}" aria-label="Pengajuan Aktif" class="flex size-7 items-center justify-center rounded-full text-gray-700 transition hover:bg-blue-50 hover:text-brand">
+                <a href="{{ route('pengajuan.index', ['status' => 'Aktif']) }}" aria-label="Lihat pengajuan aktif" class="flex size-7 items-center justify-center rounded-full text-gray-700 transition hover:bg-blue-50 hover:text-brand">
                     <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <circle cx="12" cy="12" r="9.5"/><path d="M9 15l6-6M10 9h5v5"/>
                     </svg>
@@ -100,7 +115,7 @@
             <div class="flex flex-col gap-1.5 pt-3">
                 <div class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                     <span class="{{ $angkaCls }}">{{ $ringkasan['pengajuan_aktif'] }}</span>
-                    <span class="{{ $satuanCls }}">Sedang diverifikasi</span>
+                    <span class="{{ $satuanCls }}">Menunggu atau perlu tindak lanjut</span>
                 </div>
                 <span class="{{ $ketCls }}">{{ $ringkasan['dokumen_siap'] }} dokumen siap diunduh</span>
             </div>

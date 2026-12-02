@@ -2,23 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\BeritaContentSanitizer;
+use App\Support\PanggilApiWeb;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Validation\Rule;
 
 class BeritaController extends Controller
 {
-    private const KEY = 'pengajuan.berita';
-
-    private const CONTENT_TAGS = [
-        'a', 'blockquote', 'br', 'em', 'h1', 'h2', 'h3', 'i', 'li', 'ol',
-        'p', 's', 'span', 'strong', 'u', 'ul',
-    ];
-
-    private const CONTENT_DROP_TAGS = [
-        'embed', 'iframe', 'math', 'object', 'script', 'style', 'svg', 'template',
-    ];
+    use PanggilApiWeb;
 
     private const CATEGORIES = [
         'Prestasi Mahasiswa',
@@ -29,23 +20,68 @@ class BeritaController extends Controller
         'Magang',
     ];
 
-    private function items(): Collection
+    private function listData(): array
     {
-        return collect(session(self::KEY, []))->sortByDesc('submitted_at')->values();
+        $result = $this->apiGet('/mahasiswa/berita', ['per_page' => 100]);
+        $items = $result['data'] ?? null;
+        abort_unless(is_array($items), 502, 'Respons API berita tidak valid.');
+
+        $mappedItems = collect($items)->map(fn (array $item) => $this->mapItem($item))
+            ->sortByDesc('submitted_at')
+            ->values();
+        $rawCounts = $result['meta']['counts'] ?? [];
+        $counts = collect([
+            'Draft' => (int) ($rawCounts['draft'] ?? 0),
+            'Diajukan' => (int) ($rawCounts['diajukan'] ?? 0),
+            'Direvisi' => (int) ($rawCounts['revisi'] ?? 0) + (int) ($rawCounts['direvisi'] ?? 0),
+            'Dipublikasikan' => (int) ($rawCounts['publish'] ?? 0),
+            'Ditolak' => (int) ($rawCounts['ditolak'] ?? 0),
+        ]);
+        if ($counts->sum() === 0 && $mappedItems->isNotEmpty()) {
+            $counts = $mappedItems->countBy('status');
+        }
+
+        return ['items' => $mappedItems, 'counts' => $counts];
     }
 
     private function find(int $id): array
     {
-        $item = $this->items()->firstWhere('id', $id);
-        abort_if(! $item, 404);
+        $result = $this->apiGet('/mahasiswa/berita/'.$id);
+        $item = $result['data'] ?? null;
+        abort_unless(is_array($item), 502, 'Respons detail API berita tidak valid.');
 
-        return $item;
+        return $this->mapItem($item);
+    }
+
+    private function mapItem(array $item): array
+    {
+        $status = match (mb_strtolower((string) ($item['status'] ?? 'draft'))) {
+            'diajukan' => 'Diajukan',
+            'revisi', 'direvisi' => 'Direvisi',
+            'publish' => 'Dipublikasikan',
+            'ditolak' => 'Ditolak',
+            default => 'Draft',
+        };
+        $activity = $item['kegiatan']['nama_kegiatan'] ?? null;
+
+        return [
+            'id' => (int) ($item['id_berita'] ?? 0),
+            'source_type' => $item['sumber_kegiatan'] ?? (! empty($item['id_kegiatan']) ? 'previous' : 'new'),
+            'previous_activity' => $activity ?? '',
+            'activity_name' => $item['nama_kegiatan_terkait'] ?? '',
+            'category' => $item['kategori_berita'] ?? $item['kategori']['nama_kategori'] ?? '',
+            'title' => (string) ($item['judul_berita'] ?? ''),
+            'content' => (string) ($item['isi_berita'] ?? ''),
+            'cover' => $item['sampul'] ?? null,
+            'status' => $status,
+            'submitted_at' => $item['created_at'] ?? $item['updated_at'] ?? now()->toIso8601String(),
+        ];
     }
 
     private function formData(?array $item = null): array
     {
         if ($item) {
-            $item['content'] = $this->sanitizeContent((string) ($item['content'] ?? ''));
+            $item['content'] = app(BeritaContentSanitizer::class)->sanitize($item['content']);
         }
 
         return [
@@ -59,7 +95,10 @@ class BeritaController extends Controller
     {
         $status = $request->string('status')->toString();
         $query = trim($request->string('q')->toString());
-        $items = $this->items()->when($status, fn (Collection $items) => $items->where('status', $status))
+        $listData = $this->listData();
+        $allItems = $listData['items'];
+        $items = $allItems
+            ->when($status, fn (Collection $items) => $items->where('status', $status))
             ->when($query, fn (Collection $items) => $items->filter(fn ($item) => str_contains(
                 mb_strtolower($item['title'].' '.$item['category']),
                 mb_strtolower($query)
@@ -70,7 +109,7 @@ class BeritaController extends Controller
             'items' => $items,
             'status' => $status,
             'query' => $query,
-            'counts' => $this->items()->countBy('status'),
+            'counts' => $listData['counts'],
         ]);
     }
 
@@ -90,7 +129,7 @@ class BeritaController extends Controller
 
         return view('mahasiswa.pengajuan.berita.show', [
             'item' => $item,
-            'safeContent' => $this->sanitizeContent((string) ($item['content'] ?? '')),
+            'safeContent' => app(BeritaContentSanitizer::class)->sanitize($item['content']),
         ]);
     }
 
@@ -107,223 +146,26 @@ class BeritaController extends Controller
         $item = $this->find($id);
         abort_unless(in_array($item['status'], ['Draft', 'Direvisi'], true), 403);
 
-        return $this->save($request, $item);
+        return $this->save($request, $id);
     }
 
-    private function save(Request $request, ?array $item = null)
+    private function save(Request $request, ?int $id = null)
     {
-        $isSubmit = $request->input('intent') === 'submit';
-        $required = $isSubmit ? 'required' : 'nullable';
-        $content = $request->input('content');
-        if (is_string($content)) {
-            $request->merge(['content' => $this->sanitizeContent($content)]);
-        }
-
-        $activities = app(PengajuanController::class)->activityOptions()
-            ->pluck('title')
-            ->all();
-        $data = $request->validate([
-            'intent' => ['required', Rule::in(['draft', 'submit'])],
-            'source_type' => [$required, Rule::in(['previous', 'new'])],
-            'previous_activity' => [$isSubmit ? 'required_if:source_type,previous' : 'nullable', 'nullable', 'string', 'max:255', Rule::in($activities)],
-            'activity_name' => [$isSubmit ? 'required_if:source_type,new' : 'nullable', 'nullable', 'string', 'max:255'],
-            'category' => [$required, Rule::in(self::CATEGORIES)],
-            'title' => [$required, 'string', 'max:255'],
-            'content' => [
-                $required,
-                'string',
-                'max:100000',
-                function ($attribute, $value, $fail) {
-                    $plainText = html_entity_decode(strip_tags((string) $value), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-                    $plainText = str_replace("\xC2\xA0", ' ', $plainText);
-
-                    if (mb_strlen($plainText) > 5000) {
-                        $fail('Isi berita maksimal 5.000 karakter.');
-                    }
-                },
-            ],
-            'cover' => [$isSubmit && ! ($item['cover'] ?? null) ? 'required' : 'nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+        $data = $request->only([
+            'intent', 'source_type', 'previous_activity', 'activity_name',
+            'category', 'title', 'content',
         ]);
-
-        $items = $this->items();
-        $id = $item['id'] ?? ((int) $items->max('id') + 1);
-        $coverPath = $item['cover'] ?? null;
-
-        if ($request->hasFile('cover')) {
-            $newPath = $request->file('cover')->store('berita', 'public');
-            if ($coverPath) {
-                Storage::disk('public')->delete($coverPath);
-            }
-            $coverPath = $newPath;
+        if (is_string($data['content'] ?? null)) {
+            $data['content'] = app(BeritaContentSanitizer::class)->sanitize($data['content']);
         }
 
-        $saved = [
-            'id' => $id,
-            'source_type' => $data['source_type'] ?? null,
-            'previous_activity' => $data['previous_activity'] ?? null,
-            'activity_name' => $data['activity_name'] ?? null,
-            'category' => $data['category'] ?? null,
-            'title' => $data['title'] ?? null,
-            'content' => $data['content'] ?? null,
-            'cover' => $coverPath,
-            'status' => $isSubmit ? 'Diajukan' : 'Draft',
-            'submitted_at' => now()->toIso8601String(),
-        ];
+        $files = $request->hasFile('cover') ? ['cover' => $request->file('cover')] : [];
+        $path = $id === null ? '/mahasiswa/berita' : '/mahasiswa/berita/'.$id;
+        $result = $this->apiPost($path, $data, $files);
+        $item = $result['data'] ?? null;
+        abort_unless(is_array($item), 502, 'Respons penyimpanan API berita tidak valid.');
 
-        $items = $items->reject(fn ($entry) => $entry['id'] === $id)->push($saved)->values()->all();
-        session([self::KEY => $items]);
-
-        return redirect()->route('pengajuan.berita.show', $id)
-            ->with('success', $isSubmit ? 'Berita berhasil diajukan.' : 'Berita berhasil disimpan sebagai draft.');
-    }
-
-    private function sanitizeContent(string $html): string
-    {
-        $document = new \DOMDocument('1.0', 'UTF-8');
-        $previousErrorState = libxml_use_internal_errors(true);
-
-        try {
-            $document->loadHTML(
-                '<!doctype html><html><body>'.$html.'</body></html>',
-                LIBXML_HTML_NODEFDTD | LIBXML_NONET
-            );
-            $body = $document->getElementsByTagName('body')->item(0);
-            if (! $body) {
-                return '';
-            }
-
-            foreach (iterator_to_array($body->childNodes) as $child) {
-                $this->sanitizeContentNode($child);
-            }
-
-            $plainText = html_entity_decode(strip_tags($document->saveHTML($body)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-            if (trim(str_replace("\xC2\xA0", ' ', $plainText)) === '') {
-                return '';
-            }
-
-            $content = '';
-            foreach ($body->childNodes as $child) {
-                $content .= $document->saveHTML($child);
-            }
-
-            return $content;
-        } finally {
-            libxml_clear_errors();
-            libxml_use_internal_errors($previousErrorState);
-        }
-    }
-
-    private function sanitizeContentNode(\DOMNode $node): void
-    {
-        if ($node instanceof \DOMText) {
-            return;
-        }
-
-        if (! $node instanceof \DOMElement) {
-            $node->parentNode?->removeChild($node);
-
-            return;
-        }
-
-        $tag = strtolower($node->tagName);
-        if (in_array($tag, self::CONTENT_DROP_TAGS, true)) {
-            $node->parentNode?->removeChild($node);
-
-            return;
-        }
-
-        foreach (iterator_to_array($node->childNodes) as $child) {
-            $this->sanitizeContentNode($child);
-        }
-
-        $parent = $node->parentNode;
-        if (! in_array($tag, self::CONTENT_TAGS, true)) {
-            while ($node->firstChild) {
-                $parent->insertBefore($node->firstChild, $node);
-            }
-            $parent->removeChild($node);
-
-            return;
-        }
-
-        $href = $tag === 'a' ? $this->safeLink($node->getAttribute('href')) : null;
-        $style = in_array($tag, ['h1', 'h2', 'h3', 'p', 'span'], true)
-            ? $this->safeStyle($node->getAttribute('style'))
-            : '';
-
-        while ($node->attributes->length > 0) {
-            $node->removeAttributeNode($node->attributes->item(0));
-        }
-
-        if ($href) {
-            $node->setAttribute('href', $href);
-            $node->setAttribute('rel', 'noopener noreferrer');
-        }
-        if ($style !== '') {
-            $node->setAttribute('style', $style);
-        }
-    }
-
-    private function safeLink(string $href): ?string
-    {
-        $href = trim($href);
-        $parts = parse_url($href);
-        if (! is_array($parts)) {
-            return null;
-        }
-
-        $scheme = strtolower($parts['scheme'] ?? '');
-        if (in_array($scheme, ['http', 'https'], true)
-            && isset($parts['host'])
-            && filter_var($href, FILTER_VALIDATE_URL) !== false) {
-            return $href;
-        }
-
-        if ($scheme === 'mailto'
-            && isset($parts['path'])
-            && filter_var($parts['path'], FILTER_VALIDATE_EMAIL) !== false) {
-            return $href;
-        }
-
-        return null;
-    }
-
-    private function safeStyle(string $style): string
-    {
-        $safe = [];
-        foreach (explode(';', $style) as $declaration) {
-            $parts = explode(':', $declaration, 2);
-            if (count($parts) !== 2) {
-                continue;
-            }
-
-            $property = strtolower(trim($parts[0]));
-            $value = trim($parts[1]);
-            if ($property === 'text-align' && in_array(strtolower($value), ['center', 'justify', 'left', 'right'], true)) {
-                $safe[] = $property.': '.strtolower($value);
-            } elseif (in_array($property, ['background-color', 'color'], true)) {
-                $color = $this->safeEditorColor($value);
-                if ($color !== null) {
-                    $safe[] = $property.': '.$color;
-                }
-            }
-        }
-
-        return implode('; ', $safe);
-    }
-
-    private function safeEditorColor(string $color): ?string
-    {
-        $color = strtolower(trim($color));
-        if (preg_match('/^#[a-f0-9]{3}(?:[a-f0-9]{3})?$/', $color) === 1) {
-            return $color;
-        }
-
-        if (preg_match('/^rgb\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)$/', $color, $matches) === 1
-            && max((int) $matches[1], (int) $matches[2], (int) $matches[3]) <= 255) {
-            return sprintf('rgb(%d, %d, %d)', $matches[1], $matches[2], $matches[3]);
-        }
-
-        return null;
+        return redirect()->route('pengajuan.berita.show', (int) $item['id_berita'])
+            ->with('success', $result['message'] ?? 'Berita berhasil disimpan.');
     }
 }

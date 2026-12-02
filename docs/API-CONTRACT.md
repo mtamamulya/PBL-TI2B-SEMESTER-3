@@ -105,8 +105,29 @@ Semua endpoint mengembalikan JSON dengan bentuk yang sama.
 |--------|-------------------------------|------------|--------|
 | GET    | `/api/v1/ping`                | Cek service hidup | ✅ ada |
 | GET    | `/api/v1/integrasi/...`       | _TBD_      | ⬜ |
-
----
+| POST | `/api/v1/login` | Publik | Autentikasi token Sanctum | ✅ ada |
+| GET | `/api/v1/me` | Sanctum | Profil pengguna aktif | ✅ ada |
+| POST | `/api/v1/logout` | Sanctum | Hapus token sesi | ✅ ada |
+| GET | `/api/v1/mahasiswa/dashboard` | Sanctum (Mahasiswa) | Ringkasan dashboard mahasiswa | ✅ ada |
+| GET | `/api/v1/dosen/dashboard/kegiatan` | Sanctum (Dosen/Admin) | Ringkasan kegiatan dosen/admin | ✅ ada |
+| GET | `/api/v1/pengajuan-mahasiswa` | Sanctum | Ambil daftar kegiatan & pengajuan user; tambah `?only_pengajuan=1` khusus pengajuan bersurat milik pembuat | ✅ ada |
+| POST | `/api/v1/pengajuan-mahasiswa` | Sanctum | Simpan pengajuan atau kegiatan baru dengan payload `id_kategori`, `nama_kegiatan`, `participation`, `member_ids`, `detail`, `detail_files`, `documents` | ✅ ada |
+| GET | `/api/v1/pengajuan-mahasiswa/{id}` | Sanctum | Ambil detail lengkap pengajuan beserta `student`, `timeline`, `detail`, `dokumen`, dan `anggota` | ✅ ada |
+| POST / PUT | `/api/v1/pengajuan-mahasiswa/{id}` | Sanctum | Update data pengajuan & otomatis ubah status jadi `diajukan` lagi kalau sebelumnya `direvisi` | ✅ ada |
+| DELETE | `/api/v1/pengajuan-mahasiswa/{id}` | Sanctum | Hapus pengajuan beserta lampiran file-nya | ✅ ada |
+| GET, POST | `/api/v1/kegiatan/{kegiatan}/dokumen` | Sanctum | Daftar & simpan tautan dokumen | ✅ ada |
+| GET, DELETE | `/api/v1/kegiatan/{kegiatan}/dokumen/{dokumen}` | Sanctum | Detail & hapus dokumen | ✅ ada |
+| GET | `/api/v1/kegiatan/{kegiatan}/dokumen-hasil` | Sanctum | Unduh/ambil surat hasil kegiatan | ✅ ada |
+| GET, POST | `/api/v1/mahasiswa/prestasi` | Mahasiswa | Daftar & simpan prestasi | ✅ ada |
+| GET | `/api/v1/mahasiswa/katalog-mk` | Sanctum | Katalog mata kuliah (proxy Kel. 1) | ✅ ada |
+| GET | `/api/v1/mahasiswa/semester-berjalan` | Sanctum | Mata kuliah semester berjalan | ✅ ada |
+| GET | `/api/v1/mahasiswa/riwayat` | Sanctum | Riwayat mata kuliah mahasiswa | ✅ ada |
+| GET | `/api/v1/berita/kategori` | Sanctum | Daftar kategori berita | ✅ ada |
+| GET | `/api/v1/admin/berita` | Sanctum (Admin) | Antrean moderasi berita | ✅ ada |
+| PATCH | `/api/v1/admin/berita/{berita}/review` | Sanctum (Admin) | Review berita (`publish`, `revisi`, `ditolak`) | ✅ ada |
+| GET | `/api/v1/admin/laporan` | Sanctum (Admin) | Rekap laporan kegiatan | ✅ ada |
+| GET | `/api/v1/admin/laporan/export` | Sanctum (Admin) | Ekspor laporan (`pdf` / `xls`) | ✅ ada |
+```[cite: 14, 19, 20, 21, 22, 23, 24, 25, 33]
 
 ## Endpoint yang KITA panggil (milik Kelompok 1)
 
@@ -130,3 +151,24 @@ Daftar ini dibawa ke rapat koordinasi dua tim:
 4. **Bagaimana kalau service tim lain mati?** Perlu fallback atau cache?
 5. **Siapa yang menyimpan file dokumen**, dan bagaimana cara tim lain
    mengaksesnya (URL publik, signed URL, atau streaming lewat API)?
+
+---
+
+## Kontrak Data per Halaman (Blade / Web View)
+
+Variabel yang wajib disediakan oleh controller web untuk setiap tampilan Blade. Nilai status menggunakan label dari `statusLabel()`.
+
+| Halaman (Blade) | Pemilik | Variabel Wajib |
+|---|---|---|
+| Dashboard pengajuan (`dashboard`) | BE-7 | `$user` (`foto_profil`), `$nama`, `$role`, `$labelIdentitas`, `$nomorIdentitas`, `$angkatan`, `$statusAkun`, `$totalPengajuan`, `$totalKegiatan`, `$totalPrestasi`, `$pengajuanRoute`, `$pengajuanTerbaru` (tiap item: key, `nama_kegiatan`, `deskripsi`, `statusTerkini->status`, `created_at`) |
+| Dashboard mahasiswa (`dashboard-mhs`) | BE-2 | `$nama`, `$ringkasan` (`tahun_akademik`, `jenis_semester`, `sks_total`, `sks_tempuh`, `semester_ke`, `jumlah_mk`, `sks_semester`, `pengajuan_aktif`, `dokumen_siap`), `$filter` (`q`, `semester`, `tingkat`, `tahun`), `$tahunList`, `$mataKuliah` (paginator; item `mk`, `dosen`, `tingkat`, `semester`, `tahun`) |
+| Mata kuliah (`mata-kuliah`) | BE-2 | `$tab` (`berjalan`, `katalog`, `semua`), `$rows` (collection; `mk`, `dosen`, `tingkat`, `periode`, `sks`, `tahun`), `$ringkasan` (`tahun_akademik`, `semester_ke`, `jumlah_berjalan`, `sks_diambil`), `$filter`, `$tahunList` |
+| Daftar pengajuan (`pengajuan.index`) | BE-3 | `$all`, `$counts` (kunci = label status), `$rows` (paginator), `$from`, `$to` |
+| Form pengajuan/kegiatan (`create`) | BE-3 | `$item` (`id`, `data`: kategori, judul, penyelenggara, tingkat, lokasi, tanggal mulai/selesai, peran, durasi, tautan info, dosen pembimbing, partisipasi, anggota; `documents`: nama, jenis, url), `$advisors`, `$isActivityHistory` |
+| Detail pengajuan (`pengajuan.show`) | BE-3 + Lead | `$row` (`id`, `status` label, `title`, `type`, `submitted_at` Carbon, `editable`), `$student` (`name`, `nim`, `prodi`), `$steps` dari `timeline()`, `$files` (`name`, `meta`, `url`) |
+| Pengajuan berita (`berita.index`) | BE-7 | `$items` (`id`, `title`, `category`, `submitted_at`, `status`), `$counts` (kunci = label), `$status`, `$query` |
+| Detail berita (`berita.show`) | BE-7 | `$item` (`id`, `status`, `title`, `category`, `submitted_at`, `cover`, `source_type`, `previous_activity`, `activity_name`, `content`) |
+| Form berita (`form`) | BE-7 | `$item`, `$activities` (`title`), `$categories`. Field kirim: `source_type`, `previous_activity`, `activity_name`, `category`, `title`, `content`, `cover`, `intent` (`draft` atau `submit`) |
+| Kegiatan (`kegiatan.index`) | BE-7 | `$allActivities`, `$semesters` |
+| Prestasi (`prestasi.index`, `create`) | BE-6 | `$prestasiList` (`id`, `nama`, `bidang`, `bentuk`, `capaian`, `tingkat`, `jenis`, `penyelenggara`, `tanggal`, `tahun`, `kegiatan`, `bukti`), `$kegiatanDiterima` |
+| Profil mahasiswa (`mahasiswa.profil`) | BE-1 | `$mahasiswa` (`id_user`, `nama`, `nim`, `angkatan`, `email`, `prodi`, `jenjang`, `status`) |

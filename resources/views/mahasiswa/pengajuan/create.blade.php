@@ -41,6 +41,7 @@
          selectedMemberIds: @js($initialMemberIds),
          memberSearch: '',
          savedDetails: @js($savedDetails),
+         fieldValues: {},
          multiValues: {},
          documents: @js(array_values($initialDocuments)),
          documentTypes: @js($documentTypes ?? ['Dokumentasi', 'Surat Mitra', 'Surat Mahasiswa', 'Surat Pengabdian']),
@@ -77,23 +78,32 @@
              return this.categories.find(c => String(c.id_kategori) === String(this.selectedCategoryId)) || null;
          },
          get nonFileFields() {
-             if (!this.activeCategory || !Array.isArray(this.activeCategory.isian)) return [];
-             return this.activeCategory.isian.filter(f => f.jenis_input !== 'berkas');
+             const fields = this.activeCategory?.form_isian ?? this.activeCategory?.isian;
+             return Array.isArray(fields) ? fields.filter(f => f.jenis_input !== 'berkas') : [];
          },
          get fileFields() {
              if (!this.activeCategory || !Array.isArray(this.activeCategory.isian)) return [];
              return this.activeCategory.isian.filter(f => f.jenis_input === 'berkas');
          },
          initMultiValues() {
-             if (!this.activeCategory || !Array.isArray(this.activeCategory.isian)) return;
-             for (const field of this.activeCategory.isian) {
-                 if (field.jumlah_isian === 0) {
+             for (const field of this.nonFileFields) {
+                 if (Number(field.jumlah_isian) === 0) {
                      const key = String(field.id_isian_kategori);
                      if (!Array.isArray(this.multiValues[key])) {
                          const existing = this.savedDetails[key];
                          this.multiValues[key] = Array.isArray(existing) && existing.length > 0 ? [...existing] : [''];
                      }
                  }
+             }
+         },
+         initFieldValues() {
+             for (const field of this.nonFileFields) {
+                 if (Number(field.jumlah_isian) === 0) continue;
+                 const ids = [field.id_isian_kategori, ...(field.alias_ids || [])];
+                 const existing = ids
+                     .map(id => this.savedDetails[String(id)])
+                     .find(value => value !== undefined && value !== null && value !== '');
+                 this.fieldValues[String(field.id_isian_kategori)] = existing ?? '';
              }
          },
          addMultiRow(idIsian) {
@@ -108,17 +118,27 @@
              }
          }
      }"
-     x-init="initMultiValues(); $watch('selectedCategoryId', () => initMultiValues())">
+     x-init="initMultiValues(); initFieldValues(); $watch('selectedCategoryId', () => { multiValues = {}; fieldValues = {}; initMultiValues(); initFieldValues(); })">
 
     {{-- Header Halaman (Style Halaman Kegiatan Mahasiswa) --}}
     <div class="flex flex-wrap items-start justify-between gap-4">
         <div class="flex flex-col gap-1.5">
             <h1 class="text-3xl font-bold tracking-tight text-gray-900">{{ $isActivityHistory ? 'Tambah Kegiatan' : ($item ? 'Edit Pengajuan' : 'Pengajuan Kegiatan Baru') }}</h1>
-            <p class="text-2xl text-gray-400">
-                <a href="{{ ($formDosen ?? false) ? $cancelUrl : ($isActivityHistory ? route('kegiatan.index') : route('pengajuan.index')) }}" class="hover:text-gray-600">{{ $isActivityHistory ? 'Riwayat Kegiatan' : 'Pengajuan' }}</a>
-                / {{ $isActivityHistory ? 'Tambah Kegiatan' : ($item ? 'Edit Pengajuan' : 'Pengajuan Baru') }} /
-                <span class="font-medium text-brand" x-text="activeCategory ? activeCategory.nama_kategori : 'Pilih Kategori'"></span>
-            </p>
+            @if ($isActivityHistory)
+                <x-mahasiswa.breadcrumb :items="[
+                    ['Dashboard', 'mahasiswa.dashboard'],
+                    ['Pengajuan', 'pengajuan.index'],
+                    ['Kegiatan Mahasiswa', 'kegiatan.index'],
+                    ['Tambah Kegiatan'],
+                ]" />
+            @else
+                <x-mahasiswa.breadcrumb :items="[
+                    ['Dashboard', 'mahasiswa.dashboard'],
+                    ['Pengajuan', 'pengajuan.index'],
+                    ['Kegiatan Mahasiswa', 'pengajuan.index'],
+                    [$item ? 'Edit Pengajuan' : 'Pengajuan Baru'],
+                ]" />
+            @endif
             <p class="pt-0.5 text-sm text-gray-500">{{ $isActivityHistory ? 'Lengkapi data untuk langsung menambahkan kegiatan ke riwayat Anda.' : ($item ? 'Perbarui isian pengajuan Anda, lalu simpan perubahan.' : 'Lengkapi formulir berikut untuk mengajukan kegiatan baru.') }}</p>
         </div>
         <a href="{{ $cancelUrl }}"
@@ -181,9 +201,9 @@
                 <h2 id="h-detail" class="text-lg font-medium text-gray-900">Detail Kegiatan</h2>
             </div>
 
-            <div class="flex flex-col gap-5">
+            <div class="grid gap-4 sm:grid-cols-2">
                 {{-- Judul Kegiatan --}}
-                <div class="flex flex-col gap-2">
+                <div class="flex flex-col gap-2 sm:col-span-2">
                     <label class="text-sm font-medium text-gray-700">
                         Judul Kegiatan <span class="text-red-500">*</span>
                     </label>
@@ -193,7 +213,7 @@
                 </div>
 
                 {{-- JENIS KEPESERTAAN (INDIVIDU / TIM) --}}
-                <div class="flex flex-col gap-3">
+                <div class="flex flex-col gap-3 sm:col-span-2">
                     <label class="text-sm font-medium text-gray-700">
                         Jenis Kepesertaan <span class="text-red-500">*</span>
                     </label>
@@ -274,40 +294,46 @@
 
                 {{-- Isian Dinamis Non-Berkas dari Kategori Admin --}}
                 <template x-for="field in nonFileFields" :key="field.id_isian_kategori">
-                    <div class="flex flex-col gap-2">
+                    <div class="flex flex-col gap-2"
+                         :class="field.jenis_input === 'paragraf' || field.key === 'deskripsi' ? 'sm:col-span-2' : ''">
                         <label class="text-sm font-medium text-gray-700">
-                            <span x-text="field.input === 'kelompok_bidang' ? 'Kelompok bidang' : (field.input === 'skim' ? 'Skim' : field.input)"></span>
+                            <span x-text="field.label || field.input"></span>
                             <span x-show="field.wajib" class="text-red-500">*</span>
                             <span x-show="!field.wajib" class="font-normal text-gray-400">(opsional)</span>
                         </label>
+                        <template x-for="aliasId in (field.alias_ids || [])" :key="aliasId">
+                            <input type="hidden"
+                                   :name="'detail[' + aliasId + ']'"
+                                   :value="fieldValues[String(field.id_isian_kategori)] ?? ''">
+                        </template>
 
                         {{-- MODE 1: SATU ISIAN (jumlah_isian === 1) --}}
-                        <template x-if="field.jumlah_isian === 1">
+                        <template x-if="Number(field.jumlah_isian) === 1">
                             <div>
                                 {{-- Teks Pendek --}}
                                 <template x-if="field.jenis_input === 'teks' && !Array.isArray(field.pilihan)">
                                     <input type="text"
                                            :name="'detail[' + field.id_isian_kategori + ']'"
-                                           :value="savedDetails[field.id_isian_kategori] ?? ''"
+                                           x-model="fieldValues[String(field.id_isian_kategori)]"
                                            :required="field.wajib"
                                            class="{{ $input }}"
-                                           :placeholder="'Masukkan ' + field.input.toLowerCase() + '...'">
+                                           :placeholder="'Masukkan ' + (field.label || field.input).toLowerCase() + '...'">
                                 </template>
 
                                 {{-- Teks Panjang / Paragraf --}}
                                 <template x-if="field.jenis_input === 'paragraf'">
                                     <textarea :name="'detail[' + field.id_isian_kategori + ']'"
+                                              x-model="fieldValues[String(field.id_isian_kategori)]"
                                               :required="field.wajib"
                                               class="{{ $textarea }}"
-                                              :placeholder="'Tuliskan ' + field.input.toLowerCase() + '...'"
-                                              x-text="savedDetails[field.id_isian_kategori] ?? ''"></textarea>
+                                              :placeholder="'Tuliskan ' + (field.label || field.input).toLowerCase() + '...'"></textarea>
                                 </template>
 
                                 {{-- Angka --}}
                                 <template x-if="['angka', 'rupiah'].includes(field.jenis_input)">
                                     <input type="number"
                                            :name="'detail[' + field.id_isian_kategori + ']'"
-                                           :value="savedDetails[field.id_isian_kategori] ?? ''"
+                                           x-model="fieldValues[String(field.id_isian_kategori)]"
                                            :required="field.wajib"
                                            class="{{ $input }}"
                                            placeholder="0">
@@ -317,7 +343,7 @@
                                 <template x-if="field.jenis_input === 'tanggal'">
                                     <input type="date"
                                            :name="'detail[' + field.id_isian_kategori + ']'"
-                                           :value="savedDetails[field.id_isian_kategori] ?? ''"
+                                           x-model="fieldValues[String(field.id_isian_kategori)]"
                                            :required="field.wajib"
                                            class="{{ $input }}">
                                 </template>
@@ -326,12 +352,12 @@
                                 <template x-if="Array.isArray(field.pilihan)">
                                     <div class="relative">
                                         <select :name="'detail[' + field.id_isian_kategori + ']'"
+                                                x-model="fieldValues[String(field.id_isian_kategori)]"
                                                 :required="field.wajib"
                                                 class="{{ $select }}">
                                             <option value="">Pilih...</option>
                                             <template x-for="opt in field.pilihan" :key="opt.nilai">
                                                 <option :value="opt.nilai"
-                                                        :selected="String(savedDetails[field.id_isian_kategori] ?? '') === String(opt.nilai)"
                                                         x-text="opt.label"></option>
                                             </template>
                                         </select>
@@ -342,7 +368,7 @@
                         </template>
 
                         {{-- MODE 2: LEBIH DARI SATU ISIAN / REPEATABLE (jumlah_isian === 0) --}}
-                        <template x-if="field.jumlah_isian === 0">
+                        <template x-if="Number(field.jumlah_isian) === 0">
                             <div class="flex flex-col gap-2">
                                 <template x-for="(val, idx) in (multiValues[field.id_isian_kategori] || [''])" :key="idx">
                                     <div class="flex items-center gap-2">
@@ -380,7 +406,7 @@
                                                    x-model="multiValues[field.id_isian_kategori][idx]"
                                                    :required="field.wajib && idx === 0"
                                                    class="{{ $input }} flex-1"
-                                                   :placeholder="field.input + ' #' + (idx + 1)">
+                                                   :placeholder="(field.label || field.input) + ' #' + (idx + 1)">
                                         </template>
 
                                         <button type="button"

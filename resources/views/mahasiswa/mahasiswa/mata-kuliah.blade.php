@@ -71,6 +71,11 @@
     <div class="flex flex-col gap-1">
         <h1 class="text-3xl font-bold tracking-tight text-gray-900">Mata Kuliah</h1>
         <p class="text-2xl text-gray-400">{{ $subjudul }}</p>
+        <x-mahasiswa.breadcrumb :items="[
+            ['Dashboard', 'mahasiswa.dashboard'],
+            ['Mahasiswa', 'mahasiswa.index'],
+            ['Mata Kuliah'],
+        ]" />
     </div>
 
     {{-- Tab navigasi --}}

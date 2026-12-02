@@ -54,6 +54,11 @@
     <div class="flex flex-col gap-1.5">
         <h1 class="text-3xl font-bold tracking-tight text-gray-900">Kegiatan</h1>
         <p class="text-2xl text-gray-400">Ringkasan kegiatan yang diikuti selama masa perkuliahan</p>
+        <x-mahasiswa.breadcrumb :items="[
+            ['Dashboard', 'mahasiswa.dashboard'],
+            ['Pengajuan', 'pengajuan.index'],
+            ['Kegiatan Mahasiswa'],
+        ]" />
     </div>
 
     {{-- Grid Ringkasan Kegiatan (Style Kartu Dashboard Dosen) --}}
@@ -416,7 +421,11 @@
                 </div>
             </div>
 
-            <div class="mt-6 flex justify-end border-t border-gray-200 pt-4">
+            <div class="mt-6 flex justify-end gap-3 border-t border-gray-200 pt-4">
+                <a x-show="activeItem?.edit_url" :href="activeItem?.edit_url"
+                   class="flex h-10 items-center rounded-lg bg-brand px-5 text-sm font-medium text-white transition hover:bg-blue-700">
+                    Edit kegiatan
+                </a>
                 <button type="button" @click="closeModal()" class="h-10 rounded-lg border border-gray-300 bg-white px-5 text-sm font-medium text-gray-700 transition hover:bg-gray-50">
                     Tutup
                 </button>

@@ -28,6 +28,26 @@
     {
       "key": "password",
       "value": "password"
+    },
+    {
+      "key": "id_kegiatan",
+      "value": "1"
+    },
+    {
+      "key": "id_dokumen",
+      "value": "1"
+    },
+    {
+      "key": "id_berita",
+      "value": "1"
+    },
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8000/api/v1"
+    },
+    {
+      "key": "id_timeline_dosen",
+      "value": "1"
     }
   ],
   "item": [
@@ -1090,6 +1110,746 @@
               }
             }
           ]
+        }
+      ]
+    },
+    {
+      "name": "Pengajuan Mahasiswa (BackendKel2)",
+      "description": "CRUD pengajuan kegiatan mahasiswa. Jalankan Auth → Login dengan akun mahasiswa terlebih dahulu.",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{token}}",
+            "type": "string"
+          }
+        ]
+      },
+      "item": [
+        {
+          "name": "Daftar pengajuan mahasiswa",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 OK', function () { pm.response.to.have.status(200); });",
+                  "const json = pm.response.json();",
+                  "pm.test('Envelope standar', function () { pm.expect(json.success).to.eql(true); pm.expect(json.data).to.be.an('array'); });",
+                  "if (json.data.length > 0) { pm.collectionVariables.set('id_kegiatan', String(json.data[0].id_kegiatan)); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/pengajuan-mahasiswa",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "pengajuan-mahasiswa"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Buat pengajuan baru",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201 Created', function () { pm.response.to.have.status(201); });",
+                  "const json = pm.response.json();",
+                  "pm.test('Envelope standar', function () { pm.expect(json.success).to.eql(true); pm.expect(json.data).to.have.property('id_kegiatan'); });",
+                  "if (json.data && json.data.id_kegiatan) { pm.collectionVariables.set('id_kegiatan', String(json.data.id_kegiatan)); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/pengajuan-mahasiswa",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "pengajuan-mahasiswa"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_kategori\": 1,\n  \"nama_kegiatan\": \"Lomba Karya Tulis Ilmiah Nasional 2026\",\n  \"dosen_pendamping\": \"Dr. Budi Santoso, M.Kom.\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Detail pengajuan",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 OK', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Envelope standar', function () { pm.expect(pm.response.json().success).to.eql(true); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/pengajuan-mahasiswa/{{id_kegiatan}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "pengajuan-mahasiswa",
+                "{{id_kegiatan}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Perbarui pengajuan",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 OK', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Envelope standar', function () { pm.expect(pm.response.json().success).to.eql(true); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/pengajuan-mahasiswa/{{id_kegiatan}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "pengajuan-mahasiswa",
+                "{{id_kegiatan}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nama_kegiatan\": \"Lomba Karya Tulis Ilmiah Nasional 2026 (Revisi)\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Hapus pengajuan",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 OK', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Envelope standar', function () { pm.expect(pm.response.json().success).to.eql(true); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/pengajuan-mahasiswa/{{id_kegiatan}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "pengajuan-mahasiswa",
+                "{{id_kegiatan}}"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Dokumen Kegiatan (BackendKel2)",
+      "description": "Manajemen tautan dokumen & surat hasil per kegiatan.",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{token}}",
+            "type": "string"
+          }
+        ]
+      },
+      "item": [
+        {
+          "name": "Daftar dokumen kegiatan",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/kegiatan/{{id_kegiatan}}/dokumen",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "kegiatan",
+                "{{id_kegiatan}}",
+                "dokumen"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Simpan tautan dokumen",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/kegiatan/{{id_kegiatan}}/dokumen",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "kegiatan",
+                "{{id_kegiatan}}",
+                "dokumen"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_jenis_dokumen\": 1,\n  \"nama_file\": \"Proposal Kegiatan\",\n  \"link_dokumen\": \"https://drive.google.com/file/d/contoh-id/view\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Detail dokumen",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/kegiatan/{{id_kegiatan}}/dokumen/{{id_dokumen}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "kegiatan",
+                "{{id_kegiatan}}",
+                "dokumen",
+                "{{id_dokumen}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Dokumen hasil kegiatan",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/kegiatan/{{id_kegiatan}}/dokumen-hasil",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "kegiatan",
+                "{{id_kegiatan}}",
+                "dokumen-hasil"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Hapus dokumen",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/kegiatan/{{id_kegiatan}}/dokumen/{{id_dokumen}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "kegiatan",
+                "{{id_kegiatan}}",
+                "dokumen",
+                "{{id_dokumen}}"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Dashboard Mahasiswa & Dosen (BackendKel2)",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{token}}",
+            "type": "string"
+          }
+        ]
+      },
+      "item": [
+        {
+          "name": "Ringkasan dashboard mahasiswa",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/mahasiswa/dashboard",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "mahasiswa",
+                "dashboard"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Contoh dashboard mahasiswa (lokal/testing)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/mahasiswa/dashboard/contoh",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "mahasiswa",
+                "dashboard",
+                "contoh"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Ringkasan kegiatan dosen/admin",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/dosen/dashboard/kegiatan",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "dosen",
+                "dashboard",
+                "kegiatan"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Prestasi Mahasiswa (BackendKel2)",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{token}}",
+            "type": "string"
+          }
+        ]
+      },
+      "item": [
+        {
+          "name": "Daftar prestasi mahasiswa",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/mahasiswa/prestasi",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "mahasiswa",
+                "prestasi"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Simpan prestasi mandiri",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/mahasiswa/prestasi",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "mahasiswa",
+                "prestasi"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sumber\": \"mandiri\",\n  \"nama_lomba\": \"KMIPN 2026\",\n  \"penyelenggara\": \"Bakorma\",\n  \"lokasi\": \"Semarang\",\n  \"tingkat\": \"Nasional\",\n  \"capaian\": \"Juara 1\",\n  \"jenis\": \"Akademik\",\n  \"tanggal_mulai\": \"2026-10-10\",\n  \"tanggal_selesai\": \"2026-10-12\",\n  \"bentuk\": \"Tim\",\n  \"dokumen\": [\n    {\n      \"jenis\": \"Sertifikat\",\n      \"url\": \"https://drive.google.com/file/d/sertifikat-kmipn/view\"\n    }\n  ]\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Mata Kuliah Mahasiswa (BackendKel2)",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{token}}",
+            "type": "string"
+          }
+        ]
+      },
+      "item": [
+        {
+          "name": "Katalog mata kuliah",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/mahasiswa/katalog-mk",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "mahasiswa",
+                "katalog-mk"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Mata kuliah semester berjalan",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/mahasiswa/semester-berjalan",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "mahasiswa",
+                "semester-berjalan"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Riwayat akademik mata kuliah",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/mahasiswa/riwayat",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "mahasiswa",
+                "riwayat"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Berita & Admin Review (BackendKel2)",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{token}}",
+            "type": "string"
+          }
+        ]
+      },
+      "item": [
+        {
+          "name": "Daftar kategori berita",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/berita/kategori",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "berita",
+                "kategori"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Admin - Daftar berita",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/berita",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "berita"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Admin - Review berita (setujui/revisi/tolak)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/berita/{{id_berita}}/review",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "berita",
+                "{{id_berita}}",
+                "review"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"revisi\",\n  \"catatan_revisi\": \"Mohon lengkapi nama pembimbing pada paragraf kedua.\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Laporan Admin (BackendKel2)",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{token}}",
+            "type": "string"
+          }
+        ]
+      },
+      "item": [
+        {
+          "name": "Rekap laporan kegiatan",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/laporan?per_page=15",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "laporan"
+              ],
+              "query": [
+                {
+                  "key": "per_page",
+                  "value": "15"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Ekspor laporan (PDF / Excel)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/laporan/export?format=pdf",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "laporan",
+                "export"
+              ],
+              "query": [
+                {
+                  "key": "format",
+                  "value": "pdf",
+                  "description": "Pilih pdf atau xls"
+                }
+              ]
+            }
+          }
         }
       ]
     }

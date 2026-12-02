@@ -1,12 +1,20 @@
-@extends('layouts.app')
+@extends(! empty($isStudent) ? 'layouts.mahasiswa-tim' : 'layouts.app')
 @section('title', 'Edit Kegiatan')
 @section('content')
     <h1 class="text-3xl font-bold">Edit Kegiatan</h1>
-    <p>{{ $kegiatan->kategori->nama_kategori }}</p>
+    @if (! empty($isStudent))
+        <x-mahasiswa.breadcrumb :items="[
+            ['Dashboard', 'mahasiswa.dashboard'],
+            ['Pengajuan', 'pengajuan.index'],
+            ['Kegiatan Mahasiswa', 'kegiatan.index'],
+            ['Edit Kegiatan'],
+        ]" />
+    @endif
+    <p>{{ $kegiatan->kategori?->nama_kategori }}</p>
     @if ($kegiatan->statusTerkini?->catatan_revisi)
         <p class="rounded-md bg-orange-50 p-3">{{ $kegiatan->statusTerkini->catatan_revisi }}</p>
     @endif
-    <form action="{{ route('dosen.kegiatan.update', $kegiatan) }}" method="POST" class="grid gap-5 rounded-lg bg-white p-5 shadow-sm">
+    <form action="{{ route(! empty($isStudent) ? 'kegiatan.update' : 'dosen.kegiatan.update', $kegiatan) }}" method="POST" class="grid gap-5 rounded-lg bg-white p-5 shadow-sm">
         @csrf
         @method('PUT')
         @if ($errors->any())
@@ -26,7 +34,11 @@
             </label>
         @endforeach
         <div class="flex items-center justify-end gap-4">
-            <a href="{{ route('dosen.kegiatan.show', $kegiatan) }}">Batal</a>
+            @if (! empty($isStudent))
+                <a href="{{ route('kegiatan.index') }}">Batal</a>
+            @else
+                <a href="{{ route('dosen.kegiatan.show', $kegiatan) }}">Batal</a>
+            @endif
             <button type="submit" class="rounded-lg bg-brand px-4 py-2 text-white">Simpan</button>
         </div>
     </form>
@@ -45,6 +57,8 @@
                 </form>
             @endunless
         @endforeach
-        <a href="{{ route('pengajuan.dosen.show', $kegiatan) }}">Buka pengajuan untuk mengajukan ulang</a>
+        @unless (! empty($isStudent))
+            <a href="{{ route('pengajuan.dosen.show', $kegiatan) }}">Buka pengajuan untuk mengajukan ulang</a>
+        @endunless
     @endif
 @endsection

@@ -5,6 +5,12 @@
     <a href="{{ route('pengajuan.berita.index') }}" class="flex w-fit items-center gap-2 text-sm font-semibold text-[#2563EB]">
         <i class="ti ti-chevron-left"></i>Kembali ke daftar berita
     </a>
+    <x-mahasiswa.breadcrumb :items="[
+        ['Dashboard', 'mahasiswa.dashboard'],
+        ['Pengajuan', 'pengajuan.index'],
+        ['Berita', 'pengajuan.berita.index'],
+        ['Detail Berita'],
+    ]" />
     @if (session('success'))
         <div class="rounded-lg bg-[#ECFDF5] px-4 py-3 text-sm text-[#047857]">{{ session('success') }}</div>
     @endif
