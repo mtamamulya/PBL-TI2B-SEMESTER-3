@@ -4,6 +4,7 @@ namespace App\BackendKel1\Prestasi;
 
 use App\Http\Controllers\Controller;
 use App\Models\AnggotaKegiatan;
+use App\Models\Dosen;
 use App\Models\JenisDokumen;
 use App\Models\Kegiatan;
 use App\Models\Prestasi;
@@ -92,6 +93,15 @@ class AdminPrestasiApiController extends Controller
                 403
             );
         }
+
+        $daftarDosen = Dosen::query()
+            ->orderBy('nama')
+            ->pluck('nama')
+            ->filter(fn ($nama) => is_string($nama) && trim($nama) !== '')
+            ->map(fn ($nama) => trim($nama))
+            ->unique(fn ($nama) => mb_strtolower($nama))
+            ->values()
+            ->all();
 
         $namaUser = static fn (?User $user): ?string => $user?->dosen?->nama
             ?? $user?->mahasiswa?->nama
@@ -185,7 +195,11 @@ class AdminPrestasiApiController extends Controller
                 'nama_lomba' => $saranDariRiwayat('nama_lomba'),
                 'penyelenggara' => $saranDariRiwayat('penyelenggara'),
                 'lokasi' => $saranDariRiwayat('lokasi'),
-                'dosen' => $saranDariRiwayat('dosen_pembimbing'),
+                'dosen' => collect($daftarDosen)
+                    ->merge($saranDariRiwayat('dosen_pembimbing'))
+                    ->unique(fn ($nama) => mb_strtolower($nama))
+                    ->values()
+                    ->all(),
                 'kategori' => $saranDariRiwayat('bidang_lomba'),
             ],
 
@@ -291,8 +305,56 @@ class AdminPrestasiApiController extends Controller
         ));
     }
 
+    private function tentukanPemilikTim(Request $request): void
+    {
+        if ($request->input('bentuk') !== 'Tim') {
+            return;
+        }
+
+        // Jangan mempercayai id_user dari client untuk prestasi tim.
+        $request->merge(['id_user' => null]);
+
+        if ($request->input('sumber') === 'mandiri') {
+            $anggota = $request->input('anggota', []);
+
+            if (! is_array($anggota)) {
+                return;
+            }
+
+            $ketua = collect($anggota)
+                ->filter(fn ($a) => is_array($a))
+                ->where('peran', 'Ketua');
+
+            if ($ketua->count() === 1) {
+                $request->merge([
+                    'id_user' => $ketua->first()['id_user'] ?? null,
+                ]);
+            }
+
+            return;
+        }
+
+        if ($request->input('sumber') === 'sebelumnya') {
+            $id = $request->input('id_kegiatan');
+
+            if (! is_scalar($id)
+                || filter_var($id, FILTER_VALIDATE_INT) === false) {
+                return;
+            }
+
+            $kegiatan = Kegiatan::find((int) $id);
+
+            if ($kegiatan) {
+                $request->merge([
+                    'id_user' => $kegiatan->id_user,
+                ]);
+            }
+        }
+    }
+
     private function validasi(Request $request, ?Prestasi $item = null): array
     {
+        $this->tentukanPemilikTim($request);
         $this->terapkanDataKegiatan($request);
 
         $rules = [
@@ -417,6 +479,30 @@ class AdminPrestasiApiController extends Controller
 
                 if ($namaKegiatan !== $request->input('kegiatan')) {
                     $validator->errors()->add('kegiatan', 'Pilih kegiatan dari daftar yang tersedia.');
+                }
+
+                if (
+                    $request->input('bentuk') === 'Tim'
+                    && ! $validator->errors()->has('id_kegiatan')
+                    && ! $validator->errors()->has('kegiatan')
+                ) {
+                    $kegiatan = Kegiatan::with('anggota')->find($kegiatanId);
+
+                    if ($kegiatan) {
+                        $jumlahPeserta = $kegiatan->anggota
+                            ->pluck('id_user')
+                            ->push($kegiatan->id_user)
+                            ->filter()
+                            ->unique()
+                            ->count();
+
+                        if ($jumlahPeserta < 2) {
+                            $validator->errors()->add(
+                                'bentuk',
+                                'Prestasi tim dari kegiatan sebelumnya memerlukan minimal dua peserta.'
+                            );
+                        }
+                    }
                 }
 
                 // Pastikan pemilik prestasi terlibat dalam kegiatan tersebut
@@ -620,6 +706,7 @@ class AdminPrestasiApiController extends Controller
     {
         $kegiatan = $item->kegiatan;
         $pemilik = $item->user;
+        $pengunggah = $item->creator;
         $tanggal = $item->tanggal_selesai ?? $kegiatan?->tanggal_selesai;
         $formData = $item->form_data ?? [];
 
@@ -655,7 +742,49 @@ class AdminPrestasiApiController extends Controller
             && is_array($formData['anggota'] ?? null)) {
             $anggotaForm = $formData['anggota'];
         }
+        if ($bentuk === 'Individu') {
+            $peraih = $pemilik ? [[
+                'id_user' => $pemilik->id_user,
+                'nama' => $this->namaUser($pemilik),
+                'peran' => 'Individu',
+            ]] : [];
+        } elseif ($kegiatan) {
+            $peraih = $kegiatan->anggota
+                ->map(fn ($a) => [
+                    'id_user' => $a->id_user,
+                    'nama' => $this->namaUser($a->user) ?? '-',
+                    'peran' => ucfirst($a->peran),
+                ]);
 
+            if ($kegiatan->user && ! $peraih->contains(
+                'id_user', $kegiatan->id_user
+            )) {
+                $peraih->prepend([
+                    'id_user' => $kegiatan->id_user,
+                    'nama' => $this->namaUser($kegiatan->user),
+                    'peran' => 'Pemilik kegiatan',
+                ]);
+            }
+
+            $peraih = $peraih
+                ->unique('id_user')
+                ->values();
+
+            // Ketua default hanya apabila tidak ada ketua tercatat.
+            if (! $peraih->contains('peran', 'Ketua')) {
+                $peraih = $peraih->map(function ($a) use ($kegiatan) {
+                    if ((int) $a['id_user'] === (int) $kegiatan->id_user) {
+                        $a['peran'] = 'Ketua';
+                    }
+
+                    return $a;
+                });
+            }
+
+            $peraih = $peraih->all();
+        } else {
+            $peraih = $anggotaForm;
+        }
         $tingkat = match (mb_strtolower((string) ($item->tingkat_kejuaraan ?? ''))) {
             'kabupaten/kota' => 'Kabupaten/Kota',
             'provinsi' => 'Provinsi',
@@ -703,12 +832,21 @@ class AdminPrestasiApiController extends Controller
             'kategori' => $kegiatan?->kategori?->nama_kategori ?? '-',
             // Pengunggah adalah pembuat catatan, bukan otomatis pemilik prestasi.
             'pemilik_prestasi' => $this->namaUser($pemilik) ?? '-',
+            'pengunggah' => $this->namaUser($pengunggah) ?? '-',
+            'tipe_pengunggah' => match ((int) ($pengunggah?->id_role ?? 0)) {
+                1 => 'Admin',
+                2 => 'Kaprodi',
+                3 => 'Dosen',
+                4 => 'Mahasiswa',
+                default => '-',
+            },
             'tipe' => match ((int) ($pemilik?->id_role ?? 0)) {
                 3 => 'Dosen',
                 4 => 'Mahasiswa',
                 default => '-',
             },
             'anggota' => $anggota,
+            'peraih' => $peraih,
             'tanggal' => $tanggal?->locale('id')->translatedFormat('d F Y') ?? '-',
             'raw_date' => $tanggal?->toDateString(),
             'semester' => $tanggal ? ($tanggal->month >= 9 || $tanggal->month <= 2 ? 'Ganjil' : 'Genap') : '-',

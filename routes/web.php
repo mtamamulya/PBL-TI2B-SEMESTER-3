@@ -110,9 +110,15 @@ Route::middleware(MahasiswaOnly::class)->group(function () {
     Route::get('/mahasiswa/kegiatan/create', [PengajuanController::class, 'createActivity'])->name('kegiatan.create');
     Route::post('/mahasiswa/kegiatan', [PengajuanController::class, 'storeActivity'])->name('kegiatan.store');
 
+<<<<<<< HEAD
     Route::get('/mahasiswa/kegiatan/{id}/edit', [PengajuanController::class, 'edit'])
         ->whereNumber('id')->name('kegiatan.edit');
     Route::put('/mahasiswa/kegiatan/{id}', [PengajuanController::class, 'update'])
+=======
+    Route::get('/mahasiswa/kegiatan/{id}/edit', [KegiatanController::class, 'edit'])
+        ->whereNumber('id')->name('kegiatan.edit');
+    Route::put('/mahasiswa/kegiatan/{id}', [KegiatanController::class, 'update'])
+>>>>>>> origin/develop
         ->whereNumber('id')->name('kegiatan.update');
 
     Route::get('/mahasiswa/kegiatan/{id}', [KegiatanController::class, 'show'])->whereNumber('id')->name('kegiatan.show');
@@ -152,6 +158,7 @@ Route::middleware(MahasiswaOnly::class)->group(function () {
     Route::get('/mahasiswa/mata-kuliah/katalog', [MahasiswaController::class, 'mataKuliah'])->defaults('tab', 'katalog')->name('mahasiswa.mata-kuliah.katalog');
     Route::get('/mahasiswa/mata-kuliah/riwayat', [MahasiswaController::class, 'mataKuliah'])->defaults('tab', 'semua')->name('mahasiswa.mata-kuliah.riwayat');
     Route::get('/mahasiswa/profil', [ProfilMahasiswaController::class, 'show'])->name('mahasiswa.profil');
+    Route::post('/mahasiswa/profil/foto', [ProfilMahasiswaController::class, 'foto'])->name('mahasiswa.profil.foto');
     Route::prefix('/mahasiswa/profil/sandi')->name('mahasiswa.profil.sandi.')->group(function () {
         Route::post('/kirim-otp', [ProfilMahasiswaController::class, 'kirimOtp'])
             ->middleware('throttle:5,1')

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Mail\PasswordResetOtp;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
@@ -119,6 +120,39 @@ class AuthenticationSecurityTest extends TestCase
         $this->actingAs($student)->get(route('mahasiswa.dashboard'))
             ->assertOk()
             ->assertSee('Belum tersedia');
+    }
+
+    public function test_student_dashboards_show_the_latest_successful_login_time(): void
+    {
+        $user = $this->user(4);
+        DB::table('login_logs')->insert([
+            [
+                'id_user' => $user->getKey(),
+                'email' => $user->email,
+                'successful' => true,
+                'created_at' => '2026-10-15 08:30:00',
+            ],
+            [
+                'id_user' => $user->getKey(),
+                'email' => $user->email,
+                'successful' => false,
+                'created_at' => '2026-11-15 09:45:00',
+            ],
+        ]);
+        $expected = Carbon::parse('2026-10-15 08:30:00')
+            ->timezone(config('app.timezone'))
+            ->locale('id')
+            ->translatedFormat('d F Y, H:i');
+
+        $this->actingAs($user)->get(route('mahasiswa.dashboard'))
+            ->assertOk()
+            ->assertSee($expected)
+            ->assertDontSee('Belum tersedia');
+
+        $this->get(route('pengajuan.dashboard'))
+            ->assertOk()
+            ->assertSee($expected)
+            ->assertDontSee('Belum tersedia');
     }
 
     public function test_admin_and_kaprodi_routes_require_their_respective_roles(): void

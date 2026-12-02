@@ -16,7 +16,7 @@
             <!-- Informasi Utama Profil -->
             <div class="flex items-center gap-6">
                 <!-- Avatar Profil dengan Auto-Sync -->
-                <div class="relative flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-[#DCE7FB] text-3xl font-bold text-[#00235C] shadow-sm border-2 border-white transition-colors duration-500 group-hover:border-white/20">
+                <div class="relative flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#DCE7FB] text-3xl font-bold text-[#00235C] shadow-sm border-2 border-white transition-colors duration-500 group-hover:border-white/20">
                     <img @if($user?->foto_profil) src="{{ Storage::disk('public')->url($user->foto_profil) }}" @endif alt="Avatar" class="global-avatar-sync absolute inset-0 z-10 h-full w-full object-cover" style="display: none;" onload="this.style.display='block';">
                     <span>{{ mb_substr($nama, 0, 1) }}</span>
                 </div>
@@ -35,7 +35,11 @@
                             Status Akun: <strong class="text-[#047857] group-hover:text-white">{{ $statusAkun }}</strong>
                         </span>
                         <span>•</span>
+<<<<<<< HEAD
                         <span>Terakhir login: <strong class="text-[#374151] group-hover:text-white">{{ $user?->last_login?->timezone(config('app.timezone'))->locale('id')->translatedFormat('d M Y, H:i') ?? 'Belum tersedia' }}</strong></span>
+=======
+                        <span>Terakhir login: <strong class="text-[#374151] group-hover:text-white">{{ $lastLoginAt?->locale('id')->translatedFormat('d F Y, H:i') ?? 'Belum tersedia' }}@if ($lastLoginAt) WIB @endif</strong></span>
+>>>>>>> origin/develop
                     </div>
                 </div>
             </div>
@@ -51,6 +55,7 @@
     </div>
 
     <!-- Grid Ringkasan 3 Stat Dashboard -->
+<<<<<<< HEAD
     <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
         <div class="group relative flex min-w-0 items-center justify-between gap-2 overflow-hidden rounded-2xl border border-[#BFDBFE] bg-linear-to-br from-white to-[#EFF6FF] p-3 pl-4 shadow-[0_2px_8px_rgba(37,99,235,0.08)] transition duration-200 hover:-translate-y-1 hover:border-[#93C5FD] hover:shadow-lg active:-translate-y-1 active:shadow-lg sm:gap-3 sm:p-5 sm:pl-6">
             <span class="absolute inset-y-0 left-0 w-1.5 bg-[#2277FF]" aria-hidden="true"></span>
@@ -73,27 +78,32 @@
                 <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
                     <span class="text-xs font-semibold text-[#4B5563] sm:text-[13px]">Total kegiatan</span>
                     <span class="rounded-md bg-[#FEF3C7] px-2 py-0.5 text-[10px] font-semibold text-[#D97706] sm:text-[11px]">{{ $totalKegiatan }} kegiatan</span>
+=======
+    <div class="flex flex-wrap gap-6">
+        @php
+            $studentStats = [
+                ['label' => 'Total pengajuan', 'value' => $totalPengajuan, 'keterangan' => 'Semua data', 'url' => route('pengajuan.index', ['semua' => 1]), 'aria' => 'Lihat semua pengajuan', 'alert' => false],
+                ['label' => 'Total kegiatan', 'value' => $totalKegiatan, 'keterangan' => 'Kegiatan tercatat', 'url' => route('kegiatan.index'), 'aria' => 'Lihat kegiatan', 'alert' => false],
+                ['label' => 'Prestasi mahasiswa', 'value' => $totalPrestasi, 'keterangan' => 'Semua data', 'url' => route('mahasiswa.prestasi'), 'aria' => 'Lihat prestasi', 'alert' => false],
+            ];
+        @endphp
+        @foreach ($studentStats as $s)
+            <div class="flex min-h-41 min-w-0 flex-[1_1_220px] flex-col justify-between rounded-lg bg-white p-3 shadow-sm">
+                <div class="flex items-start justify-between gap-2">
+                    <span class="text-xl font-medium text-gray-900">{{ $s['label'] }}</span>
+                    <a href="{{ $s['url'] }}" aria-label="{{ $s['aria'] }}" class="flex rounded-full text-gray-900 hover:text-brand">
+                        <svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="12" cy="12" r="9.5"/><path d="M9 15l6-6M10 9h5v5"/>
+                        </svg>
+                    </a>
                 </div>
-                <span class="text-2xl font-bold leading-none text-[#D97706] sm:text-3xl">{{ $totalKegiatan }}</span>
-            </div>
-            <span class="flex size-8 shrink-0 items-center justify-center rounded-xl bg-[#FEF3C7] text-[#D97706] sm:size-11">
-                <svg class="size-4 sm:size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/></svg>
-            </span>
-        </div>
-
-        <div class="group relative col-span-2 flex min-w-0 items-center justify-between gap-2 overflow-hidden rounded-2xl border border-[#A7F3D0] bg-linear-to-br from-white to-[#ECFDF5] p-3 pl-4 shadow-[0_2px_8px_rgba(5,150,105,0.08)] transition duration-200 hover:-translate-y-1 hover:border-[#6EE7B7] hover:shadow-lg active:-translate-y-1 active:shadow-lg sm:col-span-1 sm:gap-3 sm:p-5 sm:pl-6">
-            <span class="absolute inset-y-0 left-0 w-1.5 bg-[#10B981]" aria-hidden="true"></span>
-            <div class="flex min-w-0 flex-col gap-2">
-                <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                    <span class="text-xs font-semibold text-[#4B5563] sm:text-[13px]">Prestasi mahasiswa</span>
-                    <span class="rounded-md bg-[#D1FAE5] px-2 py-0.5 text-[10px] font-semibold text-[#059669] sm:text-[11px]">Semester ini</span>
+                <div class="flex flex-col gap-1.5">
+                    <div class="text-5xl leading-none font-bold text-gray-900">{{ $s['value'] }}</div>
+                    <p class="text-xs text-gray-500">{{ $s['keterangan'] }}</p>
+>>>>>>> origin/develop
                 </div>
-                <span class="text-2xl font-bold leading-none text-[#059669] sm:text-3xl">{{ $totalPrestasi }}</span>
             </div>
-            <span class="flex size-8 shrink-0 items-center justify-center rounded-xl bg-[#D1FAE5] text-[#059669] sm:size-11">
-                <svg class="size-4 sm:size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9L12 3z"/></svg>
-            </span>
-        </div>
+        @endforeach
     </div>
 
     <!-- Section Panduan Singkat Proses Pengajuan -->
@@ -142,7 +152,7 @@
                 <h2 class="text-lg font-bold text-[#111827]">Daftar pengajuan terbaru</h2>
                 <p class="text-xs text-[#6B7280]">Lihat status terbaru dari pengajuan dokumen Anda.</p>
             </div>
-            <a href="{{ route($pengajuanRoute) }}" class="rounded-lg bg-[#EFF6FF] px-4 py-2 text-xs font-semibold text-[#2563EB] hover:bg-blue-100 transition">
+            <a href="{{ route('pengajuan.index', ['semua' => 1]) }}" class="rounded-lg bg-[#EFF6FF] px-4 py-2 text-xs font-semibold text-[#2563EB] hover:bg-blue-100 transition">
                 Lihat semua
             </a>
         </div>
@@ -154,16 +164,16 @@
                     PJ
                 </div>
                 <div class="flex flex-col gap-0.5">
-                    <a href="{{ route('kegiatan.show', $pengajuan->getKey()) }}" class="text-xs font-bold text-[#111827]">{{ $pengajuan->nama_kegiatan }}</a>
-                    <span class="text-[11px] text-[#6B7280]">{{ $pengajuan->deskripsi ?? '—' }}</span>
+                    <a href="{{ route('pengajuan.show', $pengajuan['id']) }}" class="text-xs font-bold text-[#111827]">{{ $pengajuan['title'] }}</a>
+                    <span class="text-[11px] text-[#6B7280]">{{ $pengajuan['category'] }}</span>
                 </div>
             </div>
 
             <div class="flex flex-col items-end gap-1">
                 <span class="rounded-full bg-[#ECFDF5] px-2.5 py-0.5 text-[10px] font-semibold text-[#047857]">
-                    {{ ucfirst($pengajuan->statusTerkini?->status ?? 'Belum diajukan') }}
+                {{ $pengajuan['status'] }}
                 </span>
-                <span class="text-[11px] text-[#9CA3AF]">{{ $pengajuan->created_at?->locale('id')->translatedFormat('d M Y') }}</span>
+                <span class="text-[11px] text-[#9CA3AF]">{{ $pengajuan['submitted_at']->locale('id')->translatedFormat('d M Y') }}</span>
             </div>
         </div>
         @empty

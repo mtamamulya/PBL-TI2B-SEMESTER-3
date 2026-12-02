@@ -31,6 +31,7 @@ class DashboardController extends Controller
                 'nomorIdentitas' => $nomorIdentitas,
                 'angkatan' => $angkatan,
                 'statusAkun' => $statusAkun,
+                'lastLoginAt' => null,
                 'pengajuanRoute' => 'pengajuan.index',
                 'totalPengajuan' => 0,
                 'totalKegiatan' => 0,
@@ -39,13 +40,17 @@ class DashboardController extends Controller
             ]);
         }
 
+        $pengajuan = app(PengajuanController::class)->dashboardItems();
         $query = Kegiatan::untukUser($user);
+<<<<<<< HEAD
         // Ringkasan aktif mencakup kegiatan yang diikuti; daftar pengajuan terbaru hanya milik akun.
         $pengajuan = Kegiatan::where('id_user', $user->getKey());
         $semesterStart = now()->startOfYear()->month(now()->month >= 8 ? 8 : (now()->month >= 2 ? 2 : 8));
         if (now()->month === 1) {
             $semesterStart->subYear();
         }
+=======
+>>>>>>> origin/develop
 
         return view('mahasiswa.dashboard.dashboard', [
             'user' => $user,
@@ -56,13 +61,16 @@ class DashboardController extends Controller
             'nomorIdentitas' => $nomorIdentitas,
             'angkatan' => $angkatan,
             'statusAkun' => $statusAkun,
+            'lastLoginAt' => $user->latestSuccessfulLoginAt(),
             'pengajuanRoute' => $user->dosen ? 'pengajuan.dosen' : 'pengajuan.index',
+<<<<<<< HEAD
             'totalPengajuan' => (clone $query)->pengajuanAktif()->count(),
+=======
+            'totalPengajuan' => $pengajuan->count(),
+>>>>>>> origin/develop
             'totalKegiatan' => (clone $query)->count(),
-            'totalPrestasi' => Prestasi::query()->untukUser($user)
-                ->whereBetween('tanggal_mulai', [$semesterStart->toDateString(), $semesterStart->copy()->addMonths(6)->subDay()->toDateString()])
-                ->count(),
-            'pengajuanTerbaru' => $pengajuan->with('statusTerkini')->latest('created_at')->orderByDesc('id_kegiatan')->limit(5)->get(),
+            'totalPrestasi' => Prestasi::query()->untukUser($user)->count(),
+            'pengajuanTerbaru' => $pengajuan->take(5),
         ]);
     }
 }

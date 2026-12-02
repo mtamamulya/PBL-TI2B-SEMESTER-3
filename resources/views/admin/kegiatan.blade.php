@@ -422,8 +422,25 @@
         var p = document.querySelector('#tabel-wrap .dt-paging');
         if (p) p.style.display = table.page.info().pages > 1 ? '' : 'none';
     }
-    table.on('draw.dt', togglePager);
+    // Pesan tabel kosong dibedakan: daftar memang kosong vs. kata kunci/filter tidak cocok
+    var NAMA_TAB = { semua: '', dosen: ' Dosen', mahasiswa: ' Mahasiswa', prodi: ' Prodi' };
+    function pesanKosong() {
+        var sel = document.querySelector('#tabel-wrap td.dt-empty');
+        if (!sel) return;
+        var kata = $('q').value.trim();
+        var teks;
+        if (table.rows().count() === 0) {
+            teks = 'Belum ada kegiatan' + NAMA_TAB[tab] + ' yang disetujui.';
+        } else if (kata) {
+            teks = 'Tidak ada kegiatan yang cocok dengan kata kunci "' + kata + '".';
+        } else {
+            teks = 'Tidak ada kegiatan yang cocok dengan filter yang dipilih.';
+        }
+        sel.textContent = teks;   // textContent: kata kunci tidak dibaca sebagai HTML
+    }
+    table.on('draw.dt', function () { togglePager(); pesanKosong(); });
     togglePager();
+    pesanKosong();
 
     DataTable.ext.search.push(function (settings, searchData, dataIndex, r) {
         if (settings.nTable.id !== 'tabel') return true;

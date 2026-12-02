@@ -300,6 +300,11 @@ class PengajuanController extends Controller
             ->values();
     }
 
+    public function dashboardItems(): Collection
+    {
+        return $this->rows();
+    }
+
     public function index(Request $request)
     {
         return $this->renderIndex($request, 'mahasiswa.pengajuan.index');
@@ -316,9 +321,13 @@ class PengajuanController extends Controller
                 'nim' => $profile['nim'],
                 'prodi' => $profile['prodi'],
                 'angkatan' => $profile['angkatan'],
+                'foto_profil' => Auth::user()?->foto_profil
+                    ? Storage::disk('public')->url(Auth::user()->foto_profil)
+                    : null,
             ]),
             'totalPengajuan' => $submissions->count(),
             'totalKegiatan' => $submissions->count(),
+            'lastLoginAt' => Auth::user()?->latestSuccessfulLoginAt(),
             'latestSubmissions' => $submissions->take(3),
         ]);
     }
@@ -328,20 +337,23 @@ class PengajuanController extends Controller
         $all = $this->rows();
         $q = trim($request->string('q')->toString());
         $status = $request->string('status')->toString();
+        $statusAktif = ['Diajukan', 'Direview', 'Perlu revisi'];
         $isDate = fn ($v) => preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) ? $v : '';
         $from = $isDate($request->string('from')->toString());
         $to = $isDate($request->string('to')->toString());
 
-        $filtered = $all->filter(function ($r) use ($q, $status, $from, $to) {
+        $filtered = $all->filter(function ($r) use ($q, $status, $statusAktif, $from, $to) {
             $date = $r['submitted_at']->toDateString();
 
-            return (! $status || $r['status'] === $status)
+            return (! $status
+                    || ($status === 'Aktif' && in_array($r['status'], $statusAktif, true))
+                    || ($status !== 'Aktif' && $r['status'] === $status))
                 && (! $q || str_contains(mb_strtolower($r['title'].' '.$r['category']), mb_strtolower($q)))
                 && (! $from || $date >= $from)
                 && (! $to || $date <= $to);
         })->values();
 
-        $perPage = 10;
+        $perPage = $request->boolean('semua') ? max(1, $filtered->count()) : 10;
         $page = max(1, (int) $request->input('page', 1));
         $rows = new LengthAwarePaginator(
             $filtered->forPage($page, $perPage)->values(),
@@ -435,7 +447,7 @@ class PengajuanController extends Controller
         $useApi = $this->canUseExternalApi();
         $cacheKey = sprintf('pengajuan.categories.%s.%d.%d', $targetRole ?? 'all', (int) $onlySurat, (int) $useApi);
 
-        return Cache::remember($cacheKey, now()->addMinutes(10), function () use ($targetRole, $onlySurat, $useApi) {
+        $categories = Cache::remember($cacheKey, now()->addMinutes(10), function () use ($targetRole, $onlySurat, $useApi) {
             if (! $useApi) {
                 return $this->localDynamicCategories($targetRole, $onlySurat);
             }
@@ -496,6 +508,84 @@ class PengajuanController extends Controller
                 return $this->localDynamicCategories($targetRole, $onlySurat);
             }
         });
+
+        return $this->withFormFields($categories);
+    }
+
+    private function withFormFields(Collection $categories): Collection
+    {
+        return $categories->map(function (array $category) {
+            $fields = [];
+            $fieldIndexes = [];
+
+            foreach ($category['isian'] ?? [] as $field) {
+                if (! is_array($field)) {
+                    continue;
+                }
+
+                $field['wajib'] = $this->fieldRequired($field);
+                $identity = $this->formFieldIdentity((string) ($field['input'] ?? 'Isian'));
+                $isRepeatable = (int) ($field['jumlah_isian'] ?? 1) === 0;
+                $isFile = ($field['jenis_input'] ?? null) === 'berkas';
+                $key = $isRepeatable || $isFile
+                    ? $identity.':'.($field['id_isian_kategori'] ?? count($fields))
+                    : $identity;
+
+                if (! array_key_exists($key, $fieldIndexes)) {
+                    $field['key'] = $identity;
+                    $field['label'] = $this->formFieldLabel($identity);
+                    $field['alias_ids'] = [];
+                    $fieldIndexes[$key] = count($fields);
+                    $fields[] = $field;
+
+                    continue;
+                }
+
+                $index = $fieldIndexes[$key];
+                $fields[$index]['wajib'] = $fields[$index]['wajib'] || $field['wajib'];
+                if (isset($field['id_isian_kategori'])) {
+                    $fields[$index]['alias_ids'][] = $field['id_isian_kategori'];
+                }
+            }
+
+            $category['form_isian'] = $fields;
+
+            return $category;
+        });
+    }
+
+    private function fieldRequired(array $field): bool
+    {
+        $aturan = mb_strtoupper(trim((string) ($field['aturan'] ?? '')));
+
+        return filter_var($field['wajib'] ?? false, FILTER_VALIDATE_BOOLEAN)
+            || in_array($aturan, ['NOT NULL', 'WAJIB', 'REQUIRED'], true);
+    }
+
+    private function formFieldIdentity(string $input): string
+    {
+        $identity = mb_strtolower(trim(preg_replace('/[\s_-]+/', ' ', $input) ?? $input));
+
+        return match ($identity) {
+            'organizer', 'nama penyelenggara', 'nama perusahaan' => 'penyelenggara',
+            'start date' => 'tanggal mulai',
+            'end date' => 'tanggal selesai',
+            default => $identity,
+        };
+    }
+
+    private function formFieldLabel(string $identity): string
+    {
+        return match ($identity) {
+            'role' => 'Peran / Posisi',
+            'penyelenggara' => 'Perusahaan / Penyelenggara',
+            'duration months' => 'Durasi Magang (bulan)',
+            'tanggal mulai' => 'Tanggal Mulai',
+            'tanggal selesai' => 'Tanggal Selesai',
+            'deskripsi' => 'Deskripsi Kegiatan',
+            'kelompok bidang' => 'Kelompok Bidang',
+            default => mb_convert_case($identity, MB_CASE_TITLE, 'UTF-8'),
+        };
     }
 
     private function detailKategoriApi(int $idKategori): array
@@ -1541,7 +1631,7 @@ class PengajuanController extends Controller
             $idIsian = $isian['id_isian_kategori'];
             $label = $isian['input'] ?? 'Isian';
             $jenisInput = $isian['jenis_input'] ?? 'teks';
-            $wajib = ! empty($isian['wajib']);
+            $wajib = $this->fieldRequired($isian);
             $isMultiple = empty($isian['jumlah_isian']);
 
             if ($jenisInput === 'berkas') {

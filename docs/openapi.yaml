@@ -2498,11 +2498,14 @@ paths:
       summary: Tambah prestasi sebagai Admin
       description: |
         Menambahkan prestasi mandiri atau dari kegiatan yang status terkininya diterima.
-        Jika sumber sebelumnya, pemilik harus pengaju atau anggota kegiatan tersebut.
+        Untuk prestasi Individu, id_user wajib diisi dengan pengguna yang menjadi peraih.
+        Untuk prestasi Tim, id_user ditentukan oleh server.
+        Pada tim mandiri, anggota wajib minimal dua orang dan tepat satu Ketua.
+        Ketua menjadi referensi pemilik internal prestasi.
+        Pada tim dari kegiatan sebelumnya, peserta mengikuti kegiatan asal,
+        minimal dua peserta unik, dan pemilik internal mengikuti pemilik kegiatan.
         Data yang tersedia pada kegiatan asal diterapkan ulang di sisi server.
-        Prestasi mandiri berbentuk Tim wajib memiliki minimal dua anggota, tepat satu Ketua,
-        dan pemilik prestasi harus tercantum sebagai anggota.
-        Wajib ada setidaknya satu tautan bukti yang valid; maksimal lima.
+        Pengunggah dicatat berdasarkan pengguna yang melakukan penambahan prestasi.
       security:
         - bearerAuth: []
       requestBody:
@@ -2597,8 +2600,11 @@ paths:
       tags: [Admin Prestasi]
       summary: Pilihan untuk formulir Admin Prestasi
       description: |
-        Daftar kegiatan berstatus diterima, pemilik yang berperan dosen/mahasiswa,
-        kandidat anggota tim, pilihan tingkat, capaian, jenis, dan jenis dokumen.
+        Daftar kegiatan berstatus diterima, kandidat peraih dan anggota tim
+        yang berperan dosen atau mahasiswa, serta pilihan tingkat, capaian,
+        jenis prestasi, dan jenis dokumen.
+        Saran autocomplete dosen pembimbing berasal dari master dosen
+        dan riwayat pembimbing prestasi.
         Dapat dipanggil sebelum menampilkan form tambah atau edit.
       security:
         - bearerAuth: []
@@ -2642,10 +2648,14 @@ paths:
       tags: [Admin Prestasi]
       summary: Perbarui prestasi sebagai Admin
       description: |
-        Memvalidasi ulang seluruh data prestasi. Gunakan dokumen_pertahankan berisi ID bukti
-        lama yang masih dipakai. Bukti lama yang tidak termasuk daftar tersebut dihapus.
-        Bukti baru dikirim melalui dokumen. Sumber kegiatan dan aturan anggota tim diperiksa
-        lagi di server. Kegiatan asalnya tidak diubah.
+        Memvalidasi ulang seluruh data prestasi menggunakan aturan yang sama dengan POST.
+        Pada prestasi Tim, id_user ditentukan ulang oleh server.
+        Pergantian ketua tim mandiri memperbarui referensi pemilik internal.
+        Identitas pengunggah yang sudah tercatat tetap dipertahankan.
+        Gunakan dokumen_pertahankan berisi ID bukti lama yang masih dipakai.
+        Bukti lama yang tidak termasuk daftar tersebut dihapus.
+        Bukti baru dikirim melalui dokumen.
+        Kegiatan asal tidak diubah.
       security:
         - bearerAuth: []
       parameters:
@@ -3217,6 +3227,33 @@ components:
           type: array
           items:
             type: string
+        pengunggah:
+          type: string
+          description: Nama atau email pengguna yang mencatat prestasi.
+          example: admin@example.com
+        tipe_pengunggah:
+          type: string
+          enum: [Admin, Kaprodi, Dosen, Mahasiswa, '-']
+          description: Peran pengguna yang mencatat prestasi.
+        peraih:
+          type: array
+          description: |
+            Daftar penerima prestasi beserta perannya.
+            Prestasi Individu memuat peraih yang dipilih.
+            Tim mandiri mengikuti anggota prestasi.
+            Tim terkait mengikuti peserta kegiatan asal.
+            Pemilik kegiatan ditampilkan sebagai Ketua default jika
+            belum terdapat Ketua yang tercatat.
+          items:
+            type: object
+            properties:
+              id_user:
+                type: integer
+              nama:
+                type: string
+              peran:
+                type: string
+                example: Ketua
 
     AdminPrestasiRaw:
       type: object
@@ -3456,21 +3493,29 @@ components:
     AdminPrestasiRequest:
       type: object
       description: |
-        Untuk sumber sebelumnya, kegiatan dan id_kegiatan wajib diisi;
-        nilai kegiatan yang tersedia di server akan diterapkan ulang.
-        Untuk sumber mandiri berbentuk Tim, anggota wajib minimal dua orang,
-        termasuk pemilik prestasi dan tepat satu Ketua.
-        Setelah menggabungkan dokumen baru dan dokumen_pertahankan, wajib ada
-        setidaknya satu bukti dan maksimal lima; tautan tidak boleh duplikat.
+        Untuk sumber sebelumnya, kegiatan dan id_kegiatan wajib diisi.
+        Nilai kegiatan yang tersedia di server akan diterapkan ulang.
+        Untuk Individu, id_user wajib diisi dengan pengguna berperan dosen atau mahasiswa.
+        Jika terkait kegiatan, peraih individu harus terlibat dalam kegiatan tersebut.
+        Untuk Tim, id_user ditentukan oleh server.
+        Tim mandiri wajib memiliki minimal dua anggota unik dan tepat satu Ketua.
+        Tim dari kegiatan sebelumnya wajib memiliki minimal dua peserta unik,
+        termasuk pemilik kegiatan.
+        Setelah menggabungkan dokumen baru dan dokumen_pertahankan,
+        wajib ada minimal satu bukti dan maksimal lima.
+        Tautan tidak boleh duplikat.
         Pada pembaruan, hanya ID bukti milik prestasi tersebut yang boleh dipertahankan.
-      required: [sumber, id_user, nama_lomba, penyelenggara, lokasi, tingkat, capaian, jenis, tanggal_mulai, tanggal_selesai, bentuk]
+      required: [sumber, nama_lomba, penyelenggara, lokasi, tingkat, capaian, jenis, tanggal_mulai, tanggal_selesai, bentuk]
       properties:
         sumber:
           type: string
           enum: [mandiri, sebelumnya]
         id_user:
           type: integer
-          description: Pengguna pemilik prestasi dengan role dosen atau mahasiswa.
+          description: |
+            Wajib untuk Individu. Untuk Tim, nilai ditentukan oleh server
+            berdasarkan Ketua tim mandiri atau pemilik kegiatan asal.
+            Nilai yang dikirim oleh client untuk Tim akan ditimpa.
         id_kegiatan:
           type: integer
           nullable: true
@@ -4840,7 +4885,7 @@ components:
             $ref: '#/components/schemas/JenisDokumen'
         meta:
           $ref: '#/components/schemas/Meta'
-    
+
     Skim:
       type: object
       properties:

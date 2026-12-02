@@ -9,6 +9,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable
@@ -78,5 +80,15 @@ class User extends Authenticatable
     public function akreditasi(): HasMany
     {
         return $this->hasMany(Akreditasi::class, 'id_user', 'id_user');
+    }
+
+    public function latestSuccessfulLoginAt(): ?Carbon
+    {
+        $createdAt = DB::table('login_logs')
+            ->where('id_user', $this->getKey())
+            ->where('successful', true)
+            ->max('created_at');
+
+        return $createdAt ? Carbon::parse($createdAt)->timezone(config('app.timezone')) : null;
     }
 }
