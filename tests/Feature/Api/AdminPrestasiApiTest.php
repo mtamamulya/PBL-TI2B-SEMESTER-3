@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Api;
 
+use App\Models\Dosen;
 use App\Models\JenisDokumen;
 use App\Models\JenisKegiatan;
 use App\Models\Kategori;
@@ -121,6 +122,18 @@ class AdminPrestasiApiTest extends TestCase
             ->assertJsonPath(
                 'data.id_prestasi',
                 $prestasi->id_prestasi
+            );
+
+        $this->getJson(self::API.'/'.$prestasi->id_prestasi)
+            ->assertOk()
+            ->assertJsonCount(1, 'data.tampilan.peraih')
+            ->assertJsonPath(
+                'data.tampilan.peraih.0.id_user',
+                $prestasi->id_user
+            )
+            ->assertJsonPath(
+                'data.tampilan.peraih.0.peran',
+                'Individu'
             );
     }
 
@@ -375,6 +388,7 @@ class AdminPrestasiApiTest extends TestCase
 
         $payload = $this->payloadUpdate($pemilik->id_user);
         $payload['bentuk'] = 'Tim';
+        unset($payload['id_user']);
         $payload['anggota'] = [
             [
                 'id_user' => $pemilik->id_user,
@@ -408,6 +422,20 @@ class AdminPrestasiApiTest extends TestCase
             'id_user' => $rekan->id_user,
             'peran' => 'anggota',
         ]);
+
+        $this->getJson(self::API.'/'.$prestasi->id_prestasi)
+            ->assertOk()
+            ->assertJsonCount(2, 'data.tampilan.peraih')
+            ->assertJsonFragment([
+                'id_user' => $pemilik->id_user,
+                'nama' => $pemilik->email,
+                'peran' => 'Ketua',
+            ])
+            ->assertJsonFragment([
+                'id_user' => $rekan->id_user,
+                'nama' => $rekan->email,
+                'peran' => 'Anggota',
+            ]);
     }
 
     public function test_update_mempertahankan_bukti_lama(): void
@@ -582,5 +610,226 @@ class AdminPrestasiApiTest extends TestCase
             ->postJson(self::API, $payload)
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['anggota']);
+    }
+
+    public function test_admin_dapat_menambah_prestasi_tim_dari_kegiatan(): void
+    {
+        $kegiatan = $this->buatKegiatanPrestasi();
+        $rekan = $this->pengguna('mahasiswa');
+
+        $kegiatan->anggota()->create([
+            'id_user' => $kegiatan->id_user,
+            'peran' => 'ketua',
+        ]);
+
+        $kegiatan->anggota()->create([
+            'id_user' => $rekan->id_user,
+            'peran' => 'anggota',
+        ]);
+
+        $payload = $this->payloadKegiatan($kegiatan);
+        $payload['bentuk'] = 'Tim';
+
+        unset($payload['id_user']);
+
+        $this->sebagai()
+            ->postJson(self::API, $payload)
+            ->assertCreated();
+
+        $this->assertDatabaseHas('prestasi', [
+            'id_kegiatan' => $kegiatan->id_kegiatan,
+            'id_user' => $kegiatan->id_user,
+            'bentuk_partisipasi' => 'tim',
+        ]);
+
+        $prestasi = Prestasi::where(
+            'id_kegiatan',
+            $kegiatan->id_kegiatan
+        )->firstOrFail();
+
+        $this->getJson(self::API.'/'.$prestasi->id_prestasi)
+            ->assertOk()
+            ->assertJsonCount(2, 'data.tampilan.peraih')
+            ->assertJsonFragment([
+                'id_user' => $kegiatan->id_user,
+                'peran' => 'Ketua',
+            ])
+            ->assertJsonFragment([
+                'id_user' => $rekan->id_user,
+                'peran' => 'Anggota',
+            ]);
+    }
+
+    public function test_opsi_autocomplete_memuat_master_dosen(): void
+    {
+        $user = $this->pengguna('dosen');
+
+        Dosen::create([
+            'id_user' => $user->id_user,
+            'nip' => '198001012005011001',
+            'nama' => 'Dosen Pengujian',
+        ]);
+
+        $response = $this->sebagai()
+            ->getJson(self::API.'/opsi')
+            ->assertOk();
+
+        $this->assertContains(
+            'Dosen Pengujian',
+            $response->json('data.saranIsian.dosen')
+        );
+    }
+
+    public function test_pengunggah_berbeda_dari_peraih_prestasi(): void
+    {
+        $pemilik = $this->pengguna('mahasiswa');
+        $admin = $this->pengguna('admin');
+
+        $this->actingAs($admin, 'sanctum')
+            ->postJson(
+                self::API,
+                $this->payloadUpdate($pemilik->id_user)
+            )
+            ->assertCreated();
+
+        $prestasi = Prestasi::where(
+            'id_user',
+            $pemilik->id_user
+        )->firstOrFail();
+
+        $this->assertDatabaseHas('prestasi', [
+            'id_prestasi' => $prestasi->id_prestasi,
+            'id_user' => $pemilik->id_user,
+            'created_by' => $admin->id_user,
+        ]);
+
+        $this->getJson(self::API.'/'.$prestasi->id_prestasi)
+            ->assertOk()
+            ->assertJsonPath('data.tampilan.pengunggah', $admin->email)
+            ->assertJsonPath('data.tampilan.tipe_pengunggah', 'Admin')
+            ->assertJsonPath('data.tampilan.pemilik_prestasi', $pemilik->email)
+            ->assertJsonPath('data.tampilan.tipe', 'Mahasiswa');
+    }
+
+    public function test_admin_dapat_mengganti_ketua_tim_mandiri(): void
+    {
+        $ketuaLama = $this->pengguna('mahasiswa');
+        $ketuaBaru = $this->pengguna('mahasiswa');
+        $admin = $this->pengguna('admin');
+
+        $payload = $this->payloadUpdate($ketuaLama->id_user);
+        $payload['bentuk'] = 'Tim';
+
+        unset($payload['id_user']);
+
+        $payload['anggota'] = [
+            [
+                'id_user' => $ketuaLama->id_user,
+                'nama' => 'Ketua Lama',
+                'peran' => 'Ketua',
+            ],
+            [
+                'id_user' => $ketuaBaru->id_user,
+                'nama' => 'Ketua Baru',
+                'peran' => 'Anggota',
+            ],
+        ];
+
+        $this->actingAs($admin, 'sanctum')
+            ->postJson(self::API, $payload)
+            ->assertCreated();
+
+        $prestasi = Prestasi::where(
+            'id_user',
+            $ketuaLama->id_user
+        )->firstOrFail();
+
+        $payload['anggota'][0]['peran'] = 'Anggota';
+        $payload['anggota'][1]['peran'] = 'Ketua';
+
+        $this->sebagai()
+            ->putJson(
+                self::API.'/'.$prestasi->id_prestasi,
+                $payload
+            )
+            ->assertOk();
+
+        $this->assertDatabaseHas('prestasi', [
+            'id_prestasi' => $prestasi->id_prestasi,
+            'id_user' => $ketuaBaru->id_user,
+            'created_by' => $admin->id_user,
+        ]);
+
+        $this->assertDatabaseHas('anggota_kegiatan', [
+            'id_prestasi' => $prestasi->id_prestasi,
+            'id_user' => $ketuaBaru->id_user,
+            'peran' => 'ketua',
+        ]);
+
+        $this->assertDatabaseHas('anggota_kegiatan', [
+            'id_prestasi' => $prestasi->id_prestasi,
+            'id_user' => $ketuaLama->id_user,
+            'peran' => 'anggota',
+        ]);
+    }
+
+    public function test_prestasi_individu_dari_kegiatan_hanya_memiliki_satu_peraih(): void
+    {
+        $kegiatan = $this->buatKegiatanPrestasi();
+        $rekan = $this->pengguna('mahasiswa');
+
+        $kegiatan->anggota()->create([
+            'id_user' => $kegiatan->id_user,
+            'peran' => 'ketua',
+        ]);
+
+        $kegiatan->anggota()->create([
+            'id_user' => $rekan->id_user,
+            'peran' => 'anggota',
+        ]);
+
+        $payload = $this->payloadKegiatan($kegiatan);
+        $payload['bentuk'] = 'Individu';
+        $payload['id_user'] = $rekan->id_user;
+
+        $this->sebagai()
+            ->postJson(self::API, $payload)
+            ->assertCreated();
+
+        $prestasi = Prestasi::where(
+            'id_kegiatan',
+            $kegiatan->id_kegiatan
+        )->firstOrFail();
+
+        $this->getJson(self::API.'/'.$prestasi->id_prestasi)
+            ->assertOk()
+            ->assertJsonCount(1, 'data.tampilan.peraih')
+            ->assertJsonPath(
+                'data.tampilan.peraih.0.id_user',
+                $rekan->id_user
+            )
+            ->assertJsonPath(
+                'data.tampilan.peraih.0.peran',
+                'Individu'
+            );
+    }
+
+    public function test_prestasi_tim_dari_kegiatan_menolak_satu_peserta(): void
+    {
+        $kegiatan = $this->buatKegiatanPrestasi();
+
+        $payload = $this->payloadKegiatan($kegiatan);
+        $payload['bentuk'] = 'Tim';
+
+        unset($payload['id_user']);
+
+        $this->sebagai()
+            ->postJson(self::API, $payload)
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['bentuk']);
+
+        $this->assertDatabaseMissing('prestasi', [
+            'id_kegiatan' => $kegiatan->id_kegiatan,
+        ]);
     }
 }
