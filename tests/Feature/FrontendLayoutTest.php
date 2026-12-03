@@ -54,7 +54,7 @@ class FrontendLayoutTest extends TestCase
             ->assertSee('lg:ml-60', false)
             ->assertSee('class="frontend-main flex min-h-0 min-w-0 flex-1 flex-col gap-6 overflow-y-auto', false)
             ->assertSee('bg-[#2277FF]" aria-hidden="true"', false)
-            ->assertSee('min-h-41 min-w-0 flex-[1_1_220px]', false)
+            ->assertSee('grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4', false)
             ->assertSee('bottom-4 left-4 top-4 z-0 w-[3px] bg-[#93C5FD]', false)
             ->assertSee('href="'.route('mahasiswa.dashboard').'"', false)
             ->assertDontSee('href="'.route('mahasiswa.index').'" aria-current="page"', false)

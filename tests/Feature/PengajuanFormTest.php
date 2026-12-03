@@ -190,7 +190,10 @@ class PengajuanFormTest extends TestCase
         $kegiatan = $this->get(route('kegiatan.create'))
             ->assertOk()
             ->assertViewIs('mahasiswa.pengajuan.create')
-            ->assertSee('Tambah Kegiatan');
+            ->assertSee('Tambah Kegiatan')
+            ->assertSee('Kategori Kegiatan')
+            ->assertDontSee('=======')
+            ->assertDontSee('>>>>>>>');
 
         $this->assertSame(
             [],
@@ -207,6 +210,40 @@ class PengajuanFormTest extends TestCase
             ->assertViewIs('dosen.pengajuan.create')
             ->assertViewHas('categoriesData', fn ($cats) => $cats->pluck('nama_kategori')->contains('Penelitian Dosen')
                 && ! $cats->pluck('nama_kategori')->contains('Pengabdian'));
+    }
+
+    public function test_student_cards_and_add_activity_options_follow_all_admin_categories(): void
+    {
+        foreach (['Lomba 17 Agustus', 'Lomba-tim (uji coba)'] as $name) {
+            DB::table('kategori')->insert([
+                'id_jenis_kegiatan' => $this->idJenisMahasiswa,
+                'nama_kategori' => $name,
+                'kebutuhan' => 'surat',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+
+        $adminCategories = DB::table('kategori')
+            ->where('id_jenis_kegiatan', $this->idJenisMahasiswa)
+            ->orderBy('id_kategori')
+            ->pluck('nama_kategori')
+            ->all();
+
+        $cardsPage = $this->get(route('kegiatan.index'))
+            ->assertOk()
+            ->assertSee('Lomba 17 Agustus');
+        $cards = $cardsPage->viewData('summaryCards');
+        $addActivityPage = $this->get(route('kegiatan.create'))
+            ->assertOk()
+            ->assertSee('Lomba 17 Agustus');
+        $addActivityCategories = $addActivityPage->viewData('categoriesData')
+            ->pluck('nama_kategori')
+            ->all();
+
+        $this->assertCount(8, $adminCategories);
+        $this->assertSame($adminCategories, collect($cards)->pluck('label')->all());
+        $this->assertSame($adminCategories, $addActivityCategories);
     }
 
     public function test_magang_form_groups_duplicate_fields_and_uses_readable_labels(): void
@@ -371,6 +408,81 @@ class PengajuanFormTest extends TestCase
         ]);
     }
 
+    public function test_activity_history_edit_uses_owned_dynamic_form_and_persists_changes(): void
+    {
+        $this->makeStudentCategoriesRequireLetter();
+        $idKategori = DB::table('kategori')->where('nama_kategori', 'Magang')->value('id_kategori');
+        $isianIds = DB::table('isian_kategori')
+            ->where('id_kategori', $idKategori)
+            ->pluck('id_isian_kategori', 'input');
+
+        $this->post(route('kegiatan.store'), [
+            'id_kategori' => $idKategori,
+            'title' => 'Magang di Riwayat',
+            'detail' => [
+                $isianIds['Penyelenggara'] => 'PT Awal',
+                $isianIds['Lokasi'] => 'Semarang',
+            ],
+        ])->assertRedirect(route('kegiatan.index'));
+
+        $activityId = DB::table('kegiatan')->where('nama_kegiatan', 'Magang di Riwayat')->value('id_kegiatan');
+        $this->assertNotNull($activityId);
+
+        $this->get(route('kegiatan.edit', $activityId))
+            ->assertOk()
+            ->assertViewIs('mahasiswa.pengajuan.create')
+            ->assertSee('Edit Kegiatan')
+            ->assertSee('Magang di Riwayat')
+            ->assertSee('action="'.route('kegiatan.update', $activityId).'"', false);
+
+        $this->put(route('kegiatan.update', $activityId), [
+            'id_kategori' => $idKategori,
+            'title' => 'Magang Riwayat Diperbarui',
+            'detail' => [
+                $isianIds['Penyelenggara'] => 'PT Baru',
+                $isianIds['Lokasi'] => 'Yogyakarta',
+            ],
+        ])->assertRedirect(route('kegiatan.index'))
+            ->assertSessionHas('success', 'Perubahan kegiatan berhasil disimpan.');
+
+        $this->assertDatabaseHas('kegiatan', [
+            'id_kegiatan' => $activityId,
+            'nama_kegiatan' => 'Magang Riwayat Diperbarui',
+        ]);
+        $this->assertDatabaseHas('detail_kegiatan', [
+            'id_kegiatan' => $activityId,
+            'id_isian_kategori' => $isianIds['Lokasi'],
+            'isian' => 'Yogyakarta',
+        ]);
+    }
+
+    public function test_student_cannot_edit_another_students_activity_history(): void
+    {
+        $activityId = $this->createKegiatanInDb('Kegiatan bukan milik saya');
+        $otherUserId = DB::table('users')->insertGetId([
+            'id_role' => 4,
+            'email' => 'activity-other-'.uniqid().'@test.local',
+            'password' => bcrypt('password'),
+            'status' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $this->actingAs(User::findOrFail($otherUserId));
+
+        $this->get(route('kegiatan.edit', $activityId))->assertNotFound();
+        $this->put(route('kegiatan.update', $activityId), [])->assertNotFound();
+    }
+
+    public function test_student_cannot_edit_activities_outside_editable_statuses(): void
+    {
+        foreach (['diterima', 'ditolak', 'selesai'] as $status) {
+            $activityId = $this->createKegiatanInDb('Kegiatan '.$status, $status);
+
+            $this->get(route('kegiatan.edit', $activityId))->assertForbidden();
+            $this->put(route('kegiatan.update', $activityId), [])->assertForbidden();
+        }
+    }
+
     public function test_new_submission_is_also_listed_as_an_activity(): void
     {
         $this->makeStudentCategoriesRequireLetter();
@@ -435,7 +547,8 @@ class PengajuanFormTest extends TestCase
 
     public function test_activity_list_includes_activities_tagged_to_the_current_user(): void
     {
-        $this->createKegiatanInDb('Lomba yang ditag', 'diajukan', 'Lomba');
+        $activityId = $this->createKegiatanInDb('Lomba yang ditag', 'diajukan', 'Lomba');
+        $this->createKegiatanInDb('Kegiatan diterima', 'diterima', 'Pengabdian');
 
         $this->get(route('pengajuan.index'))
             ->assertOk()
@@ -447,19 +560,36 @@ class PengajuanFormTest extends TestCase
             ->assertDontSee('FKBSE 2025');
 
         $this->assertSame(1, $response->viewData('categoryCounts')['LOMBA']);
-        $this->assertCount(1, $response->viewData('allActivities'));
+        $this->assertCount(2, $response->viewData('allActivities'));
+        $editable = $response->viewData('allActivities')->firstWhere('name', 'Lomba yang ditag');
+        $accepted = $response->viewData('allActivities')->firstWhere('name', 'Kegiatan diterima');
+        $this->assertTrue($editable['editable']);
+        $this->assertSame(route('kegiatan.edit', $activityId), $editable['edit_url']);
+        $this->assertFalse($accepted['editable']);
+        $this->assertNull($accepted['edit_url']);
+        $response->assertSee('Edit kegiatan');
     }
 
     public function test_student_dashboard_uses_activity_aggregates_for_active_and_completed_work(): void
     {
         $this->createKegiatanInDb('Pengajuan aktif', 'direview', 'Lomba');
+        $this->createKegiatanInDb('Pengajuan diterima', 'diterima', 'Magang');
         $this->createKegiatanInDb('Kegiatan selesai', 'selesai', 'Pengabdian');
+        $this->createKegiatanInDb('Pengajuan ditolak', 'ditolak', 'Volunteer');
 
         $response = $this->get(route('mahasiswa.index'))->assertOk();
 
-        $this->assertSame(1, $response->viewData('ringkasan')['pengajuan_aktif']);
+        $this->assertSame(2, $response->viewData('ringkasan')['pengajuan_aktif']);
         $this->assertSame(0, $response->viewData('ringkasan')['dokumen_siap']);
         $this->assertCount(1, $response->viewData('kegiatanSelesai'));
+
+        $apiResponse = $this->getJson(route('api.backendkel2.mahasiswa.dashboard'))->assertOk();
+        $this->assertSame(2, $apiResponse->json('data.pengajuan_aktif'));
+
+        $mainDashboard = $this->get(route('mahasiswa.dashboard'))->assertOk()
+            ->assertSee('Pengajuan aktif')
+            ->assertSee('Diajukan, direview, diterima, atau direvisi');
+        $this->assertSame(2, $mainDashboard->viewData('totalPengajuan'));
     }
 
     public function test_dashboard_cards_and_recent_submissions_use_owned_database_records(): void
@@ -590,7 +720,7 @@ class PengajuanFormTest extends TestCase
             ->assertSee('ti-news')
             ->assertSee('x-data="{ open: true }"', false)
             ->assertSee('pengajuan-student@test.local')
-            ->assertSee($lastLoginAt->timezone(config('app.timezone'))->translatedFormat('d F Y, H:i'))
+            ->assertSee($lastLoginAt->timezone(config('app.timezone'))->locale('id')->translatedFormat('d F Y, H:i'))
             ->assertDontSee('12 Maret 2026')
             ->assertDontSee('Tambah Kegiatan')
             ->assertSee('Pilih kategori kegiatan')
