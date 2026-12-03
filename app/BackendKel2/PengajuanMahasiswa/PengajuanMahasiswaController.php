@@ -50,22 +50,7 @@ class PengajuanMahasiswaController extends Controller
         $user = $this->apiUser($request);
         RoleGuard::ensure($user, ['mahasiswa', 'dosen']);
 
-        $validated = $request->validate([
-            'id_kategori' => 'required|exists:kategori,id_kategori',
-            'nama_kegiatan' => 'required|string|max:255',
-            'dosen_pendamping' => 'nullable|string|max:255',
-            'participation' => 'nullable|in:Individu,Tim',
-            'member_ids' => 'nullable|array',
-            'member_ids.*' => 'integer|distinct|exists:users,id_user',
-            'detail' => 'nullable|array',
-            'detail_files' => 'nullable|array',
-            'documents' => 'nullable|array',
-            'documents.*.name' => 'required_with:documents|string|max:255',
-            'documents.*.type' => 'required_with:documents|string|max:100',
-            'documents.*.url' => 'required_with:documents|url|max:500',
-            'lampiran' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:2048',
-            'tanpa_timeline' => 'nullable|boolean',
-        ]);
+        $validated = $request->validate($this->aturanValidasiPengajuan($request, false));
 
         return DB::transaction(function () use ($request, $validated, $user) {
             $kegiatan = Kegiatan::create([
@@ -165,21 +150,7 @@ class PengajuanMahasiswaController extends Controller
 
         $kegiatan = $query->with('statusTerkini')->findOrFail($id);
 
-        $validated = $request->validate([
-            'id_kategori' => 'sometimes|exists:kategori,id_kategori',
-            'nama_kegiatan' => 'sometimes|string|max:255',
-            'dosen_pendamping' => 'sometimes|nullable|string|max:255',
-            'participation' => 'sometimes|in:Individu,Tim',
-            'member_ids' => 'nullable|array',
-            'member_ids.*' => 'integer|distinct|exists:users,id_user',
-            'detail' => 'nullable|array',
-            'detail_files' => 'nullable|array',
-            'documents' => 'nullable|array',
-            'documents.*.name' => 'required_with:documents|string|max:255',
-            'documents.*.type' => 'required_with:documents|string|max:100',
-            'documents.*.url' => 'required_with:documents|url|max:500',
-            'lampiran' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:2048',
-        ]);
+        $validated = $request->validate($this->aturanValidasiPengajuan($request, true));
 
         return DB::transaction(function () use ($request, $kegiatan, $validated) {
             $statusSebelum = mb_strtolower(trim((string) ($kegiatan->statusTerkini?->status ?? '')));
@@ -236,6 +207,50 @@ class PengajuanMahasiswaController extends Controller
         $kegiatan->delete();
 
         return ApiResponse::ok([], 'Pengajuan kegiatan berhasil dihapus');
+    }
+
+    /**
+     * Aturan validasi bersama untuk store & update, termasuk validasi dinamis
+     * untuk detail_files (mendukung single file maupun array file, max 10MB).
+     */
+    private function aturanValidasiPengajuan(Request $request, bool $isUpdate): array
+    {
+        $prefix = $isUpdate ? 'sometimes|' : 'required|';
+
+        $rules = [
+            'id_kategori' => $prefix.'exists:kategori,id_kategori',
+            'nama_kegiatan' => $prefix.'string|max:255',
+            'dosen_pendamping' => ($isUpdate ? 'sometimes|' : '').'nullable|string|max:255',
+            'participation' => ($isUpdate ? 'sometimes|' : 'nullable|').'in:Individu,Tim',
+            'member_ids' => 'nullable|array',
+            'member_ids.*' => 'integer|distinct|exists:users,id_user',
+            'detail' => 'nullable|array',
+            'detail_files' => 'nullable|array',
+            'documents' => 'nullable|array',
+            'documents.*.name' => 'required_with:documents|string|max:255',
+            'documents.*.type' => 'required_with:documents|string|max:100',
+            'documents.*.url' => 'required_with:documents|url|max:500',
+            'lampiran' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:10240',
+        ];
+
+        if (! $isUpdate) {
+            $rules['tanpa_timeline'] = 'nullable|boolean';
+        }
+
+        // Validasi dinamis tiap kunci di detail_files (baik single file maupun multiple file)
+        $detailFiles = $request->allFiles()['detail_files'] ?? [];
+        if (is_array($detailFiles)) {
+            foreach ($detailFiles as $key => $item) {
+                if (is_array($item)) {
+                    $rules["detail_files.{$key}"] = 'array';
+                    $rules["detail_files.{$key}.*"] = 'file|mimes:pdf,jpg,jpeg,png|max:10240';
+                } else {
+                    $rules["detail_files.{$key}"] = 'file|mimes:pdf,jpg,jpeg,png|max:10240';
+                }
+            }
+        }
+
+        return $rules;
     }
 
     private function simpanDetailDanBerkas(Request $request, Kegiatan $kegiatan, array $detail): void
