@@ -34,9 +34,6 @@ class MahasiswaController extends Controller
         $activeSubmissions = $submissions->whereIn('status', [
             'Diajukan',
             'Direview',
-            'Disetujui',
-            'Diterima',
-            'Direvisi',
             'Perlu revisi',
         ])->count();
         $mahasiswa = $user->mahasiswa;

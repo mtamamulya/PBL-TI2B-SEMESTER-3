@@ -579,7 +579,7 @@ class PengajuanFormTest extends TestCase
 
         $response = $this->get(route('mahasiswa.index'))->assertOk();
 
-        $this->assertSame(2, $response->viewData('ringkasan')['pengajuan_aktif']);
+        $this->assertSame(1, $response->viewData('ringkasan')['pengajuan_aktif']);
         $this->assertSame(0, $response->viewData('ringkasan')['dokumen_siap']);
         $this->assertCount(1, $response->viewData('kegiatanSelesai'));
 
@@ -587,8 +587,7 @@ class PengajuanFormTest extends TestCase
         $this->assertSame(2, $apiResponse->json('data.pengajuan_aktif'));
 
         $mainDashboard = $this->get(route('mahasiswa.dashboard'))->assertOk()
-            ->assertSee('Pengajuan aktif')
-            ->assertSee('Diajukan, direview, diterima, atau direvisi');
+            ->assertSee('Pengajuan aktif');
         $this->assertSame(2, $mainDashboard->viewData('totalPengajuan'));
     }
 
