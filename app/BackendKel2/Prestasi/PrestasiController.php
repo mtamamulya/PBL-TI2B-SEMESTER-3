@@ -84,6 +84,8 @@ class PrestasiController extends Controller
 
     public function simpan(Request $request)
     {
+        $userId = $request->user()?->getKey() ?? auth()->id();
+
         $request->validate([
             'sumber' => 'required|in:sebelumnya,mandiri',
             'id_kegiatan' => 'required_if:sumber,sebelumnya',
@@ -116,32 +118,35 @@ class PrestasiController extends Controller
         if ($request->sumber === 'sebelumnya') {
             $kegiatanMilikUser = DB::table('kegiatan')
                 ->where('id_kegiatan', $request->id_kegiatan)
-                ->where('id_user', auth()->id())
+                ->where(function ($query) use ($userId) {
+                    $query->where('id_user', $userId)
+                        ->orWhereExists(function ($sub) use ($userId) {
+                            $sub->select(DB::raw(1))
+                                ->from('anggota_kegiatan')
+                                ->whereColumn('anggota_kegiatan.id_kegiatan', 'kegiatan.id_kegiatan')
+                                ->where('anggota_kegiatan.id_user', $userId);
+                        });
+                })
                 ->exists();
 
             $statusTerakhir = DB::table('timeline')
                 ->where('id_kegiatan', $request->id_kegiatan)
                 ->orderByDesc('tanggal_status')
+                ->orderByDesc('id_timeline')
                 ->value('status');
 
-            if (! $kegiatanMilikUser || strtolower((string) $statusTerakhir) !== 'diterima') {
+            if (! $kegiatanMilikUser || ! in_array(strtolower((string) $statusTerakhir), ['diterima', 'selesai'], true)) {
                 if ($request->expectsJson() || $request->is('api/*')) {
-                    return response()->json([
-                        'message' => 'Kegiatan yang dipilih tidak valid atau belum diterima.',
-                        'errors' => ['kegiatan' => ['Kegiatan yang dipilih tidak valid atau belum diterima.']],
-                    ], 422);
                 }
 
                 return back()->withInput()->withErrors([
-                    'kegiatan' => 'Kegiatan yang dipilih tidak valid atau belum diterima.',
+                    'kegiatan' => 'Kegiatan yang dipilih tidak valid, belum diterima, atau belum selesai.',
                 ]);
             }
         }
 
         DB::beginTransaction();
         try {
-            $userId = auth()->id();
-
             $jenisPrestasi = $request->jenis === 'Nonakademik' ? 'non-akademik' : 'akademik';
             $tingkatKejuaraan = strtolower($request->tingkat);
             $bentukPartisipasi = strtolower($request->bentuk);
