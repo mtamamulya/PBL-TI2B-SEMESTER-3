@@ -21,6 +21,8 @@ class Kegiatan extends Model implements Workflowable
         timeline as workflowTimeline;
     }
 
+    public const ACTIVE_SUBMISSION_STATUSES = ['diajukan', 'direview', 'diterima', 'direvisi'];
+
     protected $table = 'kegiatan';
 
     protected $primaryKey = 'id_kegiatan';
@@ -76,6 +78,12 @@ class Kegiatan extends Model implements Workflowable
 
         return $query->where(fn (Builder $q) => $q->where('id_user', $user->getKey())
             ->orWhereHas('anggota', fn (Builder $q) => $q->where('id_user', $user->getKey())));
+    }
+
+    public function scopePengajuanAktif(Builder $query): Builder
+    {
+        return $query->whereHas('statusTerkini', fn (Builder $status) => $status
+            ->whereIn('status', self::ACTIVE_SUBMISSION_STATUSES));
     }
 
     public function scopeUntukPrestasi(Builder $query, ?User $pemilik): Builder

@@ -54,7 +54,7 @@ class DashboardController extends Controller
             'statusAkun' => $statusAkun,
             'lastLoginAt' => $user->latestSuccessfulLoginAt(),
             'pengajuanRoute' => $user->dosen ? 'pengajuan.dosen' : 'pengajuan.index',
-            'totalPengajuan' => $pengajuan->count(),
+            'totalPengajuan' => (clone $query)->pengajuanAktif()->count(),
             'totalKegiatan' => (clone $query)->count(),
             'totalPrestasi' => Prestasi::query()->untukUser($user)->count(),
             'pengajuanTerbaru' => $pengajuan->take(5),

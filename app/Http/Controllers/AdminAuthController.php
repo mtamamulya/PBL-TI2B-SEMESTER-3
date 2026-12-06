@@ -47,6 +47,7 @@ class AdminAuthController extends Controller
 
             $user = Auth::user();
             ApiTokenSesi::terbitkan($user);
+            $user->forceFill(['last_login' => now()])->save();
             $this->recordLogin($request, $email, (int) $user->getKey(), true);
 
             // Sesi kompatibilitas untuk middleware lama
