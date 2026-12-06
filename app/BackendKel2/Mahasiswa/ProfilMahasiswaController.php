@@ -2,6 +2,7 @@
 
 namespace App\BackendKel2\Mahasiswa;
 
+use App\BackendKel2\Dokumen\ImageUploadService;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Support\ApiClient;
@@ -11,9 +12,34 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 class ProfilMahasiswaController extends Controller
 {
+    public function foto(Request $request, ImageUploadService $imageUpload): JsonResponse
+    {
+        $request->validate([
+            'foto' => ['required', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+        ]);
+
+        $user = $request->user();
+        abort_unless($user instanceof User, 401);
+
+        $lama = $user->foto_profil;
+        $path = $imageUpload->simpan($request->file('foto'), 'foto-profil');
+        $user->update(['foto_profil' => $path]);
+
+        $imageUpload->hapus($lama);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Foto profil berhasil diperbarui.',
+            'data' => [
+                'foto_profil' => Storage::disk('public')->url($path),
+            ],
+        ]);
+    }
+
     public function show(Request $request): View
     {
         $user = $request->user();
@@ -21,18 +47,17 @@ class ProfilMahasiswaController extends Controller
 
         $user->loadMissing('mahasiswa');
         $mahasiswa = $user->mahasiswa;
-        abort_unless($mahasiswa, 404, 'Data profil mahasiswa belum terhubung dengan akun ini.');
 
-        $programStudi = DB::table('enrollment_mahasiswa_tingkat_kelas as emtk')
+        $programStudi = $mahasiswa ? DB::table('enrollment_mahasiswa_tingkat_kelas as emtk')
             ->join('enrollment_tingkat_kelas as etk', 'etk.id_enrollment_tingkat_kelas', '=', 'emtk.id_enrollment_tingkat_kelas')
             ->join('prodi as p', 'p.id_prodi', '=', 'etk.id_prodi')
             ->join('tahun_akademik as ta', 'ta.id_tahun_akademik', '=', 'etk.id_tahun_akademik')
             ->where('emtk.id_mahasiswa', $mahasiswa->getKey())
             ->orderByDesc('ta.status')
             ->orderByDesc('ta.id_tahun_akademik')
-            ->first(['p.nama_prodi', 'p.jenjang']);
+            ->first(['p.nama_prodi', 'p.jenjang']) : null;
 
-        if ($programStudi === null && ($nimData = NimMahasiswa::parse((string) $mahasiswa->nim))) {
+        if ($mahasiswa && $programStudi === null && ($nimData = NimMahasiswa::parse((string) $mahasiswa->nim))) {
             $programStudi = DB::table('prodi')
                 ->where('kode_prodi', config('admin.prodi.kode', 'TRK'))
                 ->first(['nama_prodi', 'jenjang'])
@@ -43,15 +68,19 @@ class ProfilMahasiswaController extends Controller
         }
 
         return view('mahasiswa.mahasiswa.profil', [
+            'profileIncomplete' => $mahasiswa === null,
             'mahasiswa' => (object) [
                 'id_user' => $user->getKey(),
-                'nama' => $mahasiswa->nama,
-                'nim' => $mahasiswa->nim,
-                'angkatan' => $mahasiswa->tahun_masuk,
+                'nama' => $mahasiswa?->nama ?? 'Mahasiswa',
+                'nim' => $mahasiswa?->nim ?? 'Belum tersedia',
+                'angkatan' => $mahasiswa?->tahun_masuk ?? '—',
                 'email' => $user->email,
+                'foto_profil' => $user->foto_profil
+                    ? Storage::disk('public')->url($user->foto_profil)
+                    : null,
                 'prodi' => $programStudi?->nama_prodi ?? 'Belum ditempatkan',
                 'jenjang' => $programStudi?->jenjang,
-                'status' => $mahasiswa->status_mahasiswa ?? 'Belum diatur',
+                'status' => $mahasiswa?->status_mahasiswa ?? ($mahasiswa ? 'Belum diatur' : 'Belum terhubung'),
             ],
         ]);
     }

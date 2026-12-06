@@ -47,21 +47,15 @@
 }
 </style>
 
-<main class="flex flex-col gap-10 px-4 py-8 sm:px-6">
+<main class="flex flex-col gap-6 p-4 pb-10 sm:p-6">
 
-    {{-- Judul + status --}}
-    <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex flex-col gap-2">
-            <div class="flex flex-wrap items-center gap-2">
-                <h1 class="text-[32px] font-bold leading-[38px] tracking-[-0.2px]">{{ $judul }}</h1>
-                <span class="rounded-lg border px-2 py-0.5 text-xs font-medium {{ $badge }}">{{ $status }}</span>
-            </div>
-            <p class="text-xl font-medium leading-[30px] tracking-[-0.15px] text-[#A8A8A8] sm:text-2xl">
-                <a href="{{ route('kaprodi.dashboard') }}" class="transition-colors hover:text-[#2277FF]">Dashboard</a> /
-                <a href="{{ route('kaprodi.pengajuan') }}" class="transition-colors hover:text-[#2277FF]">Pengajuan</a> /
-                Tinjau Pengajuan Kegiatan
-            </p>
+    {{-- Judul + status + breadcrumb (sama dengan halaman Kurikulum TRK) --}}
+    <div>
+        <div class="flex flex-wrap items-center gap-2">
+            <h1 class="mt-[6px] text-[32px] font-bold leading-10 tracking-[-0.3px]">{{ $judul }}</h1>
+            <span class="mt-[6px] rounded-lg border px-2 py-0.5 text-xs font-medium {{ $badge }}">{{ $status }}</span>
         </div>
+        <x-admin.breadcrumb :items="[['Dashboard', 'kaprodi.dashboard'], ['Pengajuan', 'kaprodi.pengajuan'], ['Tinjau Pengajuan Kegiatan']]" />
     </div>
 
     @if (session('success'))
