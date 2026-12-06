@@ -19,12 +19,12 @@ class DashboardPengajuanTest extends TestCase
     public function test_aksi_dashboard_membuka_pengajuan_sesuai_baris_dan_peran(): void
     {
         config(['api_client.base_url' => null]);
-        $roles = [
-            'admin' => Role::firstOrCreate(['nama_role' => 'admin']),
-            'kaprodi' => Role::firstOrCreate(['nama_role' => 'kaprodi']),
-        ];
+        $roles = ['admin' => 1, 'kaprodi' => 2, 'mahasiswa' => 4];
+        foreach ($roles as $peran => $idRole) {
+            Role::query()->insertOrIgnore(['id_role' => $idRole, 'nama_role' => $peran]);
+        }
         $mahasiswa = User::factory()->create([
-            'id_role' => Role::firstOrCreate(['nama_role' => 'mahasiswa'])->getKey(),
+            'id_role' => $roles['mahasiswa'],
         ]);
         $jenis = JenisKegiatan::firstOrCreate(['nama_jenis_kegiatan' => 'Kegiatan Mahasiswa']);
         $kategori = Kategori::create(['id_jenis_kegiatan' => $jenis->getKey(), 'nama_kategori' => 'Magang']);
@@ -41,7 +41,7 @@ class DashboardPengajuanTest extends TestCase
         Http::fake(['*' => Http::response(['data' => []])]);
 
         foreach ($items as $peran => $item) {
-            $staf = User::factory()->create(['id_role' => $roles[$peran]->getKey(), 'status' => true]);
+            $staf = User::factory()->create(['id_role' => $roles[$peran], 'status' => true]);
             $dashboard = $this->actingAs($staf)->get(route($peran.'.dashboard'))->assertOk();
             $dom = new \DOMDocument;
             $dom->loadHTML($dashboard->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
