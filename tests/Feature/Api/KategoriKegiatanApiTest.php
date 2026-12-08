@@ -315,6 +315,32 @@ class KategoriKegiatanApiTest extends TestCase
         $this->assertDatabaseCount('isian_kategori', 2);
     }
 
+    public function test_edit_keeps_existing_legacy_choices_and_their_options(): void
+    {
+        DB::table('skim')->insert(['nama_skim' => 'Penelitian Terapan']);
+        DB::table('kelompok_bidang')->insert(['nama_kelompok_bidang' => 'Teknologi Informasi']);
+        $payload = $this->payload(['kebutuhan' => 'kegiatan', 'isian' => []]);
+        $id = $this->buat($payload);
+        foreach (['skim', 'kelompok_bidang'] as $nama) {
+            $field = IsianKategori::create(['id_kategori' => $id, 'input' => $nama, 'jenis_input' => 'pilihan']);
+            $payload['isian'][] = ['id_isian_kategori' => $field->getKey(), 'input' => $nama, 'jenis_input' => 'pilihan'];
+        }
+
+        $this->sebagai()->getJson(self::API.'/'.$id)->assertOk()
+            ->assertJsonPath('data.isian.0.jenis_input', 'pilihan')
+            ->assertJsonFragment(['nilai' => 'Penelitian Terapan', 'label' => 'Penelitian Terapan'])
+            ->assertJsonPath('data.isian.1.jenis_input', 'pilihan')
+            ->assertJsonFragment(['nilai' => 'Teknologi Informasi', 'label' => 'Teknologi Informasi']);
+
+        $this->putJson(self::API.'/'.$id, $payload)->assertOk()
+            ->assertJsonPath('data.isian.0.jenis_input', 'pilihan')
+            ->assertJsonPath('data.isian.1.jenis_input', 'pilihan');
+
+        $payload['isian'][] = ['input' => 'Pilihan baru', 'jenis_input' => 'pilihan'];
+        $this->putJson(self::API.'/'.$id, $payload)->assertUnprocessable()
+            ->assertJsonValidationErrors('isian.2.jenis_input');
+    }
+
     public function test_update_cannot_touch_a_field_of_another_category(): void
     {
         $id = $this->buat();
