@@ -43,8 +43,10 @@ class AuthenticationSecurityTest extends TestCase
 
         $this->post(route('login.attempt'), ['email' => $user->email, 'password' => 'wrong'])
             ->assertSessionHasErrors('email');
+        $this->assertNull($user->fresh()->last_login);
         $this->post(route('login.attempt'), ['email' => $user->email, 'password' => 'password'])
             ->assertRedirect(route('mahasiswa.dashboard'));
+        $this->assertNotNull($user->fresh()->last_login);
 
         $this->assertDatabaseCount('login_logs', 2);
         $this->assertDatabaseHas('login_logs', [
@@ -58,6 +60,15 @@ class AuthenticationSecurityTest extends TestCase
             'successful' => true,
         ]);
         $this->assertDatabaseMissing('login_logs', ['email' => 'password']);
+
+        $lastLogin = $user->fresh()->last_login
+            ->timezone(config('app.timezone'))
+            ->locale('id')
+            ->translatedFormat('d F Y, H:i');
+        $this->get(route('mahasiswa.dashboard'))
+            ->assertOk()
+            ->assertSee($lastLogin)
+            ->assertDontSee('Belum tersedia');
     }
 
     public function test_login_uses_the_account_role_without_a_role_selector(): void
@@ -106,7 +117,9 @@ class AuthenticationSecurityTest extends TestCase
         $this->actingAs($lecturer)->get(route('mahasiswa.dashboard'))->assertForbidden();
 
         $student = $this->user(4, 'another-student@test.local');
-        $this->actingAs($student)->get(route('mahasiswa.dashboard'))->assertOk();
+        $this->actingAs($student)->get(route('mahasiswa.dashboard'))
+            ->assertOk()
+            ->assertSee('Belum tersedia');
     }
 
     public function test_student_dashboards_show_the_latest_successful_login_time(): void

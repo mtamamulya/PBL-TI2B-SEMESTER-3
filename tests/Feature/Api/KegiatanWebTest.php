@@ -414,13 +414,16 @@ class KegiatanWebTest extends TestCase
     public function test_admin_dan_kaprodi_menerima_isian_dari_api_detail_kategori(): void
     {
         $field = ['id_isian_kategori' => 42, 'input' => 'Lokasi', 'jenis_input' => 'teks', 'wajib' => true, 'jumlah_isian' => 1, 'pilihan' => null];
+        $skim = ['id_isian_kategori' => 43, 'input' => 'skim', 'jenis_input' => 'pilihan', 'pilihan' => [['nilai' => 'Penelitian Terapan', 'label' => 'Penelitian Terapan']]];
+        $bidang = ['id_isian_kategori' => 44, 'input' => 'kelompok_bidang', 'jenis_input' => 'pilihan', 'pilihan' => [['nilai' => 'Teknologi Informasi', 'label' => 'Teknologi Informasi']]];
+        $fields = [$field, $skim, $bidang];
         Http::fake([
-            '*/kategori-kegiatan/3' => Http::response(['data' => ['kebutuhan' => 'kegiatan', 'isian' => [$field]]]),
+            '*/kategori-kegiatan/3' => Http::response(['data' => ['kebutuhan' => 'kegiatan', 'isian' => $fields]]),
             '*/kategori-kegiatan/4' => Http::response(['data' => ['kebutuhan' => 'surat', 'isian' => []]]),
         ]);
 
-        $this->admin()->getJson(route('admin.kegiatan.create.kategori', 3))->assertExactJson(['isian' => [$field]]);
-        $this->kaprodi()->getJson(route('kaprodi.kegiatan.create.kategori', 3))->assertExactJson(['isian' => [$field]]);
+        $this->admin()->getJson(route('admin.kegiatan.create.kategori', 3))->assertExactJson(['isian' => $fields]);
+        $this->kaprodi()->getJson(route('kaprodi.kegiatan.create.kategori', 3))->assertExactJson(['isian' => $fields]);
         $this->kaprodi()->getJson(route('kaprodi.kegiatan.create.kategori', 4))->assertNotFound();
         Http::assertSent(fn (Request $request) => $request->method() === 'GET'
             && str_ends_with($request->url(), '/kategori-kegiatan/3')

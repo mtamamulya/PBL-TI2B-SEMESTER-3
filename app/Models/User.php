@@ -43,11 +43,24 @@ class User extends Authenticatable
             ?? $this->email;
     }
 
+    public function urlFotoProfil(): ?string
+    {
+        $foto = $this->foto_profil;
+        if (! $foto || str_starts_with($foto, 'http://') || str_starts_with($foto, 'https://')) {
+            return $foto ?: null;
+        }
+
+        $path = ltrim($foto, '/');
+
+        return str_starts_with($path, 'storage/') ? '/'.$path : '/storage/'.$path;
+    }
+
     protected function casts(): array
     {
         return [
             'password' => 'hashed',
             'status' => 'boolean',
+            'last_login' => 'datetime',
         ];
     }
 

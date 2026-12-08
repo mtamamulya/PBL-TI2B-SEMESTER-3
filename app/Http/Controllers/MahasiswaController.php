@@ -31,7 +31,11 @@ class MahasiswaController extends Controller
         abort_unless($user instanceof User, 401);
         $data = app(BackendDashboardController::class)->dataMahasiswa($user);
         $submissions = app(PengajuanController::class)->dashboardItems();
-        $activeSubmissions = $submissions->whereIn('status', ['Diajukan', 'Direview', 'Perlu revisi'])->count();
+        $activeSubmissions = $submissions->whereIn('status', [
+            'Diajukan',
+            'Direview',
+            'Perlu revisi',
+        ])->count();
         $mahasiswa = $user->mahasiswa;
         $penempatan = $this->penempatanMahasiswa($mahasiswa);
         $kodeProdi = $penempatan?->kode_prodi;

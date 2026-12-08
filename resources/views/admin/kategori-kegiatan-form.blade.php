@@ -294,6 +294,7 @@
     const DAFTAR_TIPE = Array.isArray(TIPE_API) && TIPE_API.length ? TIPE_API : TIPE_CADANGAN;
     const TIPE = Object.fromEntries(DAFTAR_TIPE.map((t) => [t.nilai, t.label]));
     TIPE.anggota_kegiatan = 'Anggota Kegiatan';
+    TIPE.pilihan = 'Pilihan';
     const bolehPilihAnggota = () => ['Kegiatan Mahasiswa', 'Kegiatan Dosen', 'Kegiatan Prodi'].includes($('kk-jenis').value) && kebutuhan() === 'kegiatan';
     // Tipe "pilihan baku": nilai => daftar pilihan (kosong bila isinya diambil dari tabel, mis. dosen)
     const BAKU = Object.fromEntries(DAFTAR_TIPE.filter((t) => t.baku).map((t) => [t.nilai, t.pilihan ?? []]));
@@ -309,6 +310,7 @@
     const banyak = (f) => f.tipe !== 'anggota_kegiatan' && f.banyak;
     let isian = (Array.isArray(ROW?.isian) ? ROW.isian : []).map((f) => ({
         id: f.id_isian_kategori ?? null, label: f.input ?? '', tipe: f.jenis_input in TIPE ? f.jenis_input : 'teks',
+        pilihanLama: f.jenis_input === 'pilihan', pilihan: f.pilihan ?? [],
         wajib: !!f.wajib, banyak: f.jumlah_isian === 0, buka: false,
     }));
 
@@ -317,6 +319,10 @@
     function renderDaftar() {
         const ul = $('ik-daftar');
         ul.innerHTML = isian.map((f, i) => {
+            const tipeTersedia = Object.entries(TIPE).filter(([tipe]) => {
+                if (tipe === 'pilihan') return f.pilihanLama;
+                return tipe !== 'anggota_kegiatan' || bolehPilihAnggota() || tipe === f.tipe;
+            });
             const editor = !f.buka ? '' : `
                 <div class="space-y-3 border-t border-[#EBEBEF] px-3 pb-3 pt-3">
                     <div>
@@ -328,7 +334,7 @@
                         <div>
                             <label class="mb-1 block text-xs font-semibold text-[#111]">Tipe</label>
                             <select data-f="tipe" class="h-9 w-full rounded-md border border-[#DEDEE3] bg-white px-2 text-sm outline-none focus:border-[#2277FF]">
-                                ${Object.entries(TIPE).filter(([v]) => v !== 'anggota_kegiatan' || bolehPilihAnggota() || v === f.tipe).map(([v, n]) => `<option value="${v}" ${v === f.tipe ? 'selected' : ''}>${n}</option>`).join('')}
+                                ${tipeTersedia.map(([v, n]) => `<option value="${v}" ${v === f.tipe ? 'selected' : ''}>${n}</option>`).join('')}
                             </select>
                         </div>
                         <div>
@@ -396,11 +402,12 @@
                     kontrol = `<input disabled placeholder="Pilih ${kelompok} atau cari peserta satu per satu" class="${dasar}">`;
                     break;
                 }
-                default:
-                    // Tipe pilihan baku (daftar dari API); isinya bisa kosong bila diambil dari tabel (mis. dosen)
-                    kontrol = (f.tipe in BAKU)
-                        ? `<select disabled class="${dasar}"><option>Pilih ${esc(f.label.toLowerCase())}</option>${BAKU[f.tipe].map((o) => `<option>${esc(typeof o === 'object' ? o.label : o)}</option>`).join('')}</select>`
+                default: {
+                    const opsi = f.tipe === 'pilihan' ? f.pilihan : BAKU[f.tipe];
+                    kontrol = Array.isArray(opsi)
+                        ? `<select disabled class="${dasar}"><option>Pilih ${esc(f.label.toLowerCase())}</option>${opsi.map((o) => `<option>${esc(o?.label ?? o)}</option>`).join('')}</select>`
                         : `<input type="text" disabled class="${dasar}">`;
+                }
             }
             // Isian "lebih dari satu" (selain berkas): kontrol + tombol tambah, seperti Anggota tim
             if (banyak(f) && f.tipe !== 'berkas') {

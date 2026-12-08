@@ -21,12 +21,7 @@
         ?? $pengguna?->email
         ?? 'Pratinjau dosen';
     $inisialDosen = mb_strtoupper(mb_substr($namaDosen, 0, 1));
-    $fotoDosen = $pengguna?->foto_profil;
-    $fotoDosenUrl = $fotoDosen
-        ? (\Illuminate\Support\Str::startsWith($fotoDosen, ['http://', 'https://'])
-            ? $fotoDosen
-            : \Illuminate\Support\Facades\Storage::disk('public')->url($fotoDosen))
-        : null;
+    $fotoDosenUrl = $pengguna?->urlFotoProfil();
 @endphp
 <body class="frontend-shell dosen-shell h-dvh overflow-hidden bg-page font-sans text-gray-900 antialiased">
 {{-- menu = status menu samping di layar kecil (HP / tablet). Di layar lebar menu selalu tampil. --}}

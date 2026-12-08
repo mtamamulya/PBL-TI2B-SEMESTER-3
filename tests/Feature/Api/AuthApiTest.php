@@ -32,6 +32,8 @@ class AuthApiTest extends TestCase
             ->assertJsonPath('data.user.email', self::EMAIL)
             ->assertJsonStructure(['data' => ['token', 'expires_at', 'user' => ['id_user', 'email', 'id_role', 'role', 'status']]])
             ->assertJsonMissingPath('data.user.password');
+
+        $this->assertNotNull(User::where('email', self::EMAIL)->firstOrFail()->last_login);
     }
 
     public function test_token_bisa_dipakai_untuk_me(): void
@@ -51,6 +53,8 @@ class AuthApiTest extends TestCase
         $this->postJson('/api/v1/login', ['email' => self::EMAIL, 'password' => 'salah'])
             ->assertStatus(401)
             ->assertJsonPath('success', false);
+
+        $this->assertNull(User::where('email', self::EMAIL)->firstOrFail()->last_login);
     }
 
     public function test_email_tidak_terdaftar_ditolak(): void

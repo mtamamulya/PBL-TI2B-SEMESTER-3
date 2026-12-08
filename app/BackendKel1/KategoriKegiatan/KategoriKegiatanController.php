@@ -2,6 +2,7 @@
 
 namespace App\BackendKel1\KategoriKegiatan;
 
+use App\BackendKel1\KegiatanAdmin\IsianKegiatanAdmin;
 use App\BackendKel1\KegiatanAdmin\KegiatanAdminSimpan;
 use App\BackendKel1\KegiatanAdmin\PesertaKegiatan;
 use App\Http\Controllers\Controller;
@@ -179,9 +180,8 @@ class KategoriKegiatanController extends Controller
             $out['isian'] = $k->isianKategori->map(function ($i) {
                 $row = self::bentukIsian($i);
 
-                if (($opsi = PilihanBaku::opsi($i->jenis_input)) !== null) {
-                    $row['pilihan'] = $opsi;
-                }
+                $row['pilihan'] = PilihanBaku::opsi($i->jenis_input)
+                    ?? IsianKegiatanAdmin::pilihanLama($i->input, $i->jenis_input);
 
                 return $row;
             })->all();
@@ -243,6 +243,9 @@ class KategoriKegiatanController extends Controller
         }
 
         $tipeIsian = PilihanBaku::semuaJenis();
+        if ($id !== null) {
+            $tipeIsian[] = 'pilihan';
+        }
         if ($request->input('kebutuhan') === 'kegiatan' && JenisKegiatan::query()
             ->whereKey($request->integer('id_jenis_kegiatan'))->whereIn('nama_jenis_kegiatan', KegiatanAdminSimpan::JENIS)->exists()) {
             $tipeIsian[] = PesertaKegiatan::TIPE;
@@ -303,6 +306,11 @@ class KategoriKegiatanController extends Controller
             ];
 
             $id = $f['id_isian_kategori'] ?? null;
+            $baris = $id === null ? null : $ada->get((int) $id);
+
+            if ($nilai['jenis_input'] === 'pilihan' && ($baris?->jenis_input !== 'pilihan' || $baris->input !== $nilai['input'])) {
+                throw ValidationException::withMessages(["isian.$i.jenis_input" => 'Tipe Pilihan lama hanya dapat dipertahankan pada isian asal dengan nama yang sama.']);
+            }
 
             if ($id === null) {
                 $dipakai[] = $k->isianKategori()->create($nilai)->getKey();
@@ -310,7 +318,6 @@ class KategoriKegiatanController extends Controller
                 continue;
             }
 
-            $baris = $ada->get((int) $id);
             if (! $baris) {
                 throw ValidationException::withMessages(["isian.$i.id_isian_kategori" => 'Isian tidak ditemukan pada kategori ini.']);
             }

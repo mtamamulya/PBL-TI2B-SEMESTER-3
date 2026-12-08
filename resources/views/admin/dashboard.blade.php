@@ -37,7 +37,7 @@
         #tabelValidasi { min-width: 640px; font-size: 14px; }
     }
 
-    /* Lebar kolom (total 100%): Nama Kegiatan 38, Nama Dosen 26, Tanggal Diajukan 24, Aksi 12 */
+    /* Lebar kolom (total 100%): Nama Kegiatan 38, Nama Pengaju 26, Tanggal Diajukan 24, Aksi 12 */
     #tabelValidasi.dataTable > thead > tr > th:nth-child(1) { width: 38%; }
     #tabelValidasi.dataTable > thead > tr > th:nth-child(2) { width: 26%; }
     #tabelValidasi.dataTable > thead > tr > th:nth-child(3) { width: 24%; }
@@ -148,11 +148,12 @@
                     <thead>
                         <tr>
                             <th>Nama Kegiatan</th>
-                            <th>Nama Dosen</th>
+                            <th>Nama Pengaju</th>
                             <th>Tanggal Diajukan</th>
                             <th>Aksi</th>
                         </tr>
                     </thead>
+                    <x-baris-pengajuan-dashboard :rows="$rows" detail-route="admin.pengajuan.show" />
                 </table>
             </div>
         </div>
@@ -178,51 +179,12 @@
         });
     });
 
-    var data = @json($rows);
-    var JUMLAH_TAMPIL = 5;
-
-    var TXT = DataTable.render.text();
-
-    var BULAN = { jan: 1, feb: 2, mar: 3, apr: 4, mei: 5, may: 5, jun: 6, jul: 7, agu: 8, aug: 8, ags: 8, sep: 9, okt: 10, oct: 10, nov: 11, des: 12, dec: 12 };
-    function tglKeAngka(r) {
-        if (r.raw_date) { var t = new Date(r.raw_date).getTime(); if (!isNaN(t)) return t; }
-        var m = String(r.tanggal || '').toLowerCase().match(/(\d{1,2})\s+([a-z]+)\.?\s+(\d{4})/);
-        if (m && BULAN[m[2].slice(0, 3)]) return Date.UTC(+m[3], BULAN[m[2].slice(0, 3)] - 1, +m[1]);
-        return 0;
-    }
-
-    var terbaru = data
-        .map(function (r, i) { return { r: r, i: i, t: tglKeAngka(r) }; })
-        .sort(function (a, b) { return (b.t - a.t) || (a.i - b.i); })
-        .slice(0, JUMLAH_TAMPIL)
-        .map(function (x) { return x.r; });
-
-    var I_EDIT = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" /><path d="M13.5 6.5l4 4" /></svg>';
-
     new DataTable('#tabelValidasi', {
-        data: terbaru,
         autoWidth: false,
         paging: false,
         searching: false,
         info: false,
         ordering: false,
-        columns: [
-            { data: 'kegiatan', render: TXT, className: 'truncate' },
-            { data: 'dosen',    render: TXT, className: 'truncate' },
-            { data: 'tanggal',  render: TXT, className: 'truncate' },
-            {
-                data: null,
-                render: function () {
-                    return '<button type="button" title="Tinjau kegiatan" aria-label="Tinjau kegiatan" class="flex size-7 cursor-pointer items-center justify-center rounded-md bg-[#FBE5CB] text-[#FFAA49] hover:bg-[#F8D9B5] sm:size-8">' + I_EDIT + '</button>';
-                }
-            }
-        ],
-        createdRow: function (tr, r) {
-            var td = tr.children;
-            td[0].title = r.kegiatan || '';
-            td[1].title = r.dosen || '';
-            td[2].title = r.tanggal || '';
-        },
         layout: { topStart: null, topEnd: null, bottomStart: null, bottomEnd: null },
         language: {
             emptyTable: 'Tidak ada kegiatan yang menunggu validasi.',

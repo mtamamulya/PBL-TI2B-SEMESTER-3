@@ -7,6 +7,7 @@ use App\Support\ApiClient;
 use App\Support\ApiException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 
 class AdminKategoriKegiatanController extends Controller
 {
@@ -82,10 +83,12 @@ class AdminKategoriKegiatanController extends Controller
     {
         try {
             $hasil = ApiClient::pengguna()->post('/kategori-kegiatan', $this->payloadApi($request));
+            $row = $this->bentukBaris($hasil['data'] ?? []);
+            $this->clearCategoryCache(isset($row['id']) ? (int) $row['id'] : null);
 
             return response()->json([
                 'ok' => true,
-                'row' => $this->bentukBaris($hasil['data'] ?? []),
+                'row' => $row,
             ]);
         } catch (ApiException $e) {
             if ($e->getStatusCode() === 401) {
@@ -100,10 +103,12 @@ class AdminKategoriKegiatanController extends Controller
     {
         try {
             $hasil = ApiClient::pengguna()->put('/kategori-kegiatan/'.$id, $this->payloadApi($request));
+            $row = $this->bentukBaris($hasil['data'] ?? []);
+            $this->clearCategoryCache((int) $id);
 
             return response()->json([
                 'ok' => true,
-                'row' => $this->bentukBaris($hasil['data'] ?? []),
+                'row' => $row,
             ]);
         } catch (ApiException $e) {
             if ($e->getStatusCode() === 401) {
@@ -118,6 +123,7 @@ class AdminKategoriKegiatanController extends Controller
     {
         try {
             ApiClient::pengguna()->delete('/kategori-kegiatan/'.$id);
+            $this->clearCategoryCache((int) $id);
 
             return response()->json(['ok' => true]);
         } catch (ApiException $e) {
@@ -173,6 +179,20 @@ class AdminKategoriKegiatanController extends Controller
         }
 
         return $payload;
+    }
+
+    private function clearCategoryCache(?int $id = null): void
+    {
+        foreach ([0, 1] as $onlySurat) {
+            foreach ([0, 1] as $useApi) {
+                Cache::forget("pengajuan.categories.mahasiswa.{$onlySurat}.{$useApi}");
+            }
+        }
+
+        if ($id !== null) {
+            Cache::forget("pengajuan.kategori_detail.{$id}.0");
+            Cache::forget("pengajuan.kategori_detail.{$id}.1");
+        }
     }
 
     private function bentukBaris(array $item): array

@@ -4,45 +4,6 @@
 
 @section('content')
 @php
-    $summaryCards = [
-        [
-            'label' => 'Lomba',
-            'value' => $categoryCounts['LOMBA'] ?? 0,
-            'unit' => 'Kegiatan',
-            'category' => 'LOMBA',
-        ],
-        [
-            'label' => 'Volunteer',
-            'value' => $categoryCounts['VOLUNTEER'] ?? 0,
-            'unit' => 'Kegiatan',
-            'category' => 'VOLUNTEER',
-        ],
-        [
-            'label' => 'KKL',
-            'value' => $categoryCounts['KKL'] ?? 0,
-            'unit' => 'Kegiatan',
-            'category' => 'KKL',
-        ],
-        [
-            'label' => 'Magang',
-            'value' => $categoryCounts['MAGANG'] ?? 0,
-            'unit' => 'Kegiatan',
-            'category' => 'MAGANG',
-        ],
-        [
-            'label' => 'Pengabdian',
-            'value' => $categoryCounts['PENGABDIAN'] ?? 0,
-            'unit' => 'Kegiatan',
-            'category' => 'PENGABDIAN',
-        ],
-        [
-            'label' => 'Penelitian',
-            'value' => $categoryCounts['PENELITIAN'] ?? 0,
-            'unit' => 'Kegiatan',
-            'category' => 'PENELITIAN',
-        ],
-    ];
-
     $categories = collect($allActivities)->pluck('type')->filter()->unique()->sort()->values();
     $chartMax = max(20, (int) $chartMax);
     $chartTicks = collect([4, 3, 2, 1, 0])->map(fn ($step) => (int) round($chartMax * $step / 4));
@@ -68,7 +29,7 @@
                 <div class="flex items-start justify-between gap-2">
                     <span class="text-xl font-medium text-gray-900">{{ $c['label'] }}</span>
                     <button type="button"
-                            @click="selectedCategory = '{{ $c['category'] }}'; page = 1"
+                            @click="selectedCategory = {{ \Illuminate\Support\Js::from($c['category']) }}; page = 1"
                             aria-label="Filter kategori {{ $c['label'] }}"
                             class="flex rounded-full text-gray-900 transition hover:text-brand">
                         <svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -421,8 +382,8 @@
                 </div>
             </div>
 
-            <div class="mt-6 flex justify-end gap-3 border-t border-gray-200 pt-4">
-                <a x-show="activeItem?.edit_url" :href="activeItem?.edit_url"
+            <div class="mt-6 flex justify-end gap-2 border-t border-gray-200 pt-4">
+                <a x-show="activeItem?.editable && activeItem?.edit_url" :href="activeItem?.edit_url"
                    class="flex h-10 items-center rounded-lg bg-brand px-5 text-sm font-medium text-white transition hover:bg-blue-700">
                     Edit kegiatan
                 </a>

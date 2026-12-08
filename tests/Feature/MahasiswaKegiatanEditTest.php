@@ -70,7 +70,9 @@ class MahasiswaKegiatanEditTest extends TestCase
             ->assertSee('Kegiatan sebelum diedit');
 
         $this->put(route('kegiatan.update', $activity->getKey()), [
-            'nama_kegiatan' => 'Kegiatan setelah diedit',
+            'id_kategori' => $activity->id_kategori,
+            'title' => 'Kegiatan setelah diedit',
+            'participation' => 'Individu',
             'detail' => [$field->getKey() => 'Penyelenggara baru'],
         ])->assertRedirect(route('kegiatan.index'));
 
@@ -94,6 +96,6 @@ class MahasiswaKegiatanEditTest extends TestCase
 
         $this->actingAs($otherStudent)
             ->get(route('kegiatan.edit', $activity->getKey()))
-            ->assertForbidden();
+            ->assertNotFound();
     }
 }

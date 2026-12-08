@@ -47,7 +47,10 @@
                             Status Akun: <strong class="text-[#047857] group-hover:text-white">{{ $mahasiswa['status'] }}</strong>
                         </span>
                         <span>•</span>
-                        <span>Terakhir login: <strong class="text-[#374151] group-hover:text-white">{{ $lastLoginAt?->locale('id')->translatedFormat('d F Y, H:i') ?? 'Belum tersedia' }}@if ($lastLoginAt) WIB @endif</strong></span>
+                        @php
+                            $loginFormatted = $lastLoginAt?->timezone(config('app.timezone'))?->locale('id')->translatedFormat('d F Y, H:i');
+                        @endphp
+                        <span>Terakhir login: <strong class="text-[#374151] group-hover:text-white">{{ $loginFormatted ?? 'Belum tersedia' }}</strong></span>
                     </div>
                 </div>
             </div>

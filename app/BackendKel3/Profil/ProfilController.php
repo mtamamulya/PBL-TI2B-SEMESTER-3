@@ -47,7 +47,7 @@ class ProfilController extends Controller
             'nama' => $dosen->nama,
             'nip' => $dosen->nip,
             'email' => $user->email,
-            'foto_profil' => $this->formatFotoUrl($user->foto_profil),
+            'foto_profil' => $user->urlFotoProfil(),
             'pangkat_terakhir' => $pangkatTerakhir ? [
                 'pangkat' => $pangkatTerakhir->pangkat,
                 'golongan' => $pangkatTerakhir->golongan,
@@ -99,7 +99,7 @@ class ProfilController extends Controller
             'nama' => $dosen->nama,
             'nip' => $dosen->nip,
             'email' => $user->email,
-            'foto_profil' => $this->formatFotoUrl($user->foto_profil),
+            'foto_profil' => $user->urlFotoProfil(),
             'pangkat_terakhir' => $pangkatTerakhir ? [
                 'pangkat' => $pangkatTerakhir->pangkat,
                 'golongan' => $pangkatTerakhir->golongan,
@@ -138,24 +138,6 @@ class ProfilController extends Controller
             ->all();
 
         return ApiResponse::ok($riwayat, 'Riwayat pangkat dan golongan berhasil diambil.');
-    }
-
-    private function formatFotoUrl(?string $fotoProfil): ?string
-    {
-        if (! $fotoProfil) {
-            return null;
-        }
-
-        if (str_starts_with($fotoProfil, 'http://') || str_starts_with($fotoProfil, 'https://')) {
-            return $fotoProfil;
-        }
-
-        $normalized = ltrim($fotoProfil, '/');
-        if (str_starts_with($normalized, 'storage/')) {
-            return '/'.$normalized;
-        }
-
-        return '/storage/'.$normalized;
     }
 
     private function hapusFotoLama(?string $fotoProfil): void

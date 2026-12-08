@@ -110,9 +110,9 @@ Route::middleware(MahasiswaOnly::class)->group(function () {
     Route::get('/mahasiswa/kegiatan/create', [PengajuanController::class, 'createActivity'])->name('kegiatan.create');
     Route::post('/mahasiswa/kegiatan', [PengajuanController::class, 'storeActivity'])->name('kegiatan.store');
 
-    Route::get('/mahasiswa/kegiatan/{id}/edit', [KegiatanController::class, 'edit'])
+    Route::get('/mahasiswa/kegiatan/{id}/edit', [PengajuanController::class, 'edit'])
         ->whereNumber('id')->name('kegiatan.edit');
-    Route::put('/mahasiswa/kegiatan/{id}', [KegiatanController::class, 'update'])
+    Route::put('/mahasiswa/kegiatan/{id}', [PengajuanController::class, 'update'])
         ->whereNumber('id')->name('kegiatan.update');
 
     Route::get('/mahasiswa/kegiatan/{id}', [KegiatanController::class, 'show'])->whereNumber('id')->name('kegiatan.show');

@@ -42,7 +42,7 @@ class DashboardController extends Controller
         $completed = $activities->filter(fn (Kegiatan $activity) => $activity->statusTerkini?->status === 'selesai');
         $active = $activities->filter(fn (Kegiatan $activity) => in_array(
             $activity->statusTerkini?->status,
-            ['diajukan', 'direview', 'diterima', 'direvisi'],
+            Kegiatan::ACTIVE_SUBMISSION_STATUSES,
             true
         ));
 
