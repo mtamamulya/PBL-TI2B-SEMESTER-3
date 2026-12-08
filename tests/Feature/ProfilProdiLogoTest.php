@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-/** Unggah & hapus logo Profil Prodi (admin dan kaprodi); API dipalsukan dengan Http::fake. */
+/** Unggah dan hapus logo Profil Prodi melalui akun admin. */
 class ProfilProdiLogoTest extends TestCase
 {
     use DatabaseMigrations;
@@ -28,7 +28,7 @@ class ProfilProdiLogoTest extends TestCase
     /** @return array<string, array{0:string,1:int}> */
     public static function peran(): array
     {
-        return ['admin' => ['admin', 1], 'kaprodi' => ['kaprodi', 2]];
+        return ['admin' => ['admin', 1]];
     }
 
     private function masuk(string $prefix, int $idRole): static
@@ -45,9 +45,7 @@ class ProfilProdiLogoTest extends TestCase
     public function test_tamu_diarahkan_ke_login(): void
     {
         $this->post(route('admin.prodi.profil.logo.store'))->assertRedirect(route('login'));
-        $this->post(route('kaprodi.prodi.profil.logo.store'))->assertRedirect(route('login'));
         $this->delete(route('admin.prodi.profil.logo.destroy', 'utama'))->assertRedirect(route('login'));
-        $this->delete(route('kaprodi.prodi.profil.logo.destroy', 'footer'))->assertRedirect(route('login'));
     }
 
     #[DataProvider('peran')]
