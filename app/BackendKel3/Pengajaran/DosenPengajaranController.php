@@ -59,12 +59,10 @@ class DosenPengajaranController extends Controller
 
     public function opsiFormApi(Request $request)
     {
-        $dosen = $this->dosenLogin($request);
-
         return response()->json([
             'status' => 'success',
             'data' => [
-                'dosen' => $dosen->nama,
+                'dosen' => $request->user()?->dosen?->nama,
                 'jenis_dokumen' => JenisDokumen::orderBy('nama_jenis_dokumen')->get()
                     ->map(fn (JenisDokumen $j) => [
                         'id' => $j->id_jenis_dokumen,

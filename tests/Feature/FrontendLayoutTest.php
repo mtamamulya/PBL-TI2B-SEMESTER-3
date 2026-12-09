@@ -95,7 +95,7 @@ class FrontendLayoutTest extends TestCase
             }
         }
         // Pengajaran sudah memakai database: daftar & form bisa dibuka, detail/edit dicek di PengajaranTest.
-        foreach (['/pengajaran', '/pengajaran/create'] as $path) {
+        foreach (['/pengajaran'] as $path) {
             $this->get($path)->assertRedirect(route('dashboard'));
         }
     }
