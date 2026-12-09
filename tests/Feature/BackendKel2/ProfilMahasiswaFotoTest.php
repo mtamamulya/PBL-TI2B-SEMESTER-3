@@ -63,5 +63,11 @@ class ProfilMahasiswaFotoTest extends TestCase
         $this->get(route('mahasiswa.profil'))
             ->assertOk()
             ->assertSee(route('mahasiswa.profil.foto.show'));
+
+        $this->get(route('mahasiswa.dashboard'))
+            ->assertOk()
+            ->assertSee('src="'.route('mahasiswa.profil.foto.show').'"', false)
+            ->assertDontSee('global-avatar-sync')
+            ->assertDontSee('user_avatar_base64');
     }
 }
