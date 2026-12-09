@@ -77,7 +77,6 @@ Route::middleware(['auth', PastikanDosenAktif::class])->group(function () {
 
     // KODE BARU (Menggunakan Route::view karena data diambil via API):
     Route::view('/pengajaran', 'dosen.pengajaran.index')->name('pengajaran.index');
-    Route::view('/pengajaran/create', 'dosen.pengajaran.create')->name('pengajaran.create');
     Route::view('/pengajaran/{id}', 'dosen.pengajaran.show')->whereNumber('id')->name('pengajaran.show');
     Route::view('/pengajaran/{id}/edit', 'dosen.pengajaran.edit')->whereNumber('id')->name('pengajaran.edit');
 
