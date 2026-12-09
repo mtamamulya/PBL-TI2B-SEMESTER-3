@@ -15,9 +15,11 @@
         <div class="relative z-10 flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
             <!-- Informasi Utama Profil -->
             <div class="flex items-center gap-6">
-                <!-- Avatar Profil dengan Auto-Sync -->
+                <!-- Avatar profil akun yang sedang login -->
                 <div class="relative flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#DCE7FB] text-3xl font-bold text-[#00235C] shadow-sm border-2 border-white transition-colors duration-500 group-hover:border-white/20">
-                    <img @if($user?->foto_profil) src="{{ Storage::disk('public')->url($user->foto_profil) }}" @endif alt="Avatar" class="global-avatar-sync absolute inset-0 z-10 h-full w-full object-cover" style="display: none;" onload="this.style.display='block';">
+                    @if ($user?->foto_profil && Storage::disk('public')->exists($user->foto_profil))
+                        <img src="{{ route('mahasiswa.profil.foto.show') }}" alt="Foto profil {{ $nama }}" class="absolute inset-0 z-10 h-full w-full object-cover">
+                    @endif
                     <span>{{ mb_substr($nama, 0, 1) }}</span>
                 </div>
 
