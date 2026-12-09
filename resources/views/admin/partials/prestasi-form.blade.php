@@ -1,18 +1,19 @@
 @php
     // Helper tampilan: pesan galat dan kelas input (border merah saat ada galat)
     $galat = fn (string $f) => $errors->has($f) ? '<p class="text-xs text-[#FF3F3F]">' . e($errors->first($f)) . '</p>' : '';
-    $in    = fn (string $f) => 'h-[38px] w-full rounded-lg border bg-white px-3 text-sm text-[#0A0A0A] outline-none transition placeholder:text-[#A8A8A8] focus:border-[#2277FF] focus:ring-2 focus:ring-[#2277FF]/15 '
+    $in    = fn (string $f) => 'h-11 w-full rounded-lg border bg-white px-3.5 text-[15px] text-[#111827] outline-none transition placeholder:text-[#9CA3AF] focus:border-[#2277FF] focus:ring-2 focus:ring-[#2277FF]/15 '
                              . ($errors->has($f) ? 'border-[#FF3F3F]' : 'border-[#E5E7EB]');
-    $label = 'text-[13px] font-semibold text-[#111827]';
-    $hint  = 'text-xs text-[#6B7280]';
+    $label = 'text-[14px] font-medium leading-[1.5] text-[#111827]';
+    $hint  = 'text-xs leading-[1.5] text-[#6B7280]';
     $wajib = '<span class="text-[#FF3F3F]">*</span>';
     $chev  = '<svg class="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-[#6B7280]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6l6-6"/></svg>';
-    $cardCls = 'rounded-xl border border-[#E5E7EB] bg-white shadow-[1px_0_3px_rgba(0,0,0,0.02),5px_2px_6px_rgba(0,0,0,0.02)]';
-    $radioCls = 'flex cursor-pointer items-center gap-2.5 text-sm';
+    $sectionCls = 'flex flex-col gap-4 rounded-xl border border-[#E5E7EB] bg-white p-5';
+    $numCls = 'flex size-[26px] shrink-0 items-center justify-center rounded-full bg-[#2277FF] text-[13px] font-semibold text-white';
+    $radioCls = 'flex cursor-pointer items-center gap-3 rounded-lg border border-[#E5E7EB] bg-white px-4 py-3 text-[15px] font-medium text-[#111827] transition-colors has-[:checked]:border-[#2277FF] has-[:checked]:bg-[#EFF6FF]';
 
     // Pilihan jenis dokumen harus sama dengan validasi di MahasiswaController.
     $jenisDokList = $jenisDokList ?? ['Sertifikat', 'Dokumentasi kegiatan'];
-    $selDok = 'h-[38px] w-full appearance-none rounded-lg border border-[#E5E7EB] bg-white pl-3 pr-9 text-sm text-[#0A0A0A] outline-none transition focus:border-[#2277FF] focus:ring-2 focus:ring-[#2277FF]/15';
+    $selDok = 'h-11 w-full appearance-none rounded-lg border border-[#E5E7EB] bg-white pl-3.5 pr-9 text-[15px] text-[#111827] outline-none transition focus:border-[#2277FF] focus:ring-2 focus:ring-[#2277FF]/15';
 
     // Anggota tim. Kirim $daftarMahasiswa dan $peranList dari controller (cadangan di bawah ini hanya contoh).
     $daftarMahasiswa = $daftarMahasiswa ?? ['Ivan Sigit Santoso', 'Anisa Aulia Nurusyifa', config('mahasiswa.nama'), 'Dewi Lestari', 'Fajar Nugroho', 'Rizky Pratama', 'Salsabila Putri'];
@@ -28,14 +29,13 @@
     $dokumenLama = $prestasi['dokumen'] ?? [];
     $dokumenInput = old('dokumen', []);
     $dokumenInput = is_array($dokumenInput) ? array_values($dokumenInput) : [];
+    // $urlUploadGambar = \Illuminate\Support\Facades\Route::has($prefix.'.prestasi.upload-gambar')
+    // ? route($prefix.'.prestasi.upload-gambar')
+    // : '';
 @endphp
 
-<div class="flex flex-col gap-6">
-
-    <div class="grid items-start gap-6">
-
-        {{-- ================= FORMULIR ================= --}}
-        <form method="POST" action="{{ $action }}" novalidate
+{{-- ================= FORMULIR ================= --}}
+<form method="POST" action="{{ $action }}" novalidate
               x-data="formPrestasi(@js([
                   'sumber'          => $v('sumber', 'mandiri'),
                   'kegiatan'        => $v('kegiatan'),
@@ -84,27 +84,27 @@
                    sinkronTeksPemilik();
               "
               x-on:submit="cekKirim($event)"
-              class="flex flex-col gap-4">
+              class="flex w-full min-w-0 flex-col gap-5 rounded-xl bg-white p-5 shadow-[1px_0_3px_rgba(0,0,0,0.02),5px_2px_6px_rgba(0,0,0,0.02)]">
             @csrf
             @if ($edit)
                 @method('PUT')
             @endif
             <input type="hidden" name="id_kegiatan" x-bind:value="idKegiatan">
 
-            {{-- Kartu isi formulir --}}
-            <div class="{{ $cardCls }} flex flex-col gap-6 p-5 sm:p-6">
+            <p class="{{ $hint }}">{!! $wajib !!} Wajib diisi &bull; Kolom bertanda opsional dapat dikosongkan.</p>
 
-                <p class="{{ $hint }}">* Wajib diisi • Kolom bertanda opsional dapat dikosongkan</p>
-
-                {{-- ===== Sumber kegiatan ===== --}}
-                <section class="flex flex-col gap-3">
-                    <div class="flex flex-col gap-1">
-                        <h2 class="text-lg font-semibold">Sumber kegiatan</h2>
-                        <p class="text-[13px] text-[#6B7280]">Kegiatan terkait bersifat opsional. Anda tetap dapat mencatat prestasi secara mandiri.</p>
+            {{-- ===== Sumber kegiatan ===== --}}
+            <section class="{{ $sectionCls }}">
+                    <div class="flex items-center gap-2.5">
+                        <span class="{{ $numCls }}">1</span>
+                        <div>
+                            <h2 class="text-[16px] font-bold text-[#111827]">Sumber kegiatan</h2>
+                            <p class="{{ $hint }}">Kegiatan terkait bersifat opsional. Anda tetap dapat mencatat prestasi secara mandiri.</p>
+                        </div>
                     </div>
 
 
-                    <div class="grid gap-2.5 sm:grid-cols-2">
+                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <label class="{{ $radioCls }}">
                             <input type="radio" name="sumber"
                                 value="sebelumnya"
@@ -125,9 +125,10 @@
                     </div>
 
 
-                    <div class="flex flex-col gap-2 rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] p-3.5 transition-opacity"
+                    <div class="grid grid-cols-1 gap-4 rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] p-4 transition-opacity md:grid-cols-2"
                          x-bind:class="sumber === 'mandiri' ? 'opacity-70' : ''">
-                        <label for="kegiatan" class="{{ $label }}">Kegiatan sebelumnya (opsional)</label>
+                        <div class="flex flex-col gap-1.5">
+                        <label for="kegiatan" class="{{ $label }}">Kegiatan sebelumnya <span class="font-normal text-[#6B7280]">(opsional)</span></label>
                         <div class="relative" x-on:click.outside="bukaKegiatan = false">
                             <input id="kegiatan" name="kegiatan" type="text"
                                 autocomplete="off" role="combobox"
@@ -177,21 +178,23 @@
                             </p>
                         </div>
                         {!! $galat('kegiatan') !!}
+                        </div>
                         <div class="flex flex-col gap-1 {{ $hint }}">
                             <p>Aktif jika memilih 'Dari kegiatan sebelumnya'. Tidak wajib untuk prestasi mandiri.</p>
                             <p>Contoh pilihan: KMIPN VIII 2026 • Lomba</p>
                             <p>Nama lomba dan penyelenggara dapat diambil dari kegiatan terpilih, lalu dilengkapi sesuai sertifikat.</p>
                         </div>
                     </div>
-                </section>
+            </section>
 
-                <hr class="border-[#E5E7EB]">
-
-                {{-- ===== Informasi prestasi ===== --}}
-                <section class="flex flex-col gap-4">
-                    <div class="flex flex-col gap-1">
-                        <h2 class="text-lg font-semibold">Informasi prestasi</h2>
-                        <p class="text-[13px] text-[#6B7280]">Isikan nama lomba dan capaian sesuai dokumen bukti.</p>
+            {{-- ===== Informasi prestasi ===== --}}
+            <section class="{{ $sectionCls }}">
+                    <div class="flex items-center gap-2.5">
+                        <span class="{{ $numCls }}">2</span>
+                        <div>
+                            <h2 class="text-[16px] font-bold text-[#111827]">Informasi prestasi</h2>
+                            <p class="{{ $hint }}">Isikan nama lomba dan capaian sesuai dokumen bukti.</p>
+                        </div>
                     </div>
 
                     <div class="flex flex-col gap-1.5" x-show="bentuk === 'Individu'" x-cloak>
@@ -405,7 +408,7 @@
                     </div>
 
                     {{-- Tingkat dan jenis tetap pilihan terbatas, sedangkan capaian menerima nominasi khusus. --}}
-                    <div class="grid gap-4 sm:grid-cols-3">
+                    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                         @foreach ([
                             ['tingkat', 'Tingkat kejuaraan', 'Pilih tingkat', $tingkatList, 'Dari kabupaten/kota hingga internasional'],
                             ['jenis',   'Jenis prestasi',   'Pilih jenis',   $jenisList, 'Akademik atau nonakademik'],
@@ -635,18 +638,24 @@
                         <span class="{{ $hint }}">Maksimal 1.000 karakter • <span x-text="deskripsi.length"></span>/1.000</span>
                         {!! $galat('deskripsi') !!}
                     </div>
-                </section>
+            </section>
 
-                <hr class="border-[#E5E7EB]">
-
-                {{-- ===== Sertifikat / bukti (tautan) ===== --}}
-                <section class="flex flex-col gap-3">
-                    <div class="flex flex-col gap-1">
-                        <h2 class="{{ $label }}">Bukti prestasi {!! $wajib !!}</h2>
-                        <p class="text-[13px] text-[#6B7280]">Tempel tautan Google Drive atau OneDrive, pilih jenisnya, lalu klik Tambah. Maksimal 5 dokumen.</p>
+            {{-- ===== Sertifikat / bukti (tautan) ===== --}}
+            <section class="{{ $sectionCls }}">
+                    <div class="flex items-center gap-2.5">
+                        <span class="{{ $numCls }}">3</span>
+                        <div>
+                            <h2 class="text-[16px] font-bold text-[#111827]">Bukti prestasi {!! $wajib !!}</h2>
+                            <p class="{{ $hint }}">Tempel tautan Google Drive atau OneDrive, pilih jenisnya, lalu klik Tambah. Maksimal 5 dokumen.</p>
+                        </div>
                     </div>
 
-                    <div class="flex flex-col gap-3 rounded-lg border border-[#E5E7EB] bg-white p-3.5">
+                    <div class="overflow-hidden rounded-lg border border-[#E5E7EB]">
+                        <div class="bg-[#071E38] px-4 py-2.5 text-white">
+                            <h3 class="text-sm font-semibold">Tautan Bukti Utama</h3>
+                        </div>
+                        <div class="flex flex-col gap-3 p-4">
+                    <div class="flex flex-col gap-3 rounded-lg border border-dashed border-[#AAC8F8] bg-[#F9FAFB] p-4">
                         <div class="flex flex-col gap-2 sm:flex-row">
                             <div class="relative min-w-0 flex-1">
                                 <label for="link-dokumen" class="sr-only">Tautan bukti prestasi</label>
@@ -656,7 +665,7 @@
                                        x-on:input="galatDok = ''"
                                        x-on:keydown.enter.prevent="tambahDok()"
                                        placeholder="https://drive.google.com/... atau https://1drv.ms/..."
-                                       class="h-[38px] w-full rounded-lg border bg-white pl-9 pr-3 text-sm text-[#0A0A0A] outline-none transition placeholder:text-[#A8A8A8] focus:border-[#2277FF] focus:ring-2 focus:ring-[#2277FF]/15"
+                                       class="h-11 w-full rounded-lg border bg-white pl-9 pr-3.5 text-[15px] text-[#111827] outline-none transition placeholder:text-[#9CA3AF] focus:border-[#2277FF] focus:ring-2 focus:ring-[#2277FF]/15"
                                        x-bind:class="galatDok ? 'border-[#FF3F3F]' : 'border-[#E5E7EB]'">
                             </div>
 
@@ -671,7 +680,7 @@
                             </div>
 
                             <button type="button" x-on:click="tambahDok()"
-                                    class="flex h-[38px] items-center justify-center gap-1.5 rounded-lg bg-[#2277FF] px-4 text-sm font-medium text-white transition hover:bg-[#1A63D9]">
+                                    class="flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#2277FF] px-4 text-[15px] font-semibold text-white transition hover:bg-[#1A66E0] sm:w-auto">
                                 <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5l0 14"/><path d="M5 12l14 0"/></svg>
                                 Tambah
                             </button>
@@ -679,6 +688,7 @@
 
                         <p x-show="galatDok" x-cloak x-text="galatDok" class="text-xs text-[#FF3F3F]"></p>
                         <p x-show="!galatDok" class="{{ $hint }}">Gunakan tautan HTTPS dan pastikan akses berbagi memungkinkan tautan dibuka.</p>
+                    </div>
                         @foreach ($errors->getMessages() as $field => $pesanList)
                             @if (str_starts_with($field, 'dokumen.'))
                                 @foreach ($pesanList as $pesan)
@@ -687,6 +697,7 @@
                             @endif
                         @endforeach
                         {!! $galat('dokumen') !!}
+                    </div>
                     </div>
 
                     {{-- Dokumen tersimpan dan tautan baru ditampilkan dalam satu daftar. --}}
@@ -739,19 +750,19 @@
                     <template x-for="id in dihapus" x-bind:key="id">
                         <input type="hidden" name="dokumen_hapus[]" x-bind:value="id">
                     </template>
-                </section>
-            </div>
+            </section>
 
             {{-- Tombol aksi: tepat di bawah bagian penambahan dokumen --}}
-            <div class="flex justify-end gap-2">
+            <div class="flex flex-col gap-3 pt-2 sm:flex-row sm:items-center sm:justify-between">
+                <p class="{{ $hint }}">Periksa kembali informasi prestasi dan tautan bukti sebelum menyimpan.</p>
+                <div class="flex flex-col gap-3 text-[15px] font-semibold sm:flex-row">
                 <a href="{{ route('admin.prestasi') }}"
-                   class="flex h-[38px] items-center rounded-lg bg-[#FF3F3F] px-5 text-sm font-semibold text-white transition hover:bg-[#E03535]">Batal</a>
+                   class="flex h-10 items-center justify-center rounded-lg border border-[#E5E7EB] bg-white px-4 text-[#55555C] transition hover:bg-[#F9FAFB]">Batal</a>
                 <button type="submit"
-                        class="flex h-[38px] items-center rounded-lg bg-[#2277FF] px-5 text-sm font-semibold text-white transition hover:bg-[#1A63D9]">{{ $edit ? 'Simpan perubahan' : 'Simpan' }}</button>
+                        class="flex h-10 items-center justify-center rounded-lg bg-[#2277FF] px-5 text-white transition hover:bg-[#1A66E0]">{{ $edit ? 'Simpan perubahan' : 'Simpan' }}</button>
+                </div>
             </div>
-        </form>
-    </div>
-</div>
+</form>
 
 <script>
     // Dideklarasikan global supaya bisa dipakai x-data (Alpine dimuat setelah script ini).
