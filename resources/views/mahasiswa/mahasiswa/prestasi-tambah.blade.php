@@ -173,28 +173,6 @@
                     <div class="relative" x-on:click.outside="bukaDosen = false">
                         <input id="dosen" name="dosen" type="text" autocomplete="off"
                                x-model="dosen"
-<<<<<<< HEAD
-                               x-on:focus="if (hasilDosen.length) bukaDosen = true"
-                               x-on:input="cariDosen()"
-                               x-on:keydown.escape="bukaDosen = false"
-                               placeholder="Ketik nama atau NIP dosen pembimbing..."
-                               class="{{ $in('dosen') }} pr-10">
-
-                        {{-- Ikon loading / cari --}}
-                        <svg x-show="!loadingDosen" class="pointer-events-none absolute right-3.5 top-1/2 size-4 -translate-y-1/2 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0-14 0"/><path d="M21 21l-6-6"/></svg>
-                        <svg x-show="loadingDosen" x-cloak class="pointer-events-none absolute right-3.5 top-1/2 size-4 -translate-y-1/2 animate-spin text-brand" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path></svg>
-
-                        {{-- Dropdown hasil pencarian API --}}
-                        <ul x-show="bukaDosen && hasilDosen.length > 0" x-cloak
-                            class="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-lg border border-gray-200 bg-white py-1 shadow-lg">
-                            <template x-for="d in hasilDosen" x-bind:key="d.id">
-                                <li>
-                                    <button type="button" x-on:click="pilihDosen(d)"
-                                            class="flex w-full flex-col px-3.5 py-2 text-left transition hover:bg-blue-50">
-                                        <span class="text-sm font-medium text-gray-900" x-text="d.nama"></span>
-                                        <span class="text-xs text-gray-500" x-text="'NIP: ' + d.nip + (d.jabatan ? ' • ' + d.jabatan : '')"></span>
-                                    </button>
-=======
                                role="combobox"
                                aria-autocomplete="list"
                                x-on:focus="bukaDosen = Boolean(dosen.trim())"
@@ -210,7 +188,6 @@
                                     <button type="button" x-on:click="pilihDosen(nama)"
                                             class="block w-full px-3.5 py-2 text-left text-sm text-gray-900 hover:bg-blue-50"
                                             x-text="nama"></button>
->>>>>>> ae3293fe62e444ad84dc08ee46fda6c1bac82101
                                 </li>
                             </template>
                         </ul>
