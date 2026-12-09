@@ -69,6 +69,7 @@
               'idKegiatan'      => $v('id_kegiatan'),
               'namaLomba'       => $v('nama_lomba'),
               'penyelenggara'   => $v('penyelenggara'),
+              'dosen'           => $v('dosen'),
               'deskripsi'       => $v('deskripsi'),
               'kegiatanList'    => $kegiatanList,
               'bentuk'          => $v('bentuk', 'Individu'),
@@ -165,11 +166,39 @@
             </div>
 
             <div class="grid gap-4 sm:grid-cols-2">
+                {{-- Autocomplete Dosen Pembimbing via /api/v1/dosen --}}
                 <div class="flex flex-col gap-1.5">
                     <label for="dosen" class="{{ $label }}">Dosen pembimbing (opsional)</label>
-                    <input id="dosen" name="dosen" value="{{ $v('dosen') }}" placeholder="Nama dosen pembimbing" class="{{ $in('dosen') }}">
+                    <div class="relative" x-on:click.outside="bukaDosen = false">
+                        <input id="dosen" name="dosen" type="text" autocomplete="off"
+                               x-model="dosen"
+                               x-on:focus="if (hasilDosen.length) bukaDosen = true"
+                               x-on:input="cariDosen()"
+                               x-on:keydown.escape="bukaDosen = false"
+                               placeholder="Ketik nama atau NIP dosen pembimbing..."
+                               class="{{ $in('dosen') }} pr-10">
+
+                        {{-- Ikon loading / cari --}}
+                        <svg x-show="!loadingDosen" class="pointer-events-none absolute right-3.5 top-1/2 size-4 -translate-y-1/2 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0-14 0"/><path d="M21 21l-6-6"/></svg>
+                        <svg x-show="loadingDosen" x-cloak class="pointer-events-none absolute right-3.5 top-1/2 size-4 -translate-y-1/2 animate-spin text-brand" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path></svg>
+
+                        {{-- Dropdown hasil pencarian API --}}
+                        <ul x-show="bukaDosen && hasilDosen.length > 0" x-cloak
+                            class="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-lg border border-gray-200 bg-white py-1 shadow-lg">
+                            <template x-for="d in hasilDosen" x-bind:key="d.id">
+                                <li>
+                                    <button type="button" x-on:click="pilihDosen(d)"
+                                            class="flex w-full flex-col px-3.5 py-2 text-left transition hover:bg-blue-50">
+                                        <span class="text-sm font-medium text-gray-900" x-text="d.nama"></span>
+                                        <span class="text-xs text-gray-500" x-text="'NIP: ' + d.nip + (d.jabatan ? ' • ' + d.jabatan : '')"></span>
+                                    </button>
+                                </li>
+                            </template>
+                        </ul>
+                    </div>
                     {!! $galat('dosen') !!}
                 </div>
+
                 <div class="flex flex-col gap-1.5">
                     <label for="kategori" class="{{ $label }}">Kategori / bidang (opsional)</label>
                     <input id="kategori" name="kategori" value="{{ $v('kategori') }}" placeholder="Contoh: CTF" class="{{ $in('kategori') }}">
@@ -472,6 +501,52 @@
             penyelenggara: cfg.penyelenggara,
             deskripsi: cfg.deskripsi,
             kegiatanList: cfg.kegiatanList,
+
+            // ----- Autocomplete Dosen Pembimbing (/api/v1/dosen) -----
+            dosen: cfg.dosen || '',
+            hasilDosen: [],
+            bukaDosen: false,
+            loadingDosen: false,
+            timerDosen: null,
+
+            cariDosen() {
+                clearTimeout(this.timerDosen);
+                const q = this.dosen.trim();
+
+                if (q.length < 1) {
+                    this.hasilDosen = [];
+                    this.bukaDosen = false;
+                    return;
+                }
+
+                this.timerDosen = setTimeout(async () => {
+                    this.loadingDosen = true;
+                    try {
+                        const res = await fetch(`/api/v1/dosen?q=${encodeURIComponent(q)}&status=aktif`, {
+                            headers: {
+                                'Accept': 'application/json',
+                                'X-Requested-With': 'XMLHttpRequest',
+                            },
+                        });
+                        if (res.ok) {
+                            const json = await res.json();
+                            this.hasilDosen = json.success && Array.isArray(json.data)
+                                ? json.data.slice(0, 8)
+                                : [];
+                            this.bukaDosen = this.hasilDosen.length > 0;
+                        }
+                    } catch (e) {
+                        console.error('Gagal memuat daftar dosen:', e);
+                    } finally {
+                        this.loadingDosen = false;
+                    }
+                }, 300);
+            },
+
+            pilihDosen(d) {
+                this.dosen = d.nama;
+                this.bukaDosen = false;
+            },
 
             // ----- Bentuk partisipasi & anggota tim -----
             bentuk: cfg.bentuk,
