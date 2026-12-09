@@ -730,6 +730,15 @@ class PengajuanFormTest extends TestCase
     public function test_dashboard_renders_with_develop_pengajuan_routes(): void
     {
         $id = $this->createKegiatanInDb('Pengabdian Uji Dashboard Terbaru', 'diajukan', 'Pengabdian');
+        DB::table('mahasiswa')->insert([
+            'id_user' => $this->userId,
+            'nim' => '202400000001',
+            'nama' => 'Mahasiswa Dashboard Pengajuan',
+            'tahun_masuk' => 2024,
+            'status_mahasiswa' => 'Cuti',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
         $lastLoginAt = now();
         DB::table('login_logs')->insert([
             'id_user' => $this->userId,
@@ -748,8 +757,11 @@ class PengajuanFormTest extends TestCase
             ->assertSee('id="mobile-pengajuan-nav"', false)
             ->assertSee('ti-calendar-event')
             ->assertSee('ti-news')
+            ->assertSee('Status Akademik:')
+            ->assertSee('Cuti')
+            ->assertDontSee('Status Akun:')
             ->assertSee('x-data="{ open: true }"', false)
-            ->assertSee('pengajuan-student@test.local')
+            ->assertSee('Mahasiswa Dashboard Pengajuan')
             ->assertSee($lastLoginAt->timezone(config('app.timezone'))->locale('id')->translatedFormat('d F Y, H:i'))
             ->assertDontSee('12 Maret 2026')
             ->assertDontSee('Tambah Kegiatan')

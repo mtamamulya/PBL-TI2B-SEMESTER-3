@@ -65,6 +65,22 @@ class MahasiswaPrestasiIsolationTest extends TestCase
         );
     }
 
+    public function test_add_achievement_button_is_in_the_achievement_list_card(): void
+    {
+        $mahasiswa = $this->mahasiswa('mahasiswa-layout@test.local');
+
+        $response = $this->actingAs($mahasiswa)->get(route('mahasiswa.prestasi'));
+        $response->assertOk();
+
+        $html = $response->getContent();
+        $listSection = strpos($html, 'Daftar Prestasi');
+        $addButton = strpos($html, 'Tambah prestasi');
+
+        $this->assertIsInt($listSection);
+        $this->assertIsInt($addButton);
+        $this->assertLessThan($addButton, $listSection);
+    }
+
     public function test_mahasiswa_tidak_dapat_mengedit_atau_menghapus_prestasi_mahasiswa_lain(): void
     {
         $mahasiswaA = $this->mahasiswa('mahasiswa-a@test.local');

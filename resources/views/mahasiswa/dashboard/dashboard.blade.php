@@ -32,10 +32,7 @@
                         {{ $labelIdentitas }}: <span class="font-semibold text-[#374151] group-hover:text-white">{{ $nomorIdentitas }}</span> • Angkatan {{ $angkatan }}
                     </p>
                     <div class="flex flex-wrap items-center gap-4 pt-1 text-xs text-[#6B7280] transition-colors duration-500 group-hover:text-blue-100">
-                        <span class="flex items-center gap-1.5">
-                            <span class="size-2 rounded-full bg-[#10B981] group-hover:bg-[#34D399]"></span>
-                            Status Akun: <strong class="text-[#047857] group-hover:text-white">{{ $statusAkun }}</strong>
-                        </span>
+                        <x-mahasiswa.status-akademik :status="$statusAkademik" />
                         <span>•</span>
                         @php
                             $loginSource = $lastLoginAt ?? $user?->last_login;

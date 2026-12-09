@@ -73,6 +73,7 @@ class PengajuanController extends Controller
             'nim' => $mhs?->nim ?? ($user ? '—' : config('mahasiswa.nim')),
             'prodi' => $penempatan ?? ($user ? '—' : config('mahasiswa.prodi')),
             'angkatan' => $mhs?->tahun_masuk ?? ($user ? '—' : config('mahasiswa.angkatan')),
+            'status' => $mhs?->status_mahasiswa ?? ($user ? 'Belum terhubung' : config('mahasiswa.status')),
         ];
     }
 
@@ -321,6 +322,7 @@ class PengajuanController extends Controller
                 'nim' => $profile['nim'],
                 'prodi' => $profile['prodi'],
                 'angkatan' => $profile['angkatan'],
+                'status' => $profile['status'],
                 'foto_profil' => Auth::user()?->foto_profil
                     ? Storage::disk('public')->url(Auth::user()->foto_profil)
                     : null,

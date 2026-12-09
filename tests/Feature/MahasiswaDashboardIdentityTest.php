@@ -51,6 +51,7 @@ class MahasiswaDashboardIdentityTest extends TestCase
             'nim' => '4.33.25.1.11',
             'nama' => 'Dashboard Identity DB',
             'tahun_masuk' => 2025,
+            'status_mahasiswa' => 'Cuti',
         ]);
 
         $this->actingAs($student)->get(route('mahasiswa.dashboard'))
@@ -59,6 +60,9 @@ class MahasiswaDashboardIdentityTest extends TestCase
             ->assertSee('NIM:')
             ->assertSee('4.33.25.1.11')
             ->assertSee('Angkatan 2025')
+            ->assertSee('Status Akademik:')
+            ->assertSee('Cuti')
+            ->assertDontSee('Status Akun:')
             ->assertDontSee('NIP:');
     }
 
