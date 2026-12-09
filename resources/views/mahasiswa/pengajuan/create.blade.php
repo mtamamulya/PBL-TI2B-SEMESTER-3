@@ -44,9 +44,34 @@
          memberSearch: '',
          advisorOpen: {},
          savedDetails: @js($savedDetails),
-         fieldValues: {},
+        fieldValues: {},
+         choiceSearches: {},
+         choiceOpen: {},
          multiValues: {},
          autoEndDate: false,
+         isDosenField(field) {
+             return field.jenis_input === 'dosen' || /dosen/i.test(String(field.key || field.label || field.input || ''));
+         },
+         filteredChoices(field) {
+             const q = String(this.choiceSearches[String(field.id_isian_kategori)] || '').trim().toLowerCase();
+             if (!q || !Array.isArray(field.pilihan)) return [];
+             return field.pilihan
+                 .filter(opt => String(opt.label || '').toLowerCase().includes(q))
+                 .slice(0, 10);
+         },
+         selectChoice(field, opt) {
+             const key = String(field.id_isian_kategori);
+             this.fieldValues[key] = String(opt.nilai);
+             this.choiceSearches[key] = String(opt.label);
+             this.choiceOpen[key] = false;
+         },
+         clearChoice(field) {
+             const key = String(field.id_isian_kategori);
+             this.fieldValues[key] = '';
+             this.choiceSearches[key] = '';
+             this.choiceOpen[key] = false;
+         },
+
          documents: @js(array_values($initialDocuments)),
          documentTypes: @js($documentTypes ?? ['Dokumentasi', 'Surat Mitra', 'Surat Mahasiswa', 'Surat Pengabdian']),
          submitting: false,
@@ -201,9 +226,10 @@
                  }
              }
          },
-         initFieldValues() {
+        initFieldValues() {
              for (const field of this.nonFileFields) {
                  if (Number(field.jumlah_isian) === 0) continue;
+                 const key = String(field.id_isian_kategori);
                  const ids = [field.id_isian_kategori, ...(field.alias_ids || [])];
                  const existing = ids
                      .map(id => this.savedDetails[String(id)])
@@ -212,8 +238,15 @@
                  this.fieldValues[String(field.id_isian_kategori)] = field.jenis_input === 'tanggal' && value
                      ? String(value).slice(0, 10)
                      : value;
+                 this.fieldValues[key] = existing ?? '';
+
+                 if (Array.isArray(field.pilihan) && existing !== undefined && existing !== null && existing !== '') {
+                     const matched = field.pilihan.find(opt => String(opt.nilai) === String(existing));
+                     this.choiceSearches[key] = matched ? String(matched.label) : String(existing);
+                 }
              }
          },
+
          addMultiRow(idIsian) {
              const key = String(idIsian);
              if (!Array.isArray(this.multiValues[key])) this.multiValues[key] = [''];
@@ -227,6 +260,7 @@
          }
      }"
      x-init="initMultiValues(); initFieldValues(); syncEndDateFromDuration(); $watch('selectedCategoryId', () => { multiValues = {}; fieldValues = {}; advisorOpen = {}; autoEndDate = false; initMultiValues(); initFieldValues(); syncEndDateFromDuration(); })">
+          x-init="initMultiValues(); initFieldValues(); $watch('selectedCategoryId', () => { multiValues = {}; fieldValues = {}; choiceSearches = {}; choiceOpen = {}; initMultiValues(); initFieldValues(); })">
 
     {{-- Header Halaman (Style Halaman Kegiatan Mahasiswa) --}}
     <div class="flex flex-wrap items-start justify-between gap-4">
@@ -545,6 +579,54 @@
 
                                 {{-- Pilihan Baku --}}
                                 <template x-if="!isAdvisorField(field) && Array.isArray(field.pilihan)">
+                                {{-- Pilihan Baku: Autocomplete Ketik 1 Huruf (Dosen Pembimbing) --}}
+                                <template x-if="Array.isArray(field.pilihan) && isDosenField(field)">
+                                    <div class="relative" @click.outside="choiceOpen[String(field.id_isian_kategori)] = false">
+                                        <input type="hidden"
+                                               :name="'detail[' + field.id_isian_kategori + ']'"
+                                               :value="fieldValues[String(field.id_isian_kategori)] ?? ''">
+                                        <input type="text"
+                                               tabindex="-1"
+                                               aria-hidden="true"
+                                               :required="field.wajib"
+                                               :value="fieldValues[String(field.id_isian_kategori)] ?? ''"
+                                               class="pointer-events-none absolute inset-0 opacity-0">
+
+                                        <div class="relative">
+                                            <input type="text"
+                                                   x-model="choiceSearches[String(field.id_isian_kategori)]"
+                                                   @input="fieldValues[String(field.id_isian_kategori)] = ''; choiceOpen[String(field.id_isian_kategori)] = true"
+                                                   @focus="if ((choiceSearches[String(field.id_isian_kategori)] || '').trim().length > 0 && !fieldValues[String(field.id_isian_kategori)]) choiceOpen[String(field.id_isian_kategori)] = true"
+                                                   class="{{ $input }} pr-9"
+                                                   placeholder="Ketik minimal 1 huruf nama dosen...">
+
+                                            <button type="button"
+                                                    x-show="(choiceSearches[String(field.id_isian_kategori)] || '').length > 0"
+                                                    @click="clearChoice(field)"
+                                                    title="Hapus pilihan"
+                                                    class="absolute right-2.5 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-full text-gray-400 hover:bg-gray-100 hover:text-gray-600">
+                                                <i class="ti ti-x text-sm"></i>
+                                            </button>
+                                        </div>
+
+                                        <div x-show="choiceOpen[String(field.id_isian_kategori)] && (choiceSearches[String(field.id_isian_kategori)] || '').trim().length > 0"
+                                             class="absolute z-20 mt-1 max-h-52 w-full overflow-y-auto rounded-lg border border-gray-300 bg-white shadow-sm">
+                                            <template x-for="opt in filteredChoices(field)" :key="opt.nilai">
+                                                <button type="button"
+                                                        @click="selectChoice(field, opt)"
+                                                        class="flex w-full items-center justify-between px-3.5 py-2.5 text-left text-sm hover:bg-blue-50">
+                                                    <span class="font-medium text-gray-900" x-text="opt.label"></span>
+                                                </button>
+                                            </template>
+                                            <div x-show="filteredChoices(field).length === 0" class="px-3.5 py-2.5 text-xs text-gray-500">
+                                                Dosen tidak ditemukan.
+                                            </div>
+                                        </div>
+                                    </div>
+                                </template>
+
+                                {{-- Pilihan Baku: Dropdown Standar (Selain Dosen) --}}
+                                <template x-if="Array.isArray(field.pilihan) && !isDosenField(field)">
                                     <div class="relative">
                                         <select :name="'detail[' + field.id_isian_kategori + ']'"
                                                 x-model="fieldValues[String(field.id_isian_kategori)]"
@@ -559,6 +641,7 @@
                                         <i class="ti ti-chevron-down pointer-events-none absolute right-3.5 top-3 text-base text-gray-400"></i>
                                     </div>
                                 </template>
+
                             </div>
                         </template>
                         <p x-show="isDurationField(field)" class="text-xs text-gray-500">
