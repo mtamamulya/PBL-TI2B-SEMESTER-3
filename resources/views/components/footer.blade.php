@@ -15,9 +15,22 @@
         ['key' => 'facebook',  'label' => 'Facebook',  'url' => $profil['facebook'] ?? null],
     ], fn ($item) => is_string($item['url']) && trim($item['url']) !== '');
 
+    # Quick Links > Tentang TRK, Dosen, Kurikulum, Kabar TRK, Prestasi, Fasilitas, dan Layanan
+    # Layanan > Daftar, Masuk, WhatsApp, Lihat di Peta, Hubungi Email
     $footerCols = [
-        'Quick Links' => ['Portfolio', 'Blogs', 'About', 'Press', 'Careers'],
-        'Services' => ['UX/UI Design', 'App Development', 'Web Development', 'Quality Assurance', 'Machine Learning'],
+        'Quick Links' => [
+            ['label' => 'Tentang TRK', 'url' => "#tentang"],
+            ['label' => 'Dosen', 'url' => "#dosen"],
+            ['label' => 'Kurikulum', 'url' => "#kurikulum"],
+            ['label' => 'Kabar TRK', 'url' => route('publik.berita.index')],
+            ['label' => 'Prestasi', 'url' => route('publik.prestasi.index')],
+            ['label' => 'Fasilitas', 'url' => "#fasilitas"]
+        ],
+        'Services' => [
+            ['label' => 'Daftar', 'url' => "https://pmb.polines.ac.id"],
+            ['label' => 'Masuk', 'url' => route('login')],
+            ['label' => 'Lihat di Peta', 'url' => "https://www.google.com/maps/place/Politeknik+Negeri+Semarang+(POLINES)/@-7.052481,110.4342498,653m/data=!3m1!1e3!4m6!3m5!1s0x2e708c0396ceec97:0x10b388f0c8411e72!8m2!3d-7.0526424!4d110.4344203!16s%2Fg%2F1232j0qr"]
+        ]
     ];
 @endphp
 
@@ -78,7 +91,7 @@
                         <div class="text-sm font-bold text-white sm:text-base">{{ $heading }}</div>
                         <div class="flex flex-col gap-1.5 sm:gap-2">
                             @foreach ($items as $item)
-                                <a href="#" class="text-xs text-[#CBD5E1] transition-colors hover:text-white sm:text-sm">{{ $item }}</a>
+                                <a href={{ $item['url'] }} class="text-xs text-[#CBD5E1] transition-colors hover:text-white sm:text-sm">{{ $item['label'] }}</a>
                             @endforeach
                         </div>
                     </div>
