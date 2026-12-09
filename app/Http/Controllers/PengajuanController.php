@@ -323,9 +323,7 @@ class PengajuanController extends Controller
                 'prodi' => $profile['prodi'],
                 'angkatan' => $profile['angkatan'],
                 'status' => $profile['status'],
-                'foto_profil' => Auth::user()?->foto_profil
-                    ? Storage::disk('public')->url(Auth::user()->foto_profil)
-                    : null,
+                'foto_profil' => Auth::user()?->urlFotoProfil(),
             ]),
             'totalPengajuan' => $submissions->count(),
             'totalKegiatan' => $submissions->count(),

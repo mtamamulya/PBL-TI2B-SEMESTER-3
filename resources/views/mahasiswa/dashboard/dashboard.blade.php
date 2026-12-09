@@ -3,6 +3,9 @@
 @section('title', 'Dashboard - Teknologi Rekayasa Komputer')
 
 @section('content')
+@php
+    $fotoProfilUrl = $user?->urlFotoProfil();
+@endphp
 <div class="dashboard-content flex flex-col gap-6">
 
     <!-- Hero Profile Card (Dengan Efek Fill Transition Kiri-ke-Kanan & Kanan-ke-Kiri) -->
@@ -17,8 +20,8 @@
             <div class="flex items-center gap-6">
                 <!-- Avatar profil akun yang sedang login -->
                 <div class="relative flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#DCE7FB] text-3xl font-bold text-[#00235C] shadow-sm border-2 border-white transition-colors duration-500 group-hover:border-white/20">
-                    @if ($user?->foto_profil && Storage::disk('public')->exists($user->foto_profil))
-                        <img src="{{ route('mahasiswa.profil.foto.show') }}" alt="Foto profil {{ $nama }}" class="absolute inset-0 z-10 h-full w-full object-cover">
+                    @if ($fotoProfilUrl)
+                        <img src="{{ $fotoProfilUrl }}" alt="Foto profil {{ $nama }}" class="absolute inset-0 z-10 h-full w-full object-cover">
                     @endif
                     <span>{{ mb_substr($nama, 0, 1) }}</span>
                 </div>

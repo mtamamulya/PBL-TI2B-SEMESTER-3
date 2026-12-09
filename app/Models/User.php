@@ -45,6 +45,14 @@ class User extends Authenticatable
 
     public function urlFotoProfil(): ?string
     {
+        $fotoTersimpan = $this->relationLoaded('fotoProfilTersimpan')
+            ? $this->getRelation('fotoProfilTersimpan')
+            : $this->fotoProfilTersimpan()->first(['id_user']);
+
+        if ($fotoTersimpan) {
+            return route('profile-photos.show', ['user' => $this->getKey()]);
+        }
+
         $foto = $this->foto_profil;
         if (! $foto || str_starts_with($foto, 'http://') || str_starts_with($foto, 'https://')) {
             return $foto ?: null;
@@ -77,6 +85,11 @@ class User extends Authenticatable
     public function mahasiswa(): HasOne
     {
         return $this->hasOne(Mahasiswa::class, 'id_user', 'id_user');
+    }
+
+    public function fotoProfilTersimpan(): HasOne
+    {
+        return $this->hasOne(UserProfilePhoto::class, 'id_user', 'id_user');
     }
 
     public function kegiatan(): HasMany

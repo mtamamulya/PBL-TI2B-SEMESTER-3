@@ -37,6 +37,10 @@ $redirectByRole = static function (string $dosen, string $mahasiswa) {
 };
 
 Route::get('/dashboard', $redirectByRole('dosen.dashboard', 'mahasiswa.dashboard'))->name('dashboard');
+Route::get('/profile-photos/{user}', [ProfilMahasiswaController::class, 'tampilkanFotoPengguna'])
+    ->whereNumber('user')
+    ->name('profile-photos.show');
+
 Route::middleware(['auth', PastikanDosenAktif::class])->group(function () {
     Route::get('/dosen/dashboard', [DosenDashboardController::class, 'index'])->name('dosen.dashboard');
 

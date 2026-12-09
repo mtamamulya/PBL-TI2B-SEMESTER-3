@@ -3,10 +3,7 @@
     $headerMahasiswa = $headerUser?->mahasiswa;
     $headerNama = $headerMahasiswa?->nama ?? $headerUser?->email ?? 'Mahasiswa';
     $headerNim = $headerMahasiswa?->nim ?? '—';
-    $headerFotoUrl = $headerUser?->foto_profil
-        && \Illuminate\Support\Facades\Storage::disk('public')->exists($headerUser->foto_profil)
-        ? route('mahasiswa.profil.foto.show')
-        : null;
+    $headerFotoUrl = $headerUser?->urlFotoProfil();
     $pengajuanOpen = request()->routeIs('pengajuan.*');
     $mahasiswaLandingActive = request()->routeIs('mahasiswa.index');
     $mahasiswaSubmenuOpen = request()->routeIs('mahasiswa.mata-kuliah*', 'mahasiswa.prestasi*');
