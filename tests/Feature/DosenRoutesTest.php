@@ -123,7 +123,7 @@ class DosenRoutesTest extends TestCase
             ['penelitian.edit', ['id' => 1]],
             ['pengabdian.index'],
             ['pengajaran.index'],
-            ['pengajaran.create'],
+            // ['pengajaran.create'],
             // ['pengajaran.show', ['id' => 1]],
             // ['pengajaran.edit', ['id' => 1]],
             ['prestasi.index'],

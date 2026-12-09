@@ -349,6 +349,19 @@ class DbStoreTest extends TestCase
         $this->assertSame('TI-2B', $baru['kelas']);
         $this->assertTrue(Hash::check('sandibaru123', User::where('email', $in['email'])->first()->password));
 
+        $idUser = User::where('email', $in['email'])->value('id_user');
+        DB::table('user_profile_photos')->insert([
+            'id_user' => $idUser,
+            'image_data' => 'foto-terpusat',
+            'mime_type' => 'image/jpeg',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $this->assertSame(
+            route('profile-photos.show', ['user' => $idUser]),
+            $store->find($row['id'])['foto']
+        );
+
         $this->assertCount(1, array_filter($store->all(), fn ($r) => $r['id'] === $row['id']));
         $this->assertNull($store->update('999999', []));
         $this->assertNull($store->find('abc'));

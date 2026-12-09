@@ -70,7 +70,7 @@ class AuthController extends Controller
             'id_role' => $u->id_role,
             'role' => $u->role?->nama_role,
             'status' => (bool) $u->status,
-            'foto_profil' => $u->foto_profil,
+            'foto_profil' => $u->urlFotoProfil(),
         ];
     }
 }

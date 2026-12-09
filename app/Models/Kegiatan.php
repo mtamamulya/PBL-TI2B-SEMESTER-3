@@ -103,10 +103,15 @@ class Kegiatan extends Model implements Workflowable
         );
         $kegiatan = DB::table('kegiatan')->select($columns);
         foreach (['tanggal_mulai', 'tanggal_selesai'] as $input) {
+            $aliases = $input === 'tanggal_mulai'
+                ? ['tanggal mulai', 'start date']
+                : ['tanggal selesai', 'end date'];
             $tanggal = DB::table('detail_kegiatan as d')
                 ->join('isian_kategori as i', 'i.id_isian_kategori', '=', 'd.id_isian_kategori')
                 ->whereColumn('d.id_kegiatan', 'kegiatan.id_kegiatan')
-                ->where('i.input', $input)
+                ->whereRaw("LOWER(REPLACE(REPLACE(TRIM(i.input), '_', ' '), '-', ' ')) IN (?, ?)", $aliases)
+                ->whereNotNull('d.isian')
+                ->whereRaw("TRIM(d.isian) <> ''")
                 ->orderBy('d.id_detail_kegiatan')->limit(1)->select('d.isian');
             $kegiatan->selectSub($tanggal, $input);
         }
