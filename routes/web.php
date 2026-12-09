@@ -150,6 +150,15 @@ Route::middleware([MahasiswaOnly::class])->group(function () {
 });
 
 Route::middleware(MahasiswaOnly::class)->group(function () {
+    Route::get('/mahasiswa/notifikasi', [NotifikasiController::class, 'web'])->name('mahasiswa.notifikasi');
+    Route::get('/mahasiswa/notifikasi/ringkasan', [NotifikasiController::class, 'ringkasanMahasiswa'])
+        ->name('mahasiswa.notifikasi.ringkasan');
+    Route::post('/mahasiswa/notifikasi/baca-semua', [NotifikasiController::class, 'tandaiSemuaMahasiswaDibaca'])
+        ->name('mahasiswa.notifikasi.baca-semua');
+    Route::post('/mahasiswa/notifikasi/{kunci}/baca', [NotifikasiController::class, 'tandaiMahasiswaDibaca'])
+        ->where('kunci', '[kb]-[0-9]+')
+        ->name('mahasiswa.notifikasi.baca');
+
     Route::get('/mahasiswa/mata-kuliah', [MahasiswaController::class, 'mataKuliah'])->defaults('tab', 'berjalan')->name('mahasiswa.mata-kuliah');
     Route::get('/mahasiswa/mata-kuliah/semester-berjalan', [MahasiswaController::class, 'mataKuliah'])->defaults('tab', 'berjalan')->name('mahasiswa.mata-kuliah.berjalan');
     Route::get('/mahasiswa/mata-kuliah/katalog', [MahasiswaController::class, 'mataKuliah'])->defaults('tab', 'katalog')->name('mahasiswa.mata-kuliah.katalog');

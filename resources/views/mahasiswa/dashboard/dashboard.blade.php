@@ -39,7 +39,7 @@
                         <span>•</span>
                         @php
                             $loginSource = $lastLoginAt ?? $user?->last_login;
-                            $loginFormatted = $loginSource?->timezone(config('app.timezone'))?->locale('id')->translatedFormat('d F Y, H:i');
+                            $loginFormatted = $loginSource?->timezone(config('app.display_timezone'))?->locale('id')->translatedFormat('d F Y, H:i');
                         @endphp
                         <span>Terakhir login: <strong class="text-[#374151] group-hover:text-white">{{ $loginFormatted ?? 'Belum tersedia' }}</strong></span>
                     </div>

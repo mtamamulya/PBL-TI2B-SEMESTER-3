@@ -4,6 +4,17 @@
     $headerNama = $headerMahasiswa?->nama ?? $headerUser?->email ?? 'Mahasiswa';
     $headerNim = $headerMahasiswa?->nim ?? '—';
     $headerFotoUrl = $headerUser?->urlFotoProfil();
+    $jumlahNotifikasi = request()->routeIs('mahasiswa.notifikasi') && isset($notifikasi)
+        ? collect($notifikasi)->where('unread', true)->count()
+        : app(\App\BackendKel3\Dashboard\NotifikasiMahasiswa::class)->jumlahBelumDibaca($headerUser);
+    $notifikasiKonfig = [
+        'urlRingkasan' => route('mahasiswa.notifikasi.ringkasan'),
+        'urlBaca' => route('mahasiswa.notifikasi.baca', 'k-0'),
+        'urlHalaman' => route('mahasiswa.notifikasi'),
+        'csrf' => csrf_token(),
+        'jumlahAwal' => (int) $jumlahNotifikasi,
+        'kunciSimpan' => 'sikap-mahasiswa-notifikasi-ditutup-'.($headerUser?->getKey() ?? 'anonim'),
+    ];
     $pengajuanOpen = request()->routeIs('pengajuan.*');
     $mahasiswaLandingActive = request()->routeIs('mahasiswa.index');
     $mahasiswaSubmenuOpen = request()->routeIs('mahasiswa.mata-kuliah*', 'mahasiswa.prestasi*');
@@ -15,7 +26,61 @@
             <span class="text-[10px] font-bold leading-tight text-[#1f66e5]">TEKNOLOGI<br>REKAYASA KOMPUTER</span>
         </a>
 
-        <div x-data="{ openProfile: false }" class="relative ml-auto">
+        <div class="ml-auto flex items-center gap-2 sm:gap-3">
+            <div x-data="mahasiswaNotifBell(@js($notifikasiKonfig))"
+                 x-init="mulai()"
+                 x-on:notif-count.window="jumlah = Number($event.detail)"
+                 x-on:mahasiswa-notif-read.window="sudahDibaca($event.detail)"
+                 x-on:mahasiswa-notif-all-read.window="semuaDibaca()"
+                 class="relative">
+                <a href="{{ route('mahasiswa.notifikasi') }}"
+                   :aria-label="jumlah > 0 ? `Notifikasi, ${jumlah} belum dibaca` : 'Notifikasi'"
+                   @if (request()->routeIs('mahasiswa.notifikasi')) aria-current="page" @endif
+                   class="relative flex size-10 shrink-0 items-center justify-center rounded-lg transition {{ request()->routeIs('mahasiswa.notifikasi') ? 'bg-blue-100 text-brand' : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900' }}">
+                    <svg class="size-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5a2 2 0 0 0 4 0"/>
+                    </svg>
+                    <span x-cloak x-show="jumlah > 0" x-text="jumlah > 99 ? '99+' : jumlah" aria-hidden="true"
+                          class="absolute right-0 top-0 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white"></span>
+                </a>
+
+                <div x-show="popup" x-cloak x-transition
+                     x-on:click.outside="tutup()"
+                     class="absolute right-0 top-full z-[60] mt-2 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xl"
+                     role="region" aria-label="Notifikasi terbaru">
+                    <div class="flex items-center justify-between border-b border-gray-100 px-3.5 py-3">
+                        <span class="text-sm font-semibold text-gray-900">Notifikasi terbaru</span>
+                        <button type="button" x-on:click="tutup()" aria-label="Tutup notifikasi"
+                                class="flex size-7 items-center justify-center rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-900">
+                            <i class="ti ti-x text-base" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                    <a href="#"
+                       x-on:click.prevent="bukaPopup()"
+                       class="flex gap-3 px-3.5 py-3.5 transition hover:bg-blue-50">
+                        <span class="flex size-10 shrink-0 items-center justify-center rounded-lg"
+                              :class="warnaIcon[popup?.type] || warnaIcon.pengajuan">
+                            <i class="ti text-lg" :class="ikon[popup?.type] || ikon.pengajuan" aria-hidden="true"></i>
+                        </span>
+                        <span class="flex min-w-0 flex-1 flex-col gap-1">
+                            <span class="flex items-start justify-between gap-2">
+                                <span class="line-clamp-2 text-sm font-semibold text-gray-900" x-text="popup?.title"></span>
+                                <span class="shrink-0 text-[11px] text-gray-400" x-text="popup?.time"></span>
+                            </span>
+                            <span class="line-clamp-3 text-xs leading-5 text-gray-600" x-text="popup?.body"></span>
+                            <span class="mt-1 text-xs font-semibold text-blue-700">Buka notifikasi</span>
+                        </span>
+                    </a>
+                </div>
+
+                <div x-show="pollError && !popup" x-cloak role="alert"
+                     class="absolute right-0 top-full z-[60] mt-2 w-72 rounded-lg border border-red-200 bg-white p-3 text-xs text-red-700 shadow-lg">
+                    <span x-text="pollError"></span>
+                    <button type="button" x-on:click="muatTerbaru()" class="ml-1 font-semibold underline">Coba lagi</button>
+                </div>
+            </div>
+
+        <div x-data="{ openProfile: false }" class="relative">
             <button x-on:click="openProfile = !openProfile" @click.outside="openProfile = false" type="button" class="flex items-center gap-3 rounded-lg p-1 transition hover:bg-[#F3F4F6]">
                 @if ($headerFotoUrl)
                     <img src="{{ $headerFotoUrl }}" alt="Foto profil {{ $headerNama }}" class="size-10 shrink-0 rounded-full object-cover">
@@ -64,6 +129,7 @@
                         </form>
                     @endif
                 </div>
+            </div>
             </div>
         </div>
     </div>
@@ -131,3 +197,142 @@
         </nav>
     </div>
 </header>
+
+@once
+    @push('scripts')
+        <script>
+            document.addEventListener('alpine:init', () => {
+                Alpine.data('mahasiswaNotifBell', (konfig) => ({
+                    jumlah: konfig.jumlahAwal,
+                    popup: null,
+                    pollError: '',
+                    sedangMemuat: false,
+                    dismissedId: '',
+                    interval: null,
+                    onVisibilityChange: null,
+                    ikon: {
+                        pengajuan: 'ti-clipboard-check',
+                        kegiatan: 'ti-calendar-event',
+                        tim: 'ti-users',
+                        sistem: 'ti-speakerphone',
+                    },
+                    warnaIcon: {
+                        pengajuan: 'bg-blue-100 text-blue-700',
+                        kegiatan: 'bg-amber-100 text-amber-700',
+                        tim: 'bg-violet-100 text-violet-700',
+                        sistem: 'bg-emerald-100 text-emerald-700',
+                    },
+
+                    mulai() {
+                        try {
+                            this.dismissedId = window.localStorage.getItem(konfig.kunciSimpan) || '';
+                        } catch (error) {
+                            this.pollError = 'Preferensi popup notifikasi tidak dapat disimpan.';
+                            console.error('Gagal membaca preferensi popup notifikasi.', error);
+                        }
+
+                        this.muatTerbaru();
+                        this.interval = window.setInterval(() => {
+                            if (!document.hidden) this.muatTerbaru();
+                        }, 15000);
+                        this.onVisibilityChange = () => {
+                            if (!document.hidden) this.muatTerbaru();
+                        };
+                        document.addEventListener('visibilitychange', this.onVisibilityChange);
+                    },
+
+                    destroy() {
+                        window.clearInterval(this.interval);
+                        if (this.onVisibilityChange) {
+                            document.removeEventListener('visibilitychange', this.onVisibilityChange);
+                        }
+                    },
+
+                    simpanDismissed(id) {
+                        if (!id) return;
+                        this.dismissedId = String(id);
+                        try {
+                            window.localStorage.setItem(konfig.kunciSimpan, this.dismissedId);
+                        } catch (error) {
+                            this.pollError = 'Preferensi popup notifikasi tidak dapat disimpan.';
+                            console.error('Gagal menyimpan preferensi popup notifikasi.', error);
+                        }
+                    },
+
+                    async muatTerbaru() {
+                        if (this.sedangMemuat) return;
+                        this.sedangMemuat = true;
+                        try {
+                            const response = await fetch(konfig.urlRingkasan, {
+                                credentials: 'same-origin',
+                                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                            });
+                            const hasil = await response.json();
+                            if (!response.ok || hasil.ok !== true || !hasil.data) {
+                                throw new Error(hasil.message || 'Ringkasan notifikasi gagal dimuat.');
+                            }
+
+                            this.jumlah = Number(hasil.data.jumlah_belum_dibaca) || 0;
+                            const terbaru = hasil.data.terbaru;
+                            this.popup = terbaru && terbaru.unread && String(terbaru.id) !== this.dismissedId
+                                ? terbaru
+                                : null;
+                            this.pollError = '';
+                        } catch (error) {
+                            this.pollError = 'Notifikasi gagal diperbarui. Periksa koneksi lalu coba lagi.';
+                            console.error('Gagal memuat ringkasan notifikasi mahasiswa.', error);
+                        } finally {
+                            this.sedangMemuat = false;
+                        }
+                    },
+
+                    tutup() {
+                        if (this.popup) this.simpanDismissed(this.popup.id);
+                        this.popup = null;
+                    },
+
+                    sudahDibaca(id) {
+                        this.simpanDismissed(id);
+                        if (this.popup && String(this.popup.id) === String(id)) this.popup = null;
+                    },
+
+                    semuaDibaca() {
+                        if (this.popup) this.simpanDismissed(this.popup.id);
+                        this.popup = null;
+                        this.jumlah = 0;
+                    },
+
+                    async bukaPopup() {
+                        if (!this.popup) return;
+                        const notifikasi = this.popup;
+                        try {
+                            if (notifikasi.unread) {
+                                const response = await fetch(konfig.urlBaca.replace('k-0', encodeURIComponent(notifikasi.id)), {
+                                    method: 'POST',
+                                    credentials: 'same-origin',
+                                    headers: {
+                                        'X-CSRF-TOKEN': konfig.csrf,
+                                        'X-Requested-With': 'XMLHttpRequest',
+                                        'Accept': 'application/json',
+                                    },
+                                });
+                                const hasil = await response.json();
+                                if (!response.ok || hasil.ok !== true) {
+                                    throw new Error(hasil.message || 'Notifikasi gagal ditandai dibaca.');
+                                }
+                                this.jumlah = Math.max(0, this.jumlah - 1);
+                            }
+
+                            this.simpanDismissed(notifikasi.id);
+                            this.popup = null;
+                            window.location.assign(notifikasi.href && notifikasi.href !== '#' ? notifikasi.href : konfig.urlHalaman);
+                        } catch (error) {
+                            this.pollError = error.message || 'Notifikasi gagal dibuka.';
+                            console.error('Gagal membuka notifikasi terbaru.', error);
+                        }
+                    },
+                }));
+            });
+        </script>
+    @endpush
+@endonce

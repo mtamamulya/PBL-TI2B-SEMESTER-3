@@ -114,6 +114,15 @@ class User extends Authenticatable
             ->where('successful', true)
             ->max('created_at');
 
-        return $createdAt ? Carbon::parse($createdAt)->timezone(config('app.timezone')) : null;
+        $lastLoginAt = $this->last_login;
+        $latestSuccessfulLoginAt = $createdAt
+            ? Carbon::parse($createdAt)->timezone(config('app.timezone'))
+            : null;
+
+        if ($lastLoginAt && (! $latestSuccessfulLoginAt || $lastLoginAt->greaterThan($latestSuccessfulLoginAt))) {
+            return $lastLoginAt;
+        }
+
+        return $latestSuccessfulLoginAt;
     }
 }

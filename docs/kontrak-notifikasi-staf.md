@@ -52,3 +52,12 @@ Web memanggil API Kelompok 1 dengan token akun dari sesi. Daftar tersedia di `GE
 Pastikan penerbitan token saat login aktif (`API_TOKEN_SESI=true`) dan URL API dapat dijangkau dari server web.
 
 Aksi baca diteruskan ke `POST /api/v1/{peran}/notifikasi/{id}/baca` atau `POST /api/v1/{peran}/notifikasi/baca-semua`. API menyimpan status baca di `notifikasi_staf_dibaca`. Tampilan memperbarui status dan cache angka setelah API mengonfirmasi keberhasilan.
+
+## Halaman Mahasiswa
+
+`/mahasiswa/notifikasi` memakai tampilan daftar yang sama, tetapi mengambil data lokal:
+
+- Perubahan status dan catatan feedback dari timeline kegiatan yang dimiliki mahasiswa atau diikuti sebagai anggota.
+- Berita terbit yang dibuat admin, kaprodi, atau dosen sebagai informasi/pengumuman.
+
+Kunci `k-<id_timeline>` dan `b-<id_berita>` disimpan per akun di `notifikasi_staf_dibaca`. Aksi baca memeriksa kepemilikan/keanggotaan kegiatan atau memastikan berita berasal dari staf. Maksimal 50 item terbaru ditampilkan; notifikasi yang lebih lama dari 30 hari tidak dihitung belum dibaca.

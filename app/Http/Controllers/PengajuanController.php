@@ -576,11 +576,15 @@ class PengajuanController extends Controller
     private function formFieldIdentity(string $input): string
     {
         $identity = mb_strtolower(trim(preg_replace('/[\s_-]+/', ' ', $input) ?? $input));
+        $identity = trim(preg_replace('/\s*\((?:optional|opsional)\)\s*$/u', '', $identity) ?? $identity);
 
         return match ($identity) {
             'organizer', 'nama penyelenggara', 'nama perusahaan' => 'penyelenggara',
             'start date' => 'tanggal mulai',
             'end date' => 'tanggal selesai',
+            'advisor', 'advisors', 'advisor(s)', 'advisor name', 'advisors name',
+            'dosen pendamping', 'supervisor', 'supervisors' => 'dosen pembimbing',
+            'member', 'members', 'member(s)', 'team member', 'team members', 'anggota' => 'anggota tim',
             default => $identity,
         };
     }
@@ -593,6 +597,8 @@ class PengajuanController extends Controller
             'duration months' => 'Durasi Magang (bulan)',
             'tanggal mulai' => 'Tanggal Mulai',
             'tanggal selesai' => 'Tanggal Selesai',
+            'dosen pembimbing' => 'Dosen Pembimbing',
+            'anggota tim' => 'Anggota Tim',
             'deskripsi' => 'Deskripsi Kegiatan',
             'kelompok bidang' => 'Kelompok Bidang',
             default => mb_convert_case($identity, MB_CASE_TITLE, 'UTF-8'),
@@ -1662,6 +1668,9 @@ class PengajuanController extends Controller
             $label = $isian['input'] ?? 'Isian';
             $jenisInput = $isian['jenis_input'] ?? 'teks';
             $wajib = $this->fieldRequired($isian);
+            if ($this->formFieldIdentity((string) $label) === 'anggota tim' && $request->input('participation') !== 'Tim') {
+                $wajib = false;
+            }
             $isMultiple = empty($isian['jumlah_isian']);
 
             if ($jenisInput === 'berkas') {
