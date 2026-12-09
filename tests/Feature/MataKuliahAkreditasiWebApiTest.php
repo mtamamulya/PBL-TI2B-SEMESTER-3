@@ -138,6 +138,18 @@ class MataKuliahAkreditasiWebApiTest extends TestCase
         Http::assertSent(fn (HttpRequest $r) => $r->method() === 'POST' && str_ends_with($r->url(), '/akreditasi/3/aktifkan'));
     }
 
+    public function test_kaprodi_melihat_akreditasi_dan_sertifikat_tanpa_kontrol_tulis(): void
+    {
+        Http::fake(['*/akreditasi*' => Http::response($this->amplop([$this->akreditasi()]))]);
+        $this->masuk(2);
+
+        $this->get(route('kaprodi.akreditasi'))->assertOk()
+            ->assertSee('LAM INFOKOM')->assertSee('Lihat PDF')
+            ->assertDontSee('id="btnAdd"', false)->assertDontSee('id="modalKonfirmasi"', false);
+        $this->postJson('/kaprodi/akreditasi')->assertMethodNotAllowed();
+        $this->postJson(route('admin.akreditasi.store'))->assertForbidden();
+    }
+
     public function test_hapus_akreditasi_aktif_ditolak_422(): void
     {
         Http::fake(fn (HttpRequest $r) => $r->method() === 'DELETE'

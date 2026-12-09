@@ -8,24 +8,39 @@ use App\Models\Kegiatan;
 use App\Models\User;
 use App\Support\ApiResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 
 class PengajuanMahasiswaController extends Controller
 {
     // =========================================================================
-    // BAGIAN 1: ENDPOINT API (Untuk pengujian Thunder Client / Frontend API)
+    // BAGIAN 1: ENDPOINT API (Untuk pengujian & konsumsi Web / Interoperabilitas)
     // =========================================================================
 
     public function apiIndex(Request $request)
     {
         $user = $this->apiUser($request);
         $query = Kegiatan::query();
+
         if (mb_strtolower((string) $user->role?->nama_role) !== 'admin') {
-            $query->untukUser($user);
+            if ($request->boolean('only_pengajuan')) {
+                $query->where('id_user', $user->getKey());
+            } else {
+                $query->untukUser($user);
+            }
         }
-        $data = $query->with(['kategori', 'user'])->latest()->get();
+
+        if ($request->boolean('only_pengajuan')) {
+            $query->has('timeline');
+        }
+
+        $data = $query
+            ->with(['kategori', 'user', 'statusTerkini', 'timeline', 'detail.isianKategori', 'dokumen'])
+            ->orderByDesc('id_kegiatan')
+            ->get();
 
         return ApiResponse::ok($data, 'Daftar pengajuan kegiatan berhasil diambil');
     }
@@ -34,18 +49,8 @@ class PengajuanMahasiswaController extends Controller
     {
         $user = $this->apiUser($request);
         RoleGuard::ensure($user, ['mahasiswa', 'dosen']);
-        $validated = $request->validate([
-            'id_kategori' => 'required|exists:kategori,id_kategori',
-            'nama_kegiatan' => 'required|string|max:255',
-            'dosen_pendamping' => 'nullable|string|max:255',
-            'detail' => 'nullable|array',
-            'detail.*' => 'nullable|string',
-            'documents' => 'nullable|array',
-            'documents.*.name' => 'required_with:documents|string|max:255',
-            'documents.*.type' => 'required_with:documents|string|max:100',
-            'documents.*.url' => 'required_with:documents|url|max:500',
-            'lampiran' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:2048',
-        ]);
+
+        $validated = $request->validate($this->aturanValidasiPengajuan($request, false));
 
         return DB::transaction(function () use ($request, $validated, $user) {
             $kegiatan = Kegiatan::create([
@@ -55,73 +60,26 @@ class PengajuanMahasiswaController extends Controller
                 'dosen_pendamping' => $validated['dosen_pendamping'] ?? null,
             ]);
 
-            // 1. Catat status awal di tabel timeline
-            DB::table('timeline')->insert([
-                'id_kegiatan' => $kegiatan->id_kegiatan,
-                'status' => 'diajukan',
-                'tanggal_status' => now(),
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
-
-            // 2. Simpan jawaban isian kategori ke detail_kegiatan (format: detail[id_isian_kategori] => nilai)
-            if (! empty($validated['detail'])) {
-                foreach ($validated['detail'] as $idIsian => $nilai) {
-                    if ($nilai !== null && $nilai !== '') {
-                        abort_unless(DB::table('isian_kategori')
-                            ->where('id_isian_kategori', $idIsian)
-                            ->where('id_kategori', $kegiatan->id_kategori)
-                            ->exists(), 422, 'Isian tidak sesuai dengan kategori kegiatan.');
-                        DB::table('detail_kegiatan')->insert([
-                            'id_kegiatan' => $kegiatan->id_kegiatan,
-                            'id_isian_kategori' => $idIsian,
-                            'isian' => $nilai,
-                            'created_at' => now(),
-                            'updated_at' => now(),
-                        ]);
-                    }
-                }
-            }
-
-            // 3. Simpan lampiran file atau tautan ke tabel dokumen
-            if ($request->hasFile('lampiran')) {
-                $idJenisDokumen = DB::table('jenis_dokumen')
-                    ->where('nama_jenis_dokumen', 'Dokumentasi')
-                    ->value('id_jenis_dokumen');
-                abort_if(! $idJenisDokumen, 422, 'Jenis dokumen belum tersedia.');
-                $path = $request->file('lampiran')->store('lampiran', 'public');
-                DB::table('dokumen')->insert([
-                    'id_jenis_dokumen' => $idJenisDokumen,
+            if (! $request->boolean('tanpa_timeline')) {
+                DB::table('timeline')->insert([
                     'id_kegiatan' => $kegiatan->id_kegiatan,
-                    'nama_file' => $request->file('lampiran')->getClientOriginalName(),
-                    'tipe_dokumen' => $request->file('lampiran')->getClientMimeType(),
-                    'link_dokumen' => $path,
+                    'status' => 'diajukan',
+                    'tanggal_status' => now(),
                     'created_at' => now(),
                     'updated_at' => now(),
                 ]);
             }
 
-            if (! empty($validated['documents'])) {
-                foreach ($validated['documents'] as $doc) {
-                    DB::table('jenis_dokumen')->insertOrIgnore([
-                        'nama_jenis_dokumen' => $doc['type'],
-                        'created_at' => now(),
-                        'updated_at' => now(),
-                    ]);
-                    $idJenisDokumen = DB::table('jenis_dokumen')
-                        ->where('nama_jenis_dokumen', $doc['type'])
-                        ->value('id_jenis_dokumen');
-                    DB::table('dokumen')->insert([
-                        'id_jenis_dokumen' => $idJenisDokumen,
-                        'id_kegiatan' => $kegiatan->id_kegiatan,
-                        'nama_file' => $doc['name'],
-                        'tipe_dokumen' => $doc['type'] ?? 'Tautan',
-                        'link_dokumen' => $doc['url'] ?? null,
-                        'created_at' => now(),
-                        'updated_at' => now(),
-                    ]);
-                }
-            }
+            $this->simpanDetailDanBerkas($request, $kegiatan, $validated['detail'] ?? []);
+            $this->simpanDokumenApi($request, $kegiatan, $validated['documents'] ?? [], false);
+            $this->simpanAnggotaApi(
+                (int) $kegiatan->id_kegiatan,
+                (int) $user->getKey(),
+                $validated['participation'] ?? 'Individu',
+                $validated['member_ids'] ?? []
+            );
+
+            $kegiatan->load(['kategori', 'statusTerkini', 'timeline', 'dokumen', 'detail']);
 
             return ApiResponse::ok($kegiatan, 'Pengajuan kegiatan berhasil disimpan', 201);
         });
@@ -131,71 +89,97 @@ class PengajuanMahasiswaController extends Controller
     {
         $user = $this->apiUser($request);
         $query = Kegiatan::query();
+
         if (mb_strtolower((string) $user->role?->nama_role) !== 'admin') {
             $query->untukUser($user);
         }
-        $kegiatan = $query->with(['kategori', 'user'])->findOrFail($id);
 
-        return ApiResponse::ok($kegiatan, 'Detail pengajuan kegiatan berhasil diambil');
+        $kegiatan = $query
+            ->with(['kategori', 'user.mahasiswa', 'statusTerkini', 'timeline', 'dokumen.jenisDokumen', 'detail.isianKategori'])
+            ->findOrFail($id);
+
+        $owner = $kegiatan->user;
+        $mhs = $owner?->mahasiswa;
+        $penempatan = ($owner && $mhs && Schema::hasTable('enrollment_mahasiswa_tingkat_kelas'))
+            ? DB::table('enrollment_mahasiswa_tingkat_kelas as emtk')
+                ->join('enrollment_tingkat_kelas as etk', 'etk.id_enrollment_tingkat_kelas', '=', 'emtk.id_enrollment_tingkat_kelas')
+                ->join('tahun_akademik as ta', 'ta.id_tahun_akademik', '=', 'etk.id_tahun_akademik')
+                ->join('prodi as p', 'p.id_prodi', '=', 'etk.id_prodi')
+                ->where('emtk.id_mahasiswa', $mhs->getKey())
+                ->orderByDesc('ta.status')
+                ->orderByDesc('ta.id_tahun_akademik')
+                ->value('p.nama_prodi')
+            : null;
+
+        $payload = $kegiatan->toArray();
+        $payload['student'] = [
+            'name' => $mhs?->nama ?? $owner?->email ?? config('mahasiswa.nama'),
+            'nim' => $mhs?->nim ?? ($owner ? '—' : config('mahasiswa.nim')),
+            'prodi' => $penempatan ?? ($owner ? '—' : config('mahasiswa.prodi')),
+            'angkatan' => $mhs?->tahun_masuk ?? ($owner ? '—' : config('mahasiswa.angkatan')),
+        ];
+        $payload['anggota'] = Schema::hasTable('anggota_kegiatan')
+            ? DB::table('anggota_kegiatan')
+                ->leftJoin('mahasiswa', 'anggota_kegiatan.id_user', '=', 'mahasiswa.id_user')
+                ->leftJoin('dosen', 'anggota_kegiatan.id_user', '=', 'dosen.id_user')
+                ->leftJoin('users', 'anggota_kegiatan.id_user', '=', 'users.id_user')
+                ->where('anggota_kegiatan.id_kegiatan', $kegiatan->id_kegiatan)
+                ->orderBy('anggota_kegiatan.id_anggota_kegiatan')
+                ->select(
+                    'anggota_kegiatan.id_user',
+                    'anggota_kegiatan.peran',
+                    DB::raw('COALESCE(mahasiswa.nama, dosen.nama, users.email) as nama'),
+                    'mahasiswa.nim',
+                    'users.email'
+                )
+                ->get()
+                ->all()
+            : [];
+
+        return ApiResponse::ok($payload, 'Detail pengajuan kegiatan berhasil diambil');
     }
 
     public function apiUpdate(Request $request, $id)
     {
         $user = $this->apiUser($request);
         $query = Kegiatan::query();
+
         if (mb_strtolower((string) $user->role?->nama_role) !== 'admin') {
             $query->where('id_user', $user->getKey());
         }
-        $kegiatan = $query->findOrFail($id);
 
-        $validated = $request->validate([
-            'id_kategori' => 'sometimes|exists:kategori,id_kategori',
-            'nama_kegiatan' => 'sometimes|string|max:255',
-            'dosen_pendamping' => 'sometimes|nullable|string|max:255',
-            'detail' => 'nullable|array',
-            'detail.*' => 'nullable|string',
-            'lampiran' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:2048',
-        ]);
+        $kegiatan = $query->with('statusTerkini')->findOrFail($id);
+
+        $validated = $request->validate($this->aturanValidasiPengajuan($request, true));
 
         return DB::transaction(function () use ($request, $kegiatan, $validated) {
+            $statusSebelum = mb_strtolower(trim((string) ($kegiatan->statusTerkini?->status ?? '')));
+
             $kegiatan->update(collect($validated)->only(['id_kategori', 'nama_kegiatan', 'dosen_pendamping'])->toArray());
 
-            if (! empty($validated['detail'])) {
-                foreach ($validated['detail'] as $idIsian => $nilai) {
-                    abort_unless(DB::table('isian_kategori')
-                        ->where('id_isian_kategori', $idIsian)
-                        ->where('id_kategori', $kegiatan->id_kategori)
-                        ->exists(), 422, 'Isian tidak sesuai dengan kategori kegiatan.');
-                    DB::table('detail_kegiatan')->updateOrInsert(
-                        [
-                            'id_kegiatan' => $kegiatan->id_kegiatan,
-                            'id_isian_kategori' => $idIsian,
-                        ],
-                        [
-                            'isian' => $nilai,
-                            'updated_at' => now(),
-                            'created_at' => now(),
-                        ]
-                    );
-                }
+            $this->simpanDetailDanBerkas($request, $kegiatan, $validated['detail'] ?? []);
+            $this->simpanDokumenApi($request, $kegiatan, $validated['documents'] ?? [], $request->has('documents'));
+
+            if (array_key_exists('participation', $validated) || array_key_exists('member_ids', $validated)) {
+                $this->simpanAnggotaApi(
+                    (int) $kegiatan->id_kegiatan,
+                    (int) $kegiatan->id_user,
+                    $validated['participation'] ?? 'Individu',
+                    $validated['member_ids'] ?? []
+                );
             }
 
-            if ($request->hasFile('lampiran')) {
-                $idJenisDokumen = DB::table('jenis_dokumen')
-                    ->where('nama_jenis_dokumen', 'Dokumentasi')
-                    ->value('id_jenis_dokumen');
-                abort_if(! $idJenisDokumen, 422, 'Jenis dokumen belum tersedia.');
-                $path = $request->file('lampiran')->store('lampiran', 'public');
-                DB::table('dokumen')->insert([
-                    'id_jenis_dokumen' => $idJenisDokumen,
+            if (in_array($statusSebelum, ['perlu revisi', 'direvisi'], true)) {
+                DB::table('timeline')->insert([
                     'id_kegiatan' => $kegiatan->id_kegiatan,
-                    'nama_file' => $request->file('lampiran')->getClientOriginalName(),
-                    'tipe_dokumen' => $request->file('lampiran')->getClientMimeType(),
-                    'link_dokumen' => $path,
+                    'status' => 'diajukan',
+                    'tanggal_status' => now(),
                     'created_at' => now(),
                     'updated_at' => now(),
                 ]);
             }
+
+            $kegiatan->load(['kategori', 'statusTerkini', 'timeline', 'dokumen', 'detail']);
 
             return ApiResponse::ok($kegiatan, 'Pengajuan kegiatan berhasil diperbarui');
         });
@@ -205,9 +189,11 @@ class PengajuanMahasiswaController extends Controller
     {
         $user = $this->apiUser($request);
         $query = Kegiatan::query();
+
         if (mb_strtolower((string) $user->role?->nama_role) !== 'admin') {
             $query->where('id_user', $user->getKey());
         }
+
         $kegiatan = $query->with('dokumen')->findOrFail($id);
 
         $kegiatan->dokumen->each(function ($doc) {
@@ -221,6 +207,197 @@ class PengajuanMahasiswaController extends Controller
         $kegiatan->delete();
 
         return ApiResponse::ok([], 'Pengajuan kegiatan berhasil dihapus');
+    }
+
+    /**
+     * Aturan validasi bersama untuk store & update, termasuk validasi dinamis
+     * untuk detail_files (mendukung single file maupun array file, max 10MB).
+     */
+    private function aturanValidasiPengajuan(Request $request, bool $isUpdate): array
+    {
+        $prefix = $isUpdate ? 'sometimes|' : 'required|';
+
+        $rules = [
+            'id_kategori' => $prefix.'exists:kategori,id_kategori',
+            'nama_kegiatan' => $prefix.'string|max:255',
+            'dosen_pendamping' => ($isUpdate ? 'sometimes|' : '').'nullable|string|max:255',
+            'participation' => ($isUpdate ? 'sometimes|' : 'nullable|').'in:Individu,Tim',
+            'member_ids' => 'nullable|array',
+            'member_ids.*' => 'integer|distinct|exists:users,id_user',
+            'detail' => 'nullable|array',
+            'detail_files' => 'nullable|array',
+            'documents' => 'nullable|array',
+            'documents.*.name' => 'required_with:documents|string|max:255',
+            'documents.*.type' => 'required_with:documents|string|max:100',
+            'documents.*.url' => 'required_with:documents|url|max:500',
+            'lampiran' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:10240',
+        ];
+
+        if (! $isUpdate) {
+            $rules['tanpa_timeline'] = 'nullable|boolean';
+        }
+
+        // Validasi dinamis tiap kunci di detail_files (baik single file maupun multiple file)
+        $detailFiles = $request->allFiles()['detail_files'] ?? [];
+        if (is_array($detailFiles)) {
+            foreach ($detailFiles as $key => $item) {
+                if (is_array($item)) {
+                    $rules["detail_files.{$key}"] = 'array';
+                    $rules["detail_files.{$key}.*"] = 'file|mimes:pdf,jpg,jpeg,png|max:10240';
+                } else {
+                    $rules["detail_files.{$key}"] = 'file|mimes:pdf,jpg,jpeg,png|max:10240';
+                }
+            }
+        }
+
+        return $rules;
+    }
+
+    private function simpanDetailDanBerkas(Request $request, Kegiatan $kegiatan, array $detail): void
+    {
+        $uploadedFiles = $request->file('detail_files', []);
+        if (is_array($uploadedFiles)) {
+            foreach ($uploadedFiles as $idIsian => $fileOrList) {
+                if (is_array($fileOrList)) {
+                    $paths = [];
+                    foreach ($fileOrList as $file) {
+                        if ($file instanceof UploadedFile && $file->isValid()) {
+                            $paths[] = $file->store('lampiran-isian', 'public');
+                        }
+                    }
+                    if ($paths !== []) {
+                        $detail[$idIsian] = $paths;
+                    }
+                } elseif ($fileOrList instanceof UploadedFile && $fileOrList->isValid()) {
+                    $detail[$idIsian] = $fileOrList->store('lampiran-isian', 'public');
+                }
+            }
+        }
+
+        foreach ($detail as $idIsian => $nilai) {
+            abort_unless(
+                DB::table('isian_kategori')
+                    ->where('id_isian_kategori', (int) $idIsian)
+                    ->where('id_kategori', $kegiatan->id_kategori)
+                    ->exists(),
+                422,
+                'Isian tidak sesuai dengan kategori kegiatan.'
+            );
+
+            DB::table('detail_kegiatan')
+                ->where('id_kegiatan', $kegiatan->id_kegiatan)
+                ->where('id_isian_kategori', (int) $idIsian)
+                ->delete();
+
+            $items = is_array($nilai) ? $nilai : [$nilai];
+
+            foreach ($items as $val) {
+                if ($val === null || trim((string) $val) === '') {
+                    continue;
+                }
+
+                DB::table('detail_kegiatan')->insert([
+                    'id_kegiatan' => $kegiatan->id_kegiatan,
+                    'id_isian_kategori' => (int) $idIsian,
+                    'isian' => (string) $val,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
+        }
+    }
+
+    private function simpanDokumenApi(Request $request, Kegiatan $kegiatan, array $documents, bool $replaceLinks): void
+    {
+        if ($request->hasFile('lampiran')) {
+            $idJenisDokumen = DB::table('jenis_dokumen')
+                ->where('nama_jenis_dokumen', 'Dokumentasi')
+                ->value('id_jenis_dokumen');
+            abort_if(! $idJenisDokumen, 422, 'Jenis dokumen belum tersedia.');
+
+            $path = $request->file('lampiran')->store('lampiran', 'public');
+            DB::table('dokumen')->insert([
+                'id_jenis_dokumen' => $idJenisDokumen,
+                'id_kegiatan' => $kegiatan->id_kegiatan,
+                'nama_file' => $request->file('lampiran')->getClientOriginalName(),
+                'tipe_dokumen' => $request->file('lampiran')->getClientMimeType(),
+                'link_dokumen' => $path,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+
+        if ($replaceLinks) {
+            DB::table('dokumen')
+                ->where('id_kegiatan', $kegiatan->id_kegiatan)
+                ->where('link_dokumen', 'like', 'http%')
+                ->delete();
+        }
+
+        foreach ($documents as $doc) {
+            if (empty($doc['url'])) {
+                continue;
+            }
+
+            DB::table('jenis_dokumen')->insertOrIgnore([
+                'nama_jenis_dokumen' => $doc['type'],
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            $idJenisDokumen = DB::table('jenis_dokumen')
+                ->where('nama_jenis_dokumen', $doc['type'])
+                ->value('id_jenis_dokumen');
+
+            DB::table('dokumen')->insert([
+                'id_jenis_dokumen' => $idJenisDokumen,
+                'id_kegiatan' => $kegiatan->id_kegiatan,
+                'nama_file' => $doc['name'],
+                'tipe_dokumen' => $doc['type'] ?? 'Tautan',
+                'link_dokumen' => $doc['url'],
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+    }
+
+    private function simpanAnggotaApi(int $idKegiatan, int $leaderId, string $participation, array $memberIds): void
+    {
+        if (! Schema::hasTable('anggota_kegiatan')) {
+            return;
+        }
+
+        DB::table('anggota_kegiatan')->where('id_kegiatan', $idKegiatan)->delete();
+
+        if ($participation !== 'Tim') {
+            return;
+        }
+
+        $uniqueMembers = collect($memberIds)
+            ->map(fn ($id) => (int) $id)
+            ->filter(fn ($id) => $id > 0 && $id !== $leaderId)
+            ->unique()
+            ->values();
+
+        if ($leaderId > 0) {
+            DB::table('anggota_kegiatan')->insert([
+                'id_kegiatan' => $idKegiatan,
+                'id_user' => $leaderId,
+                'peran' => 'Ketua',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+
+        foreach ($uniqueMembers as $memberUserId) {
+            DB::table('anggota_kegiatan')->insert([
+                'id_kegiatan' => $idKegiatan,
+                'id_user' => $memberUserId,
+                'peran' => 'Anggota',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
     }
 
     private function apiUser(Request $request): User

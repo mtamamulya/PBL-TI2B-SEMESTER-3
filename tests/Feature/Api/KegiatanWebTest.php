@@ -8,6 +8,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
@@ -189,6 +190,42 @@ class KegiatanWebTest extends TestCase
             ->assertViewHas('d', fn ($d) => count($d['anggota']) === 2
                 && $d['dokumen'][0]['url'] === 'https://contoh.test/a.pdf'
                 && $d['riwayat'] === ['Diajukan — 1 Oktober 2026']);
+    }
+
+    public static function kombinasiDetailKegiatan(): iterable
+    {
+        foreach (['admin' => 1, 'kaprodi' => 2] as $role => $idRole) {
+            foreach (['dosen', 'mahasiswa', 'prodi'] as $jenis) {
+                yield "$role $jenis" => [$role, $idRole, $jenis];
+            }
+        }
+    }
+
+    #[DataProvider('kombinasiDetailKegiatan')]
+    public function test_detail_menyembunyikan_metadata_lampiran_dan_menonaktifkan_aksi_tanpa_url(string $role, int $idRole, string $jenis): void
+    {
+        $detail = $this->detail([
+            'jenis' => $jenis,
+            'dokumen' => [
+                ['nama' => 'Lampiran tanpa alamat', 'kategori' => 'Dokumentasi', 'url' => null],
+                ['nama' => 'Lampiran alamat kosong', 'kategori' => 'Dokumentasi', 'url' => ' '],
+                ['nama' => 'Surat Tugas.pdf', 'kategori' => 'Surat Tugas', 'url' => 'https://contoh.test/surat.pdf'],
+            ],
+        ]);
+        $detail['data']['isian'][] = ['input' => ' Documents ', 'isian' => '[{"name":"Metadata lama tersembunyi"}]'];
+        Http::fake(['*/admin/kegiatan/12' => Http::response($detail)]);
+
+        $response = $this->masuk($idRole, $role)->get("/$role/kegiatan/$jenis/12")
+            ->assertOk()
+            ->assertViewIs("$role.kegiatan-detail")
+            ->assertViewHas('d', fn ($d) => ! array_key_exists('Documents', $d['info']) && $d['info']['Penyelenggara'] === 'Polines')
+            ->assertDontSeeText('Metadata lama tersembunyi')
+            ->assertSeeText('Lampiran tanpa alamat')
+            ->assertSeeText('Lampiran alamat kosong')
+            ->assertSee('href="https://contoh.test/surat.pdf" target="_blank"', false)
+            ->assertDontSee('href="#" target="_blank"', false);
+
+        $this->assertSame(2, substr_count($response->getContent(), '<button type="button" disabled title="Tautan dokumen tidak tersedia"'));
     }
 
     public function test_kaprodi_detail_of_a_student_activity(): void
@@ -377,13 +414,16 @@ class KegiatanWebTest extends TestCase
     public function test_admin_dan_kaprodi_menerima_isian_dari_api_detail_kategori(): void
     {
         $field = ['id_isian_kategori' => 42, 'input' => 'Lokasi', 'jenis_input' => 'teks', 'wajib' => true, 'jumlah_isian' => 1, 'pilihan' => null];
+        $skim = ['id_isian_kategori' => 43, 'input' => 'skim', 'jenis_input' => 'pilihan', 'pilihan' => [['nilai' => 'Penelitian Terapan', 'label' => 'Penelitian Terapan']]];
+        $bidang = ['id_isian_kategori' => 44, 'input' => 'kelompok_bidang', 'jenis_input' => 'pilihan', 'pilihan' => [['nilai' => 'Teknologi Informasi', 'label' => 'Teknologi Informasi']]];
+        $fields = [$field, $skim, $bidang];
         Http::fake([
-            '*/kategori-kegiatan/3' => Http::response(['data' => ['kebutuhan' => 'kegiatan', 'isian' => [$field]]]),
+            '*/kategori-kegiatan/3' => Http::response(['data' => ['kebutuhan' => 'kegiatan', 'isian' => $fields]]),
             '*/kategori-kegiatan/4' => Http::response(['data' => ['kebutuhan' => 'surat', 'isian' => []]]),
         ]);
 
-        $this->admin()->getJson(route('admin.kegiatan.create.kategori', 3))->assertExactJson(['isian' => [$field]]);
-        $this->kaprodi()->getJson(route('kaprodi.kegiatan.create.kategori', 3))->assertExactJson(['isian' => [$field]]);
+        $this->admin()->getJson(route('admin.kegiatan.create.kategori', 3))->assertExactJson(['isian' => $fields]);
+        $this->kaprodi()->getJson(route('kaprodi.kegiatan.create.kategori', 3))->assertExactJson(['isian' => $fields]);
         $this->kaprodi()->getJson(route('kaprodi.kegiatan.create.kategori', 4))->assertNotFound();
         Http::assertSent(fn (Request $request) => $request->method() === 'GET'
             && str_ends_with($request->url(), '/kategori-kegiatan/3')

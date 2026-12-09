@@ -47,7 +47,7 @@
 
     {{-- Pesan error (validasi / OTP salah) --}}
     @php $error = $errors->first(); @endphp
-    @if (session('status'))
+    @if (session('status') && $step !== 2)
         <div class="mb-3 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-800" role="status">{{ session('status') }}</div>
     @endif
 
@@ -86,13 +86,14 @@
                     <button type="submit" form="form-ubah-email" class="shrink-0 text-xs font-medium text-[#2277FF] hover:underline">Ubah email</button>
                 </div>
             </div>
+            @if (session('status'))<div class="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-800" role="status">{{ session('status') }}</div>@endif
             @if ($error)<div class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700" role="alert">{{ $error }}</div>@endif
             <div class="flex flex-col gap-2">
                 <span class="{{ $label }}">Kode OTP</span>
-                <div class="flex justify-between gap-2" id="otp-boxes">
+                <div class="grid grid-cols-6 gap-2" id="otp-boxes">
                     @for ($i = 0; $i < 6; $i++)
                         <input type="text" inputmode="numeric" maxlength="1" autocomplete="{{ $i === 0 ? 'one-time-code' : 'off' }}" placeholder="0" aria-label="Digit {{ $i + 1 }}"
-                               class="size-11 rounded-lg border border-[#BDBDBD] bg-[#F5F5F5] text-center text-base font-semibold text-[#2c2c2c] outline-none placeholder:text-[#A8A8A8] focus:border-[#2277FF] focus:bg-white">
+                               class="h-11 w-full min-w-0 rounded-lg border border-[#BDBDBD] bg-[#F5F5F5] p-0 text-center text-base font-semibold text-[#2c2c2c] outline-none placeholder:text-[#A8A8A8] focus:border-[#2277FF] focus:bg-white">
                     @endfor
                 </div>
                 <input type="hidden" name="otp" id="otp-value">
@@ -103,10 +104,10 @@
             <p class="text-center text-xs text-[#757575]">Belum menerima kode?
                 <button type="submit" form="form-kirim-ulang" class="font-medium text-[#2277FF] hover:underline">Kirim ulang OTP</button>
             </p>
-            <div class="{{ $note }}">
-                <svg class="mt-0.5 size-4 shrink-0 text-[#2277FF]" viewBox="0 0 24 24" {!! $svg !!}><path d="M12 3l8 3v6c0 5 -3.5 8 -8 9c-4.5 -1 -8 -4 -8 -9v-6z"/></svg>
-                <p class="flex-1 {{ $hint }}">Periksa folder spam jika email belum masuk. Demi keamanan, jangan bagikan kode OTP kepada siapa pun.</p>
-            </div>
+            <p class="flex items-start justify-center gap-1.5 border-t border-[#0A0A0A]/[0.06] pt-3 {{ $hint }}">
+                <svg class="mt-px size-3.5 shrink-0 text-[#2277FF]" viewBox="0 0 24 24" {!! $svg !!}><path d="M12 3l8 3v6c0 5 -3.5 8 -8 9c-4.5 -1 -8 -4 -8 -9v-6z"/></svg>
+                <span>Cek folder spam bila email belum masuk. Jangan bagikan kode OTP kepada siapa pun.</span>
+            </p>
         </form>
         <form id="form-ubah-email" method="POST" action="{{ route('password.ubah-email') }}" class="hidden">@csrf</form>
         <form id="form-kirim-ulang" method="POST" action="{{ route('password.kirim-ulang') }}" class="hidden">@csrf</form>
@@ -226,5 +227,18 @@
             </div>
         </div>
     @endif
+
+    {{-- Tautan keluar yang dekat dengan formulir (tombol "Kembali" di panel kiri dihilangkan di halaman ini) --}}
+    @unless ($done)
+        @php $tautan = 'font-medium text-[#2277FF] hover:underline'; @endphp
+        @if ($step === 1)
+            <p class="-mb-3 mt-3 text-center text-xs leading-5"><a href="{{ route('login') }}" class="{{ $tautan }}">&larr; Kembali ke halaman masuk</a></p>
+        @else
+            <div class="-mb-3 mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-1 text-xs leading-5">
+                <a href="{{ route('password.request', ['mulai' => 1]) }}" class="{{ $tautan }}">&larr; Mulai dari awal</a>
+                <a href="{{ route('login') }}" class="{{ $tautan }}">Kembali ke halaman masuk</a>
+            </div>
+        @endif
+    @endunless
 </x-auth-layout>
 @endsection

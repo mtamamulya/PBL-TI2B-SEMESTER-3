@@ -2,9 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Kategori;
 use App\Models\Kegiatan;
+use App\Support\ApiClient;
+use App\Support\ApiException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
@@ -26,11 +30,15 @@ class KegiatanController extends Controller
                 $members = collect(json_decode($k->nilaiIsian('anggota'), true) ?? []);
             }
 
+            $editable = $isDosen ? $this->canEdit($k) : $this->canStudentEdit($k);
+
             return [
                 'id' => $isDosen ? $k->getKey() : 'kegiatan-'.$k->getKey(),
+                'category_id' => (int) $k->id_kategori,
                 'name' => $k->nama_kegiatan,
                 'peran' => (int) $k->id_user === (int) auth()->id() ? 'Ketua' : 'Anggota',
-                'editable' => $isDosen && $this->canEdit($k),
+                'editable' => $editable,
+                'edit_url' => ! $isDosen && $editable ? route('kegiatan.edit', $k->getKey()) : null,
                 'type' => $k->kategori?->nama_kategori ?? '—',
                 'date' => $k->tanggal_mulai?->locale('id')->translatedFormat('d M Y') ?? '—',
                 'raw_date' => $k->tanggal_mulai?->toDateString() ?? '',
@@ -50,6 +58,9 @@ class KegiatanController extends Controller
                 'jenis' => $k->prestasi->first()?->jenis_prestasi ?? '—',
                 'bentuk' => $k->nilaiIsian('bentuk_partisipasi') ?? ($k->anggota_count > 1 ? 'Tim' : 'Individu'),
                 'detail_url' => $isDosen ? route('dosen.kegiatan.show', $k->getKey()) : null,
+                'edit_url' => $isDosen
+                    ? ($this->canEdit($k) ? route('dosen.kegiatan.edit', $k->getKey()) : null)
+                    : ($this->canStudentEdit($k) ? route('kegiatan.edit', $k->getKey()) : null),
                 'file_name' => $k->dokumen->first()?->nama_file,
                 'members' => $members,
                 'documents' => $k->dokumen->map(fn ($document) => [
@@ -59,15 +70,17 @@ class KegiatanController extends Controller
                 ]),
             ];
         })->sortByDesc('raw_date')->values();
-        $counts = $allActivities->countBy(fn ($activity) => mb_strtolower($activity['type']));
-        $categoryCounts = [
-            'LOMBA' => $counts->get('lomba', 0),
-            'VOLUNTEER' => $counts->get('volunteer', 0),
-            'KKL' => $counts->get('kkl', 0) + $counts->get('kuliah kerja lapangan', 0),
-            'MAGANG' => $counts->get('magang', 0),
-            'PENGABDIAN' => $counts->get('pengabdian', 0),
-            'PENELITIAN' => $counts->get('penelitian', 0),
-        ];
+        $studentCategories = $isDosen ? collect() : $this->studentCategories();
+        $activityCounts = $allActivities->countBy('category_id');
+        $summaryCards = $studentCategories->map(fn (array $category) => [
+            'label' => $category['nama_kategori'],
+            'value' => $activityCounts->get($category['id_kategori'], 0),
+            'unit' => 'Kegiatan',
+            'category' => $category['nama_kategori'],
+        ])->all();
+        $categoryCounts = collect($summaryCards)->mapWithKeys(fn (array $category) => [
+            mb_strtoupper($category['label']) => $category['value'],
+        ])->all();
 
         // Semester ganjil dimulai Agustus, semester genap Februari.
         $year = $request->user()?->mahasiswa?->tahun_masuk
@@ -83,6 +96,7 @@ class KegiatanController extends Controller
 
         return view($request->routeIs('dosen.*') ? 'dosen.kegiatan.index' : 'mahasiswa.kegiatan.index', [
             'categoryCounts' => $categoryCounts,
+            'summaryCards' => $summaryCards,
             'categories' => $allActivities->pluck('type')->filter(fn ($category) => $category !== '—')->unique()->sort()->values(),
             'semesters' => $semesters,
             'chartMax' => max(20, (int) (ceil((int) $semesters->max('value') / 4) * 4)),
@@ -90,10 +104,55 @@ class KegiatanController extends Controller
         ]);
     }
 
+    private function studentCategories(): Collection
+    {
+        if (! app()->runningUnitTests() && filled(session('api_token'))) {
+            try {
+                $response = ApiClient::pengguna()->get('/kategori-kegiatan', [
+                    'jenis' => 'Kegiatan Mahasiswa',
+                    'per_page' => 100,
+                ]);
+                $rows = $response['data'] ?? [];
+                if (isset($rows['data']) && is_array($rows['data'])) {
+                    $rows = $rows['data'];
+                }
+
+                return collect($rows)
+                    ->filter(fn (array $row) => ($row['jenis'] ?? $row['nama_jenis_kegiatan'] ?? '') === 'Kegiatan Mahasiswa')
+                    ->map(fn (array $row) => [
+                        'id_kategori' => (int) $row['id_kategori'],
+                        'nama_kategori' => (string) $row['nama_kategori'],
+                    ])
+                    ->values();
+            } catch (ApiException $e) {
+                if ($e->getStatusCode() === 401) {
+                    throw $e;
+                }
+
+                \Log::warning('Gagal memuat kategori kartu kegiatan dari API: '.$e->getMessage());
+            }
+        }
+
+        return Kategori::query()
+            ->whereHas('jenisKegiatan', fn ($query) => $query->where('nama_jenis_kegiatan', 'Kegiatan Mahasiswa'))
+            ->orderBy('id_kategori')
+            ->get(['id_kategori', 'nama_kategori'])
+            ->map(fn (Kategori $category) => [
+                'id_kategori' => (int) $category->getKey(),
+                'nama_kategori' => $category->nama_kategori,
+            ]);
+    }
+
     private function canEdit(Kegiatan $kegiatan): bool
     {
         return (int) $kegiatan->id_user === (int) auth()->id()
             && in_array($kegiatan->statusTerkini?->status, [null, 'draft', 'direvisi'], true);
+    }
+
+    private function canStudentEdit(Kegiatan $kegiatan): bool
+    {
+        return (int) $kegiatan->id_user === (int) auth()->id()
+            && in_array($kegiatan->statusTerkini?->status, [null, 'diajukan', 'direview', 'direvisi'], true);
     }
 
     private function editableFields(Kegiatan $kegiatan)
@@ -105,8 +164,15 @@ class KegiatanController extends Controller
     {
         $kegiatan = Kegiatan::with(['kategori.isianKategori', 'detail', 'statusTerkini', 'dokumen' => fn ($q) => $q->withExists('buktiHistory')])->findOrFail($id);
         abort_unless($this->canEdit($kegiatan), 403);
+        if (request()->routeIs('kegiatan.*') && $kegiatan->statusTerkini?->status === 'direvisi') {
+            return redirect()->route('pengajuan.edit', $id);
+        }
 
-        return view('dosen.kegiatan.edit', ['kegiatan' => $kegiatan, 'fields' => $this->editableFields($kegiatan)]);
+        return view('dosen.kegiatan.edit', [
+            'kegiatan' => $kegiatan,
+            'fields' => $this->editableFields($kegiatan),
+            'isStudent' => request()->routeIs('kegiatan.*'),
+        ]);
     }
 
     public function update(Request $request, int $id)
@@ -114,6 +180,11 @@ class KegiatanController extends Controller
         DB::transaction(function () use ($request, $id) {
             $kegiatan = Kegiatan::with(['kategori.isianKategori', 'detail'])->lockForUpdate()->findOrFail($id);
             abort_unless($this->canEdit($kegiatan), 403);
+            abort_unless(
+                ! $request->routeIs('kegiatan.*') || $kegiatan->statusTerkini?->status !== 'direvisi',
+                403,
+                'Pengajuan revisi harus diperbarui melalui formulir pengajuan.'
+            );
 
             $rules = ['nama_kegiatan' => ['required', 'string', 'max:255']];
             $fields = $this->editableFields($kegiatan);
@@ -146,7 +217,12 @@ class KegiatanController extends Controller
             }
         });
 
-        return redirect()->route('dosen.kegiatan.show', $id)->with('success', 'Perubahan kegiatan berhasil disimpan.');
+        $destination = $request->routeIs('kegiatan.*')
+            ? 'kegiatan.index'
+            : 'dosen.kegiatan.show';
+
+        return redirect()->route($destination, $destination === 'kegiatan.index' ? [] : [$id])
+            ->with('success', 'Perubahan kegiatan berhasil disimpan.');
     }
 
     public function gantiLampiran(Request $request, int $id, int $dokumenId)

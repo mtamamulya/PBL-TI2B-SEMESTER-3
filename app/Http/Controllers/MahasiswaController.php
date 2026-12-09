@@ -12,99 +12,136 @@ use App\Models\Kegiatan;
 use App\Models\Mahasiswa;
 use App\Models\Prestasi;
 use App\Models\User;
+use App\Support\ApiException;
+use App\Support\PanggilApiWeb;
 use Illuminate\Http\Request;
-use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
 class MahasiswaController extends Controller
 {
+    use PanggilApiWeb;
+
     public function dashboard(Request $request)
     {
         $user = $request->user();
         abort_unless($user instanceof User, 401);
         $data = app(BackendDashboardController::class)->dataMahasiswa($user);
+        $submissions = app(PengajuanController::class)->dashboardItems();
+        $activeSubmissions = $submissions->whereIn('status', [
+            'Diajukan',
+            'Direview',
+            'Perlu revisi',
+        ])->count();
         $mahasiswa = $user->mahasiswa;
-        $periode = PeriodeAkademik::sekarang();
-        $periodeAktif = $this->parseAcademicPeriod($periode->label());
-        $tahunAktif = DB::table('tahun_akademik')
-            ->where('status', true)
-            ->orderByDesc('id_tahun_akademik')
-            ->first();
-
-        $enrollment = collect();
-        if ($mahasiswa) {
-            $enrollment = DB::table('enrollment_mahasiswa_tingkat_kelas as emtk')
-                ->join('enrollment_tingkat_kelas as etk', 'etk.id_enrollment_tingkat_kelas', '=', 'emtk.id_enrollment_tingkat_kelas')
-                ->join('enrollment_kelas_mata_kuliah as ekmk', 'ekmk.id_enrollment_tingkat_kelas', '=', 'etk.id_enrollment_tingkat_kelas')
-                ->join('enrollment_mata_kuliah as emk', 'emk.id_enrollment_mk', '=', 'ekmk.id_enrollment_mk')
-                ->join('mata_kuliah as mk', 'mk.id_mk', '=', 'emk.id_mk')
-                ->join('tahun_akademik as ta', 'ta.id_tahun_akademik', '=', 'emk.id_tahun_akademik')
-                ->join('tingkat as t', 't.id_tingkat', '=', 'etk.id_tingkat')
-                ->leftJoin('dosen as d', 'd.id_dosen', '=', 'ekmk.id_dosen')
-                ->where('emtk.id_mahasiswa', $mahasiswa->getKey())
-                ->whereColumn('emk.id_tahun_akademik', 'etk.id_tahun_akademik')
-                ->select([
-                    'emk.id_enrollment_mk',
-                    'emk.id_tahun_akademik',
-                    'etk.id_prodi',
-                    'mk.nama_mk',
-                    'mk.sks_teori',
-                    'mk.sks_praktik',
-                    'ta.tahun_akademik',
-                    't.tingkat',
-                    'd.nama as dosen',
-                ])
-                ->distinct()
-                ->orderByDesc('emk.id_tahun_akademik')
-                ->orderBy('mk.nama_mk')
-                ->get()
-                ->map(function ($row) {
-                    $period = $this->parseAcademicPeriod($row->tahun_akademik);
-
-                    return [
-                        'id_enrollment_mk' => (int) $row->id_enrollment_mk,
-                        'id_tahun_akademik' => (int) $row->id_tahun_akademik,
-                        'id_prodi' => (int) $row->id_prodi,
-                        'mk' => $row->nama_mk,
-                        'dosen' => $row->dosen ?? '—',
-                        'tingkat' => (int) $row->tingkat,
-                        'semester' => $period['semester'],
-                        'tahun' => $period['tahun'],
-                        'sks' => (int) $row->sks_teori + (int) $row->sks_praktik,
-                    ];
-                });
-        }
-
-        if (! $tahunAktif) {
-            $tahunAktif = DB::table('tahun_akademik')->get()->first(function ($row) use ($periodeAktif) {
-                $period = $this->parseAcademicPeriod($row->tahun_akademik);
-
-                return $period === $periodeAktif;
-            });
-        }
-
-        $currentCourses = $enrollment->filter(function (array $row) use ($tahunAktif, $periodeAktif) {
-            return $tahunAktif
-                ? $row['id_tahun_akademik'] === (int) $tahunAktif->id_tahun_akademik
-                : $row['tahun'] === $periodeAktif['tahun'] && $row['semester'] === $periodeAktif['semester'];
-        });
-
         $penempatan = $this->penempatanMahasiswa($mahasiswa);
+        $kodeProdi = $penempatan?->kode_prodi;
         $prodiId = $penempatan?->id_prodi;
-        $prodiId = $prodiId ?? ($enrollment->first()['id_prodi'] ?? null);
 
-        $kurikulumAktif = $prodiId && $mahasiswa
-            ? KurikulumAngkatan::idUntukAngkatan((int) $mahasiswa->tahun_masuk, (int) $prodiId)
+        $tahunMasuk = $mahasiswa?->tahun_masuk ?? DB::table('mahasiswa')
+            ->where('id_user', $user->id_user ?? $user->id)
+            ->value('tahun_masuk');
+        $identitasAkademikTersedia = is_numeric($tahunMasuk)
+            && (int) $tahunMasuk > 0
+            && filled($kodeProdi);
+
+        $angkatan = (string) ($tahunMasuk ?: config('mahasiswa.angkatan', '2024'));
+
+        $periode = class_exists(PeriodeAkademik::class) ? PeriodeAkademik::sekarang() : null;
+        $tahunAktifLabel = $periode ? $periode->label() : '2026/2027 Ganjil';
+        $periodeAktif = $this->parseAcademicPeriod($tahunAktifLabel);
+        $semesterKe = $periode ? $periode->semesterKe($angkatan) : (int) config('mahasiswa.semester', 5);
+        $defaultTahun = explode(' ', $tahunAktifLabel)[0] ?? '2026/2027';
+
+        $mapItem = function (array $item) use ($defaultTahun, $angkatan): array {
+            $sks = isset($item['sks'])
+                ? (int) $item['sks']
+                : ((int) ($item['sks_teori'] ?? 0) + (int) ($item['sks_praktik'] ?? 0));
+
+            $semesterAngka = isset($item['semester']) && is_numeric($item['semester'])
+                ? (int) $item['semester']
+                : null;
+
+            $semesterRaw = $item['periode'] ?? $item['jenis_semester'] ?? ($semesterAngka ?? 'Ganjil');
+            $periodeLabel = is_numeric($semesterRaw)
+                ? (((int) $semesterRaw % 2 === 1) ? 'Ganjil' : 'Genap')
+                : ucfirst(strtolower((string) $semesterRaw));
+
+            $tingkat = (int) ($item['tingkat'] ?? ($semesterAngka ? ceil($semesterAngka / 2) : 1));
+            $kodeMk = trim((string) ($item['kode_mk'] ?? ''));
+            $namaMk = (string) ($item['nama_mk'] ?? $item['nama_matakuliah'] ?? $item['nama'] ?? $item['mk'] ?? '-');
+            $tahunAkademik = $item['tahun_akademik'] ?? $item['tahun'] ?? null;
+
+            if (! filled($tahunAkademik)) {
+                $tahunAngkatan = is_numeric($angkatan) ? (int) $angkatan : null;
+                $semesterValid = $semesterAngka !== null && $semesterAngka > 0;
+                $tahunMulai = $tahunAngkatan
+                    ? $tahunAngkatan + ($semesterValid ? intdiv($semesterAngka - 1, 2) : max(0, $tingkat - 1))
+                    : null;
+
+                $tahunAkademik = $tahunMulai
+                    ? $tahunMulai.'/'.($tahunMulai + 1)
+                    : $defaultTahun;
+            }
+
+            return [
+                'mk' => $kodeMk !== '' ? "{$kodeMk} - {$namaMk}" : $namaMk,
+                'dosen' => (string) ($item['dosen'] ?? '—'),
+                'semester_ke' => $semesterAngka,
+                'tingkat' => max(1, min(4, $tingkat)),
+                'semester' => in_array($periodeLabel, ['Ganjil', 'Genap'], true) ? $periodeLabel : 'Ganjil',
+                'tahun' => preg_match('/\d{4}\/\d{4}/', (string) $tahunAkademik, $tahunMatch)
+                    ? $tahunMatch[0]
+                    : (string) $tahunAkademik,
+                'sks' => max(0, $sks),
+            ];
+        };
+
+        $semuaMataKuliah = collect();
+        $pesanApi = null;
+        $pesanData = null;
+        if ($identitasAkademikTersedia) {
+            try {
+                $rawItems = $this->fetchMataKuliahApi('/mahasiswa/katalog-mk', [
+                    'angkatan' => $angkatan,
+                    'kode_prodi' => $kodeProdi,
+                    'per_page' => 100,
+                ]);
+                $semuaMataKuliah = collect($rawItems)
+                    ->map(fn ($item) => $mapItem((array) $item))
+                    ->values();
+            } catch (ApiException $e) {
+                Log::warning('Gagal memuat katalog mata kuliah untuk dashboard mahasiswa.', [
+                    'status' => $e->getStatusCode(),
+                    'message' => $e->getMessage(),
+                ]);
+                $pesanApi = 'Data mata kuliah sementara tidak dapat dimuat. Silakan coba lagi nanti.';
+            }
+        } else {
+            $pesanData = 'Data mata kuliah belum bisa ditampilkan karena program studi atau angkatan belum terhubung ke akun. Hubungi admin akademik.';
+        }
+
+        $berjalan = $semuaMataKuliah->filter(fn ($row) => $row['semester_ke'] === (int) $semesterKe)->values();
+
+        $kurikulumAktif = ($prodiId && is_numeric($tahunMasuk))
+            ? KurikulumAngkatan::idUntukAngkatan((int) $tahunMasuk, (int) $prodiId)
             : null;
         $sksTotal = $kurikulumAktif
             ? (int) DB::table('mata_kuliah')->where('id_kurikulum', $kurikulumAktif)->sum(DB::raw('sks_teori + sks_praktik'))
             : 0;
+        if ($pesanApi === null && $pesanData === null && $semuaMataKuliah->isEmpty()) {
+            $pesanData = 'Belum ada data mata kuliah untuk program studi dan angkatan akun Anda.';
+        } elseif ($pesanApi === null && $pesanData === null && ! $kurikulumAktif) {
+            $pesanData = 'Data kurikulum program studi dan angkatan belum tersedia, sehingga total SKS kelulusan belum dapat dihitung.';
+        }
 
-        $semua = $enrollment->map(fn ($row) => collect($row)->only(['mk', 'dosen', 'tingkat', 'semester', 'tahun'])->all())->values();
+        $semua = $semuaMataKuliah
+            ->map(fn ($row) => collect($row)->only(['mk', 'dosen', 'tingkat', 'semester', 'tahun'])->all())
+            ->values();
+
         $contoh = app()->environment(['local', 'testing']) && $request->boolean('contoh')
             ? ContohDashboardMahasiswa::data()
             : null;
@@ -119,32 +156,39 @@ class MahasiswaController extends Controller
             'tahun' => (string) $request->query('tahun'),
         ];
 
-        $rows = $semua->filter(function ($row) use ($filter) {
+        $ekstrakTahun = function (?string $nilai): string {
+            if (! $nilai) {
+                return '';
+            }
+            preg_match('/\d{4}\/\d{4}/', $nilai, $match);
+
+            return $match[0] ?? trim($nilai);
+        };
+
+        $rows = $semua->filter(function ($row) use ($filter, $ekstrakTahun) {
+            $tahunRow = $ekstrakTahun($row['tahun'] ?? null);
+            $tahunFilter = $ekstrakTahun($filter['tahun'] ?? null);
+
             return ($filter['q'] === '' || mb_stripos($row['mk'].' '.$row['dosen'], $filter['q']) !== false)
                 && ($filter['semester'] === '' || $row['semester'] === $filter['semester'])
                 && ($filter['tingkat'] === '' || (string) $row['tingkat'] === $filter['tingkat'])
-                && ($filter['tahun'] === '' || $row['tahun'] === $filter['tahun']);
+                && ($tahunFilter === '' || $tahunRow === $tahunFilter);
         })->values();
 
-        $perPage = 10;
-        $page = LengthAwarePaginator::resolveCurrentPage();
-        $mataKuliah = new LengthAwarePaginator(
-            $rows->forPage($page, $perPage)->values(),
-            $rows->count(),
-            $perPage,
-            $page,
-            ['path' => $request->url(), 'query' => $request->query()]
-        );
+        $mataKuliah = $rows;
 
+        // Samakan dengan Total Pengajuan milik user jika model/tabel pengajuan tersedia
         $ringkasan = [
             'tahun_akademik' => $periodeAktif['tahun'],
             'jenis_semester' => $periodeAktif['semester'],
-            'sks_tempuh' => $enrollment->unique('id_enrollment_mk')->sum('sks'),
+            'sks_tempuh' => $semuaMataKuliah
+                ->filter(fn ($row) => $row['semester_ke'] !== null && (int) $row['semester_ke'] <= (int) $semesterKe)
+                ->sum('sks'),
             'sks_total' => $sksTotal,
-            'semester_ke' => $mahasiswa ? $periode->semesterKe($mahasiswa->tahun_masuk) : '—',
-            'jumlah_mk' => $currentCourses->count(),
-            'sks_semester' => $currentCourses->sum('sks'),
-            'pengajuan_aktif' => $data['pengajuan_aktif'],
+            'semester_ke' => $semesterKe,
+            'jumlah_mk' => $berjalan->count(),
+            'sks_semester' => $berjalan->sum('sks'),
+            'pengajuan_aktif' => $activeSubmissions,
             'dokumen_siap' => $data['dokumen_siap'],
         ];
 
@@ -156,10 +200,31 @@ class MahasiswaController extends Controller
             'nama' => $mahasiswa?->nama ?? $user->email,
             'ringkasan' => $ringkasan,
             'kegiatanSelesai' => $data['kegiatan_selesai'],
-            'tahunList' => $semua->pluck('tahun')->merge([$periodeAktif['tahun']])->filter()->unique()->sortDesc()->values()->all(),
+            'tahunList' => $semua->pluck('tahun')
+                ->merge([$periodeAktif['tahun']])
+                ->map(fn ($t) => $ekstrakTahun((string) $t))
+                ->filter()
+                ->unique()
+                ->sortDesc()
+                ->mapWithKeys(fn ($t) => [$t => $t])
+                ->all(),
             'filter' => $filter,
             'mataKuliah' => $mataKuliah,
+            'pesanApi' => $pesanApi,
+            'pesanData' => $pesanData,
         ]);
+    }
+
+    private function fetchMataKuliahApi(string $path, array $params): array
+    {
+        $response = $this->apiGet($path, $params);
+        $items = $response['data_mata_kuliah'] ?? $response['data'] ?? null;
+
+        if (! is_array($items)) {
+            throw new ApiException(502, 'Respons API mata kuliah tidak valid.');
+        }
+
+        return $items;
     }
 
     private function parseAcademicPeriod(string $label): array
@@ -251,9 +316,13 @@ class MahasiswaController extends Controller
                     : null;
 
                 $tahunAkademik = $tahunMulai
-                    ? $tahunMulai.'/'.($tahunMulai + 1).' '.$periode
-                    : ($defaultTahunLabel ?: $defaultTahun);
+                    ? $tahunMulai.'/'.($tahunMulai + 1)
+                    : $defaultTahun;
             }
+
+            $tahunBersih = preg_match('/\d{4}\/\d{4}/', (string) $tahunAkademik, $tahunMatch)
+                ? $tahunMatch[0]
+                : (string) $tahunAkademik;
 
             return [
                 'kode_mk' => $kodeMk,
@@ -261,39 +330,9 @@ class MahasiswaController extends Controller
                 'semester_ke' => $semesterAngka,
                 'tingkat' => max(1, min(4, $tingkat)),
                 'periode' => in_array($periode, ['Ganjil', 'Genap'], true) ? $periode : 'Ganjil',
-                'tahun' => (string) $tahunAkademik,
+                'tahun' => $tahunBersih,
                 'sks' => $sks > 0 ? $sks : null,
             ];
-        };
-
-        $fetchMataKuliahApi = function (array $params): array {
-            $apiClientClass = 'App\\Services\\ApiClient';
-            $apiExceptionClass = 'App\\Exceptions\\ApiException';
-
-            if (class_exists($apiClientClass)) {
-                try {
-                    $hasil = $apiClientClass::publik()->get('/mata-kuliah', $params);
-
-                    return is_array($hasil['data'] ?? null) ? $hasil['data'] : [];
-                } catch (\Throwable $e) {
-                    if (class_exists($apiExceptionClass) && $e instanceof $apiExceptionClass) {
-                        return [];
-                    }
-
-                    throw $e;
-                }
-            }
-
-            $response = Http::acceptJson()->timeout(10)
-                ->get('http://127.0.0.1:8001/api/v1/mata-kuliah', $params);
-
-            if (! $response->successful()) {
-                return [];
-            }
-
-            $data = $response->json('data');
-
-            return is_array($data) ? $data : [];
         };
 
         $berjalan = collect();
@@ -302,51 +341,60 @@ class MahasiswaController extends Controller
         $pesanApi = null;
 
         if ($angkatan !== null && filled($kodeProdi)) {
-            if ($tab === 'berjalan') {
-                $rawItems = $fetchMataKuliahApi(array_filter([
-                    'angkatan' => $angkatan,
-                    'kode_prodi' => $kodeProdi,
-                    'semester' => $semesterKe,
-                    'q' => $filter['q'] ?: null,
-                    'per_page' => 100,
-                ], fn ($v) => $v !== null));
+            $path = match ($tab) {
+                'berjalan' => '/mahasiswa/semester-berjalan',
+                'katalog' => '/mahasiswa/katalog-mk',
+                default => '/mahasiswa/riwayat',
+            };
+            $params = array_filter([
+                'angkatan' => $angkatan,
+                'kode_prodi' => $kodeProdi,
+                'semester' => $tab === 'berjalan' ? $semesterKe : null,
+                'q' => $filter['q'] ?: null,
+                'per_page' => 100,
+            ], fn ($v) => $v !== null);
 
-                $berjalan = collect($rawItems)
+            try {
+                $rawItems = $this->fetchMataKuliahApi($path, $params);
+                $mappedItems = collect($rawItems)
                     ->map(fn ($item) => $mapItem((array) $item, $tahunAktifLabel))
                     ->values();
-            } elseif ($tab === 'katalog') {
-                $rawItems = $fetchMataKuliahApi(array_filter([
-                    'angkatan' => $angkatan,
-                    'kode_prodi' => $kodeProdi,
-                    'q' => $filter['q'] ?: null,
-                    'per_page' => 100,
-                ], fn ($v) => $v !== null));
 
-                $katalog = collect($rawItems)
-                    ->map(fn ($item) => $mapItem((array) $item, $tahunAktifLabel))
-                    ->values();
-            } else {
-                $rawItems = $fetchMataKuliahApi(array_filter([
-                    'angkatan' => $angkatan,
-                    'kode_prodi' => $kodeProdi,
-                    'q' => $filter['q'] ?: null,
-                    'per_page' => 100,
-                ], fn ($v) => $v !== null));
-
-                $arsip = collect($rawItems)
-                    ->map(fn ($item) => $mapItem((array) $item, $tahunAktifLabel))
-                    ->filter(fn ($r) => $r['semester_ke'] !== null && $r['semester_ke'] < $semesterKe)
-                    ->values();
+                if ($tab === 'berjalan') {
+                    $berjalan = $mappedItems;
+                } elseif ($tab === 'katalog') {
+                    $katalog = $mappedItems;
+                } else {
+                    $arsip = $mappedItems
+                        ->filter(fn ($r) => $r['semester_ke'] !== null && $r['semester_ke'] < $semesterKe)
+                        ->values();
+                }
+            } catch (ApiException $e) {
+                Log::warning('Gagal memuat daftar mata kuliah mahasiswa.', [
+                    'endpoint' => $path,
+                    'status' => $e->getStatusCode(),
+                    'message' => $e->getMessage(),
+                ]);
+                $pesanApi = 'Data mata kuliah sementara tidak dapat dimuat. Silakan coba lagi nanti.';
             }
         } else {
             $pesanApi = 'Data angkatan atau program studi belum tersedia pada akun mahasiswa.';
         }
 
+        $ekstrakTahun = function (?string $nilai): string {
+            if (! $nilai) {
+                return '';
+            }
+            preg_match('/\d{4}\/\d{4}/', $nilai, $match);
+
+            return $match[0] ?? trim($nilai);
+        };
+
         // Filter sisi server (memastikan pencarian & dropdown tetap akurat)
         $cocok = fn ($r) => ($filter['q'] === '' || mb_stripos($r['mk'], $filter['q']) !== false)
             && ($filter['semester'] === '' || $r['periode'] === $filter['semester'])
             && ($filter['tingkat'] === '' || (string) $r['tingkat'] === $filter['tingkat'])
-            && ($filter['tahun'] === '' || $r['tahun'] === $filter['tahun']);
+            && ($filter['tahun'] === '' || $ekstrakTahun($r['tahun'] ?? null) === $ekstrakTahun($filter['tahun']));
 
         $rows = match ($tab) {
             'berjalan' => $berjalan->filter($cocok)->values(),
@@ -355,14 +403,15 @@ class MahasiswaController extends Controller
         };
 
         $tahunList = $rows->pluck('tahun')
-            ->merge([$tahunAktifLabel])
+            ->merge([$defaultTahun])
+            ->map(fn ($t) => $ekstrakTahun((string) $t))
             ->filter()
             ->unique()
             ->sortDesc()
-            ->values()
+            ->mapWithKeys(fn ($t) => [$t => $t])
             ->all();
 
-        $pesanKosong = $rows->isEmpty() ? 'Belum ada data untuk ditampilkan' : null;
+        $pesanKosong = $rows->isEmpty() && $pesanApi === null ? 'Belum ada data untuk ditampilkan' : null;
 
         return view('mahasiswa.mahasiswa.mata-kuliah', [
             'nama' => $mahasiswa?->nama ?? $user?->email ?? 'Mahasiswa',

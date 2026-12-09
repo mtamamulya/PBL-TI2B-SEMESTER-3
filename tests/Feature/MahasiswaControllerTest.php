@@ -69,7 +69,8 @@ class MahasiswaControllerTest extends TestCase
 
         $response->assertStatus(200);
         $response->assertViewIs('mahasiswa.mahasiswa.mata-kuliah');
-        $response->assertViewHas('pesanKosong', 'Belum ada data untuk ditampilkan');
+        $response->assertViewHas('pesanKosong', null);
+        $response->assertViewHas('pesanApi', 'Data angkatan atau program studi belum tersedia pada akun mahasiswa.');
         $response->assertViewHas('ringkasan', fn (array $r) => ($r['semester_ke'] ?? null) === 3);
     }
 
@@ -81,13 +82,15 @@ class MahasiswaControllerTest extends TestCase
             ->get('/mahasiswa/mata-kuliah/katalog')
             ->assertStatus(200)
             ->assertViewIs('mahasiswa.mahasiswa.mata-kuliah')
-            ->assertViewHas('pesanKosong', 'Belum ada data untuk ditampilkan');
+            ->assertViewHas('pesanKosong', null)
+            ->assertViewHas('pesanApi', 'Data angkatan atau program studi belum tersedia pada akun mahasiswa.');
 
         $this->actingAs($user)
             ->get('/mahasiswa/mata-kuliah/riwayat')
             ->assertStatus(200)
             ->assertViewIs('mahasiswa.mahasiswa.mata-kuliah')
-            ->assertViewHas('pesanKosong', 'Belum ada data untuk ditampilkan');
+            ->assertViewHas('pesanKosong', null)
+            ->assertViewHas('pesanApi', 'Data angkatan atau program studi belum tersedia pada akun mahasiswa.');
     }
 
     public function test_filter_pencarian_mata_kuliah_berjalan(): void
@@ -97,7 +100,8 @@ class MahasiswaControllerTest extends TestCase
 
         $response->assertStatus(200);
         $response->assertViewIs('mahasiswa.mahasiswa.mata-kuliah');
-        $response->assertViewHas('pesanKosong', 'Belum ada data untuk ditampilkan');
+        $response->assertViewHas('pesanKosong', null);
+        $response->assertViewHas('pesanApi', 'Data angkatan atau program studi belum tersedia pada akun mahasiswa.');
     }
 
     public function test_tab_tidak_valid_mengembalikan_404(): void

@@ -1,6 +1,6 @@
 {{--
     resources/views/admin/dosen-tambah.blade.php
-    Form tambah dosen -> POST /admin/dosen (AdminDosenController@store). Tanpa "Status akun" (akun baru otomatis aktif).
+    Form tambah dosen -> POST /admin/dosen (AdminDosenController@store). Tanpa "Status dosen" & "Status akun" (otomatis aktif).
     Nilai terisi ulang otomatis (old) bila validasi gagal.
 --}}
 @extends('layouts.admin')
@@ -43,6 +43,8 @@
                     <h2 class="text-sm font-semibold tracking-[-0.16px] text-[#0A0A0A]">Identitas Dosen</h2>
                 </div>
 
+                <input type="hidden" name="status_dosen" value="aktif">
+
                 <div class="flex flex-col gap-4 md:flex-row md:items-start">
                     <div class="flex min-w-0 flex-1 flex-col gap-2">
                         <label for="nama_lengkap" class="{{ $label }}">Nama lengkap<span class="text-[#FF3F3F]"> *</span></label>
@@ -54,22 +56,6 @@
                         <input id="nip" name="nip" required inputmode="numeric" value="{{ old('nip') }}" class="{{ $field }} h-[36px]">
                         @error('nip') <p class="{{ $error }}">{{ $message }}</p> @enderror
                     </div>
-                </div>
-
-                <div class="flex flex-col gap-4 md:flex-row md:items-start">
-                    <div class="flex min-w-0 flex-1 flex-col gap-2">
-                        <label for="status_dosen" class="{{ $label }}">Status dosen<span class="text-[#FF3F3F]"> *</span></label>
-                        <div class="relative">
-                            <select id="status_dosen" name="status_dosen" class="{{ $field }} h-10 appearance-none pr-10">
-                                @foreach (['aktif' => 'Aktif', 'nonaktif' => 'Tidak Aktif'] as $v => $t)
-                                    <option value="{{ $v }}" @selected(old('status_dosen', 'aktif') === $v)>{{ $t }}</option>
-                                @endforeach
-                            </select>
-                            {!! $chev !!}
-                        </div>
-                        @error('status_dosen') <p class="{{ $error }}">{{ $message }}</p> @enderror
-                    </div>
-                    <div class="hidden flex-1 md:block"></div>
                 </div>
             </section>
 
@@ -84,7 +70,7 @@
                     <div class="flex min-w-0 flex-1 flex-col gap-2">
                         <label for="email" class="{{ $label }}">Email akun<span class="text-[#FF3F3F]"> *</span></label>
                         <input id="email" name="email" type="email" placeholder="nama@polines.ac.id" pattern="[^@\s]+@polines\.ac\.id" title="Gunakan email institusi @polines.ac.id" required value="{{ old('email') }}" class="{{ $field }} h-[36px]">
-                        <p class="{{ $hint }}">Email institusi (@polines.ac.id), harus unik, dan dipakai untuk login.</p>
+                        <p class="{{ $hint }}">Gunakan email institusi (@polines.ac.id)</p>
                         @error('email') <p class="{{ $error }}">{{ $message }}</p> @enderror
                     </div>
                     <div class="flex min-w-0 flex-1 flex-col gap-2">
@@ -103,7 +89,13 @@
 
                 <div class="flex w-full flex-col gap-2 md:w-[535px] md:max-w-full">
                     <label for="password" class="{{ $label }}">Password<span class="text-[#FF3F3F]"> *</span></label>
-                    <input id="password" name="password" type="password" required autocomplete="new-password" placeholder="Minimal 8 karakter" class="{{ $field }} h-[36px]">
+                    <div class="relative">
+                        <input id="password" name="password" type="password" required autocomplete="new-password" placeholder="Minimal 8 karakter" class="{{ $field }} h-[36px] pr-10">
+                        <button type="button" id="toggle-password" aria-label="Tampilkan atau sembunyikan password" class="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer text-[#A8A8A8] transition-colors hover:text-[#2E2E2E]">
+                            <svg id="icon-eye" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" /><path d="M21 12c-2.4 4 -5.4 6 -9 6c-3.6 0 -6.6 -2 -9 -6c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6" /></svg>
+                            <svg id="icon-eye-off" class="hidden" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.585 10.587a2 2 0 0 0 2.829 2.828" /><path d="M16.681 16.673a8.717 8.717 0 0 1 -4.681 1.327c-3.6 0 -6.6 -2 -9 -6c1.272 -2.12 2.712 -3.678 4.32 -4.674m2.86 -1.146a9.055 9.055 0 0 1 1.82 -.18c3.6 0 6.6 2 9 6c-.666 1.11 -1.379 2.067 -2.138 2.87" /><path d="M3 3l18 18" /></svg>
+                        </button>
+                    </div>
                     <p class="{{ $hint }}">Password awal untuk login dosen. Minimal 8 karakter.</p>
                     @error('password') <p class="{{ $error }}">{{ $message }}</p> @enderror
                 </div>
@@ -214,6 +206,11 @@
         var ph = document.getElementById('foto-placeholder');
         var info = document.getElementById('foto-info');
         var nama = document.getElementById('nama_lengkap');
+        var inputPassword = document.getElementById('password');
+        var togglePassword = document.getElementById('toggle-password');
+        var iconEye = document.getElementById('icon-eye');
+        var iconEyeOff = document.getElementById('icon-eye-off');
+
         if (!input) return;
 
         if (nama) nama.addEventListener('input', function () {
@@ -235,6 +232,15 @@
             img.classList.remove('hidden');
             ph.classList.add('hidden');
         });
+
+        if (inputPassword && togglePassword) {
+            togglePassword.addEventListener('click', function () {
+                var isHidden = inputPassword.type === 'password';
+                inputPassword.type = isHidden ? 'text' : 'password';
+                iconEye.classList.toggle('hidden', isHidden);
+                iconEyeOff.classList.toggle('hidden', !isHidden);
+            });
+        }
     })();
 </script>
 @endpush

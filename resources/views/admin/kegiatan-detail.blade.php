@@ -123,12 +123,7 @@
                                     <td class="px-2 py-2"><span class="block max-w-[200px] truncate">{{ $doc['nama'] }}</span></td>
                                     <td class="px-2 py-2">{{ $doc['kategori'] }}</td>
                                     <td class="px-2 py-2">
-                                        {{-- TODO-DB: isi 'url' dengan tautan file dokumen --}}
-                                        <a href="{{ $doc['url'] ?? '#' }}" target="_blank" rel="noopener"
-                                           aria-label="Lihat {{ $doc['nama'] }}"
-                                           class="inline-flex rounded-md bg-[#CDDEF9] p-1.5 text-[#2277FF] hover:brightness-95">
-                                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" /><path d="M21 12c-2.4 4 -5.4 6 -9 6c-3.6 0 -6.6 -2 -9 -6c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6" /></svg>
-                                        </a>
+                                        <x-kegiatan-lihat-dokumen :nama="$doc['nama']" :url="$doc['url']" />
                                     </td>
                                 </tr>
                             @empty

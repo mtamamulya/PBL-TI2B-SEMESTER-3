@@ -26,9 +26,9 @@ info:
 
     ## Format respons
     Sukses: `{ "success": true, "message": "...", "data": ..., "meta": ... }`
-    (`meta` hanya ada pada daftar berhalaman).
+    (`meta` tersedia pada respons daftar tertentu, termasuk daftar berhalaman).
     Gagal: `{ "success": false, "message": "...", "errors": { ... } }`.
-    Galat validasi (422) memakai bentuk standar Laravel: `{ "message": "...", "errors": { "field": ["pesan"] } }`.
+    Galat validasi (422): `{ "success": false, "message": "...", "errors": { "field": ["pesan"] } }`.
 
     ## Cara mencoba dari halaman ini
     1. Buka endpoint **POST /login**, klik **Try it out**, isi email dan sandi, klik **Execute**.
@@ -51,8 +51,12 @@ servers:
 tags:
   - name: Kesehatan
     description: Pemeriksaan layanan hidup.
+  - name: Kelas
+    description: Data rombongan belajar berdasarkan program studi, tingkat, kelas, dan tahun akademik untuk kebutuhan publik dan lintas kelompok.
+  - name: Timeline Kegiatan
+    description: Riwayat status kegiatan untuk mahasiswa dan dosen berdasarkan akun yang sedang login.
   - name: Autentikasi
-    description: Login dan logout dengan token Bearer (Laravel Sanctum).
+    description: Login, logout, profil pengguna, pemulihan kata sandi, dan perubahan kata sandi menggunakan Laravel Sanctum serta OTP email.
   - name: Kurikulum
     description: Kurikulum prodi (baca publik, tulis admin dan kaprodi).
   - name: Tahun Akademik
@@ -388,6 +392,607 @@ paths:
           $ref: '#/components/responses/ValidasiGagal'
         '429':
           $ref: '#/components/responses/TerlaluBanyak'
+
+  /lupa-sandi/kirim-otp:
+    post:
+      tags: [Autentikasi]
+      summary: Kirim OTP pemulihan kata sandi
+      description: |
+        Endpoint publik tanpa token.
+        OTP dikirim ke email akun aktif yang terdaftar.
+        Kode berlaku selama 5 menit dengan jeda pengiriman ulang 60 detik.
+        Respons normal tidak mengungkapkan apakah email terdaftar.
+        Dibatasi 5 permintaan per menit berdasarkan email dan IP.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email:
+                  type: string
+                  format: email
+                  maxLength: 150
+      responses:
+        '200':
+          description: Permintaan pengiriman OTP diterima.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PesanResponse'
+              example:
+                success: true
+                message: Jika email terdaftar, kode OTP telah dikirim. Periksa kotak masuk atau folder spam.
+                data: null
+        '422':
+          $ref: '#/components/responses/ValidasiGagal'
+        '429':
+          $ref: '#/components/responses/TerlaluBanyak'
+        '500':
+          description: Pengiriman email gagal.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GalatUmum'
+        '503':
+          description: Layanan email belum dikonfigurasi.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GalatUmum'
+
+  /lupa-sandi/verifikasi:
+    post:
+      tags: [Autentikasi]
+      summary: Verifikasi OTP pemulihan kata sandi
+      description: |
+        Memverifikasi OTP enam digit untuk akun aktif.
+        Maksimal tiga percobaan OTP yang salah.
+        Setelah berhasil diverifikasi, sesi penyimpanan kata sandi
+        berlaku selama 7 menit.
+        Menggunakan limiter lupa-sandi bersama endpoint simpan,
+        sebesar 10 permintaan per menit berdasarkan email dan IP.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, otp]
+              properties:
+                email:
+                  type: string
+                  format: email
+                  maxLength: 150
+                otp:
+                  type: string
+                  pattern: '^[0-9]{6}$'
+                  description: Kode OTP enam digit.
+      responses:
+        '200':
+          description: OTP berhasil diverifikasi.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VerifikasiOtpResponse'
+        '422':
+          description: Input tidak valid, OTP salah, kedaluwarsa, atau batas percobaan tercapai.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GalatValidasi'
+        '429':
+          $ref: '#/components/responses/TerlaluBanyak'
+
+  /lupa-sandi/simpan:
+    post:
+      tags: [Autentikasi]
+      summary: Simpan kata sandi baru setelah verifikasi OTP
+      description: |
+        Memerlukan sesi OTP yang sudah diverifikasi dan masih berlaku.
+        Sesi hanya dapat digunakan satu kali.
+        Kata sandi baru minimal 8 karakter dan harus sesuai konfirmasi.
+        Seluruh token API lama dicabut setelah kata sandi diperbarui.
+        Menggunakan limiter lupa-sandi bersama endpoint verifikasi.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, otp_id, password, password_confirmation]
+              properties:
+                email:
+                  type: string
+                  format: email
+                  maxLength: 150
+                otp_id:
+                  type: integer
+                  description: ID sesi dari hasil verifikasi OTP.
+                password:
+                  type: string
+                  format: password
+                  minLength: 8
+                  writeOnly: true
+                password_confirmation:
+                  type: string
+                  format: password
+                  writeOnly: true
+                  description: Harus sama dengan password.
+      responses:
+        '200':
+          description: Kata sandi berhasil diperbarui.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PesanResponse'
+        '422':
+          description: Input atau sesi pemulihan tidak valid, kedaluwarsa, atau sudah digunakan.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GalatValidasi'
+        '429':
+          $ref: '#/components/responses/TerlaluBanyak'
+
+  /profil/ganti-sandi:
+    post:
+      tags: [Autentikasi]
+      summary: Ganti kata sandi menggunakan kata sandi saat ini
+      description: |
+        Tersedia untuk seluruh role yang terautentikasi.
+        Kata sandi saat ini harus benar.
+        Kata sandi baru minimal 8 karakter, berbeda dari kata sandi
+        saat ini, dan harus sesuai konfirmasi.
+        Seluruh token API lama dicabut dan token baru diterbitkan.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [current_password, password, password_confirmation]
+              properties:
+                current_password:
+                  type: string
+                  format: password
+                  writeOnly: true
+                password:
+                  type: string
+                  format: password
+                  minLength: 8
+                  writeOnly: true
+                password_confirmation:
+                  type: string
+                  format: password
+                  writeOnly: true
+                  description: Harus sama dengan password.
+      responses:
+        '200':
+          description: Kata sandi berhasil diubah dan token baru diterbitkan.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GantiSandiResponse'
+        '401':
+          $ref: '#/components/responses/TidakLogin'
+        '422':
+          description: Input tidak valid atau kata sandi saat ini tidak sesuai.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GalatValidasi'
+
+  /profil/ganti-sandi/kirim-otp:
+    post:
+      tags: [Autentikasi]
+      summary: Kirim OTP untuk perubahan kata sandi profil
+      description: |
+        OTP dikirim ke email akun yang sedang terautentikasi.
+        Tidak memerlukan request body.
+        OTP berlaku selama 5 menit.
+        Jeda pengiriman ulang minimal 60 detik.
+        Dibatasi 5 permintaan per menit.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Kode OTP telah dikirim.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PesanResponse'
+        '401':
+          $ref: '#/components/responses/TidakLogin'
+        '422':
+          description: Jeda pengiriman ulang belum berakhir.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GalatValidasi'
+        '429':
+          $ref: '#/components/responses/TerlaluBanyak'
+        '500':
+          description: Pengiriman email gagal.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GalatUmum'
+        '503':
+          description: Layanan email belum dikonfigurasi.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GalatUmum'
+
+  /profil/ganti-sandi/verifikasi:
+    post:
+      tags: [Autentikasi]
+      summary: Verifikasi OTP perubahan kata sandi profil
+      description: |
+        Memverifikasi OTP enam digit milik akun yang sedang login.
+        Maksimal tiga percobaan OTP yang salah.
+        Setelah berhasil diverifikasi, sesi penyimpanan kata sandi
+        berlaku selama 7 menit.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [otp]
+              properties:
+                otp:
+                  type: string
+                  pattern: '^[0-9]{6}$'
+      responses:
+        '200':
+          description: OTP berhasil diverifikasi.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VerifikasiOtpResponse'
+        '401':
+          $ref: '#/components/responses/TidakLogin'
+        '422':
+          description: OTP tidak valid, kedaluwarsa, atau batas percobaan tercapai.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GalatValidasi'
+
+  /profil/ganti-sandi/simpan:
+    post:
+      tags: [Autentikasi]
+      summary: Simpan kata sandi profil setelah verifikasi OTP
+      description: |
+        Memerlukan sesi OTP yang sudah diverifikasi, belum digunakan,
+        belum kedaluwarsa, dan sesuai dengan akun yang sedang login.
+        Kata sandi baru minimal 8 karakter dan harus sesuai konfirmasi.
+        Seluruh token API lama dicabut dan token baru diterbitkan.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [otp_id, password, password_confirmation]
+              properties:
+                otp_id:
+                  type: integer
+                  description: ID sesi dari hasil verifikasi OTP.
+                password:
+                  type: string
+                  format: password
+                  minLength: 8
+                  writeOnly: true
+                password_confirmation:
+                  type: string
+                  format: password
+                  writeOnly: true
+                  description: Harus sama dengan password.
+      responses:
+        '200':
+          description: Kata sandi berhasil diubah dan token baru diterbitkan.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GantiSandiResponse'
+        '401':
+          $ref: '#/components/responses/TidakLogin'
+        '422':
+          description: Input atau sesi OTP tidak valid, kedaluwarsa, atau sudah digunakan.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GalatValidasi'
+
+  /dosen/profil/ganti-sandi/kirim-otp:
+    post:
+      tags: [Autentikasi]
+      summary: Kirim OTP perubahan kata sandi dosen
+      description: |
+        Khusus akun dosen aktif.
+        Menggunakan PemulihanController Kelompok 1.
+        OTP dikirim ke email akun yang sedang login.
+        Berlaku selama 5 menit dengan jeda pengiriman ulang 60 detik.
+        Dibatasi 5 permintaan per menit.
+        Tidak memerlukan request body.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Kode OTP telah dikirim.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PesanResponse'
+        '401':
+          $ref: '#/components/responses/TidakLogin'
+        '403':
+          $ref: '#/components/responses/DilarangPeran'
+        '422':
+          description: Jeda pengiriman ulang belum berakhir.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GalatValidasi'
+        '429':
+          $ref: '#/components/responses/TerlaluBanyak'
+        '500':
+          description: Pengiriman email gagal.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GalatUmum'
+        '503':
+          description: Layanan email belum dikonfigurasi.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GalatUmum'
+
+  /dosen/profil/ganti-sandi/verifikasi:
+    post:
+      tags: [Autentikasi]
+      summary: Verifikasi OTP perubahan kata sandi dosen
+      description: |
+        Khusus akun dosen aktif.
+        Memverifikasi OTP enam digit dengan maksimal tiga percobaan salah.
+        Setelah verifikasi berhasil, sesi penyimpanan kata sandi
+        berlaku selama 7 menit.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [otp]
+              properties:
+                otp:
+                  type: string
+                  pattern: '^[0-9]{6}$'
+      responses:
+        '200':
+          description: OTP berhasil diverifikasi.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VerifikasiOtpResponse'
+        '401':
+          $ref: '#/components/responses/TidakLogin'
+        '403':
+          $ref: '#/components/responses/DilarangPeran'
+        '422':
+          description: OTP tidak valid, kedaluwarsa, atau batas percobaan tercapai.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GalatValidasi'
+
+  /dosen/profil/ganti-sandi/simpan:
+    post:
+      tags: [Autentikasi]
+      summary: Simpan kata sandi dosen setelah verifikasi OTP
+      description: |
+        Khusus akun dosen aktif.
+        Menggunakan implementasi pemulihan sandi Kelompok 1
+        melalui ProfilController Kelompok 3 dalam transaksi database.
+        Sesi OTP harus sudah diverifikasi, masih berlaku,
+        belum digunakan, dan sesuai dengan akun.
+        Seluruh token API lama dicabut dan token baru diterbitkan.
+        Token pada sesi web turut diperbarui jika tersedia.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [otp_id, password, password_confirmation]
+              properties:
+                otp_id:
+                  type: integer
+                password:
+                  type: string
+                  format: password
+                  minLength: 8
+                  writeOnly: true
+                password_confirmation:
+                  type: string
+                  format: password
+                  writeOnly: true
+                  description: Harus sama dengan password.
+      responses:
+        '200':
+          description: Kata sandi berhasil diubah dan token baru diterbitkan.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GantiSandiResponse'
+        '401':
+          $ref: '#/components/responses/TidakLogin'
+        '403':
+          $ref: '#/components/responses/DilarangPeran'
+        '422':
+          description: Input atau sesi OTP tidak valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GalatValidasi'
+
+  /mahasiswa/timeline:
+    get:
+      tags: [Timeline Kegiatan]
+      summary: Timeline kegiatan mahasiswa
+      description: |
+        Khusus pengguna dengan role mahasiswa.
+        Menampilkan kegiatan sesuai cakupan kepemilikan akun.
+        Filter status mengikuti status terkini kegiatan.
+        ID kegiatan yang berada di luar cakupan akun menghasilkan
+        daftar kosong, bukan 404.
+        Data diurutkan berdasarkan id_kegiatan menurun.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/TimelineIdKegiatan'
+        - $ref: '#/components/parameters/TimelineStatus'
+        - $ref: '#/components/parameters/PerPage'
+        - $ref: '#/components/parameters/Page'
+      responses:
+        '200':
+          description: Daftar timeline kegiatan mahasiswa.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimelineKegiatanListResponse'
+        '401':
+          $ref: '#/components/responses/TidakLogin'
+        '403':
+          $ref: '#/components/responses/DilarangPeran'
+        '422':
+          $ref: '#/components/responses/ValidasiGagal'
+
+  /dosen/timeline:
+    get:
+      tags: [Timeline Kegiatan]
+      summary: Timeline kegiatan dosen
+      description: |
+        Khusus pengguna dengan role dosen.
+        Menampilkan kegiatan sesuai cakupan kepemilikan akun.
+        Filter status mengikuti status terkini kegiatan.
+        ID kegiatan yang berada di luar cakupan akun menghasilkan
+        daftar kosong, bukan 404.
+        Data diurutkan berdasarkan id_kegiatan menurun.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/TimelineIdKegiatan'
+        - $ref: '#/components/parameters/TimelineStatus'
+        - $ref: '#/components/parameters/PerPage'
+        - $ref: '#/components/parameters/Page'
+      responses:
+        '200':
+          description: Daftar timeline kegiatan dosen.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimelineKegiatanListResponse'
+        '401':
+          $ref: '#/components/responses/TidakLogin'
+        '403':
+          $ref: '#/components/responses/DilarangPeran'
+        '422':
+          $ref: '#/components/responses/ValidasiGagal'
+
+  /kelas:
+    get:
+      tags: [Kelas]
+      summary: Daftar rombongan belajar
+      description: |
+        Endpoint publik untuk kebutuhan lintas kelompok.
+        Data bersumber dari enrollment_tingkat_kelas beserta
+        relasi prodi, tingkat, kelas, dan tahun akademik.
+        Tahun akademik aktif ditampilkan terlebih dahulu,
+        kemudian ID tahun akademik menurun, kode prodi,
+        tingkat, dan jenis kelas menaik.
+        Seluruh hasil dikembalikan tanpa paginasi.
+      security: []
+      parameters:
+        - name: aktif
+          in: query
+          description: Jika true, hanya menampilkan kelas pada tahun akademik aktif.
+          schema:
+            type: boolean
+            default: false
+        - name: id_tahun_akademik
+          in: query
+          schema:
+            type: integer
+        - name: id_prodi
+          in: query
+          schema:
+            type: integer
+        - name: id_tingkat
+          in: query
+          schema:
+            type: integer
+        - name: q
+          in: query
+          description: Pencarian nama kelas, nama prodi, atau tahun akademik tanpa membedakan huruf besar dan kecil.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Daftar rombongan belajar berhasil diambil.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KelasListResponse'
+
+  /kelas/{id}:
+    get:
+      tags: [Kelas]
+      summary: Detail rombongan belajar
+      description: |
+        Mengambil satu rombongan belajar berdasarkan
+        id_enrollment_tingkat_kelas, bukan id_kelas.
+        Endpoint bersifat publik.
+      security: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: ID enrollment tingkat kelas.
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Detail kelas berhasil diambil.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KelasDetailResponse'
+        '404':
+          description: Data kelas tidak ditemukan.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GalatUmum'
 
   /logout:
     post:
@@ -1764,13 +2369,17 @@ paths:
     get:
       tags: [Berita]
       summary: Daftar berita (berhalaman)
-      description: Tanpa token hanya menampilkan berita berstatus `publish`. Pengguna login dapat menyaring semua status.
+      description: |
+        Tanpa token hanya menampilkan berita berstatus publish.
+        Pengguna terautentikasi dapat melihat seluruh status
+        dan melakukan penyaringan berdasarkan status.
+        Data diurutkan berdasarkan created_at dan id_berita menurun.
       parameters:
         - name: status
           in: query
           schema:
             type: string
-            enum: [draft, diajukan, revisi, ditolak, publish]
+            enum: [draft, diajukan, direvisi, revisi, ditolak, publish]
         - name: id_kategori
           in: query
           schema:
@@ -1796,10 +2405,17 @@ paths:
                 $ref: '#/components/schemas/BeritaListResponse'
         '422':
           $ref: '#/components/responses/ValidasiGagal'
+      security:
+        - {}
+        - bearerAuth: []
+
     post:
       tags: [Berita]
       summary: Tambah berita baru
-      description: Peran **admin** atau **kaprodi**. Dikirim sebagai `multipart/form-data` bila menyertakan berkas sampul.
+      description: |
+        Khusus peran admin atau kaprodi.
+        Dikirim sebagai multipart/form-data apabila menyertakan
+        berkas sampul.
       security:
         - bearerAuth: []
       requestBody:
@@ -1821,6 +2437,7 @@ paths:
           $ref: '#/components/responses/DilarangPeran'
         '422':
           $ref: '#/components/responses/ValidasiGagal'
+
   /admin/kegiatan/ringkasan:
     get:
       tags: [Kegiatan Admin Kel1]
@@ -1845,8 +2462,12 @@ paths:
       tags: [Kegiatan Admin Kel1]
       summary: Daftar Data Kegiatan (berhalaman)
       description: |
-        Peran **admin** atau **kaprodi**. Hanya kegiatan berstatus terkini `diterima`.
-        Tab ditentukan dari peran akun pembuat kegiatan (prodi = admin/kaprodi, dosen, mahasiswa).
+        Peran admin atau kaprodi.
+        Hanya menampilkan kegiatan dengan status terkini diterima.
+        Jenis kegiatan ditentukan berdasarkan role pengguna terkait.
+        Untuk kegiatan yang dicatat admin atau kaprodi,
+        jenis kegiatan mengikuti kategori kegiatan.
+        Data diurutkan berdasarkan id_kegiatan menurun.
         Bawaan 100 per halaman, maksimal 200.
       security:
         - bearerAuth: []
@@ -1863,7 +2484,7 @@ paths:
             type: integer
         - name: q
           in: query
-          description: Cari pada nama kegiatan atau pengaju.
+          description: Cari berdasarkan nama kegiatan.
           schema:
             type: string
             maxLength: 100
@@ -2166,6 +2787,12 @@ paths:
     get:
       tags: [Berita]
       summary: Opsi kategori dan daftar kegiatan untuk form berita
+      description: |
+        Wajib login.
+        Mengembalikan daftar nama kategori dan seluruh kegiatan
+        beserta dokumen gambar yang memiliki tautan.
+        Kegiatan diurutkan berdasarkan id_kegiatan menurun.
+        Jika kategori kosong, server menyediakan pilihan bawaan.
       security:
         - bearerAuth: []
       responses:
@@ -2176,11 +2803,8 @@ paths:
               schema:
                 type: object
                 properties:
-                  success:
-                    type: boolean
-                    example: true
-                  message:
-                    type: string
+                  success: {type: boolean, example: true}
+                  message: {type: string}
                   data:
                     type: object
                     properties:
@@ -2192,6 +2816,19 @@ paths:
                         type: array
                         items:
                           type: object
+                          properties:
+                            id: {type: integer}
+                            nama: {type: string}
+                            kategori: {type: string}
+                            dokumentasi:
+                              type: array
+                              items:
+                                type: object
+                                properties:
+                                  id_dokumen: {type: integer}
+                                  nama: {type: string}
+                                  jenis: {type: string}
+                                  url: {type: string}
         '401':
           $ref: '#/components/responses/TidakLogin'
 
@@ -2230,6 +2867,8 @@ paths:
                   data:
                     type: object
                     properties:
+                      id_gambar_berita:
+                        type: integer
                       path:
                         type: string
                       url:
@@ -2253,9 +2892,19 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/BeritaResponse'
+                $ref: '#/components/schemas/BeritaDetailResponse'
         '404':
           $ref: '#/components/responses/TidakDitemukan'
+      security:
+        - {}
+        - bearerAuth: []
+      description: |
+        Tanpa token hanya dapat mengakses berita berstatus publish.
+        Pengguna terautentikasi dapat mengakses berita dengan status lainnya.
+        Berita yang tidak ditemukan atau tidak dapat dilihat
+        oleh pengunjung tanpa token menghasilkan 404.
+        Respons mencakup maksimal empat berita publikasi lainnya.
+
     put:
       tags: [Berita]
       summary: Ubah data berita
@@ -2311,7 +2960,14 @@ paths:
     patch:
       tags: [Berita]
       summary: Tinjau pengajuan berita (terima, revisi, atau tolak)
-      description: Khusus peran **admin**.
+      description: |
+        Khusus peran admin.
+        Aksi terima mengubah status menjadi publish.
+        Aksi revisi mengubah status menjadi direvisi.
+        Aksi tolak mengubah status menjadi ditolak.
+        Catatan wajib diisi saat revisi atau tolak.
+        Revisi dan penolakan mengosongkan tanggal publikasi.
+        Persetujuan menghapus catatan revisi sebelumnya.
       security:
         - bearerAuth: []
       parameters:
@@ -2330,6 +2986,8 @@ paths:
                 catatan_revisi:
                   type: string
                   nullable: true
+                  maxLength: 1000
+                  description: Wajib saat aksi revisi atau tolak.
       responses:
         '200':
           description: Keputusan tinjauan disimpan.
@@ -2346,10 +3004,176 @@ paths:
         '422':
           $ref: '#/components/responses/ValidasiGagal'
 
+  /admin/pengajuan:
+    get:
+      tags: [Pengajuan Admin]
+      summary: Daftar pengajuan kegiatan untuk Admin
+      description: |
+        Khusus role Admin.
+        Menampilkan daftar pengajuan berdasarkan status terkini.
+        Filter bawaan antrean mencakup status diajukan dan direvisi.
+        Data diurutkan berdasarkan id_kegiatan menurun.
+        Pencarian mencakup nama kegiatan, nomor SK, nama pengaju,
+        NIM mahasiswa, dan NIP dosen.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [antrean, semua, diajukan, direvisi, direview, ditolak, diterima, selesai]
+            default: antrean
+        - in: query
+          name: id_jenis_kegiatan
+          schema:
+            type: integer
+        - in: query
+          name: jenis
+          description: Nama jenis kegiatan.
+          schema:
+            type: string
+            maxLength: 100
+          example: Kegiatan Mahasiswa
+        - in: query
+          name: id_kategori
+          schema:
+            type: integer
+        - in: query
+          name: kebutuhan
+          schema:
+            type: string
+            enum: [kegiatan, surat]
+        - in: query
+          name: q
+          schema:
+            type: string
+            maxLength: 100
+        - in: query
+          name: per_page
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 15
+        - $ref: '#/components/parameters/Page'
+      responses:
+        '200':
+          description: Daftar pengajuan berhalaman.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PengajuanAdminListResponse'
+        '401':
+          $ref: '#/components/responses/TidakLogin'
+        '403':
+          $ref: '#/components/responses/DilarangPeran'
+        '422':
+          $ref: '#/components/responses/ValidasiGagal'
+
+  /admin/pengajuan/{id}:
+    get:
+      tags: [Pengajuan Admin]
+      summary: Detail pengajuan kegiatan untuk Admin
+      description: |
+        Khusus role Admin.
+        Mengambil detail pengajuan beserta profil pengaju,
+        isian kategori, anggota, dokumen, template surat,
+        dan riwayat status kegiatan.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: Detail pengajuan berhasil diambil.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PengajuanAdminDetailResponse'
+        '401':
+          $ref: '#/components/responses/TidakLogin'
+        '403':
+          $ref: '#/components/responses/DilarangPeran'
+        '404':
+          $ref: '#/components/responses/TidakDitemukan'
+
+  /admin/pengajuan/{id}/keputusan:
+    post:
+      tags: [Pengajuan Admin]
+      summary: Simpan keputusan tinjauan Admin
+      description: |
+        Khusus role Admin.
+        Aksi setujui mengubah status menjadi direview
+        dan meneruskan pengajuan kepada Kaprodi.
+        Aksi revisi mengubah status menjadi direvisi.
+        Aksi tolak mengubah status menjadi ditolak.
+        Pengajuan berstatus diterima atau selesai tidak dapat
+        diubah keputusannya melalui endpoint ini.
+        Setiap keputusan mencatat riwayat status dan pelakunya.
+        Persetujuan Admin bukan persetujuan akhir Kaprodi.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PengajuanAdminKeputusanRequest'
+            examples:
+              setujui:
+                summary: Setujui pengajuan
+                value:
+                  aksi: setujui
+                  nomor_sk: 012/PL4.7.2/KM/2026
+                  tanggal_sk: '2026-11-16'
+                  lampiran: [1, 2]
+              revisi:
+                summary: Minta revisi
+                value:
+                  aksi: revisi
+                  catatan_revisi: Lengkapi rincian anggaran.
+              tolak:
+                summary: Tolak pengajuan
+                value:
+                  aksi: tolak
+                  catatan_revisi: Kegiatan tidak sesuai dengan prodi.
+      responses:
+        '200':
+          description: Keputusan berhasil disimpan.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PengajuanAdminDetailResponse'
+        '401':
+          $ref: '#/components/responses/TidakLogin'
+        '403':
+          $ref: '#/components/responses/DilarangPeran'
+        '404':
+          $ref: '#/components/responses/TidakDitemukan'
+        '409':
+          description: Pengajuan berstatus diterima atau selesai.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GalatUmum'
+        '422':
+          $ref: '#/components/responses/ValidasiGagal'
+
   /kaprodi/pengajuan:
     get:
       tags: [Pengajuan Kaprodi]
       summary: Daftar pengajuan kegiatan untuk Kaprodi
+      description: |
+        Khusus role Kaprodi.
+        Hanya menampilkan pengajuan yang pernah berstatus direview.
+        Filter menunggu menampilkan pengajuan dengan status terkini direview.
+        Filter semua mencakup seluruh pengajuan yang pernah diteruskan Admin.
+        Data diurutkan berdasarkan id_kegiatan menurun.
+        Pencarian mencakup nama kegiatan, nomor SK, nama pengaju,
+        NIM mahasiswa, dan NIP dosen.
       security:
         - bearerAuth: []
       parameters:
@@ -2358,74 +3182,128 @@ paths:
           schema:
             type: string
             enum: [semua, menunggu, direview, diterima, selesai, direvisi, ditolak]
+            default: semua
         - in: query
           name: q
           schema:
             type: string
-        - in: query
-          name: per_page
-          schema:
-            type: integer
+            maxLength: 100
+        - $ref: '#/components/parameters/PerPage'
+        - $ref: '#/components/parameters/Page'
       responses:
         '200':
-          description: Daftar pengajuan kegiatan
+          description: Daftar pengajuan berhalaman.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PengajuanAdminListResponse'
+        '401':
+          $ref: '#/components/responses/TidakLogin'
         '403':
-          description: Bukan Kaprodi
+          $ref: '#/components/responses/DilarangPeran'
+        '422':
+          $ref: '#/components/responses/ValidasiGagal'
 
   /kaprodi/pengajuan/{id}:
     get:
       tags: [Pengajuan Kaprodi]
       summary: Detail pengajuan kegiatan untuk Kaprodi
+      description: |
+        Khusus role Kaprodi.
+        Hanya dapat mengakses pengajuan yang pernah berstatus direview.
+        Mengembalikan profil pengaju, isian kategori, anggota, dokumen,
+        template surat, dan riwayat status kegiatan.
       security:
         - bearerAuth: []
       parameters:
-        - in: path
-          name: id
-          required: true
-          schema:
-            type: integer
+        - $ref: '#/components/parameters/IdPath'
       responses:
         '200':
-          description: Detail pengajuan kegiatan
+          description: Detail pengajuan berhasil diambil.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PengajuanAdminDetailResponse'
+        '401':
+          $ref: '#/components/responses/TidakLogin'
         '403':
-          description: Bukan Kaprodi
+          $ref: '#/components/responses/DilarangPeran'
         '404':
-          description: Pengajuan tidak ditemukan
+          description: Pengajuan tidak ditemukan atau belum pernah diteruskan Admin.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GalatUmum'
 
   /kaprodi/pengajuan/{id}/keputusan:
     post:
       tags: [Pengajuan Kaprodi]
-      summary: Simpan keputusan Kaprodi (setujui/tanda tangan, revisi, atau tolak)
+      summary: Simpan keputusan dan persetujuan surat oleh Kaprodi
+      description: |
+        Khusus role Kaprodi.
+        Keputusan hanya dapat diberikan saat status terkini direview.
+        Aksi setujui mengubah status menjadi diterima dan menandatangani
+        surat persetujuan menggunakan tanda tangan akun Kaprodi.
+        Jika tanda tangan belum tersedia, persetujuan gagal dengan 422.
+        Aksi revisi mengubah status menjadi direvisi.
+        Aksi tolak mengubah status menjadi ditolak.
+        Pada revisi atau penolakan, nomor SK dan tanggal SK dikosongkan
+        serta seluruh penanda lampiran dihapus.
+        Setiap keputusan mencatat riwayat status dan pelakunya.
       security:
         - bearerAuth: []
       parameters:
-        - in: path
-          name: id
-          required: true
-          schema:
-            type: integer
+        - $ref: '#/components/parameters/IdPath'
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              type: object
-              required: [aksi]
-              properties:
-                aksi:
-                  type: string
-                  enum: [setujui, revisi, tolak]
-                catatan_revisi:
-                  type: string
+              $ref: '#/components/schemas/PengajuanKaprodiKeputusanRequest'
+            examples:
+              setujui:
+                summary: Setujui dan tandatangani surat
+                value:
+                  aksi: setujui
+              revisi:
+                summary: Kembalikan kepada Admin untuk revisi
+                value:
+                  aksi: revisi
+                  catatan_revisi: Perbaiki tanggal pelaksanaan pada surat.
+              tolak:
+                summary: Tolak pengajuan
+                value:
+                  aksi: tolak
+                  catatan_revisi: Pengajuan tidak sesuai dengan ketentuan prodi.
       responses:
         '200':
-          description: Keputusan berhasil disimpan
+          description: Keputusan berhasil disimpan.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PengajuanAdminDetailResponse'
+        '401':
+          $ref: '#/components/responses/TidakLogin'
         '403':
-          description: Bukan Kaprodi
+          $ref: '#/components/responses/DilarangPeran'
+        '404':
+          description: Pengajuan tidak ditemukan atau belum pernah diteruskan Admin.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GalatUmum'
         '409':
-          description: Pengajuan tidak sedang menunggu tanda tangan
+          description: Pengajuan tidak sedang menunggu tanda tangan atau sudah diproses.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GalatUmum'
         '422':
-          description: Validasi gagal
+          description: Validasi input gagal atau tanda tangan Kaprodi belum tersedia.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GalatValidasi'
 
   /prestasi:
     get:
@@ -2446,6 +3324,7 @@ paths:
                 $ref: '#/components/schemas/PrestasiKel1ListResponse'
         '422':
           $ref: '#/components/responses/ValidasiGagal'
+
   /prestasi/{id}:
     get:
       tags: [Prestasi]
@@ -2498,11 +3377,14 @@ paths:
       summary: Tambah prestasi sebagai Admin
       description: |
         Menambahkan prestasi mandiri atau dari kegiatan yang status terkininya diterima.
-        Jika sumber sebelumnya, pemilik harus pengaju atau anggota kegiatan tersebut.
+        Untuk prestasi Individu, id_user wajib diisi dengan pengguna yang menjadi peraih.
+        Untuk prestasi Tim, id_user ditentukan oleh server.
+        Pada tim mandiri, anggota wajib minimal dua orang dan tepat satu Ketua.
+        Ketua menjadi referensi pemilik internal prestasi.
+        Pada tim dari kegiatan sebelumnya, peserta mengikuti kegiatan asal,
+        minimal dua peserta unik, dan pemilik internal mengikuti pemilik kegiatan.
         Data yang tersedia pada kegiatan asal diterapkan ulang di sisi server.
-        Prestasi mandiri berbentuk Tim wajib memiliki minimal dua anggota, tepat satu Ketua,
-        dan pemilik prestasi harus tercantum sebagai anggota.
-        Wajib ada setidaknya satu tautan bukti yang valid; maksimal lima.
+        Pengunggah dicatat berdasarkan pengguna yang melakukan penambahan prestasi.
       security:
         - bearerAuth: []
       requestBody:
@@ -2530,15 +3412,21 @@ paths:
       tags: [Admin Prestasi]
       summary: Rekap prestasi untuk daftar kaprodi dan laporan PDF/Excel (berhalaman)
       description: |
-        Peran **admin** atau **kaprodi**. Baris sudah matang (nama, kategori, pemilik, tipe, tingkat, capaian,
-        tanggal, tahun, semester). Tahun dan semester mengikuti tanggal selesai (Ganjil bila bulan 9-2, Genap bila 3-8).
+        Peran admin atau kaprodi.
+        Menyediakan rekap prestasi untuk daftar kaprodi
+        dan penyusunan laporan PDF atau Excel.
+        Filter jenis mengikuti role akun pemilik prestasi,
+        bukan role pengunggah atau anggota tim lainnya.
+        Tahun dan semester mengikuti tanggal selesai prestasi.
+        Jika tidak tersedia, digunakan tanggal selesai kegiatan terkait.
+        Data diurutkan berdasarkan id_prestasi menurun.
         Bawaan 100 per halaman, maksimal 200.
       security:
         - bearerAuth: []
       parameters:
         - name: jenis
           in: query
-          description: Saring tipe pemilik prestasi. Kosong = semua.
+          description: Saring berdasarkan role akun pemilik prestasi. Jika tidak diberikan, seluruh jenis ditampilkan.
           schema:
             type: string
             enum: [dosen, mahasiswa]
@@ -2578,7 +3466,11 @@ paths:
                         tanggal: {type: string, example: 17 September 2026}
                         raw_date: {type: string, nullable: true, example: '2026-09-17'}
                         tahun: {type: integer, nullable: true}
-                        semester: {type: string, example: Ganjil}
+                        semester:
+                          type: string
+                          enum: [Ganjil, Genap, '-']
+                          description: Ganjil September-Februari, Genap Maret-Agustus, atau tanda strip jika tanggal tidak tersedia.
+                          example: Ganjil
                   meta:
                     type: object
                     properties:
@@ -2592,13 +3484,17 @@ paths:
           $ref: '#/components/responses/DilarangPeran'
         '422':
           $ref: '#/components/responses/ValidasiGagal'
+
   /admin/prestasi/opsi:
     get:
       tags: [Admin Prestasi]
       summary: Pilihan untuk formulir Admin Prestasi
       description: |
-        Daftar kegiatan berstatus diterima, pemilik yang berperan dosen/mahasiswa,
-        kandidat anggota tim, pilihan tingkat, capaian, jenis, dan jenis dokumen.
+        Daftar kegiatan berstatus diterima, kandidat peraih dan anggota tim
+        yang berperan dosen atau mahasiswa, serta pilihan tingkat, capaian,
+        jenis prestasi, dan jenis dokumen.
+        Saran autocomplete dosen pembimbing berasal dari master dosen
+        dan riwayat pembimbing prestasi.
         Dapat dipanggil sebelum menampilkan form tambah atau edit.
       security:
         - bearerAuth: []
@@ -2642,10 +3538,14 @@ paths:
       tags: [Admin Prestasi]
       summary: Perbarui prestasi sebagai Admin
       description: |
-        Memvalidasi ulang seluruh data prestasi. Gunakan dokumen_pertahankan berisi ID bukti
-        lama yang masih dipakai. Bukti lama yang tidak termasuk daftar tersebut dihapus.
-        Bukti baru dikirim melalui dokumen. Sumber kegiatan dan aturan anggota tim diperiksa
-        lagi di server. Kegiatan asalnya tidak diubah.
+        Memvalidasi ulang seluruh data prestasi menggunakan aturan yang sama dengan POST.
+        Pada prestasi Tim, id_user ditentukan ulang oleh server.
+        Pergantian ketua tim mandiri memperbarui referensi pemilik internal.
+        Identitas pengunggah yang sudah tercatat tetap dipertahankan.
+        Gunakan dokumen_pertahankan berisi ID bukti lama yang masih dipakai.
+        Bukti lama yang tidak termasuk daftar tersebut dihapus.
+        Bukti baru dikirim melalui dokumen.
+        Kegiatan asal tidak diubah.
       security:
         - bearerAuth: []
       parameters:
@@ -2741,6 +3641,23 @@ components:
         type: integer
         minimum: 1
         default: 1
+
+    TimelineIdKegiatan:
+      name: id_kegiatan
+      in: query
+      required: false
+      description: Saring berdasarkan ID kegiatan.
+      schema:
+        type: integer
+
+    TimelineStatus:
+      name: status
+      in: query
+      required: false
+      description: Saring berdasarkan status terkini kegiatan.
+      schema:
+        type: string
+        enum: [diajukan, direvisi, direview, ditolak, diterima, selesai]
 
   responses:
     AksesDosenDitolak:
@@ -2858,6 +3775,203 @@ components:
                 - Email sudah dipakai akun lain.
 
   schemas:
+    PengajuanAdminProfil:
+      type: object
+      required: [id_user, nama, identitas, jenis_pengaju, email]
+      properties:
+        id_user:
+          type: integer
+          nullable: true
+        nama:
+          type: string
+          example: Dea Cantika
+        identitas:
+          type: string
+          nullable: true
+          description: NIM mahasiswa atau NIP dosen.
+        jenis_pengaju:
+          type: string
+          example: Mahasiswa
+        email:
+          type: string
+          nullable: true
+          format: email
+
+    PengajuanAdminRingkas:
+      type: object
+      properties:
+        id_kegiatan: {type: integer, example: 12}
+        nama_kegiatan: {type: string, example: Kompetisi Robotik}
+        id_kategori: {type: integer}
+        kategori: {type: string, nullable: true}
+        id_jenis_kegiatan: {type: integer, nullable: true}
+        jenis: {type: string, nullable: true}
+        kebutuhan:
+          type: string
+          nullable: true
+          enum: [kegiatan, surat, null]
+        pengaju:
+          $ref: '#/components/schemas/PengajuanAdminProfil'
+        tanggal_mulai: {type: string, format: date, nullable: true}
+        tanggal_selesai: {type: string, format: date, nullable: true}
+        status:
+          type: string
+          example: diajukan
+          description: Status terkini kegiatan; jika belum tersedia digunakan diajukan.
+        label_status: {type: string, example: Diajukan}
+        nomor_sk: {type: string, nullable: true}
+        tanggal_sk: {type: string, format: date, nullable: true}
+        catatan_revisi: {type: string, nullable: true}
+        tanggal_status: {type: string, format: date-time, nullable: true}
+
+    PengajuanAdminDetail:
+      allOf:
+        - $ref: '#/components/schemas/PengajuanAdminRingkas'
+        - type: object
+          properties:
+            template_surat:
+              type: string
+              nullable: true
+            lampiran_peserta:
+              type: boolean
+            isian:
+              type: array
+              items:
+                type: object
+                properties:
+                  id_detail_kegiatan: {type: integer}
+                  id_isian_kategori: {type: integer}
+                  input: {type: string, nullable: true}
+                  jenis_input: {type: string, nullable: true}
+                  isian: {type: string, nullable: true}
+            anggota:
+              type: array
+              items:
+                type: object
+                properties:
+                  id_anggota_kegiatan: {type: integer}
+                  id_user: {type: integer}
+                  nama: {type: string}
+                  identitas: {type: string, nullable: true}
+                  jenis_pengaju: {type: string}
+                  peran: {type: string, example: ketua}
+            dokumen:
+              type: array
+              items:
+                type: object
+                properties:
+                  id_dokumen: {type: integer}
+                  nama_file: {type: string}
+                  tipe_dokumen: {type: string, nullable: true}
+                  link_dokumen:
+                    type: string
+                    nullable: true
+                    description: Tautan atau path dokumen.
+                  is_lampiran: {type: boolean}
+                  id_detail_kegiatan: {type: integer, nullable: true}
+            riwayat:
+              type: array
+              items:
+                type: object
+                properties:
+                  id_timeline: {type: integer}
+                  status: {type: string}
+                  label_status: {type: string}
+                  tanggal_status: {type: string, format: date-time, nullable: true}
+                  catatan_revisi: {type: string, nullable: true}
+
+    PengajuanAdminListResponse:
+      type: object
+      required: [success, message, data, meta]
+      properties:
+        success: {type: boolean, enum: [true]}
+        message: {type: string, example: Data berhasil diambil}
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/PengajuanAdminRingkas'
+        meta:
+          $ref: '#/components/schemas/Meta'
+
+    PengajuanAdminDetailResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success: {type: boolean, enum: [true]}
+        message: {type: string, example: Data berhasil diambil}
+        data:
+          $ref: '#/components/schemas/PengajuanAdminDetail'
+
+    PengajuanAdminKeputusanRequest:
+      type: object
+      required: [aksi]
+      description: |
+        Aksi setujui membutuhkan nomor_sk atau alias nomor_surat.
+        Aksi revisi dan tolak membutuhkan catatan_revisi atau alias catatan.
+        Seluruh ID lampiran harus berasal dari kegiatan yang sedang ditinjau.
+        ID lampiran duplikat akan digabungkan oleh server.
+        Pada persetujuan, lampiran yang tidak dipilih tidak lagi ditandai sebagai lampiran.
+        Pada revisi atau penolakan, nomor SK dan tanggal SK dikosongkan,
+        serta seluruh penanda lampiran dihapus.
+      properties:
+        aksi:
+          type: string
+          enum: [setujui, revisi, tolak]
+        nomor_sk:
+          type: string
+          nullable: true
+          maxLength: 100
+          description: Wajib saat setujui, kecuali menggunakan alias nomor_surat.
+          example: 012/PL4.7.2/KM/2026
+        tanggal_sk:
+          type: string
+          format: date
+          nullable: true
+          description: Jika tidak diisi saat setujui, menggunakan tanggal pencatatan status oleh server.
+        catatan_revisi:
+          type: string
+          nullable: true
+          maxLength: 1000
+          description: Wajib saat revisi atau tolak, kecuali menggunakan alias catatan.
+        lampiran:
+          type: array
+          nullable: true
+          description: ID dokumen yang dipilih sebagai lampiran persetujuan.
+          items:
+            type: integer
+        nomor_surat:
+          type: string
+          nullable: true
+          maxLength: 100
+          description: Alias lama untuk nomor_sk, digunakan apabila nomor_sk tidak terisi.
+        catatan:
+          type: string
+          nullable: true
+          maxLength: 1000
+          description: Alias lama untuk catatan_revisi, digunakan apabila catatan_revisi tidak terisi.
+
+    PengajuanKaprodiKeputusanRequest:
+      type: object
+      required: [aksi]
+      description: |
+        Aksi revisi dan tolak membutuhkan catatan_revisi atau alias catatan.
+        Aksi setujui membutuhkan tanda tangan yang sudah tersedia
+        pada akun Kaprodi, bukan unggahan tanda tangan melalui request ini.
+      properties:
+        aksi:
+          type: string
+          enum: [setujui, revisi, tolak]
+        catatan_revisi:
+          type: string
+          nullable: true
+          maxLength: 1000
+          description: Wajib saat revisi atau tolak, kecuali menggunakan alias catatan.
+        catatan:
+          type: string
+          nullable: true
+          maxLength: 1000
+          description: Alias lama untuk catatan_revisi jika field utama tidak terisi.
+
     DashboardDosenResponse:
       type: object
       required: [success, message, data]
@@ -3005,7 +4119,6 @@ components:
           properties:
             jumlah_ditandai: {type: integer, minimum: 0}
 
-
     KegiatanAdminBaris:
       type: object
       properties:
@@ -3014,14 +4127,40 @@ components:
         nama: {type: string, example: Pelatihan Keamanan Siber}
         id_kategori: {type: integer}
         kategori: {type: string}
-        pengaju: {type: string, description: Email akun pembuat untuk prodi; nama dosen/mahasiswa untuk lainnya.}
-        tanggal: {type: string, example: 5 Maret 2026}
-        raw_date: {type: string, nullable: true, example: '2026-03-05'}
-        tahun: {type: integer, nullable: true}
-        status: {type: string, example: Disetujui}
-        semester: {type: string, enum: [Ganjil, Genap]}
-        tingkat: {type: integer, nullable: true}
-        kelas: {type: string}
+        pengaju:
+          type: string
+          description: Email pencatat admin atau kaprodi, atau nama dosen dan mahasiswa terkait.
+        dicatat_tanpa_pemilik:
+          type: boolean
+          description: True jika kegiatan dosen atau mahasiswa dicatat menggunakan akun admin atau kaprodi.
+        tanggal:
+          type: string
+          description: Tanggal mulai atau tanggal status terkini jika tanggal mulai tidak tersedia.
+          example: 5 Maret 2026
+        raw_date:
+          type: string
+          description: Tanggal YYYY-MM-DD atau string kosong.
+          example: '2026-03-05'
+        tahun:
+          oneOf:
+            - type: integer
+              example: 2026
+            - type: string
+              enum: ['']
+        status:
+          type: string
+          enum: [Disetujui]
+        semester:
+          type: string
+          enum: [Ganjil, Genap, '']
+          description: Ganjil September-Februari, Genap Maret-Agustus.
+        tingkat:
+          type: string
+          description: Tingkat mahasiswa pada tahun akademik saat kegiatan berlangsung, atau string kosong.
+          example: '2'
+        kelas:
+          type: string
+          description: Saat ini selalu berupa string kosong.
 
     KegiatanAdminDetail:
       allOf:
@@ -3217,6 +4356,33 @@ components:
           type: array
           items:
             type: string
+        pengunggah:
+          type: string
+          description: Nama atau email pengguna yang mencatat prestasi.
+          example: admin@example.com
+        tipe_pengunggah:
+          type: string
+          enum: [Admin, Kaprodi, Dosen, Mahasiswa, '-']
+          description: Peran pengguna yang mencatat prestasi.
+        peraih:
+          type: array
+          description: |
+            Daftar penerima prestasi beserta perannya.
+            Prestasi Individu memuat peraih yang dipilih.
+            Tim mandiri mengikuti anggota prestasi.
+            Tim terkait mengikuti peserta kegiatan asal.
+            Pemilik kegiatan ditampilkan sebagai Ketua default jika
+            belum terdapat Ketua yang tercatat.
+          items:
+            type: object
+            properties:
+              id_user:
+                type: integer
+              nama:
+                type: string
+              peran:
+                type: string
+                example: Ketua
 
     AdminPrestasiRaw:
       type: object
@@ -3456,21 +4622,29 @@ components:
     AdminPrestasiRequest:
       type: object
       description: |
-        Untuk sumber sebelumnya, kegiatan dan id_kegiatan wajib diisi;
-        nilai kegiatan yang tersedia di server akan diterapkan ulang.
-        Untuk sumber mandiri berbentuk Tim, anggota wajib minimal dua orang,
-        termasuk pemilik prestasi dan tepat satu Ketua.
-        Setelah menggabungkan dokumen baru dan dokumen_pertahankan, wajib ada
-        setidaknya satu bukti dan maksimal lima; tautan tidak boleh duplikat.
+        Untuk sumber sebelumnya, kegiatan dan id_kegiatan wajib diisi.
+        Nilai kegiatan yang tersedia di server akan diterapkan ulang.
+        Untuk Individu, id_user wajib diisi dengan pengguna berperan dosen atau mahasiswa.
+        Jika terkait kegiatan, peraih individu harus terlibat dalam kegiatan tersebut.
+        Untuk Tim, id_user ditentukan oleh server.
+        Tim mandiri wajib memiliki minimal dua anggota unik dan tepat satu Ketua.
+        Tim dari kegiatan sebelumnya wajib memiliki minimal dua peserta unik,
+        termasuk pemilik kegiatan.
+        Setelah menggabungkan dokumen baru dan dokumen_pertahankan,
+        wajib ada minimal satu bukti dan maksimal lima.
+        Tautan tidak boleh duplikat.
         Pada pembaruan, hanya ID bukti milik prestasi tersebut yang boleh dipertahankan.
-      required: [sumber, id_user, nama_lomba, penyelenggara, lokasi, tingkat, capaian, jenis, tanggal_mulai, tanggal_selesai, bentuk]
+      required: [sumber, nama_lomba, penyelenggara, lokasi, tingkat, capaian, jenis, tanggal_mulai, tanggal_selesai, bentuk]
       properties:
         sumber:
           type: string
           enum: [mandiri, sebelumnya]
         id_user:
           type: integer
-          description: Pengguna pemilik prestasi dengan role dosen atau mahasiswa.
+          description: |
+            Wajib untuk Individu. Untuk Tim, nilai ditentukan oleh server
+            berdasarkan Ketua tim mandiri atau pemilik kegiatan asal.
+            Nilai yang dikirim oleh client untuk Tim akan ditimpa.
         id_kegiatan:
           type: integer
           nullable: true
@@ -3715,6 +4889,10 @@ components:
     GalatValidasi:
       type: object
       properties:
+        success:
+          type: boolean
+          enum: [false]
+          example: false
         message:
           type: string
           example: The nama kurikulum field is required.
@@ -3743,6 +4921,189 @@ components:
         last_page:
           type: integer
           example: 3
+
+    TimelineKegiatanRiwayat:
+      type: object
+      properties:
+        id_timeline:
+          type: integer
+        status:
+          type: string
+          example: direview
+        label_status:
+          type: string
+          example: Menunggu Tanda Tangan Kaprodi
+        tanggal_status:
+          type: string
+          format: date-time
+          nullable: true
+        catatan_revisi:
+          type: string
+          nullable: true
+
+    TimelineKegiatanBaris:
+      type: object
+      properties:
+        id_kegiatan:
+          type: integer
+        nama_kegiatan:
+          type: string
+        kategori:
+          type: string
+          nullable: true
+        jenis:
+          type: string
+          nullable: true
+        status:
+          type: string
+          description: Status terkini, atau diajukan jika belum memiliki riwayat.
+          example: diajukan
+        label_status:
+          type: string
+          example: Diajukan
+        nomor_sk:
+          type: string
+          nullable: true
+        tanggal_sk:
+          type: string
+          format: date
+          nullable: true
+        timeline:
+          type: array
+          description: |
+            Riwayat diurutkan berdasarkan tanggal_status menaik,
+            kemudian id_timeline menaik.
+          items:
+            $ref: '#/components/schemas/TimelineKegiatanRiwayat'
+
+    TimelineKegiatanListResponse:
+      type: object
+      required: [success, message, data, meta]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/TimelineKegiatanBaris'
+        meta:
+          $ref: '#/components/schemas/Meta'
+
+    KelasBaris:
+      type: object
+      properties:
+        id_enrollment_tingkat_kelas:
+          type: integer
+        nama_kelas:
+          type: string
+          example: TRK-2B
+          description: Gabungan kode ringkas prodi, tingkat, dan jenis kelas.
+        id_prodi:
+          type: integer
+        kode_prodi:
+          type: string
+        nama_prodi:
+          type: string
+        jenjang:
+          type: string
+        id_tingkat:
+          type: integer
+        tingkat:
+          type: integer
+        keterangan_tingkat:
+          type: string
+          nullable: true
+        id_kelas:
+          type: integer
+        jenis_kelas:
+          type: string
+          example: B
+        keterangan_kelas:
+          type: string
+          nullable: true
+        id_tahun_akademik:
+          type: integer
+        tahun_akademik:
+          type: string
+          example: '2026/2027'
+        status_tahun_akademik:
+          type: boolean
+
+    KelasListResponse:
+      type: object
+      required: [success, message, meta, data]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        message:
+          type: string
+          example: Daftar kelas berhasil diambil.
+        meta:
+          type: object
+          required: [total]
+          properties:
+            total:
+              type: integer
+              minimum: 0
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/KelasBaris'
+
+    KelasDetailResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        message:
+          type: string
+          example: Detail kelas berhasil diambil.
+        data:
+          $ref: '#/components/schemas/KelasBaris'
+
+    VerifikasiOtpResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        message:
+          type: string
+          example: Kode OTP valid.
+        data:
+          type: object
+          required: [otp_id, batas_menit]
+          properties:
+            otp_id:
+              type: integer
+            batas_menit:
+              type: integer
+              example: 7
+
+    GantiSandiResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        message:
+          type: string
+          example: Kata sandi berhasil diubah.
+        data:
+          type: object
+          required: [token]
+          properties:
+            token:
+              type: string
+              description: Token Bearer baru untuk menggantikan token lama yang telah dicabut.
 
     PesanResponse:
       type: object
@@ -4840,7 +6201,7 @@ components:
             $ref: '#/components/schemas/JenisDokumen'
         meta:
           $ref: '#/components/schemas/Meta'
-    
+
     Skim:
       type: object
       properties:
@@ -5020,54 +6381,41 @@ components:
           example: Data berhasil diambil
         data:
           $ref: '#/components/schemas/ProfilProdi'
+
     Berita:
       type: object
       properties:
-        id_berita:
-          type: integer
-          example: 1
-        id_kegiatan:
-          type: integer
-          nullable: true
-          example: 2
-        id_kategori:
-          type: integer
-          nullable: true
-          example: 1
-        id_user:
-          type: integer
-          nullable: true
-          example: 1
+        id_berita: {type: integer, example: 1}
+        id_kegiatan: {type: integer, nullable: true}
+        id_kategori: {type: integer, nullable: true}
+        id_prestasi: {type: integer, nullable: true}
+        id_user: {type: integer, nullable: true}
         judul_berita:
           type: string
           example: Mahasiswa TRK Juara Lomba Nasional
-        isi_berita:
-          type: string
+        isi_berita: {type: string}
         status:
           type: string
-          enum: [draft, diajukan, revisi, ditolak, publish]
+          enum: [draft, diajukan, direvisi, revisi, ditolak, publish]
           example: publish
-        tanggal_publish:
-          type: string
-          format: date-time
-          nullable: true
-        sampul:
-          type: string
-          nullable: true
-        sampul_url:
-          type: string
-          nullable: true
-        is_gambar:
-          type: boolean
-        catatan_revisi:
-          type: string
-          nullable: true
-        nama_kegiatan:
-          type: string
-          nullable: true
-        nama_kategori:
-          type: string
-          nullable: true
+        tanggal_publish: {type: string, format: date-time, nullable: true}
+        sampul: {type: string, nullable: true}
+        sampul_url: {type: string, nullable: true}
+        is_gambar: {type: boolean}
+        catatan_revisi: {type: string, nullable: true}
+        nama_kegiatan: {type: string, nullable: true}
+        nama_kategori: {type: string, nullable: true}
+        gambar_konten:
+          type: array
+          items:
+            type: object
+            properties:
+              id_gambar_berita: {type: integer}
+              id_dokumen: {type: integer, nullable: true}
+              nama_file: {type: string}
+              sumber: {type: string, enum: [upload, kegiatan]}
+              url: {type: string}
+        created_at: {type: string, format: date-time, nullable: true}
 
     BeritaInput:
       type: object
@@ -5078,22 +6426,37 @@ components:
           maxLength: 255
         isi:
           type: string
+          description: Isi berita dalam bentuk teks atau HTML yang disaring oleh server.
         status:
           type: string
-          enum: [Draft, Publish, draft, publish, diajukan]
+          enum: [publish, Publish, draft, Draft, diajukan, Diajukan]
+          description: Status disimpan dalam huruf kecil.
         sumber:
           type: string
-          enum: [prev, none]
+          nullable: true
+          enum: [prev, none, null]
+          description: prev untuk kegiatan terkait, none untuk berita mandiri.
         kegiatan_id:
           type: integer
           nullable: true
+          description: ID kegiatan yang tersedia dalam database.
         kategori:
           type: string
           nullable: true
+          maxLength: 100
         foto:
           type: string
           format: binary
-          description: Berkas JPG, PNG, atau PDF maksimal 5 MB.
+          nullable: true
+          description: Berkas sampul JPG, PNG, atau PDF maksimal 5 MB.
+        sampul_dokumen_id:
+          type: integer
+          nullable: true
+          description: |
+            ID dokumen yang digunakan sebagai sumber sampul.
+            Dokumen harus berasal dari kegiatan terkait, berupa gambar,
+            dan tersedia pada penyimpanan publik lokal agar dapat disalin.
+            Unggahan foto langsung diprioritaskan jika keduanya dikirim.
 
     BeritaResponse:
       type: object
@@ -5105,6 +6468,31 @@ components:
           type: string
         data:
           $ref: '#/components/schemas/Berita'
+
+    BeritaDetailResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success: {type: boolean, enum: [true]}
+        message: {type: string}
+        data:
+          allOf:
+            - $ref: '#/components/schemas/Berita'
+            - type: object
+              properties:
+                terkait:
+                  type: array
+                  maxItems: 4
+                  description: Berita lain berstatus publish, diurutkan berdasarkan tanggal publikasi terbaru.
+                  items:
+                    type: object
+                    properties:
+                      id_berita: {type: integer}
+                      judul_berita: {type: string}
+                      sampul: {type: string, nullable: true}
+                      sampul_url: {type: string, nullable: true}
+                      is_gambar: {type: boolean}
+                      tanggal_publish: {type: string, format: date-time, nullable: true}
 
     BeritaListResponse:
       type: object
