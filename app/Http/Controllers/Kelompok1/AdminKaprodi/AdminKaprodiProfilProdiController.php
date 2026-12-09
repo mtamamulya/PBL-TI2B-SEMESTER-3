@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Kelompok1\AdminKaprodi;
 
 use App\Http\Controllers\Controller;
+use App\Models\FasilitasProdi;
 use App\Support\ApiClient;
 use App\Support\ApiException;
 use App\Support\ProfilProdi;
@@ -10,10 +11,11 @@ use App\Support\ProfilProdiLanding;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Validator;
 
 /**
- * Halaman Profil Prodi (admin + kaprodi, keduanya boleh mengubah).
+ * Halaman Profil Prodi (admin mengelola, kaprodi melihat).
  * Data lewat REST API /api/v1/prodi/profil (app/BackendKel1/ProfilProdi).
  *
  * MODE DUMMY (hanya untuk pengembangan tanpa API): PROFIL_DUMMY=true di .env.
@@ -28,8 +30,11 @@ class AdminKaprodiProfilProdiController extends Controller
         [$prefix, $layout] = $this->peran($request);
         $profil = $this->ambil($request);
         $dummy = ProfilProdi::modeDummy();
+        $fasilitasProdi = Schema::hasTable('fasilitas_prodi')
+            ? FasilitasProdi::with('foto')->orderBy('urutan')->orderBy('id')->get()
+            : null;
 
-        return view('admin.profil-prodi', compact('profil', 'prefix', 'layout', 'dummy'));
+        return view('admin.profil-prodi', compact('profil', 'prefix', 'layout', 'dummy', 'fasilitasProdi'));
     }
 
     public function update(Request $request): JsonResponse

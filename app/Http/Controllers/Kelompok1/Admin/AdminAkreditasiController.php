@@ -11,18 +11,19 @@ use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 
 /**
- * Akreditasi (admin saja). Data lewat HTTP ke API (ApiClient): bila server API mati halaman menjawab 503.
+ * Akreditasi admin dan tampilan baca untuk kaprodi.
  * Hanya SATU akreditasi yang boleh aktif (aturan ada di API). Bentuk baris untuk view tetap seperti AkreditasiStore::forAdmin().
  */
 class AdminAkreditasiController extends Controller
 {
     private const API = '/akreditasi';
 
-    public function index()
+    public function index(Request $request)
     {
         return view('admin.akreditasi', [
             'akreditasi' => $this->semua(),
             'lembagaList' => AkreditasiStore::LEMBAGA,
+            'hanyaBaca' => $request->routeIs('kaprodi.akreditasi'),
         ]);
     }
 

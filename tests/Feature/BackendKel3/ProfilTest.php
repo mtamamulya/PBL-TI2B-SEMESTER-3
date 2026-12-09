@@ -10,6 +10,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
+use Laravel\Sanctum\PersonalAccessToken;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -34,10 +35,12 @@ class ProfilTest extends TestCase
     public function test_dosen_mengubah_sandi_dengan_otp_email_melalui_sesi_profil(): void
     {
         Mail::fake();
+        config(['sanctum.stateful' => ['localhost']]);
         $user = $this->buatUserDosen();
         $url = '/api/v1/dosen/profil/ganti-sandi';
+        $tokenLama = $user->createToken('web')->plainTextToken;
         $this->actingAs($user, 'web')->withHeader('Origin', 'http://localhost')
-            ->withSession(['api_token' => $user->createToken('web')->plainTextToken]);
+            ->withSession(['api_token' => $tokenLama]);
         $this->postJson("$url/kirim-otp")->assertOk();
         $mail = Mail::sent(PasswordResetOtp::class)->sole();
         $this->assertTrue($mail->hasTo($user->email));
@@ -48,6 +51,8 @@ class ProfilTest extends TestCase
         $this->postJson("$url/verifikasi", ['otp' => $mail->code])->assertOk()->assertJsonPath('data.otp_id', $otpId);
         $response = $this->postJson("$url/simpan", $data + ['otp_id' => $otpId])->assertOk();
         $response->assertSessionHas('api_token', $response->json('data.token'));
+        $this->assertNull(PersonalAccessToken::findToken($tokenLama));
+        $this->assertSame($user->getKey(), PersonalAccessToken::findToken($response->json('data.token'))?->tokenable_id);
         $this->assertTrue(Hash::check($password, $user->fresh()->password));
         $this->postJson("$url/simpan", $data + ['otp_id' => $otpId])->assertUnprocessable();
     }

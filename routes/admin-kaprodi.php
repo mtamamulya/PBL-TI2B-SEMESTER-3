@@ -1,8 +1,9 @@
 <?php
 
+use App\BackendKel1\ProfilProdi\FasilitasProdiController;
 use App\Http\Controllers\AdminAuthController;
-use App\Http\Controllers\Kelompok1\Admin\AdminAkreditasiController;
 // ---------- Controller Publik & Landing ----------
+use App\Http\Controllers\Kelompok1\Admin\AdminAkreditasiController;
 use App\Http\Controllers\Kelompok1\Admin\AdminBeritaController;
 use App\Http\Controllers\Kelompok1\Admin\AdminDashboardController;
 use App\Http\Controllers\Kelompok1\Admin\AdminDosenController;
@@ -11,8 +12,8 @@ use App\Http\Controllers\Kelompok1\Admin\AdminKategoriKegiatanController;
 use App\Http\Controllers\Kelompok1\Admin\AdminKegiatanController;
 use App\Http\Controllers\Kelompok1\Admin\AdminKegiatanDetailShowController;
 use App\Http\Controllers\Kelompok1\Admin\AdminKurikulumController;
-use App\Http\Controllers\Kelompok1\Admin\AdminMahasiswaController;
 // ---------- Controller Admin ----------
+use App\Http\Controllers\Kelompok1\Admin\AdminMahasiswaController;
 use App\Http\Controllers\Kelompok1\Admin\AdminMataKuliahController;
 use App\Http\Controllers\Kelompok1\Admin\AdminPengajuanController;
 use App\Http\Controllers\Kelompok1\Admin\AdminPrestasiController;
@@ -31,8 +32,8 @@ use App\Http\Controllers\Kelompok1\AdminKaprodi\KaprodiKegiatanController;
 use App\Http\Controllers\Kelompok1\Kaprodi\KaprodiBeritaController;
 use App\Http\Controllers\Kelompok1\Kaprodi\KaprodiDashboardController;
 use App\Http\Controllers\Kelompok1\Kaprodi\KaprodiDosenController;
-use App\Http\Controllers\Kelompok1\Kaprodi\KaprodiJenisDokumenController;
 // ---------- Controller Kaprodi ----------
+use App\Http\Controllers\Kelompok1\Kaprodi\KaprodiJenisDokumenController;
 use App\Http\Controllers\Kelompok1\Kaprodi\KaprodiKategoriKegiatanController;
 use App\Http\Controllers\Kelompok1\Kaprodi\KaprodiKegiatanDetailShowController;
 use App\Http\Controllers\Kelompok1\Kaprodi\KaprodiKurikulumController;
@@ -59,6 +60,7 @@ Route::get('/mata-kuliah/data', [LandingKel1MataKuliahController::class, 'data']
 Route::get('/akreditasi', [LandingKel1AkreditasiController::class, 'index'])->name('akreditasi');
 Route::get('/kurikulum', [LandingKel1KurikulumController::class, 'index'])->name('kurikulum');
 Route::get('/fasilitas', [LandingKel1FasilitasController::class, 'index'])->name('fasilitas');
+Route::get('/fasilitas/foto/{foto}', [FasilitasProdiController::class, 'tampilkanFoto'])->whereNumber('foto')->name('fasilitas.foto');
 Route::get('/kabar', [LandingKel1BeritaController::class, 'index'])->name('publik.berita.index');
 Route::get('/kabar/{slug}', [LandingKel1BeritaController::class, 'show'])->name('publik.berita.show');
 Route::get('/prestasi-trk', [LandingKel1PrestasiController::class, 'index'])->name('publik.prestasi.index');
@@ -176,6 +178,13 @@ Route::prefix('admin')->middleware(AdminOnly::class)->group(function () {
 
     // Profil Prodi
     Route::get('/prodi/profil', [AdminKaprodiProfilProdiController::class, 'index'])->name('admin.prodi.profil');
+    Route::prefix('prodi/fasilitas')->name('admin.prodi.fasilitas.')->controller(FasilitasProdiController::class)->group(function () {
+        Route::post('/', 'store')->name('store');
+        Route::put('/{fasilitas}', 'update')->whereNumber('fasilitas')->name('update');
+        Route::post('/{fasilitas}/foto', 'tambahFoto')->whereNumber('fasilitas')->name('foto.store');
+        Route::patch('/{fasilitas}/foto/{foto}/utama', 'jadikanUtama')->whereNumber(['fasilitas', 'foto'])->name('foto.utama');
+        Route::delete('/{fasilitas}/foto/{foto}', 'hapusFoto')->whereNumber(['fasilitas', 'foto'])->name('foto.destroy');
+    });
     Route::put('/prodi/profil', [AdminKaprodiProfilProdiController::class, 'update'])->name('admin.prodi.profil.update');
     Route::post('/prodi/profil/logo', [AdminKaprodiProfilProdiController::class, 'unggahLogo'])->name('admin.prodi.profil.logo.store');
     Route::delete('/prodi/profil/logo/{jenis}', [AdminKaprodiProfilProdiController::class, 'hapusLogo'])
@@ -327,11 +336,7 @@ Route::prefix('kaprodi')->middleware(KaprodiOnly::class)->group(function () {
 
     // Profil Prodi
     Route::get('/prodi/profil', [AdminKaprodiProfilProdiController::class, 'index'])->name('kaprodi.prodi.profil');
-    Route::put('/prodi/profil', [AdminKaprodiProfilProdiController::class, 'update'])->name('kaprodi.prodi.profil.update');
-    Route::post('/prodi/profil/logo', [AdminKaprodiProfilProdiController::class, 'unggahLogo'])->name('kaprodi.prodi.profil.logo.store');
-    Route::delete('/prodi/profil/logo/{jenis}', [AdminKaprodiProfilProdiController::class, 'hapusLogo'])
-        ->where('jenis', 'utama|footer')
-        ->name('kaprodi.prodi.profil.logo.destroy');
+    Route::get('/akreditasi', [AdminAkreditasiController::class, 'index'])->name('kaprodi.akreditasi');
 
     Route::delete('/kegiatan/dosen/{id}', [AdminKaprodiKegiatanHapusController::class, 'dosen'])->name('kaprodi.kegiatan.dosen.destroy');
     Route::delete('/kegiatan/mahasiswa/{id}', [AdminKaprodiKegiatanHapusController::class, 'mahasiswa'])->name('kaprodi.kegiatan.mahasiswa.destroy');
@@ -370,9 +375,7 @@ Route::prefix('kaprodi')->middleware(KaprodiOnly::class)->group(function () {
         'kaprodi.kegiatan.kelompok-bidang',
         'kaprodi.kegiatan.skim',
         'kaprodi.prodi.profil',
-        'kaprodi.prodi.profil.update',
-        'kaprodi.prodi.profil.logo.store',
-        'kaprodi.prodi.profil.logo.destroy',
+        'kaprodi.akreditasi',
         'kaprodi.berita',
         'kaprodi.pengajuan',
         'kaprodi.pengajuan.show',
