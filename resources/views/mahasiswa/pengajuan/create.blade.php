@@ -537,7 +537,7 @@
                     <template x-for="(doc, idx) in documents" :key="idx">
                         <div class="flex flex-col gap-3 rounded-md border border-gray-300 bg-gray-50 p-4">
                             <div class="flex items-center justify-between">
-                                <span class="text-sm font-medium text-gray-900" x-text="'Dokumen #' + (idx + 1)"></span>
+                                <span class="text-sm font-medium text-gray-900" x-text="'Dokumen ' + (idx + 1)"></span>
                                 <button type="button" @click="removeDocument(idx)"
                                         class="flex size-8 items-center justify-center rounded-lg bg-red-50 text-red-600 hover:bg-red-100">
                                     <i class="ti ti-trash text-sm"></i>
