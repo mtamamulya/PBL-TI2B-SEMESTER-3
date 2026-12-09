@@ -6,6 +6,7 @@ use App\Models\Dosen;
 use App\Models\EnrollmentKelasMataKuliah;
 use App\Models\EnrollmentMataKuliah;
 use App\Models\EnrollmentTingkatKelas;
+use App\Models\JenisDokumen;
 use App\Models\Kelas;
 use App\Models\MataKuliah;
 use App\Models\Prodi;
@@ -14,11 +15,13 @@ use App\Models\Tingkat;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 /**
  * Pengajaran dosen lewat API (/api/v1/pengajaran, dijaga auth:sanctum).
- * Halaman webnya (/pengajaran, /pengajaran/create) hanya cangkang yang mengambil data dari API.
+ * Plotting mata kuliah, kurikulum, dan kelas ditentukan oleh Admin;
+ * dosen hanya melihat daftar pengajaran serta mengisi/mengubah dokumen pendukung.
  */
 class PengajaranTest extends TestCase
 {
@@ -89,18 +92,29 @@ class PengajaranTest extends TestCase
 
     public function test_page_routes_point_to_web_pages_not_to_the_api(): void
     {
-        // Penjaga bentrok nama: sidebar memakai route('pengajaran.index'), harus tetap /pengajaran.
         $this->assertSame(url('/pengajaran'), route('pengajaran.index'));
-        $this->assertSame(url('/pengajaran/create'), route('pengajaran.create'));
+        $this->assertFalse(Route::has('pengajaran.create'));
         $this->assertSame(url('/api/v1/pengajaran'), route('api.pengajaran.index'));
     }
 
     public function test_web_pages_require_a_lecturer_session(): void
     {
+        $dosen = $this->dosen();
+        $item = $this->ampu($dosen, $this->rombel(), $this->matkul());
+
         $this->get(route('pengajaran.index'))->assertRedirect(route('login'));
-        $this->actingAs($this->dosen()->user);
-        $this->get(route('pengajaran.index'))->assertOk()->assertSee('Tambah Pengajaran');
-        $this->get(route('pengajaran.create'))->assertOk()->assertSee('Dokumen Pendukung')->assertSee('Tambah dokumen');
+        $this->actingAs($dosen->user);
+
+        $this->get(route('pengajaran.index'))
+            ->assertOk()
+            ->assertDontSee('Tambah Pengajaran');
+
+        $this->get('/pengajaran/create')->assertNotFound();
+
+        $this->get(route('pengajaran.edit', $item->getKey()))
+            ->assertOk()
+            ->assertSee('Dokumen Pendukung')
+            ->assertSee('Tambah dokumen');
     }
 
     // ---------- API: login ----------
@@ -108,6 +122,9 @@ class PengajaranTest extends TestCase
     public function test_form_pengajaran_memakai_sesi_login_web_tanpa_bearer(): void
     {
         $dosen = $this->dosen();
+        $item = $this->ampu($dosen, $this->rombel(), $this->matkul());
+        $jenis = JenisDokumen::create(['nama_jenis_dokumen' => 'RPS']);
+
         $login = $this->post('/login', ['email' => $dosen->user->email, 'password' => 'password']);
         $login->assertRedirect();
         $this->assertAuthenticatedAs($dosen->user, 'web');
@@ -116,21 +133,27 @@ class PengajaranTest extends TestCase
         $this->withCredentials()->withCookie($cookieName, $login->getCookie($cookieName)->getValue())
             ->withHeader('Origin', 'http://localhost:8000');
         config(['sanctum.stateful' => ['localhost:8000']]);
+
         $this->app['auth']->forgetGuards();
         $this->getJson(self::API.'/opsi')->assertOk()->assertJsonPath('data.dosen', $dosen->nama);
 
         $this->app['auth']->forgetGuards();
-        $this->postJson(self::API, [
-            'id_enrollment_tingkat_kelas' => $this->rombel()->getKey(),
-            'id_mk' => $this->matkul()->id_mk,
-        ])->assertCreated();
+        $this->putJson(self::API.'/'.$item->getKey(), [
+            'dokumen' => [
+                [
+                    'nama' => 'RPS Jaringan Komputer',
+                    'id_jenis_dokumen' => $jenis->id_jenis_dokumen,
+                    'tautan' => 'https://drive.google.com/file/d/contoh',
+                ],
+            ],
+        ])->assertOk();
     }
 
     public function test_api_requires_login(): void
     {
         $this->getJson(self::API)->assertUnauthorized();
         $this->getJson(self::API.'/opsi')->assertUnauthorized();
-        $this->postJson(self::API, [])->assertUnauthorized();
+        $this->putJson(self::API.'/1', [])->assertUnauthorized();
     }
 
     public function test_api_rejects_accounts_that_are_not_lecturers(): void
@@ -139,7 +162,7 @@ class PengajaranTest extends TestCase
         $user = User::create(['id_role' => $role, 'email' => 'mhs@test.local', 'password' => 'password']);
 
         $this->actingAs($user, 'sanctum')->getJson(self::API)->assertForbidden();
-        $this->actingAs($user, 'sanctum')->postJson(self::API, [])->assertForbidden();
+        $this->actingAs($user, 'sanctum')->putJson(self::API.'/1', [])->assertForbidden();
     }
 
     // ---------- API: daftar & opsi ----------
@@ -162,25 +185,21 @@ class PengajaranTest extends TestCase
             ->assertJsonPath('data.daftarKelas', ['2A']);
     }
 
-    public function test_form_options_come_from_the_database_with_the_lecturer_name(): void
+    public function test_form_options_return_lecturer_name_and_document_types(): void
     {
         $dosen = $this->dosen();
-        $this->rombel(2, 'A');
-        $this->matkul('Kecerdasan Buatan', 'TI4101');
+        JenisDokumen::create(['nama_jenis_dokumen' => 'Kontrak Kuliah']);
 
         $this->sebagai($dosen)->getJson(self::API.'/opsi')
             ->assertOk()
             ->assertJsonPath('status', 'success')
             ->assertJsonPath('data.dosen', 'Kuwat Santoso')
-            ->assertJsonPath('data.tahun.0.label', 'Ganjil 2025/2026')
-            ->assertJsonPath('data.tahun.0.semester', 'Ganjil')
-            ->assertJsonPath('data.rombel.0.kelas', '2A')
-            ->assertJsonPath('data.matkul.0.label', 'Kecerdasan Buatan (TI4101)');
+            ->assertJsonPath('data.jenis_dokumen.0.nama', 'Kontrak Kuliah');
     }
 
-    // ---------- API: simpan ----------
+    // ---------- API: plotting hanya oleh Admin ----------
 
-    public function test_lecturer_can_store_teaching_for_themselves(): void
+    public function test_lecturer_cannot_create_new_teaching_plotting(): void
     {
         $dosen = $this->dosen();
         $rombel = $this->rombel();
@@ -189,69 +208,12 @@ class PengajaranTest extends TestCase
         $this->sebagai($dosen)->postJson(self::API, [
             'id_enrollment_tingkat_kelas' => $rombel->getKey(),
             'id_mk' => $mk->id_mk,
-            'id_dosen' => 999, // dosen tidak boleh bisa dipilih dari luar
-        ])->assertCreated()->assertJsonPath('status', 'success');
-
-        $item = EnrollmentKelasMataKuliah::firstOrFail();
-        $this->assertSame($dosen->getKey(), $item->id_dosen);
-        $this->assertDatabaseCount('enrollment_kelas_mata_kuliah', 1);
-    }
-
-    public function test_store_validates_the_fields(): void
-    {
-        $dosen = $this->dosen();
-
-        $this->sebagai($dosen)->postJson(self::API, [])
-            ->assertStatus(422)
-            ->assertJsonValidationErrors(['id_enrollment_tingkat_kelas', 'id_mk']);
-
-        $this->sebagai($dosen)->postJson(self::API, [
-            'id_enrollment_tingkat_kelas' => 9999,
-            'id_mk' => 9999,
-        ])->assertStatus(422)->assertJsonValidationErrors(['id_enrollment_tingkat_kelas', 'id_mk']);
+        ])->assertForbidden();
 
         $this->assertDatabaseCount('enrollment_kelas_mata_kuliah', 0);
     }
 
-    public function test_course_is_automatically_enrolled_to_the_class_academic_year(): void
-    {
-        $dosen = $this->dosen();
-        $genap = TahunAkademik::create(['tahun_akademik' => 'Genap 2025/2026', 'status' => false]);
-        $mkGenap = $this->matkul('Sistem Operasi', 'TI2102', $genap);
-
-        $this->sebagai($dosen)->postJson(self::API, [
-            'id_enrollment_tingkat_kelas' => $this->rombel()->getKey(),
-            'id_mk' => $mkGenap->id_mk,
-        ])->assertCreated();
-
-        $this->assertDatabaseHas('enrollment_mata_kuliah', [
-            'id_mk' => $mkGenap->id_mk,
-            'id_tahun_akademik' => $this->ta->getKey(),
-        ]);
-    }
-
-    public function test_a_course_in_a_class_cannot_have_two_lecturers_or_be_added_twice(): void
-    {
-        $saya = $this->dosen();
-        $lain = $this->dosen('Dosen Lain');
-        $rombel = $this->rombel();
-        $mk = $this->matkul();
-        $this->ampu($lain, $rombel, $mk);
-
-        $data = ['id_enrollment_tingkat_kelas' => $rombel->getKey(), 'id_mk' => $mk->id_mk];
-
-        $this->sebagai($saya)->postJson(self::API, $data)
-            ->assertStatus(422)
-            ->assertJsonPath('errors.id_mk.0', 'Mata kuliah ini di kelas tersebut sudah diampu dosen lain.');
-
-        $this->sebagai($lain)->postJson(self::API, $data)
-            ->assertStatus(422)
-            ->assertJsonPath('errors.id_mk.0', 'Anda sudah mengampu mata kuliah ini di kelas tersebut.');
-
-        $this->assertDatabaseCount('enrollment_kelas_mata_kuliah', 1);
-    }
-
-    // ---------- API: detail & ubah ----------
+    // ---------- API: detail & edit dokumen pendukung ----------
 
     public function test_detail_shows_only_own_teaching_and_hides_others_with_404(): void
     {
@@ -270,50 +232,77 @@ class PengajaranTest extends TestCase
         $this->sebagai($saya)->getJson(self::API.'/'.$orangLain->getKey())->assertNotFound();
     }
 
-    public function test_lecturer_can_update_own_teaching(): void
+    public function test_lecturer_can_update_supporting_documents_without_changing_admin_plotting(): void
     {
         $saya = $this->dosen();
-        $item = $this->ampu($saya, $this->rombel(2, 'A'), $this->matkul('Jaringan Komputer', 'TI2101'));
-        $rombelBaru = $this->rombel(2, 'B');
-        $mkBaru = $this->matkul('Sistem Basis Data', 'TI2103');
+        $rombelAsli = $this->rombel(2, 'A');
+        $mkAsli = $this->matkul('Jaringan Komputer', 'TI2101');
+        $item = $this->ampu($saya, $rombelAsli, $mkAsli);
+        $jenis = JenisDokumen::create(['nama_jenis_dokumen' => 'RPS']);
+
+        $rombelLain = $this->rombel(2, 'B');
+        $mkLain = $this->matkul('Sistem Basis Data', 'TI2103');
 
         $this->sebagai($saya)->putJson(self::API.'/'.$item->getKey(), [
-            'id_enrollment_tingkat_kelas' => $rombelBaru->getKey(),
-            'id_mk' => $mkBaru->id_mk,
+            'id_enrollment_tingkat_kelas' => $rombelLain->getKey(),
+            'id_enrollment_mk' => $mkLain->getKey(),
+            'dokumen' => [
+                [
+                    'nama' => 'RPS Jaringan Komputer',
+                    'id_jenis_dokumen' => $jenis->id_jenis_dokumen,
+                    'tautan' => 'https://drive.google.com/file/d/rps-jarkom',
+                ],
+            ],
         ])->assertOk()->assertJsonPath('status', 'success');
 
+        // Plotting Admin tidak boleh berubah
         $item->refresh();
-        $this->assertSame($rombelBaru->getKey(), $item->id_enrollment_tingkat_kelas);
-        $this->assertSame($mkBaru->getKey(), $item->id_enrollment_mk);
+        $this->assertSame($rombelAsli->getKey(), $item->id_enrollment_tingkat_kelas);
+        $this->assertSame($mkAsli->getKey(), $item->id_enrollment_mk);
         $this->assertSame($saya->getKey(), $item->id_dosen);
+
+        // Dokumen pendukung tersimpan di tabel dokumen dan pengajaran
+        $this->assertDatabaseHas('dokumen', [
+            'id_jenis_dokumen' => $jenis->id_jenis_dokumen,
+            'nama_file' => 'RPS Jaringan Komputer',
+            'link_dokumen' => 'https://drive.google.com/file/d/rps-jarkom',
+        ]);
+        $this->assertDatabaseCount('pengajaran', 1);
+
+        // Mengosongkan dokumen menghapus lampiran lama
+        $this->sebagai($saya)->putJson(self::API.'/'.$item->getKey(), [
+            'dokumen' => [],
+        ])->assertOk();
+
+        $this->assertDatabaseCount('pengajaran', 0);
+        $this->assertDatabaseCount('dokumen', 0);
     }
 
-    public function test_saving_update_without_changes_is_not_rejected_as_duplicate(): void
+    public function test_update_validates_document_fields(): void
     {
         $saya = $this->dosen();
-        $rombel = $this->rombel();
-        $mk = $this->matkul();
-        $item = $this->ampu($saya, $rombel, $mk);
+        $item = $this->ampu($saya, $this->rombel(), $this->matkul());
 
         $this->sebagai($saya)->putJson(self::API.'/'.$item->getKey(), [
-            'id_enrollment_tingkat_kelas' => $rombel->getKey(),
-            'id_mk' => $mk->id_mk,
-        ])->assertOk();
+            'dokumen' => [
+                [
+                    'nama' => '',
+                    'id_jenis_dokumen' => 9999,
+                    'tautan' => 'bukan-url-valid',
+                ],
+            ],
+        ])->assertStatus(422)
+            ->assertJsonValidationErrors(['dokumen.0.nama', 'dokumen.0.id_jenis_dokumen', 'dokumen.0.tautan']);
     }
 
     public function test_lecturer_cannot_update_another_lecturers_teaching(): void
     {
         $saya = $this->dosen();
         $lain = $this->dosen('Dosen Lain');
-        $rombel = $this->rombel();
-        $mk = $this->matkul();
-        $orangLain = $this->ampu($lain, $rombel, $mk);
+        $orangLain = $this->ampu($lain, $this->rombel(), $this->matkul());
 
         $this->sebagai($saya)->putJson(self::API.'/'.$orangLain->getKey(), [
-            'id_enrollment_tingkat_kelas' => $this->rombel(3, 'C')->getKey(),
-            'id_mk' => $mk->id_mk,
+            'dokumen' => [],
         ])->assertNotFound();
-
-        $this->assertSame($rombel->getKey(), $orangLain->fresh()->id_enrollment_tingkat_kelas);
     }
 }
