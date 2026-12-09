@@ -167,6 +167,7 @@
             </div>
 
             <div class="grid gap-4 sm:grid-cols-2">
+                {{-- Autocomplete Dosen Pembimbing via /api/v1/dosen --}}
                 <div class="flex flex-col gap-1.5">
                     <label for="dosen" class="{{ $label }}">Dosen pembimbing (opsional)</label>
                     <div class="relative" x-on:click.outside="bukaDosen = false">
@@ -193,6 +194,7 @@
                     </div>
                     {!! $galat('dosen') !!}
                 </div>
+
                 <div class="flex flex-col gap-1.5">
                     <label for="kategori" class="{{ $label }}">Kategori / bidang (opsional)</label>
                     <input id="kategori" name="kategori" value="{{ $v('kategori') }}" placeholder="Contoh: CTF" class="{{ $in('kategori') }}">
@@ -498,6 +500,52 @@
             dosen: cfg.dosen || '',
             deskripsi: cfg.deskripsi,
             kegiatanList: cfg.kegiatanList,
+
+            // ----- Autocomplete Dosen Pembimbing (/api/v1/dosen) -----
+            dosen: cfg.dosen || '',
+            hasilDosen: [],
+            bukaDosen: false,
+            loadingDosen: false,
+            timerDosen: null,
+
+            cariDosen() {
+                clearTimeout(this.timerDosen);
+                const q = this.dosen.trim();
+
+                if (q.length < 1) {
+                    this.hasilDosen = [];
+                    this.bukaDosen = false;
+                    return;
+                }
+
+                this.timerDosen = setTimeout(async () => {
+                    this.loadingDosen = true;
+                    try {
+                        const res = await fetch(`/api/v1/dosen?q=${encodeURIComponent(q)}&status=aktif`, {
+                            headers: {
+                                'Accept': 'application/json',
+                                'X-Requested-With': 'XMLHttpRequest',
+                            },
+                        });
+                        if (res.ok) {
+                            const json = await res.json();
+                            this.hasilDosen = json.success && Array.isArray(json.data)
+                                ? json.data.slice(0, 8)
+                                : [];
+                            this.bukaDosen = this.hasilDosen.length > 0;
+                        }
+                    } catch (e) {
+                        console.error('Gagal memuat daftar dosen:', e);
+                    } finally {
+                        this.loadingDosen = false;
+                    }
+                }, 300);
+            },
+
+            pilihDosen(d) {
+                this.dosen = d.nama;
+                this.bukaDosen = false;
+            },
 
             // ----- Bentuk partisipasi & anggota tim -----
             bentuk: cfg.bentuk,
