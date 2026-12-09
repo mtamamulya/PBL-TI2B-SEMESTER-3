@@ -4,6 +4,49 @@ import 'quill/dist/quill.snow.css';
 const editorElement = document.querySelector('[data-rich-text-editor]');
 const contentInput = document.querySelector('[data-rich-text-input]');
 const countElement = document.querySelector('[data-content-count]');
+const coverInput = document.querySelector('[data-cover-input]');
+const coverPreview = document.querySelector('[data-cover-preview]');
+const coverImage = document.querySelector('[data-cover-image]');
+const coverName = document.querySelector('[data-cover-name]');
+const coverClear = document.querySelector('[data-cover-clear]');
+let coverPreviewUrl;
+
+if (
+    coverInput instanceof HTMLInputElement
+    && coverPreview instanceof HTMLElement
+    && coverImage instanceof HTMLImageElement
+    && coverName instanceof HTMLElement
+    && coverClear instanceof HTMLButtonElement
+) {
+    const clearCoverPreview = () => {
+        if (coverPreviewUrl) {
+            URL.revokeObjectURL(coverPreviewUrl);
+            coverPreviewUrl = undefined;
+        }
+
+        coverImage.removeAttribute('src');
+        coverName.textContent = '';
+        coverPreview.hidden = true;
+    };
+
+    coverInput.addEventListener('change', () => {
+        const file = coverInput.files?.[0];
+        clearCoverPreview();
+
+        if (!file) return;
+
+        coverPreviewUrl = URL.createObjectURL(file);
+        coverImage.src = coverPreviewUrl;
+        coverName.textContent = file.name;
+        coverPreview.hidden = false;
+    });
+
+    coverClear.addEventListener('click', () => {
+        coverInput.value = '';
+        clearCoverPreview();
+        coverInput.focus();
+    });
+}
 
 if (editorElement && contentInput instanceof HTMLTextAreaElement) {
     const quill = new Quill(editorElement.querySelector('.min-h-64'), {

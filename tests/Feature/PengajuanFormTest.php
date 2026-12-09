@@ -276,7 +276,7 @@ class PengajuanFormTest extends TestCase
             }
         }
 
-        Cache::forget('pengajuan.categories.mahasiswa.1.0');
+        Cache::forget('pengajuan.categories.v2.mahasiswa.1.0');
         $response = $this->get(route('pengajuan.create'))->assertOk();
         $category = $response->viewData('categoriesData')->firstWhere('nama_kategori', 'Magang');
         $fields = collect($category['form_isian']);
@@ -545,6 +545,37 @@ class PengajuanFormTest extends TestCase
             ->assertSee('Kegiatan yang langsung dicatat');
     }
 
+    public function test_volunteer_activity_can_be_added_to_history(): void
+    {
+        $idKategori = DB::table('kategori')
+            ->where('id_jenis_kegiatan', $this->idJenisMahasiswa)
+            ->where('nama_kategori', 'Volunteer')
+            ->value('id_kategori');
+        $isianIds = DB::table('isian_kategori')
+            ->where('id_kategori', $idKategori)
+            ->pluck('id_isian_kategori', 'input');
+
+        $this->post(route('kegiatan.store'), [
+            'id_kategori' => $idKategori,
+            'title' => 'Volunteer kampus',
+            'detail' => [
+                $isianIds['Penyelenggara'] => 'Organisasi Kampus',
+                $isianIds['Lokasi'] => 'Semarang',
+            ],
+        ])->assertRedirect(route('kegiatan.index'));
+
+        $activityId = DB::table('kegiatan')
+            ->where('id_user', $this->userId)
+            ->where('nama_kegiatan', 'Volunteer kampus')
+            ->value('id_kegiatan');
+        $this->assertNotNull($activityId);
+        $this->assertDatabaseHas('detail_kegiatan', [
+            'id_kegiatan' => $activityId,
+            'id_isian_kategori' => $isianIds['Penyelenggara'],
+            'isian' => 'Organisasi Kampus',
+        ]);
+    }
+
     public function test_activity_list_includes_activities_tagged_to_the_current_user(): void
     {
         $activityId = $this->createKegiatanInDb('Lomba yang ditag', 'diajukan', 'Lomba');
@@ -747,6 +778,8 @@ class PengajuanFormTest extends TestCase
             ->assertSee('Kategori berita')
             ->assertSee('data-rich-text-editor', false)
             ->assertSee('Foto sampul berita')
+            ->assertSee('data-cover-input', false)
+            ->assertSee('data-cover-preview', false)
             ->assertSee('Simpan Draft');
 
         $this->post(route('pengajuan.berita.store'), ['intent' => 'draft'])

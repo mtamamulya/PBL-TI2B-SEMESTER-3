@@ -112,12 +112,17 @@
             @if ($item && $item['cover'])
                 <img src="{{ asset('storage/'.$item['cover']) }}" alt="Foto sampul berita saat ini" class="max-h-64 w-fit rounded-lg object-cover">
             @endif
-            <label class="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-[#93C5FD] bg-[#F8FBFF] px-4 py-8 text-center transition hover:bg-[#EFF6FF]">
+            <label class="relative flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-[#93C5FD] bg-[#F8FBFF] px-4 py-8 text-center transition hover:bg-[#EFF6FF] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#2277FF]">
                 <i class="ti ti-cloud-upload text-2xl text-[#2277FF]"></i>
                 <span class="text-[13px] text-[#6B7280]"><span class="font-semibold text-[#2277FF]">Pilih foto</span> dari perangkat</span>
                 <span class="text-xs text-[#9CA3AF]">JPG, JPEG, PNG, WEBP · Maksimal 5 MB</span>
-                <input type="file" name="cover" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" class="sr-only">
+                <input type="file" name="cover" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" aria-label="Pilih foto sampul berita" data-cover-input class="absolute inset-0 size-full cursor-pointer opacity-0">
             </label>
+            <div data-cover-preview hidden class="flex items-center gap-3 rounded-lg border border-[#E5E7EB] p-3">
+                <img data-cover-image alt="Pratinjau foto sampul berita" class="size-16 rounded-md object-cover">
+                <span data-cover-name class="min-w-0 flex-1 truncate text-sm text-[#374151]"></span>
+                <button type="button" data-cover-clear class="shrink-0 rounded-md px-3 py-2 text-sm font-semibold text-[#DC2626] hover:bg-[#FEF2F2]">Hapus foto</button>
+            </div>
             @error('cover')<p class="text-xs text-[#DC2626]">{{ $message }}</p>@enderror
         </section>
 
