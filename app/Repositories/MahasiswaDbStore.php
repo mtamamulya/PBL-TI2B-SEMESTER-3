@@ -179,6 +179,12 @@ class MahasiswaDbStore extends MahasiswaStore
     private function baris(Mahasiswa $m, ?array $kelas): array
     {
         $statusMahasiswa = $m->status_mahasiswa ?: ($m->user?->status ? 'Aktif' : 'Cuti');
+        $user = $m->user;
+        $foto = $user?->foto_profil;
+
+        if ($user?->relationLoaded('fotoProfilTersimpan') && $user->getRelation('fotoProfilTersimpan') !== null) {
+            $foto = $user->urlFotoProfil();
+        }
 
         return [
             'id' => (string) $m->id_mahasiswa,
@@ -191,7 +197,7 @@ class MahasiswaDbStore extends MahasiswaStore
             'email' => (string) $m->user?->email,
             'tanggal_lahir' => null,
             'telepon' => null,
-            'foto' => $m->user?->urlFotoProfil(),
+            'foto' => $foto,
         ];
     }
 
