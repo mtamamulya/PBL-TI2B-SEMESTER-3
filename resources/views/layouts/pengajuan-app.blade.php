@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.9/dist/cdn.min.js"></script>
+    <style>[x-cloak]{display:none !important}</style>
 </head>
 <body class="frontend-shell mahasiswa-shell pengajuan-shell h-dvh overflow-hidden bg-page font-sans text-gray-900 antialiased">
 <div class="flex h-full overflow-hidden bg-page text-gray-900" data-frontend-shell>
@@ -32,5 +33,6 @@
         </main>
     </div>
 </div>
+@stack('scripts')
 </body>
 </html>

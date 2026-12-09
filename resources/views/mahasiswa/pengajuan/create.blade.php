@@ -35,17 +35,20 @@
      x-data="{
          categories: @js($categoriesList),
          allStudents: @js($mahasiswaOptionsList),
+         advisorOptions: @js(collect($advisors ?? [])->values()->all()),
          selectedCategoryId: @js($initialCategoryId),
          categoryOpen: false,
          title: @js($initialTitle),
          participation: @js($initialParticipation),
          selectedMemberIds: @js($initialMemberIds),
          memberSearch: '',
+         advisorOpen: {},
          savedDetails: @js($savedDetails),
         fieldValues: {},
          choiceSearches: {},
          choiceOpen: {},
          multiValues: {},
+         autoEndDate: false,
          isDosenField(field) {
              return field.jenis_input === 'dosen' || /dosen/i.test(String(field.key || field.label || field.input || ''));
          },
@@ -127,11 +130,90 @@
          },
          get nonFileFields() {
              const fields = this.activeCategory?.form_isian ?? this.activeCategory?.isian;
-             return Array.isArray(fields) ? fields.filter(f => f.jenis_input !== 'berkas') : [];
+             return Array.isArray(fields) ? fields.filter(f => f.jenis_input !== 'berkas' && !this.isMemberField(f)) : [];
+         },
+         get memberFields() {
+             const fields = this.activeCategory?.form_isian ?? this.activeCategory?.isian;
+             return Array.isArray(fields) ? fields.filter(f => f.jenis_input !== 'berkas' && this.isMemberField(f)) : [];
          },
          get fileFields() {
              if (!this.activeCategory || !Array.isArray(this.activeCategory.isian)) return [];
              return this.activeCategory.isian.filter(f => f.jenis_input === 'berkas');
+         },
+         isAdvisorField(field) {
+             return ['dosen pembimbing', 'advisor', 'advisors', 'supervisor', 'supervisors']
+                 .includes(String(field.key || field.input || '').toLowerCase().trim());
+         },
+         isMemberField(field) {
+             return ['anggota tim', 'member', 'members', 'team member', 'team members']
+                 .includes(String(field.key || field.input || '').toLowerCase().trim());
+         },
+         isDurationField(field) {
+             return ['duration months', 'durasi bulan', 'durasi magang']
+                 .includes(String(field.key || field.input || '').toLowerCase().trim());
+         },
+         isStartDateField(field) {
+             return ['tanggal mulai', 'start date']
+                 .includes(String(field.key || field.input || '').toLowerCase().trim());
+         },
+         isEndDateField(field) {
+             return ['tanggal selesai', 'end date']
+                 .includes(String(field.key || field.input || '').toLowerCase().trim());
+         },
+         advisorMatches(field) {
+             const query = String(this.fieldValues[String(field.id_isian_kategori)] || '').trim().toLowerCase();
+             if (!query) return [];
+             return this.advisorOptions
+                 .filter(dosen => String(dosen.nama || '').toLowerCase().includes(query))
+                 .slice(0, 8);
+         },
+         chooseAdvisor(field, dosen) {
+             if (!dosen) return;
+             const key = String(field.id_isian_kategori);
+             this.fieldValues[key] = dosen.nama;
+             this.advisorOpen[key] = false;
+         },
+         memberDetailValues(field) {
+             const names = this.selectedMembers.map(student => student.nama);
+             if (names.length) return names;
+             const saved = this.savedDetails[String(field.id_isian_kategori)];
+             if (Array.isArray(saved) && saved.length) return saved.map(String);
+             return saved ? [String(saved)] : [''];
+         },
+         syncEndDateFromDuration(force = false) {
+             const startField = this.nonFileFields.find(field => this.isStartDateField(field));
+             const endField = this.nonFileFields.find(field => this.isEndDateField(field));
+             const durationField = this.nonFileFields.find(field => this.isDurationField(field));
+             if (!startField || !endField || !durationField) return;
+
+             const startKey = String(startField.id_isian_kategori);
+             const endKey = String(endField.id_isian_kategori);
+             const start = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(this.fieldValues[startKey] || ''));
+             const months = Number(this.fieldValues[String(durationField.id_isian_kategori)]);
+             if (!start || !Number.isInteger(months) || months < 1) {
+                 if (force && this.autoEndDate) this.fieldValues[endKey] = '';
+                 this.autoEndDate = false;
+                 return;
+             }
+
+             const year = Number(start[1]);
+             const monthIndex = Number(start[2]) - 1 + months;
+             const targetYear = year + Math.floor(monthIndex / 12);
+             const targetMonth = monthIndex % 12;
+             const day = Math.min(
+                 Number(start[3]),
+                 new Date(Date.UTC(targetYear, targetMonth + 1, 0)).getUTCDate()
+             );
+             const calculated = [
+                 String(targetYear).padStart(4, '0'),
+                 String(targetMonth + 1).padStart(2, '0'),
+                 String(day).padStart(2, '0')
+             ].join('-');
+
+             if (force || !this.fieldValues[endKey]) {
+                 this.fieldValues[endKey] = calculated;
+                 this.autoEndDate = true;
+             }
          },
          initMultiValues() {
              for (const field of this.nonFileFields) {
@@ -152,6 +234,10 @@
                  const existing = ids
                      .map(id => this.savedDetails[String(id)])
                      .find(value => value !== undefined && value !== null && value !== '');
+                 const value = existing ?? '';
+                 this.fieldValues[String(field.id_isian_kategori)] = field.jenis_input === 'tanggal' && value
+                     ? String(value).slice(0, 10)
+                     : value;
                  this.fieldValues[key] = existing ?? '';
 
                  if (Array.isArray(field.pilihan) && existing !== undefined && existing !== null && existing !== '') {
@@ -173,6 +259,7 @@
              }
          }
      }"
+     x-init="initMultiValues(); initFieldValues(); syncEndDateFromDuration(); $watch('selectedCategoryId', () => { multiValues = {}; fieldValues = {}; advisorOpen = {}; autoEndDate = false; initMultiValues(); initFieldValues(); syncEndDateFromDuration(); })">
           x-init="initMultiValues(); initFieldValues(); $watch('selectedCategoryId', () => { multiValues = {}; fieldValues = {}; choiceSearches = {}; choiceOpen = {}; initMultiValues(); initFieldValues(); })">
 
     {{-- Header Halaman (Style Halaman Kegiatan Mahasiswa) --}}
@@ -328,6 +415,10 @@
                         <div class="relative">
                             <input type="text"
                                    x-model="memberSearch"
+                                   autocomplete="off"
+                                   role="combobox"
+                                   aria-autocomplete="list"
+                                   x-on:keydown.enter.prevent="if (filteredStudents.length) addMember(filteredStudents[0])"
                                    class="{{ $input }}"
                                    placeholder="Ketik nama atau NIM teman mahasiswa...">
 
@@ -374,6 +465,28 @@
                     </div>
                 </div>
 
+                <template x-for="field in memberFields" :key="field.id_isian_kategori">
+                    <div>
+                        <template x-if="Number(field.jumlah_isian) === 0">
+                            <template x-for="(member, index) in memberDetailValues(field)" :key="index">
+                                <input type="hidden"
+                                       :name="'detail[' + field.id_isian_kategori + '][]'"
+                                       :value="member">
+                            </template>
+                        </template>
+                        <template x-if="Number(field.jumlah_isian) !== 0">
+                            <input type="hidden"
+                                   :name="'detail[' + field.id_isian_kategori + ']'"
+                                   :value="memberDetailValues(field).filter(Boolean).join(', ')">
+                        </template>
+                        <template x-for="aliasId in (field.alias_ids || [])" :key="aliasId">
+                            <input type="hidden"
+                                   :name="'detail[' + aliasId + ']'"
+                                   :value="memberDetailValues(field).filter(Boolean).join(', ')">
+                        </template>
+                    </div>
+                </template>
+
                 {{-- Isian Dinamis Non-Berkas dari Kategori Admin --}}
                 <template x-for="field in nonFileFields" :key="field.id_isian_kategori">
                     <div class="flex flex-col gap-2"
@@ -392,8 +505,40 @@
                         {{-- MODE 1: SATU ISIAN (jumlah_isian === 1) --}}
                         <template x-if="Number(field.jumlah_isian) === 1">
                             <div>
+                                {{-- Dosen pembimbing --}}
+                                <template x-if="isAdvisorField(field)">
+                                    <div class="relative" x-on:click.outside="advisorOpen[String(field.id_isian_kategori)] = false">
+                                        <input type="text"
+                                               :name="'detail[' + field.id_isian_kategori + ']'"
+                                               x-model="fieldValues[String(field.id_isian_kategori)]"
+                                               :required="field.wajib"
+                                               autocomplete="off"
+                                               role="combobox"
+                                               aria-autocomplete="list"
+                                               :aria-expanded="Boolean(advisorOpen[String(field.id_isian_kategori)] && advisorMatches(field).length)"
+                                               x-on:focus="advisorOpen[String(field.id_isian_kategori)] = true"
+                                               x-on:input="advisorOpen[String(field.id_isian_kategori)] = true"
+                                               x-on:keydown.enter.prevent="chooseAdvisor(field, advisorMatches(field)[0])"
+                                               x-on:keydown.escape="advisorOpen[String(field.id_isian_kategori)] = false"
+                                               class="{{ $input }}"
+                                               placeholder="Ketik nama dosen pembimbing...">
+                                        <div x-show="advisorOpen[String(field.id_isian_kategori)] && advisorMatches(field).length > 0"
+                                             x-cloak
+                                             class="absolute z-20 mt-1 max-h-52 w-full overflow-y-auto rounded-lg border border-gray-300 bg-white shadow-lg">
+                                            <template x-for="dosen in advisorMatches(field)" :key="dosen.nama">
+                                                <button type="button"
+                                                        x-on:click="chooseAdvisor(field, dosen)"
+                                                        class="block w-full px-3.5 py-2.5 text-left text-sm hover:bg-blue-50">
+                                                    <span class="block font-medium text-gray-900" x-text="dosen.nama"></span>
+                                                    <span class="block text-xs text-gray-500" x-text="(dosen.mata_kuliah || []).join(', ')"></span>
+                                                </button>
+                                            </template>
+                                        </div>
+                                    </div>
+                                </template>
+
                                 {{-- Teks Pendek --}}
-                                <template x-if="field.jenis_input === 'teks' && !Array.isArray(field.pilihan)">
+                                <template x-if="!isAdvisorField(field) && field.jenis_input === 'teks' && !Array.isArray(field.pilihan)">
                                     <input type="text"
                                            :name="'detail[' + field.id_isian_kategori + ']'"
                                            x-model="fieldValues[String(field.id_isian_kategori)]"
@@ -403,7 +548,7 @@
                                 </template>
 
                                 {{-- Teks Panjang / Paragraf --}}
-                                <template x-if="field.jenis_input === 'paragraf'">
+                                <template x-if="!isAdvisorField(field) && field.jenis_input === 'paragraf'">
                                     <textarea :name="'detail[' + field.id_isian_kategori + ']'"
                                               x-model="fieldValues[String(field.id_isian_kategori)]"
                                               :required="field.wajib"
@@ -412,24 +557,28 @@
                                 </template>
 
                                 {{-- Angka --}}
-                                <template x-if="['angka', 'rupiah'].includes(field.jenis_input)">
+                                <template x-if="!isAdvisorField(field) && ['angka', 'rupiah'].includes(field.jenis_input)">
                                     <input type="number"
                                            :name="'detail[' + field.id_isian_kategori + ']'"
                                            x-model="fieldValues[String(field.id_isian_kategori)]"
                                            :required="field.wajib"
+                                           x-on:input="$nextTick(() => { if (isDurationField(field)) syncEndDateFromDuration(true) })"
                                            class="{{ $input }}"
                                            placeholder="0">
                                 </template>
 
                                 {{-- Tanggal --}}
-                                <template x-if="field.jenis_input === 'tanggal'">
+                                <template x-if="!isAdvisorField(field) && field.jenis_input === 'tanggal'">
                                     <input type="date"
                                            :name="'detail[' + field.id_isian_kategori + ']'"
                                            x-model="fieldValues[String(field.id_isian_kategori)]"
                                            :required="field.wajib"
+                                           x-on:input="$nextTick(() => { if (isStartDateField(field)) syncEndDateFromDuration(true) })"
                                            class="{{ $input }}">
                                 </template>
 
+                                {{-- Pilihan Baku --}}
+                                <template x-if="!isAdvisorField(field) && Array.isArray(field.pilihan)">
                                 {{-- Pilihan Baku: Autocomplete Ketik 1 Huruf (Dosen Pembimbing) --}}
                                 <template x-if="Array.isArray(field.pilihan) && isDosenField(field)">
                                     <div class="relative" @click.outside="choiceOpen[String(field.id_isian_kategori)] = false">
@@ -495,6 +644,9 @@
 
                             </div>
                         </template>
+                        <p x-show="isDurationField(field)" class="text-xs text-gray-500">
+                            Tanggal selesai akan terisi otomatis setelah tanggal mulai dan durasi diisi.
+                        </p>
 
                         {{-- MODE 2: LEBIH DARI SATU ISIAN / REPEATABLE (jumlah_isian === 0) --}}
                         <template x-if="Number(field.jumlah_isian) === 0">

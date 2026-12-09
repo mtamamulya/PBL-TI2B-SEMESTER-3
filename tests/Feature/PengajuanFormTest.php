@@ -192,6 +192,7 @@ class PengajuanFormTest extends TestCase
             ->assertViewIs('mahasiswa.pengajuan.create')
             ->assertSee('Tambah Kegiatan')
             ->assertSee('Kategori Kegiatan')
+            ->assertSee("Alpine.data('mahasiswaNotifBell'", false)
             ->assertDontSee('=======')
             ->assertDontSee('>>>>>>>');
 
@@ -286,6 +287,59 @@ class PengajuanFormTest extends TestCase
         $this->assertSame('Durasi Magang (bulan)', $fields->firstWhere('key', 'duration months')['label']);
         $this->assertNotEmpty($fields->firstWhere('key', 'tanggal mulai')['alias_ids']);
         $this->assertTrue($fields->firstWhere('key', 'penyelenggara')['wajib']);
+    }
+
+    public function test_activity_form_autocompletes_advisors_and_team_members_and_calculates_duration_dates(): void
+    {
+        $categoryId = DB::table('kategori')
+            ->where('id_jenis_kegiatan', $this->idJenisMahasiswa)
+            ->where('nama_kategori', 'Magang')
+            ->value('id_kategori');
+
+        foreach ([
+            'Advisor (optional)' => 'pilihan',
+            'Advisors (optional)' => 'teks',
+            'Members' => 'teks',
+            'duration_months' => 'angka',
+            'Tanggal Mulai' => 'tanggal',
+            'Start Date' => 'tanggal',
+            'Tanggal Selesai' => 'tanggal',
+            'End Date' => 'tanggal',
+        ] as $input => $type) {
+            if (! DB::table('isian_kategori')->where('id_kategori', $categoryId)->where('input', $input)->exists()) {
+                DB::table('isian_kategori')->insert([
+                    'id_kategori' => $categoryId,
+                    'input' => $input,
+                    'jenis_input' => $type,
+                    'aturan' => 'NULL',
+                    'jumlah_isian' => 1,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
+        }
+
+        Cache::forget('pengajuan.categories.v2.mahasiswa.0.0');
+        $response = $this->get(route('kegiatan.create'))->assertOk();
+        $category = $response->viewData('categoriesData')->firstWhere('nama_kategori', 'Magang');
+        $fields = collect($category['form_isian']);
+        $advisor = $fields->firstWhere('key', 'dosen pembimbing');
+        $members = $fields->firstWhere('key', 'anggota tim');
+
+        $this->assertSame(1, $fields->where('key', 'dosen pembimbing')->count());
+        $this->assertSame('Dosen Pembimbing', $advisor['label']);
+        $this->assertCount(1, $advisor['alias_ids']);
+        $this->assertSame('Anggota Tim', $members['label']);
+        $this->assertSame(1, $fields->where('key', 'tanggal mulai')->count());
+        $this->assertSame(1, $fields->where('key', 'tanggal selesai')->count());
+
+        $html = $response->getContent();
+        $this->assertStringContainsString('advisorOptions:', $html);
+        $this->assertStringContainsString('Ketik nama dosen pembimbing...', $html);
+        $this->assertStringContainsString('x-on:keydown.enter.prevent="chooseAdvisor(field, advisorMatches(field)[0])"', $html);
+        $this->assertStringContainsString('x-on:keydown.enter.prevent="if (filteredStudents.length) addMember(filteredStudents[0])"', $html);
+        $this->assertStringContainsString('syncEndDateFromDuration', $html);
+        $this->assertStringContainsString('Tanggal selesai akan terisi otomatis', $html);
     }
 
     public function test_dynamic_submission_persists_details_and_rejects_wrong_role_category(): void
@@ -730,6 +784,15 @@ class PengajuanFormTest extends TestCase
     public function test_dashboard_renders_with_develop_pengajuan_routes(): void
     {
         $id = $this->createKegiatanInDb('Pengabdian Uji Dashboard Terbaru', 'diajukan', 'Pengabdian');
+        DB::table('mahasiswa')->insert([
+            'id_user' => $this->userId,
+            'nim' => '202400000001',
+            'nama' => 'Mahasiswa Dashboard Pengajuan',
+            'tahun_masuk' => 2024,
+            'status_mahasiswa' => 'Cuti',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
         $lastLoginAt = now();
         DB::table('login_logs')->insert([
             'id_user' => $this->userId,
@@ -748,9 +811,12 @@ class PengajuanFormTest extends TestCase
             ->assertSee('id="mobile-pengajuan-nav"', false)
             ->assertSee('ti-calendar-event')
             ->assertSee('ti-news')
+            ->assertSee('Status Akademik:')
+            ->assertSee('Cuti')
+            ->assertDontSee('Status Akun:')
             ->assertSee('x-data="{ open: true }"', false)
-            ->assertSee('pengajuan-student@test.local')
-            ->assertSee($lastLoginAt->timezone(config('app.timezone'))->locale('id')->translatedFormat('d F Y, H:i'))
+            ->assertSee('Mahasiswa Dashboard Pengajuan')
+            ->assertSee($lastLoginAt->timezone(config('app.display_timezone'))->locale('id')->translatedFormat('d F Y, H:i'))
             ->assertDontSee('12 Maret 2026')
             ->assertDontSee('Tambah Kegiatan')
             ->assertSee('Pilih kategori kegiatan')

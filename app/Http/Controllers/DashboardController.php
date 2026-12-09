@@ -19,7 +19,9 @@ class DashboardController extends Controller
         $nomorIdentitas = $user?->mahasiswa?->nim
             ?? ($user?->dosen ? $user->dosen->nip : ($user ? '—' : config('mahasiswa.nim')));
         $angkatan = $user?->mahasiswa?->tahun_masuk ?? ($user ? '—' : config('mahasiswa.angkatan'));
-        $statusAkun = $user ? ($user->status ? 'Aktif' : 'Nonaktif') : config('mahasiswa.status');
+        $statusAkademik = $user
+            ? ($user->mahasiswa?->status_mahasiswa ?? 'Belum terhubung')
+            : config('mahasiswa.status');
 
         if (! $user) {
             return view('mahasiswa.dashboard.dashboard', [
@@ -30,7 +32,7 @@ class DashboardController extends Controller
                 'labelIdentitas' => $labelIdentitas,
                 'nomorIdentitas' => $nomorIdentitas,
                 'angkatan' => $angkatan,
-                'statusAkun' => $statusAkun,
+                'statusAkademik' => $statusAkademik,
                 'lastLoginAt' => null,
                 'pengajuanRoute' => 'pengajuan.index',
                 'totalPengajuan' => 0,
@@ -51,7 +53,7 @@ class DashboardController extends Controller
             'labelIdentitas' => $labelIdentitas,
             'nomorIdentitas' => $nomorIdentitas,
             'angkatan' => $angkatan,
-            'statusAkun' => $statusAkun,
+            'statusAkademik' => $statusAkademik,
             'lastLoginAt' => $user->latestSuccessfulLoginAt(),
             'pengajuanRoute' => $user->dosen ? 'pengajuan.dosen' : 'pengajuan.index',
             'totalPengajuan' => (clone $query)->pengajuanAktif()->count(),

@@ -11,6 +11,7 @@ use App\Support\NimMahasiswa;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -26,16 +27,29 @@ class ProfilMahasiswaController extends Controller
         $user = $request->user();
         abort_unless($user instanceof User, 401);
 
+        $file = $request->file('foto');
+        $mime = $imageUpload->validasi($file, 'foto-profil');
+        $realPath = $file->getRealPath();
+        $imageData = $realPath === false ? false : file_get_contents($realPath);
+        if (! is_string($imageData)) {
+            throw new \RuntimeException('Gagal membaca data foto profil yang diunggah.');
+        }
+
         $lama = $user->foto_profil;
-        $path = $imageUpload->simpan($request->file('foto'), 'foto-profil');
-        try {
-            if (! $user->update(['foto_profil' => $path])) {
+        $now = now();
+        DB::transaction(function () use ($user, $imageData, $mime, $now): void {
+            DB::table('user_profile_photos')->upsert([[
+                'id_user' => $user->getKey(),
+                'image_data' => $imageData,
+                'mime_type' => $mime,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]], ['id_user'], ['image_data', 'mime_type', 'updated_at']);
+
+            if (! $user->update(['foto_profil' => null])) {
                 throw new \RuntimeException('Gagal menyimpan foto profil pada akun mahasiswa.');
             }
-        } catch (\Throwable $exception) {
-            $imageUpload->hapus($path);
-            throw $exception;
-        }
+        });
 
         $imageUpload->hapus($lama);
 
@@ -43,15 +57,32 @@ class ProfilMahasiswaController extends Controller
             'success' => true,
             'message' => 'Foto profil berhasil diperbarui.',
             'data' => [
-                'foto_profil' => route('mahasiswa.profil.foto.show'),
+                'foto_profil' => route('profile-photos.show', ['user' => $user->getKey()]),
             ],
         ]);
     }
 
-    public function tampilkanFoto(Request $request): StreamedResponse
+    public function tampilkanFoto(Request $request): Response|StreamedResponse
     {
         $user = $request->user();
         abort_unless($user instanceof User, 401);
+
+        return $this->tampilkanFotoPengguna($user);
+    }
+
+    public function tampilkanFotoPengguna(User $user): Response|StreamedResponse
+    {
+        $fotoTersimpan = DB::table('user_profile_photos')
+            ->where('id_user', $user->getKey())
+            ->first(['image_data', 'mime_type']);
+
+        if ($fotoTersimpan && in_array($fotoTersimpan->mime_type, ['image/jpeg', 'image/png', 'image/webp'], true)) {
+            return response($fotoTersimpan->image_data, 200, [
+                'Content-Type' => $fotoTersimpan->mime_type,
+                'Cache-Control' => 'private, no-store, no-cache, must-revalidate',
+                'X-Content-Type-Options' => 'nosniff',
+            ]);
+        }
 
         $path = $user->foto_profil;
         abort_unless(
@@ -63,6 +94,7 @@ class ProfilMahasiswaController extends Controller
 
         return Storage::disk('public')->response($path, null, [
             'Cache-Control' => 'private, no-store, no-cache, must-revalidate',
+            'X-Content-Type-Options' => 'nosniff',
         ]);
     }
 
@@ -101,10 +133,7 @@ class ProfilMahasiswaController extends Controller
                 'nim' => $mahasiswa?->nim ?? 'Belum tersedia',
                 'angkatan' => $mahasiswa?->tahun_masuk ?? '—',
                 'email' => $user->email,
-                'foto_profil' => $user->foto_profil
-                    && Storage::disk('public')->exists($user->foto_profil)
-                    ? route('mahasiswa.profil.foto.show')
-                    : null,
+                'foto_profil' => $user->urlFotoProfil(),
                 'prodi' => $programStudi?->nama_prodi ?? 'Belum ditempatkan',
                 'jenjang' => $programStudi?->jenjang,
                 'status' => $mahasiswa?->status_mahasiswa ?? ($mahasiswa ? 'Belum diatur' : 'Belum terhubung'),

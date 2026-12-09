@@ -535,6 +535,14 @@ class MahasiswaController extends Controller
                 ->orderBy('nama')
                 ->pluck('nama')
                 ->all(),
+            'daftarDosen' => DB::table('dosen')
+                ->whereNotNull('nama')
+                ->whereRaw("TRIM(nama) <> ''")
+                ->orderBy('nama')
+                ->pluck('nama')
+                ->unique()
+                ->values()
+                ->all(),
             'peranList' => ['Anggota'],
             'kegiatanList' => $kegiatanList,
         ]);
