@@ -90,6 +90,34 @@ class MahasiswaBeritaApiIntegrationTest extends TestCase
         ]);
     }
 
+    public function test_student_can_submit_news_through_the_web_form(): void
+    {
+        $this->withoutVite();
+        Storage::fake('public');
+        $student = $this->student('news-web-submit@test.local');
+        $this->category();
+        $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=');
+
+        $response = $this->actingAs($student)
+            ->post(route('pengajuan.berita.store'), [
+                'intent' => 'submit',
+                'source_type' => 'new',
+                'activity_name' => 'Seminar teknologi',
+                'category' => 'Info Akademik',
+                'title' => 'Pengajuan dari formulir web',
+                'content' => '<p>Isi berita untuk diajukan.</p>',
+                'cover' => UploadedFile::fake()->createWithContent('sampul.png', $png),
+            ]);
+
+        $article = DB::table('berita')->where('id_user', $student->getKey())->first();
+        $this->assertNotNull($article);
+        $response->assertRedirect(route('pengajuan.berita.show', $article->id_berita));
+        $this->assertSame('diajukan', $article->status);
+        $this->assertSame('new', $article->sumber_kegiatan);
+        $this->assertSame('Seminar teknologi', $article->nama_kegiatan_terkait);
+        Storage::disk('public')->assertExists($article->sampul);
+    }
+
     public function test_news_api_hides_another_students_article(): void
     {
         $this->category();

@@ -445,9 +445,10 @@ class PengajuanController extends Controller
     private function dynamicCategories(?string $targetRole = null, bool $onlySurat = false): Collection
     {
         $useApi = $this->canUseExternalApi();
-        $cacheKey = sprintf('pengajuan.categories.%s.%d.%d', $targetRole ?? 'all', (int) $onlySurat, (int) $useApi);
+        $cacheKey = sprintf('pengajuan.categories.v2.%s.%d.%d', $targetRole ?? 'all', (int) $onlySurat, (int) $useApi);
+        $usedLocalFallback = false;
 
-        $categories = Cache::remember($cacheKey, now()->addMinutes(10), function () use ($targetRole, $onlySurat, $useApi) {
+        $categories = Cache::remember($cacheKey, now()->addMinutes(10), function () use ($targetRole, $onlySurat, $useApi, &$usedLocalFallback) {
             if (! $useApi) {
                 return $this->localDynamicCategories($targetRole, $onlySurat);
             }
@@ -479,12 +480,13 @@ class PengajuanController extends Controller
                     });
 
                 $roleFiltered = $this->filterCategoriesByRole($categories, $targetRole, false)
-                    ->map(function (array $category) {
+                    ->map(function (array $category) use (&$usedLocalFallback) {
                         if (is_array($category['isian']) && $category['kebutuhan'] !== null) {
                             return $category;
                         }
 
                         $detail = $this->detailKategoriApi((int) $category['id_kategori']);
+                        $usedLocalFallback = $usedLocalFallback || ! empty($detail['_local_fallback']);
 
                         return array_merge($category, [
                             'kebutuhan' => $detail['kebutuhan'] ?? $category['kebutuhan'] ?? 'kegiatan',
@@ -495,19 +497,28 @@ class PengajuanController extends Controller
 
                 $filteredCategories = $this->filterCategoriesByRole($roleFiltered, $targetRole, $onlySurat);
 
-                return $filteredCategories->isEmpty() && $targetRole !== 'mahasiswa'
-                    ? $this->localDynamicCategories($targetRole, $onlySurat)
-                    : $filteredCategories;
+                if ($filteredCategories->isEmpty() && $targetRole !== 'mahasiswa') {
+                    $usedLocalFallback = true;
+
+                    return $this->localDynamicCategories($targetRole, $onlySurat);
+                }
+
+                return $filteredCategories;
             } catch (ApiException $e) {
-                if ($e->getStatusCode() === 401) {
+                if ($e->getStatusCode() !== 503) {
                     throw $e;
                 }
 
                 \Log::warning('Gagal memuat kategori kegiatan dari API: '.$e->getMessage());
+                $usedLocalFallback = true;
 
                 return $this->localDynamicCategories($targetRole, $onlySurat);
             }
         });
+
+        if ($usedLocalFallback) {
+            Cache::forget($cacheKey);
+        }
 
         return $this->withFormFields($categories);
     }
@@ -596,13 +607,13 @@ class PengajuanController extends Controller
 
         $useApi = $this->canUseExternalApi();
         $cacheKey = "pengajuan.kategori_detail.{$idKategori}.".((int) $useApi);
-        $cached = Cache::get($cacheKey);
-
-        if (is_array($cached) && $cached !== []) {
-            return $cached;
-        }
 
         if (! $useApi) {
+            $cached = Cache::get($cacheKey);
+            if (is_array($cached) && $cached !== []) {
+                return $cached;
+            }
+
             $local = $this->localDynamicCategories(null, false)->firstWhere('id_kategori', $idKategori);
             $data = is_array($local) ? $local : [];
             if ($data !== []) {
@@ -615,14 +626,33 @@ class PengajuanController extends Controller
         try {
             $res = ApiClient::pengguna()->get('/kategori-kegiatan/'.$idKategori);
             $data = $res['data'] ?? [];
-            if (is_array($data) && $data !== []) {
-                Cache::put($cacheKey, $data, now()->addMinutes(10));
-            }
 
             return is_array($data) ? $data : [];
-        } catch (\Throwable) {
-            return [];
+        } catch (ApiException $e) {
+            if ($e->getStatusCode() !== 503) {
+                throw $e;
+            }
+
+            return $this->localFallbackCategory($idKategori) ?? throw $e;
         }
+    }
+
+    private function localFallbackCategory(int $idKategori, ?string $expectedName = null): ?array
+    {
+        $category = $this->localDynamicCategories(null, false)
+            ->firstWhere('id_kategori', $idKategori);
+
+        if (! is_array($category)) {
+            return null;
+        }
+
+        if ($expectedName !== null && mb_strtolower(trim($category['nama_kategori'])) !== mb_strtolower(trim($expectedName))) {
+            return null;
+        }
+
+        $category['_local_fallback'] = true;
+
+        return $category;
     }
 
     private function mahasiswaOptions(): Collection
@@ -1403,7 +1433,7 @@ class PengajuanController extends Controller
         if ($request->filled('id_kategori')) {
             $validated = $this->validateDynamicSubmission($request, isUpdate: false);
 
-            if ($this->canUseExternalApi()) {
+            if ($this->canUseExternalApi() && empty($validated['kategori_api']['_local_fallback'])) {
                 $berkasApi = $this->extractFlatDetailFiles($request);
                 $detailTeks = collect($validated['detail'])
                     ->reject(fn ($val, $idIsian) => isset($request->file('detail_files', [])[$idIsian]))
@@ -1687,28 +1717,8 @@ class PengajuanController extends Controller
             $detail = array_intersect_key($detail, array_flip(array_column($kategoriApi['isian'] ?? [], 'id_isian_kategori')));
         }
 
-        if ($isDosenRoute || ! $this->canUseExternalApi()) {
-            $uploadedDetailFiles = $request->file('detail_files', []);
-            if (is_array($uploadedDetailFiles)) {
-                foreach ($uploadedDetailFiles as $idIsian => $uploadedFile) {
-                    if (is_array($uploadedFile)) {
-                        $paths = [];
-                        foreach ($uploadedFile as $fileItem) {
-                            if ($fileItem instanceof UploadedFile && $fileItem->isValid()) {
-                                $stored = $fileItem->store('lampiran-isian', 'public');
-                                $paths[] = $stored;
-                                $validated['uploaded_paths'][] = $stored;
-                            }
-                        }
-                        if ($paths !== []) {
-                            $detail[$idIsian] = $paths;
-                        }
-                    } elseif ($uploadedFile instanceof UploadedFile && $uploadedFile->isValid()) {
-                        $detail[$idIsian] = $uploadedFile->store('lampiran-isian', 'public');
-                        $validated['uploaded_paths'][] = $detail[$idIsian];
-                    }
-                }
-            }
+        if ($isDosenRoute || ! $this->canUseExternalApi() || ! empty($kategoriApi['_local_fallback'])) {
+            $detail = $this->storeDetailFiles($request, $detail, $validated['uploaded_paths']);
         }
 
         $validated['participation'] = $request->input('participation', 'Individu');
@@ -1719,6 +1729,39 @@ class PengajuanController extends Controller
         $validated['kategori_api'] = $kategoriApi;
 
         return $validated;
+    }
+
+    private function storeDetailFiles(Request $request, array $detail, array &$uploadedPaths): array
+    {
+        $uploadedFiles = $request->file('detail_files', []);
+        if (! is_array($uploadedFiles)) {
+            return $detail;
+        }
+
+        foreach ($uploadedFiles as $idIsian => $uploadedFile) {
+            $files = is_array($uploadedFile) ? array_values($uploadedFile) : [$uploadedFile];
+            $paths = [];
+
+            foreach ($files as $file) {
+                if (! $file instanceof UploadedFile || ! $file->isValid()) {
+                    continue;
+                }
+
+                $path = $file->store('lampiran-isian', 'public');
+                if (! is_string($path) || $path === '') {
+                    throw new \RuntimeException('Lampiran isian gagal disimpan.');
+                }
+
+                $paths[] = $path;
+                $uploadedPaths[] = $path;
+            }
+
+            if ($paths !== []) {
+                $detail[$idIsian] = is_array($uploadedFile) ? $paths : $paths[0];
+            }
+        }
+
+        return $detail;
     }
 
     private function syncDetailKegiatan(int $idKegiatan, array $detail): void
@@ -1844,7 +1887,7 @@ class PengajuanController extends Controller
             $idUser = auth()->id()
                 ?? DB::table('users')->value('id_user');
 
-            if (! $this->canUseExternalApi()) {
+            if (! $this->canUseExternalApi() || ! empty($kategoriApi['_local_fallback'])) {
                 $kegiatan = Kegiatan::create([
                     'id_kategori' => $kategoriApi['id_kategori'],
                     'id_user' => $idUser,
