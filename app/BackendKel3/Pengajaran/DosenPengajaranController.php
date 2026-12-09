@@ -5,12 +5,9 @@ namespace App\BackendKel3\Pengajaran;
 use App\Http\Controllers\Controller;
 use App\Models\Dokumen;
 use App\Models\EnrollmentKelasMataKuliah;
-use App\Models\EnrollmentMataKuliah;
-use App\Models\EnrollmentTingkatKelas;
 use App\Models\JenisDokumen;
 use App\Models\Kurikulum;
 use App\Models\Pengajaran;
-use App\Models\TahunAkademik;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -62,44 +59,29 @@ class DosenPengajaranController extends Controller
 
     public function opsiFormApi(Request $request)
     {
+        $dosen = $this->dosenLogin($request);
+
         return response()->json([
             'status' => 'success',
-            'data' => $this->opsiForm() + ['dosen' => $request->user()?->dosen?->nama],
+            'data' => [
+                'dosen' => $dosen->nama,
+                'jenis_dokumen' => JenisDokumen::orderBy('nama_jenis_dokumen')->get()
+                    ->map(fn (JenisDokumen $j) => [
+                        'id' => $j->id_jenis_dokumen,
+                        'nama' => $j->nama_jenis_dokumen,
+                    ])->all(),
+            ],
         ]);
     }
 
     public function store(Request $request)
     {
-        $dosen = $this->dosenLogin($request);
+        $this->dosenLogin($request);
 
-        try {
-            $data = $this->validasi($request, (int) $dosen->id_dosen);
-
-            $item = DB::transaction(function () use ($data, $dosen) {
-                $created = EnrollmentKelasMataKuliah::create([
-                    'id_enrollment_tingkat_kelas' => $data['id_enrollment_tingkat_kelas'],
-                    'id_enrollment_mk' => $data['id_enrollment_mk'],
-                    'id_dosen' => $dosen->id_dosen,
-                ]);
-
-                $this->simpanDokumen($created, $data['dokumen'] ?? []);
-
-                return $created;
-            });
-
-            return response()->json([
-                'status' => 'success',
-                'message' => 'Pengajaran berhasil disimpan.',
-                'data' => $item,
-            ], 201);
-
-        } catch (ValidationException $e) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Validasi gagal',
-                'errors' => $e->errors(),
-            ], 422);
-        }
+        return response()->json([
+            'status' => 'error',
+            'message' => 'Plotting mata kuliah dan kelas hanya dapat dilakukan oleh Admin.',
+        ], 403);
     }
 
     public function show(Request $request, int $id)
@@ -112,14 +94,6 @@ class DosenPengajaranController extends Controller
                 'data' => [
                     'detail' => $this->detail($item),
                     'dokumen' => $this->dokumen($item),
-                    'form' => [
-                        'tahun' => (string) $item->enrollmentTingkatKelas->id_tahun_akademik,
-                        'prodi' => $item->enrollmentTingkatKelas->prodi->jenjang.' '.$item->enrollmentTingkatKelas->prodi->nama_prodi,
-                        'rombel' => (string) $item->id_enrollment_tingkat_kelas,
-                        'matkul' => (string) $item->id_enrollment_mk,
-                        'id_mk' => (string) $item->enrollmentMataKuliah->id_mk,
-                        'id_kurikulum' => (string) ($item->enrollmentMataKuliah->mataKuliah->id_kurikulum ?? ''),
-                    ],
                 ],
             ]);
         } catch (\Exception $e) {
@@ -131,20 +105,15 @@ class DosenPengajaranController extends Controller
     {
         try {
             $item = $this->milikDosen($request, $id);
-            $data = $this->validasi($request, (int) $item->id_dosen, $item);
+            $data = $this->validasiDokumen($request);
 
             DB::transaction(function () use ($item, $data) {
-                $item->update([
-                    'id_enrollment_tingkat_kelas' => $data['id_enrollment_tingkat_kelas'],
-                    'id_enrollment_mk' => $data['id_enrollment_mk'],
-                ]);
-
                 $this->simpanDokumen($item, $data['dokumen'] ?? []);
             });
 
             return response()->json([
                 'status' => 'success',
-                'message' => 'Perubahan pengajaran berhasil disimpan.',
+                'message' => 'Dokumen pendukung pengajaran berhasil disimpan.',
                 'data' => $item,
             ]);
 
@@ -175,97 +144,27 @@ class DosenPengajaranController extends Controller
 
     private function milikDosen(Request $request, int $id): EnrollmentKelasMataKuliah
     {
-        $dosen = $request->user()?->dosen;
-        if (! $dosen) {
-            abort(response()->json(['message' => 'Akun ini bukan akun dosen.'], 403));
-        }
+        $dosen = $this->dosenLogin($request);
 
         return EnrollmentKelasMataKuliah::with(self::RELASI)
             ->where('id_dosen', $dosen->id_dosen)
             ->findOrFail($id);
     }
 
-    private function validasi(Request $request, int $idDosen, ?EnrollmentKelasMataKuliah $ubah = null): array
+    private function validasiDokumen(Request $request): array
     {
-        $data = $request->validate([
-            'id_enrollment_tingkat_kelas' => ['required', 'integer', 'exists:enrollment_tingkat_kelas,id_enrollment_tingkat_kelas'],
-            'id_mk' => ['required', 'integer', 'exists:mata_kuliah,id_mk'],
+        return $request->validate([
             'dokumen' => ['nullable', 'array'],
             'dokumen.*.nama' => ['required', 'string', 'max:255'],
             'dokumen.*.id_jenis_dokumen' => ['required', 'integer', 'exists:jenis_dokumen,id_jenis_dokumen'],
             'dokumen.*.tautan' => ['required', 'url', 'max:255'],
         ], [
-            'id_enrollment_tingkat_kelas.required' => 'Kelas wajib dipilih.',
-            'id_enrollment_tingkat_kelas.exists' => 'Kelas yang dipilih tidak ditemukan.',
-            'id_mk.required' => 'Mata kuliah wajib dipilih.',
-            'id_mk.exists' => 'Mata kuliah yang dipilih tidak ditemukan.',
             'dokumen.*.nama.required' => 'Nama dokumen wajib diisi.',
             'dokumen.*.id_jenis_dokumen.required' => 'Jenis dokumen wajib dipilih.',
             'dokumen.*.id_jenis_dokumen.exists' => 'Jenis dokumen tidak valid.',
             'dokumen.*.tautan.required' => 'Tautan dokumen wajib diisi.',
             'dokumen.*.tautan.url' => 'Format tautan dokumen harus berupa URL yang valid (contoh: https://...).',
         ]);
-
-        $rombel = EnrollmentTingkatKelas::findOrFail($data['id_enrollment_tingkat_kelas']);
-
-        $mataKuliah = EnrollmentMataKuliah::where('id_mk', $data['id_mk'])
-            ->where('id_tahun_akademik', $rombel->id_tahun_akademik)
-            ->first();
-
-        if (! $mataKuliah) {
-            $mataKuliah = new EnrollmentMataKuliah;
-            $mataKuliah->id_mk = $data['id_mk'];
-            $mataKuliah->id_tahun_akademik = $rombel->id_tahun_akademik;
-            $mataKuliah->save();
-        }
-
-        $sudahAda = EnrollmentKelasMataKuliah::query()
-            ->where('id_enrollment_tingkat_kelas', $rombel->getKey())
-            ->where('id_enrollment_mk', $mataKuliah->getKey())
-            ->when($ubah, fn ($q) => $q->whereKeyNot($ubah->getKey()))
-            ->first();
-
-        if ($sudahAda) {
-            throw ValidationException::withMessages([
-                'id_mk' => (int) $sudahAda->id_dosen === $idDosen
-                    ? 'Anda sudah mengampu mata kuliah ini di kelas tersebut.'
-                    : 'Mata kuliah ini di kelas tersebut sudah diampu dosen lain.',
-            ]);
-        }
-
-        $data['id_enrollment_mk'] = $mataKuliah->getKey();
-
-        return $data;
-    }
-
-    private function opsiForm(): array
-    {
-        return [
-            'tahun' => TahunAkademik::orderByDesc('status')->orderByDesc('id_tahun_akademik')->get()
-                ->map(fn (TahunAkademik $t) => [
-                    'id' => $t->id_tahun_akademik,
-                    'label' => $t->tahun_akademik,
-                    'semester' => $this->pecahTahun($t->tahun_akademik)['semester'],
-                ])->all(),
-            'rombel' => EnrollmentTingkatKelas::with(['prodi', 'tingkat', 'kelas'])->get()
-                ->map(fn (EnrollmentTingkatKelas $r) => [
-                    'id' => $r->id_enrollment_tingkat_kelas,
-                    'ta' => $r->id_tahun_akademik,
-                    'prodi' => $r->prodi->jenjang.' '.$r->prodi->nama_prodi,
-                    'kelas' => $r->tingkat->tingkat.$r->kelas->jenis_kelas,
-                ])->sortBy('kelas')->values()->all(),
-            'matkul' => EnrollmentMataKuliah::with('mataKuliah')->get()
-                ->map(fn (EnrollmentMataKuliah $m) => [
-                    'id' => $m->id_enrollment_mk,
-                    'ta' => $m->id_tahun_akademik,
-                    'label' => $m->mataKuliah->nama_mk.' ('.$m->mataKuliah->kode_mk.')',
-                ])->sortBy('label')->values()->all(),
-            'jenis_dokumen' => JenisDokumen::orderBy('nama_jenis_dokumen')->get()
-                ->map(fn (JenisDokumen $j) => [
-                    'id' => $j->id_jenis_dokumen,
-                    'nama' => $j->nama_jenis_dokumen,
-                ])->all(),
-        ];
     }
 
     private function baris(EnrollmentKelasMataKuliah $item): array
@@ -278,6 +177,7 @@ class DosenPengajaranController extends Controller
             'kelas' => $this->namaKelas($item),
             'tahun' => $ta['tahun'],
             'semester' => $ta['semester'],
+            'jumlah_dokumen' => $item->pengajaran->filter(fn ($p) => $p->dokumen !== null)->count(),
         ];
     }
 
