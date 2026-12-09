@@ -42,7 +42,7 @@ class AdminKaprodiTahunAkademikController extends Controller
         try {
             $hasil = ApiClient::pengguna()->post('/tahun-akademik', $validated);
         } catch (ApiException $e) {
-            if ($e->status === 422) {
+            if ($e->getStatusCode() === 422) {
                 return back()
                     ->withInput()
                     ->withErrors($e->errors ?: ['tahun_ajaran' => [$e->getMessage()]]);
