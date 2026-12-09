@@ -7,7 +7,7 @@
     $prefix = $prefix ?? 'admin';
     $crumbs = $prefix === 'admin'
         ? [['Dashboard', 'admin.dashboard'], ['Data Prodi'], ['Profil Prodi']]
-        : [['Dashboard', 'kaprodi.dashboard'], ['Profil Prodi']];
+        : [['Dashboard', 'kaprodi.dashboard'], ['Data Prodi'], ['Profil Prodi']];
 @endphp
 <main class="p-4 pb-10 sm:p-6">
     <h1 class="mt-[6px] text-[32px] font-bold leading-10 tracking-[-0.3px]">Profil Prodi</h1>
@@ -21,11 +21,16 @@
 
     {{-- Tiap bagian = satu file sendiri (pembagian kerja Fase 2). Kirim $profil, $prefix. --}}
     <div class="mt-6 max-w-[1152px] space-y-6">
+        @if ($prefix === 'admin')
         @include('admin.profil-prodi._identitas')         {{-- Fase 2A --}}
         @include('admin.profil-prodi._visi-deskripsi')    {{-- Fase 2A --}}
         @include('admin.profil-prodi._daftar-poin')       {{-- Fase 2B --}}
         @include('admin.profil-prodi._kontak-sosial')     {{-- Fase 2A --}}
         @include('admin.profil-prodi._logo')              {{-- Fase 2B --}}
+        @else
+            @include('admin.profil-prodi._hanya-baca')
+        @endif
+        @include('admin.profil-prodi._fasilitas')
     </div>
 </main>
 @endsection

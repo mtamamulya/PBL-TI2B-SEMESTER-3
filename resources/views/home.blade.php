@@ -485,89 +485,134 @@
         </div>
     </section>
 
-    {{-- Fasilitas --}}
+{{-- Fasilitas --}}
+    @php
+        $kartuFasilitas = array_slice(
+            isset($fasilitas) && is_array($fasilitas)
+                ? $fasilitas
+                : \App\Support\FasilitasPublik::ambil()['daftar'],
+            0,
+            5
+        );
+        $totalKartuFasilitas = count($kartuFasilitas);
+    @endphp
     <section id="fasilitas" data-reveal class="scroll-mt-16 md:scroll-mt-[70px] bg-[#0043AD] px-5 py-8 text-white md:py-10">
-        <div class="mx-auto max-w-[900px]">
+        <div class="mx-auto max-w-[960px]">
             <h2 class="text-2xl font-extrabold leading-tight md:text-3xl">
                 FASILITAS
-                <span class="mt-1 block text-lg md:text-1xl">Teknologi Rekayasa Komputer</span>
+                <span class="mt-1 block text-lg md:text-xl">Teknologi Rekayasa Komputer</span>
             </h2>
             <p class="mt-1.5 max-w-[600px] text-xs font-medium leading-relaxed text-white/80 md:text-sm">
                 Bukan sekadar ruang belajar biasa, tempat ini dirancang untuk mewadahi setiap ide dan potensi besar
                 mahasiswa.
             </p>
 
-            {{-- Bento Grid Desktop (md ke atas) --}}
-            <div class="mt-5 hidden gap-3 sm:grid-cols-2 md:grid md:grid-cols-3">
-                @foreach ($facilities as $i => $f)
-                    {{-- Tinggi kartu fasilitas diturunkan ke 110px agar barisnya menyempit --}}
-                    <a href="{{ route('fasilitas', ['f' => $i]) }}"
-                        class="relative block overflow-hidden rounded-[12px] bg-white shadow-sm transition-transform hover:-translate-y-1 {{ $i === 0 ? 'md:row-span-2 min-h-[160px] md:min-h-full' : 'h-[100px] md:h-[110px]' }}">
-                        <img src="{{ $A . $f['img'] }}" alt="{{ $f['name'] }}"
-                            class="absolute inset-0 h-full w-full object-cover">
-                        <div class="absolute inset-0 bg-[linear-gradient(180deg,rgba(255,254,254,0)_40%,#000_100%)] opacity-90">
-                        </div>
-                        <div class="absolute bottom-2.5 left-3 text-[8px] font-bold tracking-wide md:text-[9px]">
-                            {{ $f['name'] }}
-                        </div>
-                    </a>
-                @endforeach
+            @if ($totalKartuFasilitas > 0)
+                {{-- Bento Grid Desktop (md ke atas): rasio kartu proporsional & simetris tanpa ruang kosong --}}
+                <div class="mt-5 hidden gap-3 md:grid md:grid-cols-12">
+                    @foreach ($kartuFasilitas as $i => $f)
+                        @php
+                            $fotoUtama = $f['foto_utama']['url'] ?? null;
+                            $gridSpan = match ($totalKartuFasilitas) {
+                                1 => 'md:col-span-12 h-[260px]',
+                                2 => 'md:col-span-6 h-[220px]',
+                                3 => $i === 0
+                                    ? 'md:col-span-6 md:row-span-2 h-[292px]'
+                                    : 'md:col-span-6 h-[140px]',
+                                4 => 'md:col-span-6 h-[175px]',
+                                default => $i === 0
+                                    ? 'md:col-span-6 md:row-span-2 h-[300px]'
+                                    : 'md:col-span-3 h-[144px]',
+                            };
+                        @endphp
+                        <a href="{{ route('fasilitas', ['fasilitas' => $f['id']]) }}"
+                            class="group relative block overflow-hidden rounded-[14px] bg-[#DCE8FA] shadow-sm transition-transform hover:-translate-y-1 {{ $gridSpan }}">
+                            @if ($fotoUtama)
+                                <img src="{{ $fotoUtama }}" alt="{{ $f['nama'] }}" loading="lazy"
+                                    onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden'); this.nextElementSibling.classList.add('flex');"
+                                    class="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-500 group-hover:scale-105">
+                            @endif
+                            <div aria-hidden="true"
+                                class="absolute inset-0 {{ $fotoUtama ? 'hidden' : 'flex' }} items-center justify-center bg-[#DCE8FA] text-[#0B3A8C]">
+                                <svg class="size-8 opacity-60" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                                    <rect x="3" y="4" width="18" height="16" rx="2.5" />
+                                    <circle cx="8.5" cy="9.5" r="1.5" />
+                                    <path d="M21 15l-4.5-4.5a1.5 1.5 0 0 0-2.1 0L6 19" />
+                                </svg>
+                            </div>
+                            <div class="absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,0)_45%,rgba(0,0,0,0.85)_100%)]">
+                            </div>
+                            <div class="absolute inset-x-3.5 bottom-3 line-clamp-2 break-words uppercase tracking-wide text-white {{ $i === 0 && $totalKartuFasilitas >= 3 ? 'text-xs font-extrabold md:text-sm' : 'text-[10px] font-bold md:text-[11px]' }}">
+                                {{ $f['nama'] }}
+                            </div>
+                        </a>
+                    @endforeach
+                </div>
+
+                {{-- Expandable Accordion Mobile (< md) --}}
+                <div id="fasilitas-accordion" class="mt-5 flex flex-col gap-2.5 md:hidden">
+                    @foreach ($kartuFasilitas as $i => $f)
+                        @php $fotoUtama = $f['foto_utama']['url'] ?? null; @endphp
+                        <a href="{{ route('fasilitas', ['fasilitas' => $f['id']]) }}" role="button" tabindex="0"
+                            data-accordion-item data-index="{{ $i }}" aria-expanded="{{ $i === 0 ? 'true' : 'false' }}"
+                            class="group relative block cursor-pointer select-none overflow-hidden rounded-[12px] bg-[#002D75] shadow-sm transition-all duration-300 ease-in-out {{ $i === 0 ? 'h-[220px]' : 'h-[72px]' }}">
+
+                            @if ($fotoUtama)
+                                <img src="{{ $fotoUtama }}" alt="{{ $f['nama'] }}" loading="lazy"
+                                    onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden'); this.nextElementSibling.classList.add('flex');"
+                                    class="absolute inset-0 h-full w-full object-cover object-center">
+                            @endif
+                            <div aria-hidden="true"
+                                class="absolute inset-0 {{ $fotoUtama ? 'hidden' : 'flex' }} items-center justify-center bg-[#002D75] text-white/60">
+                                <svg class="size-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                                    <rect x="3" y="4" width="18" height="16" rx="2.5" />
+                                    <circle cx="8.5" cy="9.5" r="1.5" />
+                                    <path d="M21 15l-4.5-4.5a1.5 1.5 0 0 0-2.1 0L6 19" />
+                                </svg>
+                            </div>
+
+                            <div data-overlay
+                                class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent transition-opacity duration-300">
+                            </div>
+
+                            <div data-content
+                                class="relative flex h-full justify-between gap-3 {{ $i === 0 ? 'items-end p-3.5' : 'items-center pl-4 pr-2' }}">
+                                <span data-title
+                                    class="line-clamp-2 break-words uppercase tracking-wide text-white transition-all duration-300 {{ $i === 0 ? 'text-base font-bold sm:text-lg' : 'text-sm font-semibold' }}">
+                                    {{ $f['nama'] }}
+                                </span>
+
+                                <span
+                                    class="flex size-10 shrink-0 items-center justify-center rounded-full bg-white/20 text-white backdrop-blur-xs transition-transform duration-300">
+                                    <svg data-icon-closed xmlns="http://www.w3.org/2000/svg" width="16" height="16"
+                                        viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+                                        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+                                        class="{{ $i === 0 ? 'hidden' : 'block' }}">
+                                        <path d="M6 9l6 6l6 -6" />
+                                    </svg>
+                                    <svg data-icon-open xmlns="http://www.w3.org/2000/svg" width="16" height="16"
+                                        viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+                                        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+                                        class="{{ $i === 0 ? 'block' : 'hidden' }}">
+                                        <path d="M5 12h14M12 5l7 7-7 7" />
+                                    </svg>
+                                </span>
+                            </div>
+                        </a>
+                    @endforeach
+                </div>
+            @else
+                <div class="mt-5 rounded-xl bg-white/10 px-6 py-8 text-center text-sm font-medium text-white/90">
+                    Belum ada data fasilitas saat ini.
+                </div>
+            @endif
+
+            <div class="mt-6 flex justify-center">
+                <a href="{{ route('fasilitas') }}"
+                    class="inline-flex items-center gap-1.5 rounded-lg bg-[#27F] px-5 py-2 text-[11px] font-semibold tracking-wide transition-colors hover:bg-blue-600 md:text-[12px]">
+                    Lihat Semua <x-icon name="arrow-right" :size="14" :stroke="2.5" />
+                </a>
             </div>
-
-            {{-- Expandable Accordion Mobile (< md) --}} <div id="fasilitas-accordion"
-                class="mt-5 flex flex-col gap-2.5 md:hidden">
-                @foreach ($facilities as $i => $f)
-                    <a href="{{ route('fasilitas', ['f' => $i]) }}" role="button" tabindex="0" data-accordion-item
-                        data-index="{{ $i }}" aria-expanded="{{ $i === 0 ? 'true' : 'false' }}"
-                        class="group relative block overflow-hidden rounded-[12px] bg-[#002D75] shadow-sm cursor-pointer select-none transition-all duration-300 ease-in-out {{ $i === 0 ? 'h-[220px]' : 'h-[72px]' }}">
-
-                        {{-- Gambar latar --}}
-                        <img src="{{ $A . $f['img'] }}" alt="{{ $f['name'] }}"
-                            class="absolute inset-0 h-full w-full object-cover">
-
-                        {{-- Gradient overlay dari bawah --}}
-                        <div data-overlay
-                            class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent transition-opacity duration-300">
-                        </div>
-
-                        {{-- Konten: judul dan ikon --}}
-                        <div data-content
-                            class="relative flex h-full justify-between {{ $i === 0 ? 'items-end p-3.5' : 'items-center pl-4 pr-2' }}">
-                            <span data-title
-                                class="tracking-wide text-white transition-all duration-300 {{ $i === 0 ? 'text-base sm:text-lg font-bold' : 'text-sm font-semibold' }}">
-                                {{ $f['name'] }}
-                            </span>
-
-                            {{-- Ikon penanda di pojok kanan (minimal 40x40px): panah bawah saat tertutup, panah kanan saat
-                            terbuka --}}
-                            <span
-                                class="flex size-10 shrink-0 items-center justify-center rounded-full bg-white/20 text-white backdrop-blur-xs transition-transform duration-300">
-                                {{-- Ikon saat tertutup (chevron down) --}}
-                                <svg data-icon-closed xmlns="http://www.w3.org/2000/svg" width="16" height="16"
-                                    viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-                                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
-                                    class="{{ $i === 0 ? 'hidden' : 'block' }}">
-                                    <path d="M6 9l6 6l6 -6" />
-                                </svg>
-                                {{-- Ikon saat terbuka (arrow right petunjuk masuk detail) --}}
-                                <svg data-icon-open xmlns="http://www.w3.org/2000/svg" width="16" height="16"
-                                    viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-                                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
-                                    class="{{ $i === 0 ? 'block' : 'hidden' }}">
-                                    <path d="M5 12h14M12 5l7 7-7 7" />
-                                </svg>
-                            </span>
-                        </div>
-                    </a>
-                @endforeach
-        </div>
-
-        <div class="mt-6 flex justify-center">
-            <a href="{{ route('fasilitas') }}"
-                class="inline-flex items-center gap-1.5 rounded-lg bg-[#27F] px-5 py-2 text-[11px] font-semibold tracking-wide transition-colors hover:bg-blue-600 md:text-[12px]">
-                Selengkapnya <x-icon name="arrow-right" :size="14" :stroke="2.5" />
-            </a>
-        </div>
         </div>
     </section>
 

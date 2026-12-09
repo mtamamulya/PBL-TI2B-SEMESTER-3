@@ -13,6 +13,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ProfilMahasiswaController extends Controller
 {
@@ -27,7 +28,14 @@ class ProfilMahasiswaController extends Controller
 
         $lama = $user->foto_profil;
         $path = $imageUpload->simpan($request->file('foto'), 'foto-profil');
-        $user->update(['foto_profil' => $path]);
+        try {
+            if (! $user->update(['foto_profil' => $path])) {
+                throw new \RuntimeException('Gagal menyimpan foto profil pada akun mahasiswa.');
+            }
+        } catch (\Throwable $exception) {
+            $imageUpload->hapus($path);
+            throw $exception;
+        }
 
         $imageUpload->hapus($lama);
 
@@ -35,8 +43,26 @@ class ProfilMahasiswaController extends Controller
             'success' => true,
             'message' => 'Foto profil berhasil diperbarui.',
             'data' => [
-                'foto_profil' => Storage::disk('public')->url($path),
+                'foto_profil' => route('mahasiswa.profil.foto.show'),
             ],
+        ]);
+    }
+
+    public function tampilkanFoto(Request $request): StreamedResponse
+    {
+        $user = $request->user();
+        abort_unless($user instanceof User, 401);
+
+        $path = $user->foto_profil;
+        abort_unless(
+            is_string($path)
+                && preg_match('/\Afoto-profil\/[A-Za-z0-9-]+\.(?:jpg|jpeg|png|webp)\z/i', $path) === 1
+                && Storage::disk('public')->exists($path),
+            404
+        );
+
+        return Storage::disk('public')->response($path, null, [
+            'Cache-Control' => 'private, no-store, no-cache, must-revalidate',
         ]);
     }
 
@@ -76,7 +102,8 @@ class ProfilMahasiswaController extends Controller
                 'angkatan' => $mahasiswa?->tahun_masuk ?? '—',
                 'email' => $user->email,
                 'foto_profil' => $user->foto_profil
-                    ? Storage::disk('public')->url($user->foto_profil)
+                    && Storage::disk('public')->exists($user->foto_profil)
+                    ? route('mahasiswa.profil.foto.show')
                     : null,
                 'prodi' => $programStudi?->nama_prodi ?? 'Belum ditempatkan',
                 'jenjang' => $programStudi?->jenjang,

@@ -90,15 +90,14 @@ class ProfilProdiTest extends TestCase
         $this->assertSame([], $res->viewData('profil')['misi']);
     }
 
-    #[DataProvider('peran')]
-    public function test_update_diteruskan_ke_api_dan_cache_landing_dibersihkan(string $prefix, int $idRole): void
+    public function test_update_diteruskan_ke_api_dan_cache_landing_dibersihkan(): void
     {
         Cache::put(ProfilProdiLanding::CACHE_KEY, ['lama' => true], 300);
         Cache::put(ProfilProdiLanding::CACHE_GAGAL, true, 30);
         Http::fake(['*/prodi/profil' => $this->respon($this->profil(['no_wa' => '6281234567890', 'misi' => ['Satu', 'Dua']]))]);
 
-        $this->masuk($prefix, $idRole)
-            ->putJson(route("{$prefix}.prodi.profil.update"), [
+        $this->masuk('admin', 1)
+            ->putJson(route('admin.prodi.profil.update'), [
                 'no_wa' => '0812-3456-7890',
                 'misi' => ['Satu', '  ', 'Dua'],
             ])
@@ -155,13 +154,22 @@ class ProfilProdiTest extends TestCase
         $this->assertNull($menu->firstWhere('label', 'Akreditasi'));
     }
 
-    public function test_menu_kaprodi_data_prodi_langsung_ke_profil(): void
+    public function test_menu_kaprodi_memuat_profil_dan_akreditasi_di_data_prodi(): void
     {
         $prodi = collect(config('kaprodi.menu'))->firstWhere('label', 'Data Prodi');
 
         $this->assertNotNull($prodi);
-        $this->assertArrayNotHasKey('children', $prodi);
-        $this->assertSame('kaprodi.prodi.profil', $prodi['route']);
+        $this->assertSame(['kaprodi.prodi.profil', 'kaprodi.akreditasi'], array_column($prodi['children'], 'route'));
+    }
+
+    public function test_profil_kaprodi_hanya_baca(): void
+    {
+        Http::fake(['*/prodi/profil' => $this->respon($this->profil())]);
+
+        $this->masuk('kaprodi', 2)->get(route('kaprodi.prodi.profil'))
+            ->assertOk()->assertSee('Visi dari API')->assertDontSee('Tambah fasilitas')
+            ->assertDontSee(route('admin.prodi.profil.update'), false);
+        $this->putJson('/kaprodi/prodi/profil', ['visi' => 'Baru'])->assertMethodNotAllowed();
     }
 
     public function test_kontrak_bawaan_dan_cadangan_memuat_semua_kunci(): void

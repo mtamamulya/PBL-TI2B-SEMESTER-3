@@ -927,13 +927,11 @@
                 }
 
                 const photoUrl = data.data?.foto_profil;
-                this.previewPhoto = photoUrl;
-                try {
-                    localStorage.setItem('user_avatar', photoUrl);
-                } catch (e) {
-                    // Penyimpanan lokal bersifat opsional.
+                if (!photoUrl) {
+                    alert('Foto berhasil diunggah, tetapi alamat foto tidak tersedia. Muat ulang halaman untuk memeriksa profil.');
+                    return;
                 }
-                window.dispatchEvent(new CustomEvent('avatar-updated', { detail: photoUrl }));
+                this.previewPhoto = photoUrl;
 
                 this.openPhotoModal = false;
                 this.resetCropState();

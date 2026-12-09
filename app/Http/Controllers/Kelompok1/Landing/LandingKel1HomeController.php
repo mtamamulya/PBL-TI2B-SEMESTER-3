@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Prestasi;
 use App\Repositories\DosenStore;
 use App\Support\ApiClient;
+use App\Support\FasilitasPublik;
 use Illuminate\Support\Str;
 
 class LandingKel1HomeController extends Controller
@@ -55,7 +56,11 @@ class LandingKel1HomeController extends Controller
         // Berita terbaru dari API (publik, tanpa token)
         $news = $this->ambilBerita();
 
-        return view('home', compact('prestasi', 'stats', 'dosen', 'news'));
+        // Maksimal 5 fasilitas aktif teratas untuk section Fasilitas di beranda
+        $fasilitasHasil = FasilitasPublik::ambil();
+        $fasilitas = array_slice($fasilitasHasil['daftar'], 0, 5);
+
+        return view('home', compact('prestasi', 'stats', 'dosen', 'news', 'fasilitas'));
     }
 
     /** Ambil 6 berita terbaru yang sudah publish via REST API. */

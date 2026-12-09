@@ -125,8 +125,13 @@ class ImageUploadService
         // --- Simpan apa adanya dengan nama acak ---
         $ekstensi = self::MIME_KE_EKSTENSI[$mime];
         $namaFile = Str::uuid()->toString().'.'.$ekstensi;
+        $path = $file->storeAs($config['folder'], $namaFile, 'public');
 
-        return $file->storeAs($config['folder'], $namaFile, 'public');
+        if (! is_string($path) || $path === '') {
+            throw new \RuntimeException('Gagal menyimpan gambar ke penyimpanan publik.');
+        }
+
+        return $path;
     }
 
     /**

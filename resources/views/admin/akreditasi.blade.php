@@ -1,11 +1,11 @@
 {{--
     resources/views/admin/akreditasi.blade.php
-    Halaman Akreditasi (admin saja). Tambah / ubah / jadikan aktif / hapus lewat AdminAkreditasiController
+    Halaman Akreditasi admin dan kaprodi. Admin mengelola data melalui AdminAkreditasiController
     -> AkreditasiStore (JSON). Hanya SATU akreditasi yang aktif; mengaktifkan satu menonaktifkan yang lain.
     Tabel memakai DataTables 2.x (sorting & paginasi ditangani library), tampilan sama dengan halaman Dosen, Mahasiswa & Berita.
     Aksi "jadikan aktif" dan "hapus" memakai modal konfirmasi (bukan confirm/alert bawaan browser).
 --}}
-@extends('layouts.admin')
+@extends($hanyaBaca ? 'layouts.kaprodi' : 'layouts.admin')
 
 @section('title', 'Akreditasi')
 
@@ -129,7 +129,7 @@
 
 <main class="p-4 pb-10 sm:p-6">
     <h1 class="mt-[6px] text-[32px] font-bold leading-10 tracking-[-0.3px]">Akreditasi</h1>
-    <x-admin.breadcrumb :items="[['Dashboard', 'admin.dashboard'], ['Akreditasi']]" />
+    <x-admin.breadcrumb :items="[['Dashboard', $hanyaBaca ? 'kaprodi.dashboard' : 'admin.dashboard'], ['Data Prodi'], ['Akreditasi']]" />
 
     <section class="mt-6 rounded-lg bg-white p-6 shadow-[0_1px_4px_rgba(0,0,0,0.06)]">
         <div class="flex flex-wrap items-start justify-between gap-4">
@@ -137,10 +137,12 @@
                 <h2 class="text-lg font-medium">Daftar Akreditasi</h2>
                 <p class="text-sm text-[#8A8A90]">Riwayat akreditasi program studi. Hanya satu akreditasi yang berstatus aktif.</p>
             </div>
+            @unless ($hanyaBaca)
             <button id="btnAdd" type="button" class="flex h-10 cursor-pointer items-center gap-2 rounded-md bg-[#1F73FF] px-4 text-base font-medium text-white">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5l0 14" /><path d="M5 12l14 0" /></svg>
                 Akreditasi
             </button>
+            @endunless
         </div>
 
         {{-- Pencarian + filter status --}}
@@ -168,7 +170,7 @@
                         <th>Tahun Terbit</th>
                         <th>Berlaku Sampai</th>
                         <th>Status</th>
-                        <th>Aksi</th>
+                        @unless ($hanyaBaca)<th>Aksi</th>@endunless
                         <th>Sertifikat</th>
                     </tr>
                 </thead>
@@ -177,6 +179,7 @@
     </section>
 </main>
 
+@unless ($hanyaBaca)
 {{-- ===================== POP-UP TAMBAH / EDIT ===================== --}}
 <div id="modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <div class="w-full max-w-[425px] rounded-lg bg-white p-6 shadow-lg">
@@ -226,6 +229,7 @@
         </div>
     </div>
 </dialog>
+@endunless
 @endsection
 
 @push('scripts')
@@ -320,6 +324,7 @@
                         (on ? 'bg-[#DDF3D0] text-[#3A8A1E]' : 'bg-[#EDEDF0] text-[#55555C]') + '">' + (on ? 'Aktif' : 'Nonaktif') + '</span>';
                 }
             },
+            @unless ($hanyaBaca)
             {
                 data: null, orderable: false, searchable: false,
                 render: function (d, type, r) {
@@ -332,11 +337,12 @@
                     '</div>';
                 }
             },
+            @endunless
             {
                 data: null, orderable: false, searchable: false,
                 render: function (d, type, r) {
                     var ada = !!r.pdf_url;
-                    return '<button type="button" title="' + (ada ? 'Buka sertifikat PDF' : 'Belum ada sertifikat. Klik Edit untuk mengunggahnya.') + '" data-act="pdf" data-id="' + esc(r.id) + '"' + (ada ? '' : ' aria-disabled="true"') +
+                    return '<button type="button" title="' + (ada ? 'Buka sertifikat PDF' : 'Belum ada sertifikat.') + '" data-act="pdf" data-id="' + esc(r.id) + '"' + (ada ? '' : ' aria-disabled="true"') +
                         ' class="flex h-7 items-center gap-1 rounded-md border border-[#1F73FF] bg-white px-2.5 text-xs font-medium text-[#1F73FF]' + (ada ? ' cursor-pointer hover:bg-[#F2F7FF]' : ' cursor-not-allowed opacity-40') + '">' + I_FILE + 'Lihat PDF</button>';
                 }
             }
@@ -377,6 +383,14 @@
     $('q').addEventListener('input', function (e) { filter.q = e.target.value.trim().toLowerCase(); table.draw(); });
     $('statusFilter').addEventListener('change', function (e) { filter.status = e.target.value; table.draw(); });
 
+    $('tabel').addEventListener('click', function (e) {
+        var b = e.target.closest('button[data-act="pdf"]');
+        if (!b || b.getAttribute('aria-disabled') === 'true') return;
+        var row = cariBaris(b.dataset.id);
+        if (row && row.pdf_url) window.open(row.pdf_url, '_blank', 'noopener');
+    });
+
+    @unless ($hanyaBaca)
     /* ---------- Pop-up tambah / edit ---------- */
     function showError(msg) { var e = $('fError'); e.textContent = msg; e.classList.remove('hidden'); }
 
@@ -496,8 +510,8 @@
         if (b.dataset.act === 'toggle') bukaKonfirmasi('aktif', row);
         else if (b.dataset.act === 'edit') openForm(row);
         else if (b.dataset.act === 'delete') bukaKonfirmasi('hapus', row);
-        else if (b.dataset.act === 'pdf' && row.pdf_url) window.open(row.pdf_url, '_blank', 'noopener');
     });
+    @endunless
 })();
 </script>
 @endpush

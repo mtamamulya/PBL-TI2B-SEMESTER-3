@@ -153,6 +153,7 @@ Route::middleware(MahasiswaOnly::class)->group(function () {
     Route::get('/mahasiswa/mata-kuliah/riwayat', [MahasiswaController::class, 'mataKuliah'])->defaults('tab', 'semua')->name('mahasiswa.mata-kuliah.riwayat');
     Route::get('/mahasiswa/profil', [ProfilMahasiswaController::class, 'show'])->name('mahasiswa.profil');
     Route::post('/mahasiswa/profil/foto', [ProfilMahasiswaController::class, 'foto'])->name('mahasiswa.profil.foto');
+    Route::get('/mahasiswa/profil/foto', [ProfilMahasiswaController::class, 'tampilkanFoto'])->name('mahasiswa.profil.foto.show');
     Route::prefix('/mahasiswa/profil/sandi')->name('mahasiswa.profil.sandi.')->group(function () {
         Route::post('/kirim-otp', [ProfilMahasiswaController::class, 'kirimOtp'])
             ->middleware('throttle:5,1')
