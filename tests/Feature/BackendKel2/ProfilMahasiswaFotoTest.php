@@ -40,33 +40,41 @@ class ProfilMahasiswaFotoTest extends TestCase
         ]);
         $student = User::findOrFail($idUser);
 
+        $imageData = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l3sAAAAASUVORK5CYII=');
         $upload = $this->actingAs($student)->postJson(route('mahasiswa.profil.foto'), [
             'foto' => UploadedFile::fake()->createWithContent(
                 'foto-profil.png',
-                base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l3sAAAAASUVORK5CYII=')
+                $imageData
             ),
         ]);
 
         $upload->assertOk()
             ->assertJsonPath('success', true)
-            ->assertJsonPath('data.foto_profil', route('mahasiswa.profil.foto.show'));
+            ->assertJsonPath('data.foto_profil', route('profile-photos.show', ['user' => $idUser]));
 
-        $path = $student->fresh()->foto_profil;
-        $this->assertIsString($path);
-        $this->assertStringStartsWith('foto-profil/', $path);
-        Storage::disk('public')->assertExists($path);
+        $this->assertNull($student->fresh()->foto_profil);
+        $fotoTersimpan = DB::table('user_profile_photos')->where('id_user', $idUser)->first();
+        $this->assertNotNull($fotoTersimpan);
+        $this->assertSame('image/png', $fotoTersimpan->mime_type);
+        $this->assertSame($imageData, $fotoTersimpan->image_data);
+        $this->assertSame([], Storage::disk('public')->allFiles('foto-profil'));
 
         $this->get(route('mahasiswa.profil.foto.show'))
             ->assertOk()
             ->assertHeader('content-type', 'image/png');
 
+        $this->get(route('profile-photos.show', ['user' => $idUser]))
+            ->assertOk()
+            ->assertHeader('content-type', 'image/png')
+            ->assertContent($imageData);
+
         $this->get(route('mahasiswa.profil'))
             ->assertOk()
-            ->assertSee(route('mahasiswa.profil.foto.show'));
+            ->assertSee(route('profile-photos.show', ['user' => $idUser]));
 
         $this->get(route('mahasiswa.dashboard'))
             ->assertOk()
-            ->assertSee('src="'.route('mahasiswa.profil.foto.show').'"', false)
+            ->assertSee('src="'.route('profile-photos.show', ['user' => $idUser]).'"', false)
             ->assertDontSee('global-avatar-sync')
             ->assertDontSee('user_avatar_base64');
     }

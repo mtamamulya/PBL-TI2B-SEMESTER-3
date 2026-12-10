@@ -69,11 +69,13 @@
               'idKegiatan'      => $v('id_kegiatan'),
               'namaLomba'       => $v('nama_lomba'),
               'penyelenggara'   => $v('penyelenggara'),
+              'dosen'           => $v('dosen'),
               'deskripsi'       => $v('deskripsi'),
               'kegiatanList'    => $kegiatanList,
               'bentuk'          => $v('bentuk', 'Individu'),
               'anggota'         => $v('anggota', []),
               'daftarMahasiswa' => $daftarMahasiswa,
+              'daftarDosen'     => $daftarDosen ?? [],
               'dokumenLama'     => $dokumenLama,
               'dokumenInput'    => $dokumenInput,
               'errors'          => $errors->getMessages(),
@@ -165,11 +167,34 @@
             </div>
 
             <div class="grid gap-4 sm:grid-cols-2">
+                {{-- Autocomplete Dosen Pembimbing via /api/v1/dosen --}}
                 <div class="flex flex-col gap-1.5">
                     <label for="dosen" class="{{ $label }}">Dosen pembimbing (opsional)</label>
-                    <input id="dosen" name="dosen" value="{{ $v('dosen') }}" placeholder="Nama dosen pembimbing" class="{{ $in('dosen') }}">
+                    <div class="relative" x-on:click.outside="bukaDosen = false">
+                        <input id="dosen" name="dosen" type="text" autocomplete="off"
+                               x-model="dosen"
+                               role="combobox"
+                               aria-autocomplete="list"
+                               x-on:focus="bukaDosen = Boolean(dosen.trim())"
+                               x-on:input="bukaDosen = true"
+                               x-on:keydown.escape="bukaDosen = false"
+                               x-on:keydown.enter.prevent="if (hasilDosen.length) pilihDosen(hasilDosen[0])"
+                               placeholder="Cari nama dosen pembimbing"
+                               class="{{ $in('dosen') }}">
+                        <ul x-show="bukaDosen && hasilDosen.length" x-cloak
+                            class="absolute z-20 mt-1 max-h-52 w-full overflow-auto rounded-lg border border-gray-200 bg-white py-1 shadow-lg">
+                            <template x-for="nama in hasilDosen" x-bind:key="nama">
+                                <li>
+                                    <button type="button" x-on:click="pilihDosen(nama)"
+                                            class="block w-full px-3.5 py-2 text-left text-sm text-gray-900 hover:bg-blue-50"
+                                            x-text="nama"></button>
+                                </li>
+                            </template>
+                        </ul>
+                    </div>
                     {!! $galat('dosen') !!}
                 </div>
+
                 <div class="flex flex-col gap-1.5">
                     <label for="kategori" class="{{ $label }}">Kategori / bidang (opsional)</label>
                     <input id="kategori" name="kategori" value="{{ $v('kategori') }}" placeholder="Contoh: CTF" class="{{ $in('kategori') }}">
@@ -244,10 +269,12 @@
                                 <svg class="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0-14 0"/><path d="M21 21l-6-6"/></svg>
                                 <input type="text" autocomplete="off" placeholder="Cari nama anggota ..."
                                        x-model="cari"
+                                       role="combobox"
+                                       aria-autocomplete="list"
                                        x-on:focus="buka = true"
                                        x-on:input="buka = true; galatAnggota = ''"
                                        x-on:keydown.escape="buka = false"
-                                       x-on:keydown.enter.prevent="tambahAnggota()"
+                                       x-on:keydown.enter.prevent="if (buka && hasil.length) pilihNama(hasil[0]); else tambahAnggota()"
                                        class="{{ $in('anggota') }} pl-10">
 
                                 <ul x-show="buka && hasil.length" x-cloak
@@ -470,18 +497,80 @@
             idKegiatan: cfg.idKegiatan,
             namaLomba: cfg.namaLomba,
             penyelenggara: cfg.penyelenggara,
+            dosen: cfg.dosen || '',
             deskripsi: cfg.deskripsi,
             kegiatanList: cfg.kegiatanList,
+
+            // ----- Autocomplete Dosen Pembimbing (/api/v1/dosen) -----
+            dosen: cfg.dosen || '',
+            hasilDosen: [],
+            bukaDosen: false,
+            loadingDosen: false,
+            timerDosen: null,
+
+            cariDosen() {
+                clearTimeout(this.timerDosen);
+                const q = this.dosen.trim();
+
+                if (q.length < 1) {
+                    this.hasilDosen = [];
+                    this.bukaDosen = false;
+                    return;
+                }
+
+                this.timerDosen = setTimeout(async () => {
+                    this.loadingDosen = true;
+                    try {
+                        const res = await fetch(`/api/v1/dosen?q=${encodeURIComponent(q)}&status=aktif`, {
+                            headers: {
+                                'Accept': 'application/json',
+                                'X-Requested-With': 'XMLHttpRequest',
+                            },
+                        });
+                        if (res.ok) {
+                            const json = await res.json();
+                            this.hasilDosen = json.success && Array.isArray(json.data)
+                                ? json.data.slice(0, 8)
+                                : [];
+                            this.bukaDosen = this.hasilDosen.length > 0;
+                        }
+                    } catch (e) {
+                        console.error('Gagal memuat daftar dosen:', e);
+                    } finally {
+                        this.loadingDosen = false;
+                    }
+                }, 300);
+            },
+
+            pilihDosen(d) {
+                this.dosen = d.nama;
+                this.bukaDosen = false;
+            },
 
             // ----- Bentuk partisipasi & anggota tim -----
             bentuk: cfg.bentuk,
             daftarMahasiswa: cfg.daftarMahasiswa || [],
+            daftarDosen: cfg.daftarDosen || [],
             anggota: (cfg.anggota || []).map((a, i) => ({ id: i + 1, nama: a.nama ?? '', peran: a.peran ?? '' })),
             nextAnggota: (cfg.anggota || []).length + 1,
             cari: '',
             peran: '',
             buka: false,
             galatAnggota: '',
+            bukaDosen: false,
+
+            get hasilDosen() {
+                const q = this.dosen.trim().toLowerCase();
+                if (!q) return [];
+                return this.daftarDosen
+                    .filter(nama => nama.toLowerCase().includes(q))
+                    .slice(0, 6);
+            },
+
+            pilihDosen(nama) {
+                this.dosen = nama;
+                this.bukaDosen = false;
+            },
 
             // Saran nama: yang cocok dengan ketikan dan belum ditambahkan.
             get hasil() {
@@ -499,9 +588,9 @@
             },
 
             tambahAnggota() {
-                const nama = this.cari.trim();
+                const nama = this.daftarMahasiswa.find(nama => nama.toLowerCase() === this.cari.trim().toLowerCase());
                 if (!nama) {
-                    this.galatAnggota = 'Cari dan pilih nama anggota terlebih dahulu.';
+                    this.galatAnggota = 'Pilih nama anggota dari saran terlebih dahulu.';
                     return;
                 }
                 if (!this.peran) {

@@ -37,6 +37,10 @@ $redirectByRole = static function (string $dosen, string $mahasiswa) {
 };
 
 Route::get('/dashboard', $redirectByRole('dosen.dashboard', 'mahasiswa.dashboard'))->name('dashboard');
+Route::get('/profile-photos/{user}', [ProfilMahasiswaController::class, 'tampilkanFotoPengguna'])
+    ->whereNumber('user')
+    ->name('profile-photos.show');
+
 Route::middleware(['auth', PastikanDosenAktif::class])->group(function () {
     Route::get('/dosen/dashboard', [DosenDashboardController::class, 'index'])->name('dosen.dashboard');
 
@@ -73,7 +77,6 @@ Route::middleware(['auth', PastikanDosenAktif::class])->group(function () {
 
     // KODE BARU (Menggunakan Route::view karena data diambil via API):
     Route::view('/pengajaran', 'dosen.pengajaran.index')->name('pengajaran.index');
-    Route::view('/pengajaran/create', 'dosen.pengajaran.create')->name('pengajaran.create');
     Route::view('/pengajaran/{id}', 'dosen.pengajaran.show')->whereNumber('id')->name('pengajaran.show');
     Route::view('/pengajaran/{id}/edit', 'dosen.pengajaran.edit')->whereNumber('id')->name('pengajaran.edit');
 
@@ -147,6 +150,15 @@ Route::middleware([MahasiswaOnly::class])->group(function () {
 });
 
 Route::middleware(MahasiswaOnly::class)->group(function () {
+    Route::get('/mahasiswa/notifikasi', [NotifikasiController::class, 'web'])->name('mahasiswa.notifikasi');
+    Route::get('/mahasiswa/notifikasi/ringkasan', [NotifikasiController::class, 'ringkasanMahasiswa'])
+        ->name('mahasiswa.notifikasi.ringkasan');
+    Route::post('/mahasiswa/notifikasi/baca-semua', [NotifikasiController::class, 'tandaiSemuaMahasiswaDibaca'])
+        ->name('mahasiswa.notifikasi.baca-semua');
+    Route::post('/mahasiswa/notifikasi/{kunci}/baca', [NotifikasiController::class, 'tandaiMahasiswaDibaca'])
+        ->where('kunci', '[kb]-[0-9]+')
+        ->name('mahasiswa.notifikasi.baca');
+
     Route::get('/mahasiswa/mata-kuliah', [MahasiswaController::class, 'mataKuliah'])->defaults('tab', 'berjalan')->name('mahasiswa.mata-kuliah');
     Route::get('/mahasiswa/mata-kuliah/semester-berjalan', [MahasiswaController::class, 'mataKuliah'])->defaults('tab', 'berjalan')->name('mahasiswa.mata-kuliah.berjalan');
     Route::get('/mahasiswa/mata-kuliah/katalog', [MahasiswaController::class, 'mataKuliah'])->defaults('tab', 'katalog')->name('mahasiswa.mata-kuliah.katalog');

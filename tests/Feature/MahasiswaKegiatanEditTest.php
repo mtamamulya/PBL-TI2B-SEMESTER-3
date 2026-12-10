@@ -98,4 +98,56 @@ class MahasiswaKegiatanEditTest extends TestCase
             ->get(route('kegiatan.edit', $activity->getKey()))
             ->assertNotFound();
     }
+
+    public function test_activity_list_shows_detail_dates_and_places_newest_activity_first(): void
+    {
+        $student = $this->student('activity-list@test.local');
+        $kind = DB::table('jenis_kegiatan')
+            ->where('nama_jenis_kegiatan', 'Kegiatan Mahasiswa')
+            ->value('id_jenis_kegiatan');
+        $category = Kategori::create([
+            'id_jenis_kegiatan' => $kind,
+            'nama_kategori' => 'Magang',
+        ]);
+        $dateField = IsianKategori::create([
+            'id_kategori' => $category->getKey(),
+            'input' => 'Tanggal Mulai',
+            'jenis_input' => 'tanggal',
+            'aturan' => 'NULL',
+            'jumlah_isian' => 1,
+        ]);
+
+        $older = Kegiatan::create([
+            'id_kategori' => $category->getKey(),
+            'id_user' => $student->getKey(),
+            'nama_kegiatan' => 'Kegiatan lama',
+        ]);
+        $older->detail()->create([
+            'id_isian_kategori' => $dateField->getKey(),
+            'isian' => '2026-12-20',
+        ]);
+        $newer = Kegiatan::create([
+            'id_kategori' => $category->getKey(),
+            'id_user' => $student->getKey(),
+            'nama_kegiatan' => 'Kegiatan baru',
+        ]);
+        $newer->detail()->create([
+            'id_isian_kategori' => $dateField->getKey(),
+            'isian' => '2020-01-01',
+        ]);
+
+        $response = $this->actingAs($student)
+            ->get(route('kegiatan.index'))
+            ->assertOk();
+        $activities = $response->viewData('allActivities');
+
+        $this->assertSame(['Kegiatan baru', 'Kegiatan lama'], $activities->pluck('name')->all());
+        $this->assertSame('2020-01-01', $activities[0]['raw_date']);
+        $this->assertSame($newer->created_at->toDateString(), $activities[0]['submitted_raw_date']);
+        $this->assertNotSame($activities[0]['raw_date'], $activities[0]['submitted_raw_date']);
+        $this->assertSame(
+            $newer->created_at->locale('id')->translatedFormat('d M Y'),
+            $activities[0]['submitted_date']
+        );
+    }
 }

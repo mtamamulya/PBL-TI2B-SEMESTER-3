@@ -20,7 +20,7 @@ class KegiatanController extends Controller
         $isDosen = $request->routeIs('dosen.*');
         $kegiatan = Kegiatan::untukUser($request->user())
             ->with(['kategori.jenisKegiatan', 'statusTerkini', 'detail.isianKategori', 'prestasi', 'dokumen', 'anggota.user.mahasiswa', 'anggota.user.dosen'])
-            ->withCount('anggota')->denganTanggal()->orderByDesc('tanggal_mulai')->orderByDesc('id_kegiatan')->get();
+            ->withCount('anggota')->denganTanggal()->orderByDesc('id_kegiatan')->get();
         $allActivities = $kegiatan->map(function ($k) use ($isDosen) {
             $members = $k->anggota->map(fn ($member) => [
                 'name' => $member->user?->mahasiswa?->nama ?? $member->user?->dosen?->nama ?? $member->user?->email ?? '—',
@@ -42,6 +42,8 @@ class KegiatanController extends Controller
                 'type' => $k->kategori?->nama_kategori ?? '—',
                 'date' => $k->tanggal_mulai?->locale('id')->translatedFormat('d M Y') ?? '—',
                 'raw_date' => $k->tanggal_mulai?->toDateString() ?? '',
+                'submitted_date' => $k->created_at?->locale('id')->translatedFormat('d M Y') ?? '—',
+                'submitted_raw_date' => $k->created_at?->toDateString() ?? '',
                 'status' => match ($k->statusTerkini?->status) {
                     'diajukan' => 'Diajukan',
                     'direview' => 'Direview',
@@ -69,7 +71,7 @@ class KegiatanController extends Controller
                     'url' => $this->documentUrl($document->link_dokumen),
                 ]),
             ];
-        })->sortByDesc('raw_date')->values();
+        })->values();
         $studentCategories = $isDosen ? collect() : $this->studentCategories();
         $activityCounts = $allActivities->countBy('category_id');
         $summaryCards = $studentCategories->map(fn (array $category) => [

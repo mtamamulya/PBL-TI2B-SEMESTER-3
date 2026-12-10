@@ -18,8 +18,8 @@
     ];
     $guide = [
         'Pastikan semua dokumen pendukung sudah lengkap.',
-        'Gunakan format PDF dengan ukuran maksimal 5 MB.',
-        'Gunakan nama file yang jelas dan relevan.',
+        'Kirim dokumen pendukung dalam bentuk tautan (link) yang aktif dan dapat diakses.',
+        'Gunakan nama dokumen yang jelas dan relevan.',
     ];
     $fmt = fn ($d) => \Carbon\Carbon::parse($d)->locale('id')->translatedFormat('d M Y');
     $rangeLabel = $from && $to ? $fmt($from).' - '.$fmt($to) : ($from ? 'Mulai '.$fmt($from) : ($to ? 'Sampai '.$fmt($to) : 'Semua tanggal'));

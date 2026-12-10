@@ -32,13 +32,13 @@ class MahasiswaDbStore extends MahasiswaStore
     {
         $kelas = $this->penempatan->kelasSaatIniSemua();
 
-        return Mahasiswa::query()->with('user')->orderBy('id_mahasiswa')->get()
+        return Mahasiswa::query()->with('user.fotoProfilTersimpan:id_user')->orderBy('id_mahasiswa')->get()
             ->map(fn (Mahasiswa $m) => $this->baris($m, $kelas[$m->id_mahasiswa] ?? null))->all();
     }
 
     public function find(string $id): ?array
     {
-        $m = ctype_digit($id) ? Mahasiswa::query()->with('user')->find((int) $id) : null;
+        $m = ctype_digit($id) ? Mahasiswa::query()->with('user.fotoProfilTersimpan:id_user')->find((int) $id) : null;
 
         return $m ? $this->baris($m, $this->penempatan->kelasSaatIni((int) $m->id_mahasiswa)) : null;
     }
@@ -179,6 +179,12 @@ class MahasiswaDbStore extends MahasiswaStore
     private function baris(Mahasiswa $m, ?array $kelas): array
     {
         $statusMahasiswa = $m->status_mahasiswa ?: ($m->user?->status ? 'Aktif' : 'Cuti');
+        $user = $m->user;
+        $foto = $user?->foto_profil;
+
+        if ($user?->relationLoaded('fotoProfilTersimpan') && $user->getRelation('fotoProfilTersimpan') !== null) {
+            $foto = $user->urlFotoProfil();
+        }
 
         return [
             'id' => (string) $m->id_mahasiswa,
@@ -191,7 +197,7 @@ class MahasiswaDbStore extends MahasiswaStore
             'email' => (string) $m->user?->email,
             'tanggal_lahir' => null,
             'telepon' => null,
-            'foto' => $m->user?->foto_profil,
+            'foto' => $foto,
         ];
     }
 
