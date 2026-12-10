@@ -198,6 +198,7 @@ class DosenDbStore extends DosenStore
         }
 
         $pengajaran = DB::table('enrollment_kelas_mata_kuliah as ekm')
+            ->whereNull('ekm.deleted_at')
             ->join('enrollment_mata_kuliah as emk', 'emk.id_enrollment_mk', '=', 'ekm.id_enrollment_mk')
             ->join('mata_kuliah as mk', 'mk.id_mk', '=', 'emk.id_mk')
             ->join('tahun_akademik as ta', 'ta.id_tahun_akademik', '=', 'emk.id_tahun_akademik')
