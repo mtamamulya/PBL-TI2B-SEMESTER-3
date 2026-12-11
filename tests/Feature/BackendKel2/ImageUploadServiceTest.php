@@ -44,6 +44,18 @@ class ImageUploadServiceTest extends TestCase
         Storage::disk('public')->assertExists($path);
     }
 
+    public function test_simpan_png_foto_profil_dengan_konten_gambar_valid(): void
+    {
+        $imageData = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l3sAAAAASUVORK5CYII=');
+        $file = UploadedFile::fake()->createWithContent('avatar.png', $imageData);
+
+        $path = $this->service->simpan($file, 'foto-profil');
+
+        $this->assertStringStartsWith('foto-profil/', $path);
+        Storage::disk('public')->assertExists($path);
+        $this->assertSame($imageData, Storage::disk('public')->get($path));
+    }
+
     public function test_simpan_webp_sampul_berita(): void
     {
         $file = UploadedFile::fake()->image('cover.webp', 800, 400);

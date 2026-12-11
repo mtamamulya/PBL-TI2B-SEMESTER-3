@@ -110,7 +110,12 @@
                 <p class="mt-1 text-xs text-[#6B7280]">Unggah foto yang mendukung berita. Format JPG, PNG, atau WEBP, maksimal 5 MB.</p>
             </div>
             @if ($item && $item['cover'])
-                <img src="{{ asset('storage/'.$item['cover']) }}" alt="Foto sampul berita saat ini" class="max-h-64 w-fit rounded-lg object-cover">
+                <img src="{{ asset('storage/'.$item['cover']) }}" alt="Foto sampul berita saat ini"
+                    onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden'); this.nextElementSibling.classList.add('flex');"
+                    class="max-h-64 w-fit rounded-lg object-cover">
+                <div aria-hidden="true" class="hidden h-40 w-full max-w-xs items-center justify-center rounded-lg bg-[#E4EDFB] text-[#8A8A90]">
+                    <x-icon name="news" :size="40" :stroke="1.3" />
+                </div>
             @endif
             <label class="relative flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-[#93C5FD] bg-[#F8FBFF] px-4 py-8 text-center transition hover:bg-[#EFF6FF] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#2277FF]">
                 <i class="ti ti-cloud-upload text-2xl text-[#2277FF]"></i>

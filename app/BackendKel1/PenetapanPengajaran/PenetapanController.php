@@ -1,0 +1,243 @@
+<?php
+
+namespace App\BackendKel1\PenetapanPengajaran;
+
+use App\BackendKel1\Kurikulum\KurikulumAngkatan;
+use App\Models\Dosen;
+use App\Models\EnrollmentMataKuliah;
+use App\Models\MataKuliah;
+use App\Support\ApiResponse;
+use App\Support\SemesterAkademik;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\ValidationException;
+
+class PenetapanController
+{
+    private const PERIODE = 'required|integer|exists:tahun_akademik,id_tahun_akademik';
+
+    private const ANGKATAN = 'required|integer|between:2000,2100';
+
+    private const PERTEMUAN = 'required|integer|between:1,65535';
+
+    private function paket(): Builder
+    {
+        return DB::table('paket_pengajaran as p')
+            ->join('enrollment_mata_kuliah as e', 'e.id_enrollment_mk', '=', 'p.id_enrollment_mk')
+            ->join('mata_kuliah as m', 'm.id_mk', '=', 'e.id_mk')
+            ->whereNull('p.deleted_at')
+            ->select('p.id_paket as id', 'e.id_tahun_akademik', 'p.angkatan', 'm.id_mk', 'm.kode_mk', 'm.nama_mk', 'm.semester', 'm.sks_teori', 'm.sks_praktik', 'p.jumlah_pertemuan');
+    }
+
+    private function daftar(int $periode, int $angkatan)
+    {
+        return ApiResponse::ok($this->paket()->where('e.id_tahun_akademik', $periode)->where('p.angkatan', $angkatan)->orderBy('m.kode_mk')->get());
+    }
+
+    public function index(Request $r)
+    {
+        $d = $r->validate(['id_tahun_akademik' => self::PERIODE, 'angkatan' => self::ANGKATAN]);
+
+        return $this->daftar($d['id_tahun_akademik'], $d['angkatan']);
+    }
+
+    public function mahasiswa(Request $r)
+    {
+        $d = $r->validate(['id_tahun_akademik' => self::PERIODE]);
+        $mahasiswa = $r->user()->mahasiswa;
+        abort_unless($mahasiswa, 403);
+
+        return $this->daftar($d['id_tahun_akademik'], $mahasiswa->tahun_masuk);
+    }
+
+    private function kelas(int $periode, int $angkatan): Builder
+    {
+        $label = DB::table('tahun_akademik')->where('id_tahun_akademik', $periode)->value('tahun_akademik');
+        $term = SemesterAkademik::parse((string) $label);
+        $tingkat = $term ? SemesterAkademik::tingkat(SemesterAkademik::semester($angkatan, $term)) : 0;
+
+        return DB::table('enrollment_tingkat_kelas as k')
+            ->join('tingkat as t', 'k.id_tingkat', '=', 't.id_tingkat')
+            ->join('kelas as c', 'c.id_kelas', '=', 'k.id_kelas')
+            ->join('prodi as pro', 'pro.id_prodi', '=', 'k.id_prodi')->where('pro.kode_prodi', 'TRK')
+            ->where('k.id_tahun_akademik', $periode)->where('t.tingkat', $tingkat)
+            ->select('k.id_enrollment_tingkat_kelas', 'k.id_prodi', 'c.jenis_kelas as nama_kelas')->orderBy('c.jenis_kelas');
+    }
+
+    private function matkul(int $angkatan)
+    {
+        return KurikulumAngkatan::saring(MataKuliah::query(), $angkatan, 'id_kurikulum', null, 'TRK');
+    }
+
+    public function opsi(Request $r)
+    {
+        $d = $r->validate(['id_tahun_akademik' => 'sometimes|'.self::PERIODE, 'angkatan' => 'sometimes|'.self::ANGKATAN]);
+
+        return ApiResponse::ok([
+            'periode' => DB::table('tahun_akademik')->orderByDesc('id_tahun_akademik')->get(['id_tahun_akademik', 'tahun_akademik as label']),
+            'angkatan' => DB::table('mahasiswa')->whereNotNull('tahun_masuk')->distinct()->orderByDesc('tahun_masuk')->pluck('tahun_masuk')->map(fn ($tahun) => (int) $tahun),
+            'mata_kuliah' => isset($d['angkatan']) ? $this->matkul($d['angkatan'])->orderBy('kode_mk')->get(['id_mk', 'kode_mk', 'nama_mk']) : [],
+            'kelas' => isset($d['angkatan'], $d['id_tahun_akademik']) ? $this->kelas($d['id_tahun_akademik'], $d['angkatan'])->get() : [],
+            'dosen' => Dosen::whereHas('user', fn ($q) => $q->where('status', true))->orderBy('nama')->get(['id_dosen', 'nama as nama_dosen']),
+        ]);
+    }
+
+    public function store(Request $r)
+    {
+        $d = $r->validate(['id_tahun_akademik' => self::PERIODE, 'angkatan' => self::ANGKATAN, 'id_mk' => 'required|integer', 'jumlah_pertemuan' => self::PERTEMUAN]);
+
+        return DB::transaction(function () use ($d) {
+            $periode = DB::table('tahun_akademik')->where('id_tahun_akademik', $d['id_tahun_akademik'])->lockForUpdate()->firstOrFail();
+            $term = SemesterAkademik::parse($periode->tahun_akademik);
+            if (! $term || SemesterAkademik::semester($d['angkatan'], $term) < 1) {
+                throw ValidationException::withMessages(['angkatan' => 'Angkatan belum berjalan pada periode ini.']);
+            }
+            if (! $this->matkul($d['angkatan'])->whereKey($d['id_mk'])->exists()) {
+                throw ValidationException::withMessages(['id_mk' => 'Mata kuliah di luar kurikulum angkatan.']);
+            }
+            $enrollment = EnrollmentMataKuliah::firstOrCreate(['id_mk' => $d['id_mk'], 'id_tahun_akademik' => $d['id_tahun_akademik']]);
+            $key = ['id_enrollment_mk' => $enrollment->getKey(), 'angkatan' => $d['angkatan']];
+            if (DB::table('paket_pengajaran')->where($key)->whereNull('deleted_at')->exists()) {
+                return ApiResponse::gagal('Mata kuliah sudah ada dalam paket.', 409);
+            }
+            $id = DB::table('paket_pengajaran')->insertGetId($key + ['jumlah_pertemuan' => $d['jumlah_pertemuan'], 'created_at' => now(), 'updated_at' => now()]);
+            $kelas = $this->kelas($d['id_tahun_akademik'], $d['angkatan'])->reorder()->select('k.id_enrollment_tingkat_kelas');
+            DB::table('enrollment_kelas_mata_kuliah')->whereNull('id_paket')->whereNull('deleted_at')
+                ->where('id_enrollment_mk', $enrollment->getKey())->whereIn('id_enrollment_tingkat_kelas', $kelas)
+                ->update(['id_paket' => $id, 'updated_at' => now()]);
+
+            return ApiResponse::ok($this->paket()->where('p.id_paket', $id)->first(), 'Paket ditambahkan', 201);
+        });
+    }
+
+    private function kunciPaket(int $id): object
+    {
+        return DB::table('paket_pengajaran')->where('id_paket', $id)->whereNull('deleted_at')->lockForUpdate()->firstOrFail();
+    }
+
+    public function update(Request $r, int $id)
+    {
+        $d = $r->validate(['jumlah_pertemuan' => self::PERTEMUAN]);
+
+        return DB::transaction(function () use ($id, $d) {
+            $p = $this->kunciPaket($id);
+            if ($d['jumlah_pertemuan'] < $p->jumlah_pertemuan && Schema::hasTable('pengganti_pengajaran')) {
+                $bentrok = DB::table('pengganti_pengajaran as g')->join('enrollment_kelas_mata_kuliah as k', 'k.id_enrollment_kelas_mk', '=', 'g.id_penugasan')
+                    ->where('k.id_paket', $id)->whereNull('k.deleted_at')->whereNull('g.deleted_at')->where('g.pertemuan_sampai', '>', $d['jumlah_pertemuan'])->exists();
+                if ($bentrok) {
+                    return ApiResponse::gagal('Sesuaikan rentang pengganti sebelum mengurangi jumlah pertemuan.', 409);
+                }
+            }
+            DB::table('paket_pengajaran')->where('id_paket', $id)->update($d + ['updated_at' => now()]);
+
+            return ApiResponse::ok($this->paket()->where('p.id_paket', $id)->first());
+        });
+    }
+
+    private function tandaArsip(): array
+    {
+        return ['aktif' => null, 'deleted_at' => now(), 'updated_at' => now()];
+    }
+
+    public function arsip(int $id)
+    {
+        return DB::transaction(function () use ($id) {
+            $this->kunciPaket($id);
+            $arsip = $this->tandaArsip();
+            DB::table('enrollment_kelas_mata_kuliah')->where('id_paket', $id)->whereNull('deleted_at')->update($arsip);
+            DB::table('paket_pengajaran')->where('id_paket', $id)->update($arsip);
+
+            return ApiResponse::ok(null, 'Paket dan penugasan diarsipkan.');
+        });
+    }
+
+    private function penugasan(): Builder
+    {
+        return DB::table('enrollment_kelas_mata_kuliah as k')
+            ->join('enrollment_tingkat_kelas as t', 'k.id_enrollment_tingkat_kelas', '=', 't.id_enrollment_tingkat_kelas')
+            ->join('kelas as c', 'c.id_kelas', '=', 't.id_kelas')->join('dosen as d', 'd.id_dosen', '=', 'k.id_dosen')
+            ->whereNull('k.deleted_at')->select('k.id_enrollment_kelas_mk as id', 'k.id_paket', 'k.id_enrollment_tingkat_kelas', 'c.jenis_kelas as nama_kelas', 'k.id_dosen', 'd.nama as nama_dosen');
+    }
+
+    public function pengampu(Request $r)
+    {
+        $d = $r->validate(['id_paket' => 'required|integer']);
+        $this->paket()->where('p.id_paket', $d['id_paket'])->firstOrFail();
+
+        return ApiResponse::ok($this->penugasan()->where('k.id_paket', $d['id_paket'])->orderBy('c.jenis_kelas')->get());
+    }
+
+    private function dosenAktif(Request $r): int
+    {
+        $d = $r->validate(['id_dosen' => 'required|integer']);
+        if (! Dosen::whereKey($d['id_dosen'])->whereHas('user', fn ($q) => $q->where('status', true))->exists()) {
+            throw ValidationException::withMessages(['id_dosen' => 'Pilih dosen aktif.']);
+        }
+
+        return (int) $d['id_dosen'];
+    }
+
+    public function tambahPengampu(Request $r)
+    {
+        $d = $r->validate(['id_paket' => 'required|integer', 'id_enrollment_tingkat_kelas' => 'required|integer']);
+        $dosen = $this->dosenAktif($r);
+
+        return DB::transaction(function () use ($d, $dosen) {
+            $p = $this->kunciPaket($d['id_paket']);
+            $mk = EnrollmentMataKuliah::with('mataKuliah.kurikulum')->findOrFail($p->id_enrollment_mk);
+            $kelas = $this->kelas($mk->id_tahun_akademik, $p->angkatan)->where('k.id_prodi', $mk->mataKuliah->kurikulum->id_prodi)->where('k.id_enrollment_tingkat_kelas', $d['id_enrollment_tingkat_kelas'])->exists();
+            if (! $kelas) {
+                throw ValidationException::withMessages(['id_enrollment_tingkat_kelas' => 'Kelas tidak sesuai periode, prodi, atau tingkat angkatan.']);
+            }
+            $key = ['id_enrollment_tingkat_kelas' => $d['id_enrollment_tingkat_kelas'], 'id_enrollment_mk' => $p->id_enrollment_mk];
+            $table = DB::table('enrollment_kelas_mata_kuliah');
+            $lama = (clone $table)->where($key)->whereNull('deleted_at')->lockForUpdate()->first();
+            if ($lama && ($lama->id_paket !== null || (int) $lama->id_dosen !== $dosen)) {
+                return ApiResponse::gagal('Kelas sudah memiliki pengampu untuk mata kuliah ini.', 409);
+            }
+            if ($lama) {
+                $id = $lama->id_enrollment_kelas_mk;
+                $table->where('id_enrollment_kelas_mk', $id)->update(['id_paket' => $p->id_paket, 'updated_at' => now()]);
+            } else {
+                $id = $table->insertGetId($key + ['id_paket' => $p->id_paket, 'id_dosen' => $dosen, 'created_at' => now(), 'updated_at' => now()]);
+            }
+
+            return ApiResponse::ok($this->penugasan()->where('k.id_enrollment_kelas_mk', $id)->first(), 'Pengampu ditetapkan', 201);
+        });
+    }
+
+    private function kunciPenugasan(int $id): Builder
+    {
+        $q = DB::table('enrollment_kelas_mata_kuliah')->where('id_enrollment_kelas_mk', $id)->whereNotNull('id_paket')->whereNull('deleted_at');
+        $this->kunciPaket((clone $q)->firstOrFail()->id_paket);
+        (clone $q)->lockForUpdate()->firstOrFail();
+
+        return $q;
+    }
+
+    public function ubahPengampu(Request $r, int $id)
+    {
+        $dosen = $this->dosenAktif($r);
+
+        return DB::transaction(function () use ($id, $dosen) {
+            $q = $this->kunciPenugasan($id);
+            if (Schema::hasTable('pengganti_pengajaran') && DB::table('pengganti_pengajaran')->where('id_penugasan', $id)->where('id_dosen', $dosen)->whereNull('deleted_at')->exists()) {
+                return ApiResponse::gagal('Dosen masih tercatat sebagai pengganti.', 409);
+            }
+            $q->update(['id_dosen' => $dosen, 'updated_at' => now()]);
+
+            return ApiResponse::ok($this->penugasan()->where('k.id_enrollment_kelas_mk', $id)->first());
+        });
+    }
+
+    public function lepasPengampu(int $id)
+    {
+        return DB::transaction(function () use ($id) {
+            $this->kunciPenugasan($id)->update($this->tandaArsip());
+
+            return ApiResponse::ok(null, 'Penugasan diarsipkan.');
+        });
+    }
+}

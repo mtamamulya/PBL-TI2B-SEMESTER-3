@@ -106,12 +106,12 @@ class BeritaController extends Controller
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
 
-        $pengguna = $request->user('sanctum');
+        $pengelola = $this->penggunaPengelola($request);
 
         $query = Berita::query()
             ->with(['kegiatan.kategori', 'kategori', 'user', 'gambarBerita'])
-            ->when($pengguna === null, fn ($q) => $q->where('status', 'publish'))
-            ->when($pengguna !== null && $request->filled('status'), fn ($q) => $q->where('status', $request->query('status')))
+            ->when(! $pengelola, fn ($q) => $q->where('status', 'publish'))
+            ->when($pengelola && $request->filled('status'), fn ($q) => $q->where('status', $request->query('status')))
             ->when($request->filled('id_kategori'), fn ($q) => $q->where('id_kategori', (int) $request->query('id_kategori')))
             ->when($request->filled('id_kegiatan'), fn ($q) => $q->where('id_kegiatan', (int) $request->query('id_kegiatan')))
             ->when($request->filled('q'), fn ($q) => $q->where('judul_berita', 'like', '%'.$request->query('q').'%'))
@@ -137,7 +137,7 @@ class BeritaController extends Controller
             return ApiResponse::gagal('Berita tidak ditemukan.');
         }
 
-        if ($request->user('sanctum') === null && $berita->status !== 'publish') {
+        if (! $this->penggunaPengelola($request) && $berita->status !== 'publish') {
             return ApiResponse::gagal('Berita tidak ditemukan.');
         }
 
@@ -560,9 +560,19 @@ class BeritaController extends Controller
 
     private function bukanPengelola(Request $request): bool
     {
-        $role = $request->user()?->loadMissing('role')->role?->nama_role;
+        return ! $this->penggunaPengelola($request);
+    }
 
-        return ! in_array($role, ['admin', 'kaprodi'], true);
+    private function penggunaPengelola(Request $request): bool
+    {
+        $user = $request->user('sanctum');
+        if ($user === null) {
+            return false;
+        }
+
+        $role = $user->loadMissing('role')->role?->nama_role;
+
+        return in_array(mb_strtolower((string) $role), ['admin', 'kaprodi'], true);
     }
 
     private function bukanAdmin(Request $request): bool

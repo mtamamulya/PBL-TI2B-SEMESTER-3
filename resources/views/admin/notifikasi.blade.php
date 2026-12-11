@@ -11,6 +11,7 @@
             'jumlahLoncengTersedia' => ($jumlahLonceng ?? null) !== null,
             'urlBaca' => route($prefixAktif.'.notifikasi.baca', '__ID__'),
             'urlSemua' => route($prefixAktif.'.notifikasi.baca-semua'),
+            'mahasiswa' => $prefixAktif === 'mahasiswa',
         ];
     @endphp
 
@@ -72,13 +73,24 @@
                                         {{-- Ikon sesuai jenis (kegiatan / berita) --}}
                                         <span :class="(warna[n.type] || warna.kegiatan).tile"
                                               class="flex size-11 shrink-0 items-center justify-center rounded-xl">
-                                            {{-- Ikon Kegiatan (clipboard) --}}
-                                            <svg x-show="n.type === 'kegiatan'" class="size-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            {{-- Ikon Pengajuan --}}
+                                            <svg x-show="n.type === 'pengajuan'" class="size-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                                 <rect x="4.5" y="5" width="15" height="15.5" rx="2.5"/>
                                                 <path d="M9 3.5h6v3H9zM9 13.5l2.2 2.2 4-4.4"/>
                                             </svg>
-                                            {{-- Ikon Berita (koran / dokumen) --}}
-                                            <svg x-show="n.type === 'berita'" x-cloak class="size-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            {{-- Ikon input kegiatan dari menu Kegiatan --}}
+                                            <svg x-show="n.type === 'kegiatan'" x-cloak class="size-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                <rect x="3.5" y="5" width="17" height="15.5" rx="2"/>
+                                                <path d="M7.5 3.5v3M16.5 3.5v3M3.5 9h17M8 13h3M8 16h6"/>
+                                            </svg>
+                                            {{-- Ikon tag anggota tim --}}
+                                            <svg x-show="n.type === 'tim'" x-cloak class="size-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                <path d="M16 20v-1.5a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4V20"/>
+                                                <circle cx="9.5" cy="7.5" r="3.5"/>
+                                                <path d="M17 11a3.5 3.5 0 1 0-1.2-6.8M17 14.5h.5a4 4 0 0 1 4 4V20"/>
+                                            </svg>
+                                            {{-- Ikon pengumuman sistem --}}
+                                            <svg x-show="n.type === 'sistem' || n.type === 'berita'" x-cloak class="size-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                                 <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h11A1.5 1.5 0 0 1 18 5.5v13a1.5 1.5 0 0 0 1.5 1.5h-13A2.5 2.5 0 0 1 4 17.5v-12Z"/>
                                                 <path d="M18 8h1.5A1.5 1.5 0 0 1 21 9.5v8a2.5 2.5 0 0 1-2.5 2.5"/>
                                                 <path d="M7.5 8h7M7.5 12h7M7.5 16h4.5"/>
@@ -141,10 +153,19 @@
             aksiError: '',
             jumlahLoncengTersedia: konfig.jumlahLoncengTersedia,
 
-            label: { kegiatan: 'Kegiatan', berita: 'Berita' },
+            label: {
+                pengajuan: 'Pengajuan',
+                kegiatan: 'Kegiatan',
+                tim: 'Tim',
+                sistem: 'Sistem',
+                berita: 'Berita',
+            },
             warna: {
-                kegiatan: { tile: 'bg-blue-100 text-blue-700',       tag: 'bg-blue-100 text-blue-700' },
-                berita:   { tile: 'bg-emerald-100 text-emerald-700', tag: 'bg-emerald-100 text-emerald-700' },
+                pengajuan: { tile: 'bg-blue-100 text-blue-700', tag: 'bg-blue-100 text-blue-700' },
+                kegiatan: { tile: 'bg-amber-100 text-amber-700', tag: 'bg-amber-100 text-amber-700' },
+                tim: { tile: 'bg-violet-100 text-violet-700', tag: 'bg-violet-100 text-violet-700' },
+                sistem: { tile: 'bg-emerald-100 text-emerald-700', tag: 'bg-emerald-100 text-emerald-700' },
+                berita: { tile: 'bg-emerald-100 text-emerald-700', tag: 'bg-emerald-100 text-emerald-700' },
             },
 
             init() {
@@ -160,16 +181,32 @@
             },
 
             cocok(n, kunci) {
-                return kunci === 'semua' || (kunci === 'belum' ? n.unread : n.type === kunci);
+                if (kunci === 'semua') return true;
+                if (kunci === 'belum') return n.unread;
+                if (konfig.mahasiswa && kunci === 'berita') {
+                    return n.type === 'berita' || n.type === 'sistem';
+                }
+
+                return n.type === kunci;
             },
 
             get chip() {
-                return [
+                const filters = konfig.mahasiswa ? [
                     ['semua', 'Semua'],
                     ['belum', 'Belum dibaca'],
                     ['kegiatan', 'Kegiatan'],
                     ['berita', 'Berita'],
-                ].map(([kunci, label]) => ({
+                    ['pengajuan', 'Pengajuan'],
+                    ['tim', 'Tim'],
+                    ['sistem', 'Sistem'],
+                ] : [
+                    ['semua', 'Semua'],
+                    ['belum', 'Belum dibaca'],
+                    ['kegiatan', 'Kegiatan'],
+                    ['berita', 'Berita'],
+                ];
+
+                return filters.map(([kunci, label]) => ({
                     kunci,
                     label,
                     jumlah: this.daftar.filter(n => this.cocok(n, kunci)).length,
@@ -181,9 +218,18 @@
             },
 
             get grup() {
-                return ['Hari ini', 'Kemarin', 'Lebih lama']
-                    .map(judul => ({ judul, item: this.tampil.filter(n => n.g === judul) }))
-                    .filter(g => g.item.length > 0);
+                const grup = [];
+                this.tampil.forEach(n => {
+                    const judul = n.g || 'Lebih lama';
+                    let bagian = grup.find(item => item.judul === judul);
+                    if (!bagian) {
+                        bagian = { judul, item: [] };
+                        grup.push(bagian);
+                    }
+                    bagian.item.push(n);
+                });
+
+                return grup;
             },
 
             kirim(url) {
@@ -221,6 +267,9 @@
 
                         this.aksiError = '';
                         n.unread = false;
+                        if (konfig.mahasiswa) {
+                            window.dispatchEvent(new CustomEvent('mahasiswa-notif-read', { detail: n.id }));
+                        }
                     } catch (error) {
                         this.aksiError = error.message || 'Notifikasi gagal ditandai dibaca.';
                     } finally {
@@ -251,6 +300,9 @@
                     belum.forEach(n => {
                         n.unread = false;
                     });
+                    if (konfig.mahasiswa) {
+                        window.dispatchEvent(new CustomEvent('mahasiswa-notif-all-read'));
+                    }
                 } catch (error) {
                     this.aksiError = error.message || 'Notifikasi gagal ditandai dibaca.';
                 } finally {

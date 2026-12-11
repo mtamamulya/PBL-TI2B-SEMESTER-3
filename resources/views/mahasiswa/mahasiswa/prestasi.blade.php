@@ -64,10 +64,6 @@
                 ['Prestasi Mahasiswa'],
             ]" />
         </div>
-        <a href="{{ route('mahasiswa.prestasi.tambah') }}" class="inline-flex items-center gap-2 rounded-md bg-blue-100 px-4 py-2 text-sm font-medium text-brand transition hover:bg-blue-200">
-            {!! $icon('plus', 'size-4') !!}
-            Tambah prestasi
-        </a>
     </div>
 
     {{-- Kartu ringkasan: style kartu putih bersih Pengajuan; angka mengikuti daftar yang tampil --}}
@@ -123,9 +119,15 @@
 
     {{-- Daftar prestasi: kartu putih bergaya Pengajuan --}}
     <section x-ref="daftar" class="scroll-mt-6 flex flex-col gap-4 rounded-lg bg-white p-4 shadow-sm sm:p-5">
-        <div class="flex flex-col gap-0.5">
-            <h2 class="text-xl font-medium text-gray-900">Daftar Prestasi</h2>
-            <p class="text-sm text-gray-500">Semua prestasi beserta capaian, penyelenggara, dan bukti pendukung.</p>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-col gap-0.5">
+                <h2 class="text-xl font-medium text-gray-900">Daftar Prestasi</h2>
+                <p class="text-sm text-gray-500">Semua prestasi beserta capaian, penyelenggara, dan bukti pendukung.</p>
+            </div>
+            <a href="{{ route('mahasiswa.prestasi.tambah') }}" class="inline-flex items-center gap-2 rounded-md bg-blue-100 px-4 py-2 text-sm font-medium text-brand transition hover:bg-blue-200">
+                {!! $icon('plus', 'size-4') !!}
+                Tambah prestasi
+            </a>
         </div>
 
         <form x-on:submit.prevent class="flex flex-wrap items-center gap-3">

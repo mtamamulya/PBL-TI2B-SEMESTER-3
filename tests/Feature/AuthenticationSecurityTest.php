@@ -62,7 +62,7 @@ class AuthenticationSecurityTest extends TestCase
         $this->assertDatabaseMissing('login_logs', ['email' => 'password']);
 
         $lastLogin = $user->fresh()->last_login
-            ->timezone(config('app.timezone'))
+            ->timezone(config('app.display_timezone'))
             ->locale('id')
             ->translatedFormat('d F Y, H:i');
         $this->get(route('mahasiswa.dashboard'))
@@ -140,7 +140,7 @@ class AuthenticationSecurityTest extends TestCase
             ],
         ]);
         $expected = Carbon::parse('2026-10-15 08:30:00')
-            ->timezone(config('app.timezone'))
+            ->timezone(config('app.display_timezone'))
             ->locale('id')
             ->translatedFormat('d F Y, H:i');
 
@@ -150,6 +150,28 @@ class AuthenticationSecurityTest extends TestCase
             ->assertDontSee('Belum tersedia');
 
         $this->get(route('pengajuan.dashboard'))
+            ->assertOk()
+            ->assertSee($expected)
+            ->assertDontSee('Belum tersedia');
+    }
+
+    public function test_api_login_time_is_shown_in_the_student_dashboard_in_the_display_timezone(): void
+    {
+        $user = $this->user(4);
+
+        $this->postJson('/api/v1/login', [
+            'email' => $user->email,
+            'password' => 'password',
+        ])->assertOk();
+
+        $lastLogin = $user->fresh()->last_login;
+        $expected = $lastLogin
+            ->timezone(config('app.display_timezone'))
+            ->locale('id')
+            ->translatedFormat('d F Y, H:i');
+
+        $this->actingAs($user->fresh())
+            ->get(route('mahasiswa.dashboard'))
             ->assertOk()
             ->assertSee($expected)
             ->assertDontSee('Belum tersedia');

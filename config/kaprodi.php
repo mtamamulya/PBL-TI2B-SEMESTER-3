@@ -28,6 +28,12 @@ return [
                     'active' => ['kaprodi.kurikulum.trk', 'kaprodi.kurikulum.trk.*', 'kaprodi.kurikulum.store', 'kaprodi.kurikulum.update', 'kaprodi.kurikulum.destroy', 'kaprodi.kurikulum.status'],
                 ],
                 ['label' => 'Mata Kuliah', 'route' => 'kaprodi.kurikulum.mata-kuliah', 'url' => 'kurikulum/mata-kuliah'],
+                [
+                    'label' => 'Penetapan Pengajaran',
+                    'route' => 'kaprodi.kurikulum.penetapan-pengajaran',
+                    'url' => 'kurikulum/penetapan-pengajaran',
+                    'active' => ['kaprodi.kurikulum.penetapan-pengajaran', 'kaprodi.kurikulum.penetapan-pengajaran.*'],
+                ],
                 ['label' => 'Tahun Akademik', 'route' => 'kaprodi.kurikulum.tahun-akademik', 'url' => 'kurikulum/tahun-akademik'],
             ]],
 

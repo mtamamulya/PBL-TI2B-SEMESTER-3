@@ -118,6 +118,97 @@ class MahasiswaBeritaApiIntegrationTest extends TestCase
         Storage::disk('public')->assertExists($article->sampul);
     }
 
+    public function test_student_can_save_or_resubmit_news_with_legacy_direvisi_status(): void
+    {
+        $this->withoutVite();
+        $student = $this->student('news-revision@test.local');
+        $category = $this->category();
+        $baseArticle = [
+            'id_user' => $student->getKey(),
+            'id_kategori' => $category->getKey(),
+            'sumber_kegiatan' => 'new',
+            'nama_kegiatan_terkait' => 'Pameran teknologi',
+            'kategori_berita' => 'Info Akademik',
+            'isi_berita' => '<p>Isi awal berita.</p>',
+            'sampul' => 'berita/sampul-tersimpan.png',
+            'status' => 'direvisi',
+            'tanggal_publish' => now()->subDay(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ];
+        $draftId = DB::table('berita')->insertGetId($baseArticle + [
+            'judul_berita' => 'Berita revisi untuk draft',
+        ], 'id_berita');
+        $submitId = DB::table('berita')->insertGetId($baseArticle + [
+            'judul_berita' => 'Berita revisi untuk diajukan',
+        ], 'id_berita');
+        $form = [
+            'source_type' => 'new',
+            'activity_name' => 'Pameran teknologi',
+            'category' => 'Info Akademik',
+            'content' => '<p>Isi berita setelah revisi.</p>',
+        ];
+
+        $this->actingAs($student)
+            ->put(route('pengajuan.berita.update', $draftId), $form + [
+                'intent' => 'draft',
+                'title' => 'Draft hasil revisi',
+            ])
+            ->assertRedirect(route('pengajuan.berita.show', $draftId));
+
+        $this->assertDatabaseHas('berita', [
+            'id_berita' => $draftId,
+            'status' => 'draft',
+            'judul_berita' => 'Draft hasil revisi',
+        ]);
+
+        $this->put(route('pengajuan.berita.update', $submitId), $form + [
+            'intent' => 'submit',
+            'title' => 'Berita revisi diajukan ulang',
+        ])->assertRedirect(route('pengajuan.berita.show', $submitId));
+
+        $this->assertDatabaseHas('berita', [
+            'id_berita' => $submitId,
+            'status' => 'diajukan',
+            'judul_berita' => 'Berita revisi diajukan ulang',
+            'tanggal_publish' => null,
+            'catatan_revisi' => null,
+        ]);
+
+        $this->getJson('/api/v1/berita?per_page=100')
+            ->assertOk()
+            ->assertJsonMissing(['id_berita' => $submitId]);
+        $this->getJson('/api/v1/berita/'.$submitId)->assertNotFound();
+
+        auth()->logout();
+        $this->getJson('/api/v1/berita?per_page=100')
+            ->assertOk()
+            ->assertJsonMissing(['id_berita' => $submitId]);
+        $this->getJson('/api/v1/berita/'.$submitId)->assertNotFound();
+
+        DB::table('roles')->updateOrInsert(
+            ['id_role' => 1],
+            ['nama_role' => 'admin']
+        );
+        $admin = User::create([
+            'id_role' => 1,
+            'email' => 'news-reviewer@test.local',
+            'password' => 'password',
+            'status' => true,
+        ]);
+
+        $this->actingAs($admin, 'sanctum')
+            ->getJson('/api/v1/berita?per_page=100')
+            ->assertOk()
+            ->assertJsonFragment([
+                'id_berita' => $submitId,
+                'status' => 'diajukan',
+            ]);
+        $this->getJson('/api/v1/berita/'.$submitId)
+            ->assertOk()
+            ->assertJsonPath('data.status', 'diajukan');
+    }
+
     public function test_news_api_hides_another_students_article(): void
     {
         $this->category();

@@ -5,23 +5,15 @@
 @section('content')
 
 @php
-    // Bagian @php lama (pengajaran, daftarKelas, dll) DIHAPUS karena data sekarang diambil lewat API.
     $selectClass = 'h-10 w-full appearance-none rounded-lg border border-gray-200 bg-white pr-9 pl-3.5 text-[15px] text-gray-900';
 @endphp
 
-    {{-- Judul halaman + tombol tambah --}}
-    <div class="flex flex-wrap items-start justify-between gap-4">
-        <div class="flex flex-col gap-1.5">
-            <h1 class="text-4xl font-bold tracking-tight">Pengajaran</h1>
-            <p class="text-2xl text-gray-400">Dashboard / Pengajaran</p>
-        </div>
-        <a href="{{ route('pengajaran.create') }}" class="mt-2 flex h-11 items-center gap-2 rounded-md bg-brand px-4 text-base font-medium text-white hover:bg-blue-700">
-            <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-            Tambah Pengajaran
-        </a>
+    {{-- Judul halaman (tanpa tombol Tambah karena mata kuliah di-plotting oleh Admin) --}}
+    <div class="flex flex-col gap-1.5">
+        <h1 class="text-4xl font-bold tracking-tight">Pengajaran</h1>
+        <p class="text-2xl text-gray-400">Dashboard / Pengajaran</p>
     </div>
 
-    {{-- x-data sekarang dipanggil tanpa parameter PHP --}}
     <section class="flex flex-col gap-6 rounded-lg bg-white p-4 shadow-sm"
              x-data="pengajaran()">
 
@@ -37,7 +29,6 @@
                 <label for="kelas" class="sr-only">Filter kelas</label>
                 <select id="kelas" x-model="f.kelas" x-on:change="halaman = 1" class="{{ $selectClass }}">
                     <option value="">Semua Kelas</option>
-                    {{-- Menggunakan template x-for bawaan Alpine, menggantikan @foreach PHP --}}
                     <template x-for="o in opsiKelas" :key="o">
                         <option :value="o" x-text="o"></option>
                     </template>
@@ -68,12 +59,12 @@
             </div>
         </div>
 
-        {{-- Indikator Loading (Opsional tapi bagus untuk UX API) --}}
+        {{-- Indikator Loading --}}
         <div x-show="isLoading" class="py-10 text-center text-sm text-gray-500">
             Mengambil data dari server...
         </div>
 
-        {{-- Tabel (Sama persis seperti kodemu, hanya dibungkus x-show agar disembunyikan saat loading) --}}
+        {{-- Tabel Daftar Pengajaran --}}
         <div x-show="!isLoading" class="overflow-x-auto rounded-md border border-gray-300">
             <table class="w-full min-w-[900px] table-fixed border-collapse text-sm">
                 <thead>
@@ -94,11 +85,15 @@
                             <td class="px-2.5 py-3" x-text="k.semester"></td>
                             <td class="px-2.5 py-2">
                                 <div class="flex items-center gap-3">
-                                    <a :href="`{{ url('/pengajaran') }}/${k.id}`" :aria-label="`Lihat detail ${k.matkul} kelas ${k.kelas}`"
+                                    <a :href="`{{ url('/pengajaran') }}/${k.id}`"
+                                       :aria-label="`Lihat detail ${k.matkul} kelas ${k.kelas}`"
+                                       title="Lihat Detail"
                                        class="flex size-8 items-center justify-center rounded-lg bg-blue-100 text-brand hover:bg-blue-200">
                                         <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>
                                     </a>
-                                    <a :href="`{{ url('/pengajaran') }}/${k.id}/edit`" :aria-label="`Edit ${k.matkul} kelas ${k.kelas}`"
+                                    <a :href="`{{ url('/pengajaran') }}/${k.id}/edit`"
+                                       :aria-label="`Kelola dokumen ${k.matkul} kelas ${k.kelas}`"
+                                       title="Input / Edit Dokumen Pendukung"
                                        class="flex size-8 items-center justify-center rounded-lg bg-orange-100 text-orange-400 hover:bg-orange-200">
                                         <svg class="size-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4l11-11a2.8 2.8 0 0 0-4-4L4 16zM13.5 6.5l4 4"/></svg>
                                     </a>
@@ -109,7 +104,11 @@
                 </tbody>
             </table>
 
-            <p x-show="terfilter.length === 0 && !isLoading" x-cloak class="px-4 py-10 text-center text-sm text-gray-500">
+            <p x-show="daftar.length === 0 && !isLoading" x-cloak class="px-4 py-10 text-center text-sm text-gray-500">
+                Belum ada mata kuliah yang di-plotting oleh Admin untuk akun Anda.
+            </p>
+
+            <p x-show="daftar.length > 0 && terfilter.length === 0 && !isLoading" x-cloak class="px-4 py-10 text-center text-sm text-gray-500">
                 Tidak ada pengajaran yang cocok dengan pencarian atau filter ini.
             </p>
         </div>
@@ -125,12 +124,11 @@
 <script>
     document.addEventListener('alpine:init', () => {
         Alpine.data('pengajaran', () => tabelData({
-            // Default awal berupa array kosong
-            daftar: [], 
+            daftar: [],
             opsiKelas: [],
             opsiTahun: [],
             opsiSemester: [],
-            isLoading: true, // Status untuk UX
+            isLoading: true,
 
             cari: '',
             f: { kelas: '', tahun: '', semester: '' },
@@ -143,10 +141,8 @@
                     (this.f.semester === '' || k.semester === this.f.semester));
             },
 
-            // Fungsi init() akan dijalankan otomatis oleh Alpine saat komponen dimuat di browser
             async init() {
                 try {
-                    // Prefix API proyek ini: /api/v1 (lihat bootstrap/app.php)
                     const respon = await fetch('/api/v1/pengajaran', {
                         method: 'GET',
                         credentials: 'same-origin',
@@ -156,7 +152,6 @@
                     const json = await respon.json();
 
                     if (json.status === 'success') {
-                        // Memasukkan data JSON dari Backend API ke dalam variabel Alpine Frontend
                         this.daftar = json.data.pengajaran;
                         this.opsiKelas = json.data.daftarKelas;
                         this.opsiTahun = json.data.daftarTahun;
@@ -165,7 +160,7 @@
                 } catch (error) {
                     console.error("Gagal mengambil API Pengajaran:", error);
                 } finally {
-                    this.isLoading = false; // Matikan loading saat selesai
+                    this.isLoading = false;
                 }
             }
         }, { perHalaman: 5, kunci: {} }));

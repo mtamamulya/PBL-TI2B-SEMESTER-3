@@ -48,24 +48,14 @@ class ImageUploadService
     ];
 
     /**
-     * Simpan berkas gambar yang di-upload ke disk `public`.
-     *
-     * @param  UploadedFile  $file  Berkas dari request (`$request->file(...)`)
-     * @param  string  $tujuan  `'foto-profil'` atau `'sampul-berita'`
-     * @return string Path relatif di disk public, contoh `foto-profil/uuid.jpg`
+     * Validasi gambar upload dan kembalikan MIME type berdasarkan isi berkas.
      *
      * @throws ValidationException Jika berkas tidak memenuhi syarat
      */
-    public function simpan(UploadedFile $file, string $tujuan): string
+    public function validasi(UploadedFile $file, string $tujuan): string
     {
-        $config = self::TUJUAN[$tujuan] ?? null;
-        if ($config === null) {
-            throw ValidationException::withMessages([
-                'file' => "Tujuan upload '{$tujuan}' tidak dikenal.",
-            ]);
-        }
+        $config = $this->konfigurasi($tujuan);
 
-        // --- Tolak ekstensi ganda (mis. "foto.php.jpg") ---
         $namaAsli = $file->getClientOriginalName();
         $tanpaEksAkhir = pathinfo($namaAsli, PATHINFO_FILENAME);
         if (str_contains($tanpaEksAkhir, '.')) {
@@ -74,7 +64,6 @@ class ImageUploadService
             ]);
         }
 
-        // --- Batas ukuran ---
         if ($file->getSize() > $config['batas']) {
             $batasMb = $config['batas'] / 1024 / 1024;
             throw ValidationException::withMessages([
@@ -82,7 +71,6 @@ class ImageUploadService
             ]);
         }
 
-        // --- Deteksi MIME dari isi berkas (finfo) ---
         $realPath = $file->getRealPath();
         if ($realPath === false) {
             throw ValidationException::withMessages([
@@ -99,7 +87,6 @@ class ImageUploadService
             ]);
         }
 
-        // --- Validasi struktur gambar dan dimensi ---
         $info = @getimagesize($realPath);
         if ($info === false || ! isset($info[0], $info[1])) {
             throw ValidationException::withMessages([
@@ -122,6 +109,23 @@ class ImageUploadService
             ]);
         }
 
+        return $mime;
+    }
+
+    /**
+     * Simpan berkas gambar yang di-upload ke disk `public`.
+     *
+     * @param  UploadedFile  $file  Berkas dari request (`$request->file(...)`)
+     * @param  string  $tujuan  `'foto-profil'` atau `'sampul-berita'`
+     * @return string Path relatif di disk public, contoh `foto-profil/uuid.jpg`
+     *
+     * @throws ValidationException Jika berkas tidak memenuhi syarat
+     */
+    public function simpan(UploadedFile $file, string $tujuan): string
+    {
+        $config = $this->konfigurasi($tujuan);
+        $mime = $this->validasi($file, $tujuan);
+
         // --- Simpan apa adanya dengan nama acak ---
         $ekstensi = self::MIME_KE_EKSTENSI[$mime];
         $namaFile = Str::uuid()->toString().'.'.$ekstensi;
@@ -132,6 +136,18 @@ class ImageUploadService
         }
 
         return $path;
+    }
+
+    private function konfigurasi(string $tujuan): array
+    {
+        $config = self::TUJUAN[$tujuan] ?? null;
+        if ($config === null) {
+            throw ValidationException::withMessages([
+                'file' => "Tujuan upload '{$tujuan}' tidak dikenal.",
+            ]);
+        }
+
+        return $config;
     }
 
     /**

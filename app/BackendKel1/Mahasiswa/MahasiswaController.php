@@ -148,7 +148,12 @@ class MahasiswaController extends Controller
             ], 404);
         }
 
-        $fotoUrl = ! empty($row['foto']) ? Storage::disk('public')->url($row['foto']) : null;
+        $foto = $row['foto'] ?? null;
+        $fotoUrl = ! is_string($foto) || $foto === ''
+            ? null
+            : (str_starts_with($foto, 'http://') || str_starts_with($foto, 'https://') || str_starts_with($foto, '/')
+                ? $foto
+                : Storage::disk('public')->url($foto));
 
         $academic = [
             ['Angkatan', $row['angkatan'] ?? '-'],
