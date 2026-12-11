@@ -2,8 +2,8 @@
 
 use App\BackendKel1\ProfilProdi\FasilitasProdiController;
 use App\Http\Controllers\AdminAuthController;
-// ---------- Controller Publik & Landing ----------
 use App\Http\Controllers\Kelompok1\Admin\AdminAkreditasiController;
+// ---------- Controller Publik & Landing ----------
 use App\Http\Controllers\Kelompok1\Admin\AdminBeritaController;
 use App\Http\Controllers\Kelompok1\Admin\AdminDashboardController;
 use App\Http\Controllers\Kelompok1\Admin\AdminDosenController;
@@ -12,8 +12,8 @@ use App\Http\Controllers\Kelompok1\Admin\AdminKategoriKegiatanController;
 use App\Http\Controllers\Kelompok1\Admin\AdminKegiatanController;
 use App\Http\Controllers\Kelompok1\Admin\AdminKegiatanDetailShowController;
 use App\Http\Controllers\Kelompok1\Admin\AdminKurikulumController;
-// ---------- Controller Admin ----------
 use App\Http\Controllers\Kelompok1\Admin\AdminMahasiswaController;
+// ---------- Controller Admin ----------
 use App\Http\Controllers\Kelompok1\Admin\AdminMataKuliahController;
 use App\Http\Controllers\Kelompok1\Admin\AdminPengajuanController;
 use App\Http\Controllers\Kelompok1\Admin\AdminPrestasiController;
@@ -23,6 +23,7 @@ use App\Http\Controllers\Kelompok1\AdminKaprodi\AdminKaprodiKegiatanHapusControl
 use App\Http\Controllers\Kelompok1\AdminKaprodi\AdminKaprodiKegiatanLaporanController;
 use App\Http\Controllers\Kelompok1\AdminKaprodi\AdminKaprodiKelompokBidangController;
 use App\Http\Controllers\Kelompok1\AdminKaprodi\AdminKaprodiNotifikasiController;
+use App\Http\Controllers\Kelompok1\AdminKaprodi\AdminKaprodiPenetapanPengajaranController;
 use App\Http\Controllers\Kelompok1\AdminKaprodi\AdminKaprodiPrestasiLaporanController;
 use App\Http\Controllers\Kelompok1\AdminKaprodi\AdminKaprodiProfilProdiController;
 use App\Http\Controllers\Kelompok1\AdminKaprodi\AdminKaprodiSkimController;
@@ -111,6 +112,27 @@ Route::prefix('admin')->middleware(AdminOnly::class)->group(function () {
         ->name('admin.kurikulum.tahun-akademik');
     Route::post('/kurikulum/tahun-akademik', [AdminKaprodiTahunAkademikController::class, 'store'])
         ->name('admin.kurikulum.tahun-akademik.store');
+
+    // Penetapan Pengajaran (Admin & Kaprodi: CRUD)
+    Route::prefix('kurikulum/penetapan-pengajaran')
+        ->name('admin.kurikulum.penetapan-pengajaran')
+        ->controller(AdminKaprodiPenetapanPengajaranController::class)
+        ->group(function () {
+            Route::get('/', 'index');
+            Route::get('/opsi', 'opsi')->name('.opsi');
+            Route::get('/paket', 'paketIndex')->name('.paket.index');
+            Route::post('/paket', 'paketStore')->name('.paket.store');
+            Route::patch('/paket/{idPaket}', 'paketUpdate')->whereNumber('idPaket')->name('.paket.update');
+            Route::delete('/paket/{idPaket}', 'paketDestroy')->whereNumber('idPaket')->name('.paket.destroy');
+            Route::get('/pengampu', 'pengampuIndex')->name('.pengampu.index');
+            Route::post('/pengampu', 'pengampuStore')->name('.pengampu.store');
+            Route::patch('/pengampu/{idPenugasan}', 'pengampuUpdate')->whereNumber('idPenugasan')->name('.pengampu.update');
+            Route::delete('/pengampu/{idPenugasan}', 'pengampuDestroy')->whereNumber('idPenugasan')->name('.pengampu.destroy');
+            Route::get('/pengampu/{idPenugasan}/pengganti', 'penggantiIndex')->whereNumber('idPenugasan')->name('.pengganti.index');
+            Route::post('/pengampu/{idPenugasan}/pengganti', 'penggantiStore')->whereNumber('idPenugasan')->name('.pengganti.store');
+            Route::patch('/pengampu/{idPenugasan}/pengganti/{idPengganti}', 'penggantiUpdate')->whereNumber(['idPenugasan', 'idPengganti'])->name('.pengganti.update');
+            Route::delete('/pengampu/{idPenugasan}/pengganti/{idPengganti}', 'penggantiDestroy')->whereNumber(['idPenugasan', 'idPengganti'])->name('.pengganti.destroy');
+        });
 
     // Data Dosen
     Route::get('/dosen', [AdminDosenController::class, 'index'])->name('admin.dosen');
@@ -254,6 +276,7 @@ Route::prefix('admin')->middleware(AdminOnly::class)->group(function () {
         'admin.prestasi.create',
         'admin.prestasi.show',
         'admin.prestasi.edit',
+        'admin.kurikulum.penetapan-pengajaran',
     ];
 
     foreach (config('admin.menu') as $m) {
@@ -292,6 +315,27 @@ Route::prefix('kaprodi')->middleware(KaprodiOnly::class)->group(function () {
     Route::get('/mahasiswa', [KaprodiMahasiswaController::class, 'index'])->name('kaprodi.mahasiswa');
     Route::get('/dosen/{id}', [KaprodiDosenController::class, 'show'])->name('kaprodi.dosen.show');
     Route::get('/mahasiswa/{id}', [KaprodiMahasiswaController::class, 'show'])->name('kaprodi.mahasiswa.show');
+
+    // Penetapan Pengajaran (Admin & Kaprodi: CRUD)
+    Route::prefix('kurikulum/penetapan-pengajaran')
+        ->name('kaprodi.kurikulum.penetapan-pengajaran')
+        ->controller(AdminKaprodiPenetapanPengajaranController::class)
+        ->group(function () {
+            Route::get('/', 'index');
+            Route::get('/opsi', 'opsi')->name('.opsi');
+            Route::get('/paket', 'paketIndex')->name('.paket.index');
+            Route::post('/paket', 'paketStore')->name('.paket.store');
+            Route::patch('/paket/{idPaket}', 'paketUpdate')->whereNumber('idPaket')->name('.paket.update');
+            Route::delete('/paket/{idPaket}', 'paketDestroy')->whereNumber('idPaket')->name('.paket.destroy');
+            Route::get('/pengampu', 'pengampuIndex')->name('.pengampu.index');
+            Route::post('/pengampu', 'pengampuStore')->name('.pengampu.store');
+            Route::patch('/pengampu/{idPenugasan}', 'pengampuUpdate')->whereNumber('idPenugasan')->name('.pengampu.update');
+            Route::delete('/pengampu/{idPenugasan}', 'pengampuDestroy')->whereNumber('idPenugasan')->name('.pengampu.destroy');
+            Route::get('/pengampu/{idPenugasan}/pengganti', 'penggantiIndex')->whereNumber('idPenugasan')->name('.pengganti.index');
+            Route::post('/pengampu/{idPenugasan}/pengganti', 'penggantiStore')->whereNumber('idPenugasan')->name('.pengganti.store');
+            Route::patch('/pengampu/{idPenugasan}/pengganti/{idPengganti}', 'penggantiUpdate')->whereNumber(['idPenugasan', 'idPengganti'])->name('.pengganti.update');
+            Route::delete('/pengampu/{idPenugasan}/pengganti/{idPengganti}', 'penggantiDestroy')->whereNumber(['idPenugasan', 'idPengganti'])->name('.pengganti.destroy');
+        });
 
     // Kegiatan gabungan (Dosen | Mahasiswa | Prodi). URL lama dialihkan ke tab yang sesuai.
     Route::get('/kegiatan', [KaprodiKegiatanController::class, 'index'])->name('kaprodi.kegiatan.index');
@@ -381,6 +425,7 @@ Route::prefix('kaprodi')->middleware(KaprodiOnly::class)->group(function () {
         'kaprodi.pengajuan.show',
         'kaprodi.prestasi',
         'kaprodi.profil',
+        'kaprodi.kurikulum.penetapan-pengajaran',
     ];
 
     foreach (config('kaprodi.menu') as $m) {
