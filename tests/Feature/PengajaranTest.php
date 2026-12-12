@@ -90,6 +90,43 @@ class PengajaranTest extends TestCase
 
     // ---------- Halaman web ----------
 
+    public function test_penetapan_paket_pengampu_dan_arsip_tetap_menyimpan_id_lama(): void
+    {
+        $base = '/api/v1/penetapan-pengajaran';
+        DB::table('roles')->insertOrIgnore([
+            ['id_role' => 1, 'nama_role' => 'admin'],
+            ['id_role' => 2, 'nama_role' => 'kaprodi'],
+            ['id_role' => 3, 'nama_role' => 'dosen'],
+            ['id_role' => 4, 'nama_role' => 'mahasiswa'],
+        ]);
+        $admin = User::factory()->create(['id_role' => 1, 'status' => true]);
+        $kaprodi = User::factory()->create(['id_role' => 2, 'status' => true]);
+        $dosen = $this->dosen();
+        $mk = $this->matkul();
+        DB::table('kurikulum')->where('id_prodi', $this->prodi->getKey())->update(['tahun_terbit' => 2024]);
+        $kelas = $this->rombel();
+        $periode = $this->ta->getKey();
+        $data = ['id_tahun_akademik' => $periode, 'angkatan' => 2024, 'id_mk' => $mk->id_mk, 'jumlah_pertemuan' => 16];
+        $this->actingAs($admin, 'sanctum')->getJson("$base/opsi?id_tahun_akademik=$periode&angkatan=2024")
+            ->assertOk()->assertJsonPath('data.kelas.0.id_enrollment_tingkat_kelas', $kelas->getKey());
+        $paket = $this->postJson("$base/paket", $data)->assertCreated()->json('data.id');
+        $this->postJson("$base/paket", $data)->assertConflict();
+        $payload = ['id_paket' => $paket, 'id_enrollment_tingkat_kelas' => $kelas->getKey(), 'id_dosen' => $dosen->getKey()];
+        $id = $this->actingAs($kaprodi, 'sanctum')->postJson("$base/pengampu", $payload)->assertCreated()->json('data.id');
+        $this->postJson("$base/pengampu", $payload)->assertConflict();
+        $this->patchJson("$base/paket/$paket", ['jumlah_pertemuan' => 12])->assertOk()->assertJsonPath('data.jumlah_pertemuan', 12);
+        $mhs = User::factory()->create(['id_role' => 4, 'status' => true]);
+        $mhs->mahasiswa()->create(['nama' => 'Uji', 'nim' => '43324001', 'tahun_masuk' => 2024]);
+        $this->actingAs($mhs, 'sanctum')->getJson("$base/mahasiswa?id_tahun_akademik=$periode&angkatan=2023")->assertOk()->assertJsonPath('data.0.id', $paket)->assertJsonMissingPath('data.0.id_dosen');
+        $this->deleteJson("$base/paket/$paket")->assertForbidden();
+        $this->actingAs($admin, 'sanctum')->deleteJson("$base/paket/$paket")->assertOk();
+        $this->assertSoftDeleted('enrollment_kelas_mata_kuliah', ['id_enrollment_kelas_mk' => $id]);
+        $this->getJson("$base/pengampu?id_paket=$paket")->assertNotFound();
+        $baru = $this->postJson("$base/paket", $data)->assertCreated()->json('data.id');
+        $this->postJson("$base/pengampu", array_replace($payload, ['id_paket' => $baru]))->assertCreated();
+        $this->assertDatabaseHas('enrollment_kelas_mata_kuliah', ['id_enrollment_kelas_mk' => $id, 'id_paket' => $paket]);
+    }
+
     public function test_page_routes_point_to_web_pages_not_to_the_api(): void
     {
         $this->assertSame(url('/pengajaran'), route('pengajaran.index'));

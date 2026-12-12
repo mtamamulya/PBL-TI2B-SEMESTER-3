@@ -28,7 +28,12 @@
             @endif
         </div>
         @if ($item['cover'])
-            <img src="{{ asset('storage/'.$item['cover']) }}" alt="Foto sampul {{ $item['title'] }}" class="max-h-[420px] w-full rounded-xl object-cover">
+            <img src="{{ asset('storage/'.$item['cover']) }}" alt="Foto sampul {{ $item['title'] }}"
+                onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden'); this.nextElementSibling.classList.add('flex');"
+                class="max-h-[420px] w-full rounded-xl object-cover">
+            <div aria-hidden="true" class="hidden h-[240px] w-full items-center justify-center rounded-xl bg-[#E4EDFB] text-[#8A8A90]">
+                <x-icon name="news" :size="56" :stroke="1.3" />
+            </div>
         @endif
         <div class="grid gap-3 rounded-xl bg-[#F9FAFB] p-4 text-sm sm:grid-cols-2">
             <div><span class="text-[#6B7280]">Sumber kegiatan</span><p class="mt-1 font-medium">{{ $item['source_type'] === 'previous' ? 'Kegiatan sebelumnya' : 'Tanpa kegiatan sebelumnya' }}</p></div>

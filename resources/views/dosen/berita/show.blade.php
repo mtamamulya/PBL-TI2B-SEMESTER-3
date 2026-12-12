@@ -63,13 +63,14 @@
                     <h2 class="text-2xl leading-snug font-bold" x-text="berita.judul"></h2>
 
                     {{-- Foto Sampul --}}
-                    <template x-if="berita.sampul">
-                        <img :src="berita.sampul.startsWith('berita/') ? '/storage/' + berita.sampul : berita.sampul" alt="Foto sampul" class="h-56 w-full object-cover rounded-lg">
+                    <template x-if="berita.sampul && !berita._imgError">
+                        <img :src="berita.sampul.startsWith('berita/') ? '/storage/' + berita.sampul : berita.sampul"
+                             x-on:error="berita._imgError = true"
+                             alt="Foto sampul" class="h-56 w-full object-cover rounded-lg">
                     </template>
-                    <template x-if="!berita.sampul">
-                        <div class="flex h-56 items-center justify-center gap-2 rounded-lg bg-gray-200 text-sm text-gray-600">
-                            <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 8"/></svg>
-                            Foto sampul
+                    <template x-if="!berita.sampul || berita._imgError">
+                        <div class="flex h-56 items-center justify-center gap-2 rounded-lg bg-[#E4EDFB] text-sm text-[#8A8A90]">
+                            <x-icon name="news" :size="40" :stroke="1.3" />
                         </div>
                     </template>
 

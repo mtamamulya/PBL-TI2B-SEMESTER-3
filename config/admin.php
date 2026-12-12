@@ -33,6 +33,12 @@ return [
                     'active' => ['admin.kurikulum.trk', 'admin.kurikulum.trk.*', 'admin.kurikulum.store', 'admin.kurikulum.update', 'admin.kurikulum.destroy', 'admin.kurikulum.status'],
                 ],
                 ['label' => 'Mata Kuliah', 'route' => 'admin.kurikulum.mata-kuliah', 'url' => 'kurikulum/mata-kuliah'],
+                [
+                    'label' => 'Penetapan Pengajaran',
+                    'route' => 'admin.kurikulum.penetapan-pengajaran',
+                    'url' => 'kurikulum/penetapan-pengajaran',
+                    'active' => ['admin.kurikulum.penetapan-pengajaran', 'admin.kurikulum.penetapan-pengajaran.*'],
+                ],
                 ['label' => 'Tahun Akademik', 'url' => '/admin/kurikulum/tahun-akademik', 'route' => 'admin.kurikulum.tahun-akademik'],
             ],
         ],
