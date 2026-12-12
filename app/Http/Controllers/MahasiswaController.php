@@ -642,7 +642,8 @@ class MahasiswaController extends Controller
             'anggota.*.peran' => ['required', Rule::in(['Anggota'])],
             'deskripsi' => ['nullable', 'string', 'max:1000'],
             'dokumen' => ['nullable', 'array', 'max:5'],
-            'dokumen.*' => ['array:url,jenis'],
+            'dokumen.*' => ['array:url,jenis,nama'],
+            'dokumen.*.nama' => ['nullable', 'string', 'max:255'],
             'dokumen.*.url' => [
                 'nullable', 'url', 'max:2048',
                 function (string $attribute, mixed $value, \Closure $fail) {
@@ -667,8 +668,6 @@ class MahasiswaController extends Controller
             'dokumen.*.jenis' => ['nullable', Rule::in($jenisDok)],
             'dokumen_pertahankan' => ['nullable', 'array', 'max:5'],
             'dokumen_pertahankan.*' => ['integer'],
-            'dokumen_pertahankan' => ['nullable', 'array', 'max:5'],
-            'dokumen_pertahankan.*' => ['integer'],
             'dokumen_hapus' => ['nullable', 'array'],
             'dokumen_hapus.*' => ['integer'],
         ], [
@@ -686,7 +685,8 @@ class MahasiswaController extends Controller
             'tanggal_mulai' => 'Tanggal mulai', 'tanggal_selesai' => 'Tanggal selesai',
             'bentuk' => 'Bentuk partisipasi', 'kegiatan' => 'Kegiatan sebelumnya',
             'anggota.*.nama' => 'Nama anggota', 'anggota.*.peran' => 'Peran anggota',
-            'dokumen.*.url' => 'Tautan bukti', 'dokumen.*.jenis' => 'Jenis dokumen',
+            'dokumen.*.nama' => 'Nama dokumen', 'dokumen.*.url' => 'Tautan bukti',
+            'dokumen.*.jenis' => 'Kategori dokumen',
         ]);
 
         $validator->after(function ($validator) use ($request, $record) {
@@ -833,14 +833,15 @@ class MahasiswaController extends Controller
                 $jenis = JenisDokumen::firstOrCreate([
                     'nama_jenis_dokumen' => $dokumen['jenis'],
                 ]);
+                $namaDokumen = trim((string) ($dokumen['nama'] ?? ''));
+                if ($namaDokumen === '') {
+                    $namaDokumen = basename(parse_url($dokumen['url'], PHP_URL_PATH) ?? '') ?: $dokumen['jenis'];
+                }
+
                 $record->buktiPrestasi()->create([
                     'id_jenis_dokumen' => $jenis->getKey(),
                     'link' => $dokumen['url'],
-                    'nama_file' => mb_substr(
-                        basename(parse_url($dokumen['url'], PHP_URL_PATH) ?? '') ?: $dokumen['jenis'],
-                        0,
-                        255
-                    ),
+                    'nama_file' => mb_substr($namaDokumen, 0, 255),
                 ]);
             }
         });

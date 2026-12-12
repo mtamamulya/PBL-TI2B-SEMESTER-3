@@ -4,11 +4,9 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class PengajuanFormTest extends TestCase
@@ -186,12 +184,22 @@ class PengajuanFormTest extends TestCase
         $pengajuan = $this->get(route('pengajuan.create'))
             ->assertOk()
             ->assertViewIs('mahasiswa.pengajuan.create')
+            ->assertSee('Dokumen Pendukung')
+            ->assertSee('Maksimal 5 dokumen')
+            ->assertSee('Nama Dokumen')
+            ->assertSee('Jenis Dokumen')
+            ->assertSee('Tambah Tautan Dokumen')
             ->assertDontSee('Penelitian Dosen');
         $kegiatan = $this->get(route('kegiatan.create'))
             ->assertOk()
             ->assertViewIs('mahasiswa.pengajuan.create')
             ->assertSee('Tambah Kegiatan')
             ->assertSee('Kategori Kegiatan')
+            ->assertSee('Dokumen Pendukung')
+            ->assertSee('Maksimal 5 dokumen')
+            ->assertSee('Nama Dokumen')
+            ->assertSee('Jenis Dokumen')
+            ->assertSee('Tambah Tautan Dokumen')
             ->assertSee("Alpine.data('mahasiswaNotifBell'", false)
             ->assertDontSee('=======')
             ->assertDontSee('>>>>>>>');
@@ -204,6 +212,31 @@ class PengajuanFormTest extends TestCase
             $expectedStudentCategories,
             $kegiatan->viewData('categoriesData')->pluck('nama_kategori')->all()
         );
+
+        foreach ([$pengajuan, $kegiatan] as $response) {
+            $document = new \DOMDocument;
+            $document->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
+            $xpath = new \DOMXPath($document);
+            $heading = $xpath->query('//*[@id="h-dokumen"]')->item(0);
+
+            $this->assertNotNull($heading);
+            $documentPosition = strpos($response->getContent(), 'aria-labelledby="h-dokumen"');
+            $this->assertNotFalse($documentPosition);
+            preg_match_all(
+                '~</?template\b[^>]*>~i',
+                substr($response->getContent(), 0, $documentPosition),
+                $templateTags
+            );
+            $templateDepth = 0;
+            foreach ($templateTags[0] as $templateTag) {
+                $templateDepth += str_starts_with($templateTag, '</') ? -1 : 1;
+            }
+            $this->assertSame(0, $templateDepth, 'Dokumen Pendukung tidak boleh berada di dalam template yang belum ditutup.');
+            $this->assertSame(0, $xpath->query('ancestor::template', $heading)->length);
+            $this->assertSame(1, $xpath->query('ancestor::section[@aria-labelledby="h-dokumen"]', $heading)->length);
+            $this->assertSame(0, $xpath->query('ancestor::section[@aria-labelledby="h-detail"]', $heading)->length);
+            $this->assertSame(1, $xpath->query('ancestor::section[@x-show="activeCategory !== null"]', $heading)->length);
+        }
 
         $this->loginDosen();
         $this->get(route('pengajuan.dosen.create'))
@@ -289,6 +322,73 @@ class PengajuanFormTest extends TestCase
         $this->assertTrue($fields->firstWhere('key', 'penyelenggara')['wajib']);
     }
 
+    public function test_lomba_form_hides_duplicate_metadata_and_uses_level_and_url_controls(): void
+    {
+        $categoryId = DB::table('kategori')
+            ->where('id_jenis_kegiatan', $this->idJenisMahasiswa)
+            ->where('nama_kategori', 'Lomba')
+            ->value('id_kategori');
+
+        foreach ([
+            'Participation (optional)' => 'teks',
+            'Level (optional)' => 'teks',
+            'Perusahaan / Penyelenggara (optional)' => 'teks',
+            'Info Url (optional)' => 'teks',
+            'Documents (optional)' => 'teks',
+        ] as $input => $type) {
+            if (! DB::table('isian_kategori')->where('id_kategori', $categoryId)->where('input', $input)->exists()) {
+                DB::table('isian_kategori')->insert([
+                    'id_kategori' => $categoryId,
+                    'input' => $input,
+                    'jenis_input' => $type,
+                    'aturan' => 'NULL',
+                    'jumlah_isian' => 1,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
+        }
+
+        Cache::forget('pengajuan.categories.v2.mahasiswa.0.0');
+        $response = $this->get(route('kegiatan.create'))->assertOk();
+        $category = $response->viewData('categoriesData')->firstWhere('nama_kategori', 'Lomba');
+        $fields = collect($category['form_isian']);
+        $level = $fields->firstWhere('key', 'level');
+        $infoUrl = $fields->firstWhere('key', 'info url');
+        $organizer = $fields->firstWhere('key', 'penyelenggara');
+
+        $this->assertNotNull($level);
+        $this->assertTrue($level['wajib']);
+        $this->assertSame(
+            ['Kabupaten', 'Provinsi', 'Nasional', 'Internasional'],
+            array_column($level['pilihan'], 'nilai')
+        );
+        $this->assertSame('Tingkat Lomba / Kejuaraan', $level['label']);
+        $this->assertSame('Tautan Informasi Lomba', $infoUrl['label']);
+        $this->assertSame(1, $fields->where('key', 'penyelenggara')->count());
+        $this->assertTrue($organizer['wajib']);
+        $this->assertFalse($fields->contains(fn (array $field) => in_array($field['key'], ['participation', 'documents'], true)));
+
+        $html = $response->getContent();
+        $this->assertStringContainsString(":type=\"field.key === 'info url' ? 'url' : 'text'\"", $html);
+
+        $rawFields = collect($category['isian']);
+        $this->post(route('kegiatan.store'), [
+            'id_kategori' => $categoryId,
+            'title' => 'Lomba dengan tingkat tidak valid',
+            'participation' => 'Individu',
+            'detail' => [
+                $rawFields->firstWhere('input', 'Penyelenggara')['id_isian_kategori'] => 'Penyelenggara',
+                $rawFields->firstWhere('input', 'Lokasi')['id_isian_kategori'] => 'Semarang',
+                $rawFields->firstWhere('input', 'Level (optional)')['id_isian_kategori'] => 'Antargalaksi',
+                $rawFields->firstWhere('input', 'Info Url (optional)')['id_isian_kategori'] => 'bukan-url',
+            ],
+        ])->assertSessionHasErrors([
+            'detail.'.$level['id_isian_kategori'],
+            'detail.'.$infoUrl['id_isian_kategori'],
+        ]);
+    }
+
     public function test_activity_form_autocompletes_advisors_and_team_members_and_calculates_duration_dates(): void
     {
         $categoryId = DB::table('kategori')
@@ -319,6 +419,16 @@ class PengajuanFormTest extends TestCase
             }
         }
 
+        DB::table('isian_kategori')->insert([
+            'id_kategori' => $categoryId,
+            'input' => 'Dokumen Pendukung Tes',
+            'jenis_input' => 'berkas',
+            'aturan' => 'NOT NULL',
+            'jumlah_isian' => 1,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
         Cache::forget('pengajuan.categories.v2.mahasiswa.0.0');
         $response = $this->get(route('kegiatan.create'))->assertOk();
         $category = $response->viewData('categoriesData')->firstWhere('nama_kategori', 'Magang');
@@ -339,13 +449,27 @@ class PengajuanFormTest extends TestCase
         $this->assertStringContainsString('x-on:keydown.enter.prevent="chooseAdvisor(field, advisorMatches(field)[0])"', $html);
         $this->assertStringContainsString('x-on:keydown.enter.prevent="if (filteredStudents.length) addMember(filteredStudents[0])"', $html);
         $this->assertStringContainsString('syncEndDateFromDuration', $html);
-        $this->assertStringContainsString('Tanggal selesai akan terisi otomatis', $html);
+        $this->assertStringContainsString('x-on:input="$nextTick(() => { if (isDurationField(field)) syncEndDateFromDuration(true) })"', $html);
+        $this->assertStringContainsString('x-on:input="$nextTick(() => { if (isStartDateField(field)) syncEndDateFromDuration(true) })"', $html);
+        $this->assertStringContainsString('Tanggal selesai terisi otomatis dari tanggal mulai dan durasi.', $html);
+        $this->assertStringContainsString('Dokumen Pendukung', $html);
+        $this->assertStringContainsString('Nama Dokumen', $html);
+        $this->assertStringContainsString('Jenis Dokumen', $html);
+        $this->assertStringContainsString('OneDrive', $html);
+        $this->assertStringContainsString('Tambah Tautan Dokumen', $html);
+        $this->assertStringContainsString('maxDocuments: 5', $html);
+        $this->assertStringContainsString('documents: []', $html);
+        $this->assertStringContainsString("documents[' + idx + '][url]", $html);
+        $this->assertStringContainsString('x-model="doc.name"', $html);
+        $this->assertStringContainsString('x-model="doc.url"', $html);
+        $this->assertStringNotContainsString('type="file"', $html);
+        $this->assertStringNotContainsString('detail_files[', $html);
+        $this->assertDoesNotMatchRegularExpression('~>\s*x-init="initMultiValues\(\); initFieldValues\(\); \$watch~', $html);
     }
 
     public function test_dynamic_submission_persists_details_and_rejects_wrong_role_category(): void
     {
         $this->makeStudentCategoriesRequireLetter();
-        Storage::fake('public');
 
         $idKategoriMhs = DB::table('kategori')->where('nama_kategori', 'Lomba')->value('id_kategori');
         $idKategoriDosen = DB::table('kategori')->where('nama_kategori', 'Penelitian Dosen')->value('id_kategori');
@@ -353,11 +477,11 @@ class PengajuanFormTest extends TestCase
             ->where('id_kategori', $idKategoriMhs)
             ->pluck('id_isian_kategori', 'input');
 
-        $idIsianBerkas = DB::table('isian_kategori')->insertGetId([
+        DB::table('isian_kategori')->insert([
             'id_kategori' => $idKategoriMhs,
             'input' => 'Sertifikat Lomba',
             'jenis_input' => 'berkas',
-            'aturan' => 'NULL',
+            'aturan' => 'NOT NULL',
             'jumlah_isian' => 1,
             'created_at' => now(),
             'updated_at' => now(),
@@ -370,8 +494,12 @@ class PengajuanFormTest extends TestCase
                 $isianIds['Penyelenggara'] => 'Kemendiktisaintek',
                 $isianIds['Lokasi'] => 'Semarang',
             ],
-            'detail_files' => [
-                $idIsianBerkas => UploadedFile::fake()->create('sertifikat.pdf', 100, 'application/pdf'),
+            'documents' => [
+                [
+                    'name' => 'Sertifikat Lomba',
+                    'type' => 'Dokumentasi',
+                    'url' => 'https://drive.google.com/file/d/sertifikat/view',
+                ],
             ],
         ]);
 
@@ -388,12 +516,56 @@ class PengajuanFormTest extends TestCase
             'id_isian_kategori' => $isianIds['Lokasi'],
             'isian' => 'Semarang',
         ]);
+        $this->assertDatabaseHas('dokumen', [
+            'id_kegiatan' => $newId,
+            'nama_file' => 'Sertifikat Lomba',
+            'link_dokumen' => 'https://drive.google.com/file/d/sertifikat/view',
+        ]);
+
+        $this->from(route('pengajuan.create'))
+            ->post(route('pengajuan.store'), [
+                'id_kategori' => $idKategoriMhs,
+                'title' => 'Pengajuan dengan nama dokumen kosong',
+                'detail' => [
+                    $isianIds['Penyelenggara'] => 'Kemendiktisaintek',
+                    $isianIds['Lokasi'] => 'Semarang',
+                ],
+                'documents' => [
+                    [
+                        'name' => '   ',
+                        'type' => 'Dokumentasi',
+                        'url' => 'https://drive.google.com/file/d/sertifikat-kosong/view',
+                    ],
+                ],
+            ])
+            ->assertRedirect(route('pengajuan.create'))
+            ->assertSessionHasErrors('documents.0.name');
 
         $this->get(route('pengajuan.show', $newId))
             ->assertOk()
             ->assertSee('Lomba Inovasi Mahasiswa')
             ->assertSee('Kemendiktisaintek')
             ->assertSee('Semarang');
+
+        $documents = collect(range(1, 6))
+            ->map(fn (int $index) => [
+                'name' => "Sertifikat Lomba {$index}",
+                'type' => 'Dokumentasi',
+                'url' => "https://drive.google.com/file/d/sertifikat-{$index}/view",
+            ])
+            ->all();
+        $this->from(route('pengajuan.create'))
+            ->post(route('pengajuan.store'), [
+                'id_kategori' => $idKategoriMhs,
+                'title' => 'Pengajuan dengan terlalu banyak dokumen',
+                'detail' => [
+                    $isianIds['Penyelenggara'] => 'Kemendiktisaintek',
+                    $isianIds['Lokasi'] => 'Semarang',
+                ],
+                'documents' => $documents,
+            ])
+            ->assertRedirect(route('pengajuan.create'))
+            ->assertSessionHasErrors('documents');
 
         $this->from(route('pengajuan.create'))
             ->post(route('pengajuan.store'), [
@@ -416,6 +588,46 @@ class PengajuanFormTest extends TestCase
             ])
             ->assertRedirect(route('pengajuan.create'))
             ->assertSessionHasErrors('id_kategori');
+    }
+
+    public function test_adding_activity_saves_supporting_documents(): void
+    {
+        $categoryId = DB::table('kategori')
+            ->where('id_jenis_kegiatan', $this->idJenisMahasiswa)
+            ->where('nama_kategori', 'Volunteer')
+            ->value('id_kategori');
+        $fields = DB::table('isian_kategori')
+            ->where('id_kategori', $categoryId)
+            ->pluck('id_isian_kategori', 'input');
+
+        $this->post(route('kegiatan.store'), [
+            'id_kategori' => $categoryId,
+            'title' => 'Kegiatan Relawan Kampus',
+            'participation' => 'Individu',
+            'detail' => [
+                $fields['Penyelenggara'] => 'Komunitas Kampus',
+                $fields['Lokasi'] => 'Semarang',
+            ],
+            'documents' => [
+                [
+                    'name' => 'Surat Tugas Relawan',
+                    'type' => 'Dokumen Pendukung',
+                    'url' => 'https://drive.google.com/file/d/surat-tugas/view',
+                ],
+            ],
+        ])->assertRedirect(route('kegiatan.index'));
+
+        $activityId = DB::table('kegiatan')
+            ->where('nama_kegiatan', 'Kegiatan Relawan Kampus')
+            ->value('id_kegiatan');
+
+        $this->assertNotNull($activityId);
+        $this->assertDatabaseHas('dokumen', [
+            'id_kegiatan' => $activityId,
+            'nama_file' => 'Surat Tugas Relawan',
+            'tipe_dokumen' => 'Dokumen Pendukung',
+            'link_dokumen' => 'https://drive.google.com/file/d/surat-tugas/view',
+        ]);
     }
 
     public function test_dynamic_submission_can_be_edited_and_updated(): void
