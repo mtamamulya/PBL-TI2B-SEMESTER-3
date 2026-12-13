@@ -7,6 +7,7 @@ use App\Models\Prestasi;
 use App\Models\User;
 use App\Repositories\DosenStore;
 use App\Support\ApiClient;
+use App\Support\ApiException;
 use App\Support\FasilitasPublik;
 use Illuminate\Support\Str;
 
@@ -68,7 +69,14 @@ class LandingKel1HomeController extends Controller
         $fasilitasHasil = FasilitasPublik::ambil();
         $fasilitas = array_slice($fasilitasHasil['daftar'], 0, 5);
 
-        return view('home', compact('prestasi', 'stats', 'dosen', 'news', 'fasilitas', 'jumlahDosen', 'jumlahMahasiswa'));
+        try {
+            $aktif = ApiClient::publik()->get('/akreditasi/aktif')['data'] ?? [];
+            $peringkatAkreditasi = trim($aktif['peringkat'] ?? '');
+        } catch (ApiException) {
+            $peringkatAkreditasi = '';
+        }
+
+        return view('home', compact('prestasi', 'stats', 'dosen', 'news', 'fasilitas', 'jumlahDosen', 'jumlahMahasiswa', 'peringkatAkreditasi'));
     }
 
     /** Ambil 6 berita terbaru yang sudah publish via REST API. */

@@ -243,7 +243,7 @@
                             <polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"></polyline>
                         </svg>
                         <div class="text-sm font-bold text-[#0B3A8C] md:text-base">Akreditasi</div>
-                        <div class="mt-1 text-[11px] font-semibold text-gray-700">Baik Sekali</div>
+                        <div class="mt-1 max-w-full [overflow-wrap:anywhere] text-[11px] font-semibold text-gray-700">{{ $peringkatAkreditasi !== '' ? $peringkatAkreditasi : 'Belum tersedia' }}</div>
                     </div>
                 </div>
 

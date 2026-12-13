@@ -17,6 +17,26 @@ class ProfilProdiBerandaTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_kartu_akreditasi_mengikuti_peringkat_aktif_saat_beranda_dimuat_ulang(): void
+    {
+        Http::fake([
+            '*/akreditasi/aktif' => Http::sequence()
+                ->push(['data' => ['peringkat' => 'Baik Sekali']])
+                ->push(['data' => ['peringkat' => 'Unggul']])
+                ->push(['data' => ['peringkat' => null]])
+                ->push(['message' => 'Belum ada akreditasi aktif'], 404)
+                ->push([], 503),
+            '*' => Http::response(['data' => []]),
+        ]);
+
+        $this->get('/')->assertOk()->assertSeeInOrder(['Laboratorium', 'Akreditasi', 'Baik Sekali']);
+        $this->get('/')->assertOk()->assertSeeInOrder(['Laboratorium', 'Akreditasi', 'Unggul'])->assertDontSee('Baik Sekali');
+        foreach (['peringkat kosong', 'tidak ada data aktif', 'API gagal'] as $kondisi) {
+            $this->get('/')->assertOk()->assertSeeInOrder(['Laboratorium', 'Akreditasi', 'Belum tersedia'])
+                ->assertDontSee('Baik Sekali')->assertDontSee('Unggul');
+        }
+    }
+
     public function test_statistik_trk_mengikuti_status_mahasiswa_dan_dosen_saat_halaman_dimuat_ulang(): void
     {
         Http::fake(['*' => Http::response(['data' => []])]);
