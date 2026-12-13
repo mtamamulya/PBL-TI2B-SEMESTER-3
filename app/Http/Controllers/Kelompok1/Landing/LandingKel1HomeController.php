@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Kelompok1\Landing;
 
 use App\Http\Controllers\Controller;
 use App\Models\Prestasi;
+use App\Models\User;
 use App\Repositories\DosenStore;
 use App\Support\ApiClient;
 use App\Support\FasilitasPublik;
@@ -52,6 +53,13 @@ class LandingKel1HomeController extends Controller
 
         // Dosen AKTIF dari database (mode database). Mode json: null, jadi view memakai data sementaranya.
         $dosen = $this->dosenStore->publik();
+        // Di TRK, semua dosen dengan akun aktif dihitung sebagai dosen tetap.
+        $jumlahDosen = $dosen !== null
+            ? count($dosen)
+            : User::where('status', true)->whereHas('dosen')->count();
+        $jumlahMahasiswa = User::where('status', true)
+            ->whereHas('mahasiswa', fn ($q) => $q->where('status_mahasiswa', 'Aktif'))
+            ->count();
 
         // Berita terbaru dari API (publik, tanpa token)
         $news = $this->ambilBerita();
@@ -60,7 +68,7 @@ class LandingKel1HomeController extends Controller
         $fasilitasHasil = FasilitasPublik::ambil();
         $fasilitas = array_slice($fasilitasHasil['daftar'], 0, 5);
 
-        return view('home', compact('prestasi', 'stats', 'dosen', 'news', 'fasilitas'));
+        return view('home', compact('prestasi', 'stats', 'dosen', 'news', 'fasilitas', 'jumlahDosen', 'jumlahMahasiswa'));
     }
 
     /** Ambil 6 berita terbaru yang sudah publish via REST API. */

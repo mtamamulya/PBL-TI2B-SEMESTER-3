@@ -2,6 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\User;
+use App\Repositories\DosenDbStore;
+use App\Repositories\DosenStore;
 use App\Support\ProfilProdiLanding;
 use Database\Seeders\ProfilTrkSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -13,6 +16,33 @@ use Tests\TestCase;
 class ProfilProdiBerandaTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_statistik_trk_mengikuti_status_mahasiswa_dan_dosen_saat_halaman_dimuat_ulang(): void
+    {
+        Http::fake(['*' => Http::response(['data' => []])]);
+        $this->app->bind(DosenStore::class, DosenDbStore::class);
+        DB::table('roles')->insertOrIgnore([
+            ['id_role' => 3, 'nama_role' => 'dosen'],
+            ['id_role' => 4, 'nama_role' => 'mahasiswa'],
+        ]);
+        foreach (['Aktif', 'Aktif', 'Cuti', 'Lulus', 'Aktif'] as $i => $status) {
+            $user = User::factory()->create(['id_role' => 4, 'status' => $i !== 4]);
+            $user->mahasiswa()->create([
+                'nim' => '4322600'.$i, 'nama' => 'Mahasiswa '.$i, 'tahun_masuk' => 2026, 'status_mahasiswa' => $status,
+            ]);
+        }
+        foreach ([true, false] as $i => $aktif) {
+            $user = User::factory()->create(['id_role' => 3, 'status' => $aktif]);
+            $user->dosen()->create(['nip' => '19850101201001200'.$i, 'nama' => 'Dosen '.$i]);
+        }
+
+        $this->get('/')->assertOk()->assertViewHas('jumlahMahasiswa', 2)->assertViewHas('jumlahDosen', 1)
+            ->assertSeeInOrder(['Apa itu TRK?', '2', 'Mahasiswa aktif', '1', 'Dosen tetap']);
+
+        DB::table('mahasiswa')->where('status_mahasiswa', 'Aktif')->update(['status_mahasiswa' => 'Lulus']);
+        User::whereHas('dosen')->update(['status' => false]);
+        $this->get('/')->assertOk()->assertViewHas('jumlahMahasiswa', 0)->assertViewHas('jumlahDosen', 0);
+    }
 
     public function test_data_awal_hanya_mengisi_kolom_kosong_trk(): void
     {
