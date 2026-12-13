@@ -57,6 +57,30 @@ class PenetapanPengajaranTest extends TestCase
             ->assertSee('Dosen Pengampu');
     }
 
+    public function test_kedua_peran_dapat_menyimpan_dan_memeriksa_ulang_pengampu(): void
+    {
+        $item = [
+            'id' => 32, 'id_paket' => 21, 'id_enrollment_tingkat_kelas' => 9,
+            'nama_kelas' => 'B', 'id_dosen' => 7, 'nama_dosen' => 'Dosen Uji',
+        ];
+        Http::fake([
+            '*/api/v1/penetapan-pengajaran/pengampu*' => Http::sequence()
+                ->push(['success' => true, 'data' => $item], 201)
+                ->push(['success' => true, 'data' => [$item]])
+                ->push(['success' => true, 'data' => $item], 201)
+                ->push(['success' => true, 'data' => [$item]]),
+        ]);
+        foreach (['admin', 'kaprodi'] as $peran) {
+            $this->actingAs($this->buatPenggunaPeran($peran));
+            $prefix = $peran.'.kurikulum.penetapan-pengajaran.pengampu.';
+            $this->postJson(route($prefix.'store'), [
+                'id_paket' => 21, 'id_enrollment_tingkat_kelas' => 9, 'id_dosen' => 7,
+            ])->assertCreated()->assertJsonPath('data', $item);
+            $this->getJson(route($prefix.'index', ['id_paket' => 21]))
+                ->assertOk()->assertJsonPath('data.0', $item);
+        }
+    }
+
     public function test_api_tidak_tersedia_tidak_menghasilkan_sukses_semu(): void
     {
         Http::fake(['*' => Http::response(['message' => 'Tidak tersedia'], 503)]);

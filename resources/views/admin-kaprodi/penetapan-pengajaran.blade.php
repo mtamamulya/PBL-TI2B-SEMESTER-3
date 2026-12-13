@@ -338,13 +338,19 @@
                         </div>
                         <button
                             type="button"
-                            x-on:click="bukaModalTambahPengampu()" :disabled="loading.pengampu"
+                            x-on:click="bukaModalTambahPengampu()"
+                            :disabled="loading.pengampu || !kelasTersedia().length"
+                            :class="{ 'opacity-50 cursor-not-allowed': loading.pengampu || !kelasTersedia().length }"
                             class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md bg-[#2277FF] px-3.5 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-[#1B65DB] sm:text-sm"
                         >
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
                             Tetapkan Pengampu Kelas
                         </button>
                     </div>
+
+                    <p x-show="!loading.pengampu && opsi.kelas.length && !kelasTersedia().length" class="text-sm text-gray-600">
+                        Semua kelas sudah memiliki pengampu. Gunakan Ubah untuk mengganti dosen.
+                    </p>
 
                     {{-- Loading Pengampu --}}
                     <div x-show="loading.pengampu" class="flex items-center justify-center gap-2 rounded-lg border border-[#E8E8EC] bg-[#FAFAFB] py-10 text-sm text-[#6B6B72]" role="status">
@@ -750,12 +756,12 @@
                             id="input-pengampu-kelas"
                             x-ref="fokusPengampuKelas"
                             x-model="formPengampu.id_enrollment_tingkat_kelas"
-                            :disabled="formPengampu.mode === 'edit'"
+                            :disabled="submitting || formPengampu.mode === 'edit'"
                             class="{{ $selectCls }}"
                         >
                             <option value="">-- Pilih Kelas --</option>
-                            <template x-for="k in opsi.kelas" :key="k.id_enrollment_tingkat_kelas">
-                                <option :value="String(k.id_enrollment_tingkat_kelas)" x-text="k.nama_kelas"></option>
+                            <template x-for="k in kelasFormPengampu()" :key="k.id_enrollment_tingkat_kelas">
+                                <option :value="String(k.id_enrollment_tingkat_kelas)" :selected="String(k.id_enrollment_tingkat_kelas) === formPengampu.id_enrollment_tingkat_kelas" x-text="k.nama_kelas"></option>
                             </template>
                         </select>
                         <svg class="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-[#1C2024]" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6l6 -6"/></svg>
@@ -768,7 +774,7 @@
                 <div class="flex flex-col gap-1.5">
                     <label for="input-pengampu-dosen" class="text-sm font-medium text-[#0A0A0A]">Dosen Pengampu Utama</label>
                     <div class="relative">
-                        <select id="input-pengampu-dosen" x-ref="fokusPengampuDosen" x-model="formPengampu.id_dosen" class="{{ $selectCls }}">
+                        <select id="input-pengampu-dosen" x-ref="fokusPengampuDosen" x-model="formPengampu.id_dosen" :disabled="submitting" class="{{ $selectCls }}">
                             <option value="">-- Pilih Dosen --</option>
                             <template x-for="d in opsi.dosen" :key="d.id_dosen">
                                 <option :value="String(d.id_dosen)" x-text="d.nama_dosen"></option>
@@ -1299,7 +1305,7 @@ function penetapanPengajaranApp(cfg) {
                 const res = await this.requestJson(this.baseUrl + '/pengampu?id_paket=' + encodeURIComponent(this.selectedPaketId));
                 if (versi !== this.versi.pengampu) return;
                 this.pengampuList = Array.isArray(res.data) ? res.data : [];
-                const kelas = this.pengampuList.find(p => String(p.id) === pilihan) || this.pengampuList[0];
+                const kelas = this.pengampuList.find(p => String(p.id) === pilihan);
                 if (kelas) await this.pilihPenugasanUntukPengganti(kelas.id);
             } catch (err) {
                 if (versi !== this.versi.pengampu) return;
@@ -1476,7 +1482,20 @@ function penetapanPengajaranApp(cfg) {
         },
 
         // --- CRUD PENGAMPU ---
+        kelasTersedia() {
+            const terisi = new Set(this.pengampuList.map(p => String(p.id_enrollment_tingkat_kelas)));
+            return this.opsi.kelas.filter(k => !terisi.has(String(k.id_enrollment_tingkat_kelas)));
+        },
+
+        kelasFormPengampu() {
+            if (this.formPengampu.mode !== 'edit') return this.kelasTersedia();
+            return this.pengampuList.filter(p => String(p.id) === String(this.formPengampu.id_penugasan));
+        },
+
         bukaModalTambahPengampu(idKelas = '') {
+            const tersedia = this.kelasTersedia();
+            if (this.loading.pengampu || !tersedia.length) return;
+            if (idKelas && !tersedia.some(k => String(k.id_enrollment_tingkat_kelas) === String(idKelas))) return;
             this.formPengampu = {
                 mode: 'create',
                 id_penugasan: null,
@@ -1497,42 +1516,80 @@ function penetapanPengajaranApp(cfg) {
         },
 
         async simpanPengampu() {
-            if (this.submitting) return;
-            this.submitting = true;
+            if (this.submitting || this.loading.pengampu) return;
+            const form = this.formPengampu;
+            const edit = form.mode === 'edit';
+            const paket = Number(this.selectedPaketId);
+            const kelas = Number(form.id_enrollment_tingkat_kelas);
+            const dosen = Number(form.id_dosen);
             this.resetFormError();
+            this.notifikasi.sukses = '';
+            this.notifikasi.galat = '';
+            if (!this.kelasFormPengampu().some(k => Number(k.id_enrollment_tingkat_kelas) === kelas)) {
+                this.formError.fields.id_enrollment_tingkat_kelas = ['Pilih kelas yang masih tersedia.'];
+                return;
+            }
+
+            const url = this.baseUrl + '/pengampu';
+            const sesuai = p => p?.id && Number(p.id_paket) === paket
+                && Number(p.id_enrollment_tingkat_kelas) === kelas && Number(p.id_dosen) === dosen
+                && (!edit || Number(p.id) === Number(form.id_penugasan));
+            let hasil;
+            this.submitting = true;
             try {
-                let res;
-                if (this.formPengampu.mode === 'edit') {
-                    res = await this.requestJson(this.baseUrl + '/pengampu/' + encodeURIComponent(this.formPengampu.id_penugasan), {
-                        method: 'PATCH',
-                        body: {
-                            id_dosen: this.formPengampu.id_dosen ? Number(this.formPengampu.id_dosen) : null,
-                        },
-                    });
-                } else {
-                    res = await this.requestJson(this.baseUrl + '/pengampu', {
-                        method: 'POST',
-                        body: {
-                            id_paket: Number(this.selectedPaketId),
-                            id_enrollment_tingkat_kelas: this.formPengampu.id_enrollment_tingkat_kelas ? Number(this.formPengampu.id_enrollment_tingkat_kelas) : null,
-                            id_dosen: this.formPengampu.id_dosen ? Number(this.formPengampu.id_dosen) : null,
-                        },
-                    });
-                }
-                this.submitting = false;
-                this.tutupModal('formPengampu');
-                this.notifikasi.sukses = res.message || 'Dosen pengampu berhasil disimpan.';
-                await this.muatPengampu();
+                const res = await this.requestJson(edit ? url + '/' + form.id_penugasan : url, {
+                    method: edit ? 'PATCH' : 'POST',
+                    body: edit ? { id_dosen: dosen || null } : {
+                        id_paket: paket, id_enrollment_tingkat_kelas: kelas, id_dosen: dosen || null,
+                    },
+                });
+                if (!sesuai(res.data)) throw { status: 502 };
+                hasil = res.data;
             } catch (err) {
-                this.submitting = false;
                 if (err.status === 404) {
+                    this.submitting = false;
                     this.tutupModal('formPengampu');
                     this.notifikasi.galat = err.message;
                     await this.muatPengampu();
-                } else if (err.status !== 401) {
-                    this.tanganiErrorForm(err);
+                    return;
                 }
+                if (err.status !== 0 && err.status < 500 && (edit || err.status !== 409)) {
+                    if (err.status !== 401) this.tanganiErrorForm(err);
+                    return;
+                }
+
+                // Respons bisa terputus setelah transaksi selesai. Konfirmasi tanpa mengulang mutasi.
+                let daftar;
+                try {
+                    daftar = (await this.requestJson(url + '?id_paket=' + paket)).data;
+                } catch (cek) {
+                    if (cek.status === 401) return;
+                }
+                if (Array.isArray(daftar)) {
+                    hasil = daftar.find(sesuai);
+                    this.pengampuList = daftar;
+                    if (!this.penugasanTerpilih()) this.resetPengganti();
+                    if (!hasil && !edit && daftar.some(p => Number(p.id_enrollment_tingkat_kelas) === kelas)) {
+                        this.submitting = false;
+                        this.tutupModal('formPengampu');
+                        this.notifikasi.galat = 'Kelas sudah memiliki pengampu lain. Gunakan Ubah untuk mengganti dosen.';
+                        return;
+                    }
+                }
+                if (!hasil) {
+                    this.formError.umum = err.status === 409 ? err.message
+                        : 'Status penyimpanan belum terkonfirmasi. Muat ulang daftar pengampu sebelum mencoba lagi.';
+                    return;
+                }
+            } finally {
+                this.submitting = false;
             }
+
+            this.pengampuList = [...this.pengampuList.filter(p => Number(p.id_enrollment_tingkat_kelas) !== kelas), hasil];
+            this.tutupModal('formPengampu');
+            this.notifikasi.sukses = 'Pengampu kelas ' + hasil.nama_kelas + ' sudah tersimpan: ' + hasil.nama_dosen + '.';
+            // Muat data pengganti secara terpisah saat pengguna memilih Kelola Pengganti.
+            this.resetPengganti();
         },
 
         bukaModalLepasPengampu(penugasan) {

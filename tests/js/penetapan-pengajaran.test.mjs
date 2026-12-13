@@ -7,11 +7,90 @@ const view = readFileSync(new URL('../../resources/views/admin-kaprodi/penetapan
 const script = view.slice(view.indexOf('function penetapanPengajaranApp'), view.lastIndexOf('</script>'));
 
 function halaman() {
-    const create = runInNewContext(script + '\npenetapanPengajaranApp', { URLSearchParams });
+    const create = runInNewContext(script + '\npenetapanPengajaranApp', { URLSearchParams, document: { activeElement: null } });
     const app = create({ initial: { angkatan: 2025, id_tahun_akademik: 8 }, baseUrl: '' });
     app.sinkronUrl = () => {};
+    app.$nextTick = () => {};
     return app;
 }
+
+const pengampu = { id: 32, id_paket: 21, id_enrollment_tingkat_kelas: 9, nama_kelas: 'B', id_dosen: 7, nama_dosen: 'Dosen Uji' };
+
+function formKelasB() {
+    const app = halaman();
+    app.selectedPaketId = '21';
+    app.opsi.kelas = [{ id_enrollment_tingkat_kelas: '9', nama_kelas: 'B' }];
+    app.bukaModalTambahPengampu(9);
+    app.formPengampu.id_dosen = '7';
+    return app;
+}
+
+test('simpan langsung menutup dialog, kelas terisi hanya dapat diubah dan tersedia lagi setelah dilepas', async () => {
+    const app = formKelasB();
+    const metode = [];
+    app.requestJson = async (url, opsi) => {
+        metode.push(opsi?.method);
+        return { data: { ...pengampu, id_dosen: opsi.body.id_dosen } };
+    };
+    await app.simpanPengampu();
+    assert.equal(app.modal.formPengampu, false);
+    assert.match(app.notifikasi.sukses, /Dosen Uji/);
+    assert.equal(app.kelasTersedia().length, 0);
+    app.bukaModalTambahPengampu(9);
+    assert.equal(app.modal.formPengampu, false);
+    app.opsi.kelas.push({ id_enrollment_tingkat_kelas: 10, nama_kelas: 'C' });
+    assert.deepEqual(app.kelasTersedia().map(k => k.nama_kelas), ['C']);
+    app.bukaModalEditPengampu(pengampu);
+    assert.equal(app.kelasFormPengampu()[0].nama_kelas, 'B');
+    app.formPengampu.id_dosen = '8';
+    await app.simpanPengampu();
+    assert.equal(app.pengampuList.length, 1);
+    assert.equal(app.pengampuList[0].id_dosen, 8);
+    assert.deepEqual(metode, ['POST', 'PATCH']);
+    app.requestJson = async () => ({ data: [] });
+    await app.muatPengampu();
+    assert.equal(app.kelasTersedia().length, 2);
+});
+
+for (const status of [0, 503, 409]) {
+    test('respons ' + status + ' diperiksa ulang tanpa mengirim dua kali', async () => {
+        const app = formKelasB();
+        const calls = [];
+        app.requestJson = async (url, opts) => {
+            calls.push(url);
+            if (opts?.method === 'POST') throw { status };
+            return { data: [pengampu] };
+        };
+        await app.simpanPengampu();
+        assert.deepEqual(calls, ['/pengampu', '/pengampu?id_paket=21']);
+        assert.equal(app.modal.formPengampu, false);
+        assert.equal(app.formError.umum, '');
+        assert.equal(app.notifikasi.galat, '');
+        assert.match(app.notifikasi.sukses, /tersimpan/);
+    });
+}
+
+test('pengampu berbeda tidak dianggap berhasil dan kelas langsung terkunci', async () => {
+    const app = formKelasB();
+    app.requestJson = async (url, opts) => {
+        if (opts) throw { status: 409 };
+        return { data: [{ ...pengampu, id_dosen: 11 }] };
+    };
+    await app.simpanPengampu();
+    assert.equal(app.notifikasi.sukses, '');
+    assert.match(app.notifikasi.galat, /pengampu lain/);
+    assert.equal(app.kelasTersedia().length, 0);
+});
+
+test('ketika konfirmasi juga gagal, pertahankan isian tanpa mengklaim sukses', async () => {
+    const app = formKelasB();
+    app.requestJson = async () => { throw { status: 503 }; };
+    await app.simpanPengampu();
+    assert.equal(app.modal.formPengampu, true);
+    assert.equal(app.formPengampu.id_dosen, '7');
+    assert.equal(app.notifikasi.sukses, '');
+    assert.match(app.formError.umum, /belum terkonfirmasi/);
+});
 
 test('gagal memuat angkatan baru membersihkan seluruh data lama', async () => {
     const app = halaman();
