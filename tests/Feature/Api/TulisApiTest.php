@@ -245,8 +245,9 @@ class TulisApiTest extends TestCase
         $this->masukSebagai(1);
         $lama = $this->buatAkreditasi('Lama', true);
 
-        $this->postJson('/api/v1/akreditasi', ['lembaga' => 'BAN-PT', 'tahun_terbit' => 2024, 'aktifkan' => true])
+        $this->postJson('/api/v1/akreditasi', ['lembaga' => 'BAN-PT', 'peringkat' => 'Baik Sekali', 'tahun_terbit' => 2024, 'aktifkan' => true])
             ->assertStatus(201)
+            ->assertJsonPath('data.peringkat', 'Baik Sekali')
             ->assertJsonPath('data.lembaga', 'BAN-PT')
             ->assertJsonPath('data.status', true);
 
@@ -271,8 +272,14 @@ class TulisApiTest extends TestCase
         $this->masukSebagai(1);
         $a = $this->buatAkreditasi('A', false);
 
-        $this->putJson("/api/v1/akreditasi/{$a->id_akreditasi}", ['lembaga' => 'LAM Infokom', 'tahun_terbit' => 2025])
-            ->assertOk()->assertJsonPath('data.lembaga', 'LAM Infokom');
+        $data = ['lembaga' => 'LAM Infokom', 'tahun_terbit' => 2025];
+        $this->putJson("/api/v1/akreditasi/{$a->id_akreditasi}", $data + ['peringkat' => 'Unggul'])
+            ->assertOk()->assertJsonPath('data.lembaga', 'LAM Infokom')->assertJsonPath('data.peringkat', 'Unggul');
+        foreach (['', str_repeat('a', 51)] as $peringkat) {
+            $this->putJson("/api/v1/akreditasi/{$a->id_akreditasi}", $data + ['peringkat' => $peringkat])
+                ->assertUnprocessable()->assertJsonValidationErrors('peringkat');
+        }
+        $this->assertSame('Unggul', $a->refresh()->peringkat);
         $this->putJson("/api/v1/akreditasi/{$a->id_akreditasi}", ['tahun_terbit' => 2025])->assertStatus(422);
         $this->postJson('/api/v1/akreditasi', [])->assertStatus(422);
     }

@@ -17,7 +17,7 @@ use RuntimeException;
  *
  * Pemetaan: id <- id_akreditasi, lembaga <- keterangan (varchar 50, wajib), year <- tahun_terbit,
  *           berlaku_sampai <- berlaku_sampai, status (aktif|nonaktif) <- status (boolean), file <- link,
- *           nomor_sk <- nomor_sk* (kolom usulan; dilewati otomatis bila belum ada). Peringkat sudah dihapus dari aplikasi.
+ *           nomor_sk <- nomor_sk* (kolom usulan; dilewati otomatis bila belum ada).
  * id_user (wajib) diisi pengguna yang login.
  */
 class AkreditasiDbStore extends AkreditasiStore
@@ -45,6 +45,7 @@ class AkreditasiDbStore extends AkreditasiStore
             }
 
             $a = new Akreditasi;
+            $a->peringkat = $data['peringkat'] ?? null;
             $a->forceFill(KolomOpsional::saring('akreditasi', [
                 'id_user' => $this->idUser(),
                 'keterangan' => $data['lembaga'],
@@ -66,6 +67,7 @@ class AkreditasiDbStore extends AkreditasiStore
             return null;
         }
 
+        $a->peringkat = $data['peringkat'] ?? $a->peringkat;
         $a->forceFill(KolomOpsional::saring('akreditasi', [
             'keterangan' => $data['lembaga'],
             'tahun_terbit' => (int) $data['year'],
@@ -128,7 +130,7 @@ class AkreditasiDbStore extends AkreditasiStore
         return [
             'id' => (string) $a->id_akreditasi,
             'lembaga' => (string) $a->keterangan,
-            'peringkat' => '',
+            'peringkat' => (string) $a->peringkat,
             'nomor_sk' => (string) $a->getAttribute('nomor_sk'),
             'year' => (string) $a->getAttribute('tahun_terbit'),
             'berlaku_sampai' => $berlaku ? substr((string) $berlaku, 0, 10) : '',

@@ -145,13 +145,10 @@ class PenggantiPengajaranController
             ->join('enrollment_tingkat_kelas as etk', 'etk.id_enrollment_tingkat_kelas', '=', 'k.id_enrollment_tingkat_kelas')
             ->join('kelas as c', 'c.id_kelas', '=', 'etk.id_kelas')
             ->join('dosen as du', 'du.id_dosen', '=', 'k.id_dosen')
-            ->leftJoin('paket_pengajaran as p', 'p.id_paket', '=', 'k.id_paket')
+            ->join('paket_pengajaran as p', 'p.id_paket', '=', 'k.id_paket')
             ->where('em.id_tahun_akademik', $idPeriode)
             ->whereNull('k.deleted_at')
-            ->where(function ($q) {
-                $q->whereNull('k.id_paket')
-                    ->orWhereNull('p.deleted_at');
-            })
+            ->whereNull('p.deleted_at')
             ->where(function ($q) use ($idDosenLogin) {
                 $q->where('k.id_dosen', $idDosenLogin)
                     ->orWhereExists(function ($sub) use ($idDosenLogin) {
@@ -208,16 +205,16 @@ class PenggantiPengajaranController
 
             return [
                 'id_penugasan' => (int) $row->id_penugasan,
-                'id_paket' => $row->id_paket !== null ? (int) $row->id_paket : null,
+                'id_paket' => (int) $row->id_paket,
                 'id_tahun_akademik' => (int) $row->id_tahun_akademik,
                 'periode' => $row->periode,
-                'angkatan' => $row->angkatan !== null ? (int) $row->angkatan : null,
+                'angkatan' => (int) $row->angkatan,
                 'id_mk' => (int) $row->id_mk,
                 'kode_mk' => $row->kode_mk,
                 'nama_mk' => $row->nama_mk,
                 'id_enrollment_tingkat_kelas' => (int) $row->id_enrollment_tingkat_kelas,
                 'nama_kelas' => $row->nama_kelas,
-                'jumlah_pertemuan' => $row->jumlah_pertemuan !== null ? (int) $row->jumlah_pertemuan : null,
+                'jumlah_pertemuan' => (int) $row->jumlah_pertemuan,
                 'id_dosen_utama' => (int) $row->id_dosen_utama,
                 'nama_dosen_utama' => $row->nama_dosen_utama,
                 'peran' => $isUtama ? 'utama' : 'pengganti',
@@ -287,6 +284,7 @@ class PenggantiPengajaranController
 
         $penugasan = DB::table('enrollment_kelas_mata_kuliah')
             ->where('id_enrollment_kelas_mk', $idPenugasan)
+            ->where('id_paket', $idPaket)
             ->whereNull('deleted_at')
             ->lockForUpdate()
             ->first();
@@ -325,13 +323,14 @@ class PenggantiPengajaranController
             abort(ApiResponse::gagal('Dosen pengganti tidak boleh sama dengan pengampu utama.', 409));
         }
 
+        // Baca kondisi terbaru setelah menunggu kunci induk, termasuk pada REPEATABLE READ.
         $bentrok = DB::table('pengganti_pengajaran')
             ->where('id_penugasan', (int) $penugasan->id_enrollment_kelas_mk)
             ->whereNull('deleted_at')
             ->when($kecualiId !== null, fn ($q) => $q->where('id_pengganti', '!=', $kecualiId))
             ->where('pertemuan_mulai', '<=', $sampai)
             ->where('pertemuan_sampai', '>=', $mulai)
-            ->exists();
+            ->lockForUpdate()->first(['id_pengganti']);
 
         if ($bentrok) {
             abort(ApiResponse::gagal('Rentang pertemuan beririsan dengan jadwal pengganti lain pada kelas ini.', 409));

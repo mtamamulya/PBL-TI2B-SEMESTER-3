@@ -11,7 +11,6 @@ use App\Support\SemesterAkademik;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
 class PenetapanController
@@ -123,9 +122,10 @@ class PenetapanController
 
         return DB::transaction(function () use ($id, $d) {
             $p = $this->kunciPaket($id);
-            if ($d['jumlah_pertemuan'] < $p->jumlah_pertemuan && Schema::hasTable('pengganti_pengajaran')) {
+            if ($d['jumlah_pertemuan'] < $p->jumlah_pertemuan) {
                 $bentrok = DB::table('pengganti_pengajaran as g')->join('enrollment_kelas_mata_kuliah as k', 'k.id_enrollment_kelas_mk', '=', 'g.id_penugasan')
-                    ->where('k.id_paket', $id)->whereNull('k.deleted_at')->whereNull('g.deleted_at')->where('g.pertemuan_sampai', '>', $d['jumlah_pertemuan'])->exists();
+                    ->where('k.id_paket', $id)->whereNull('k.deleted_at')->whereNull('g.deleted_at')->where('g.pertemuan_sampai', '>', $d['jumlah_pertemuan'])
+                    ->lockForUpdate()->first(['g.id_pengganti']);
                 if ($bentrok) {
                     return ApiResponse::gagal('Sesuaikan rentang pengganti sebelum mengurangi jumlah pertemuan.', 409);
                 }
@@ -211,7 +211,8 @@ class PenetapanController
     private function kunciPenugasan(int $id): Builder
     {
         $q = DB::table('enrollment_kelas_mata_kuliah')->where('id_enrollment_kelas_mk', $id)->whereNotNull('id_paket')->whereNull('deleted_at');
-        $this->kunciPaket((clone $q)->firstOrFail()->id_paket);
+        $paket = $this->kunciPaket((clone $q)->firstOrFail()->id_paket);
+        $q->where('id_paket', $paket->id_paket);
         (clone $q)->lockForUpdate()->firstOrFail();
 
         return $q;
@@ -223,7 +224,8 @@ class PenetapanController
 
         return DB::transaction(function () use ($id, $dosen) {
             $q = $this->kunciPenugasan($id);
-            if (Schema::hasTable('pengganti_pengajaran') && DB::table('pengganti_pengajaran')->where('id_penugasan', $id)->where('id_dosen', $dosen)->whereNull('deleted_at')->exists()) {
+            if (DB::table('pengganti_pengajaran')->where('id_penugasan', $id)
+                ->where('id_dosen', $dosen)->whereNull('deleted_at')->lockForUpdate()->first(['id_pengganti'])) {
                 return ApiResponse::gagal('Dosen masih tercatat sebagai pengganti.', 409);
             }
             $q->update(['id_dosen' => $dosen, 'updated_at' => now()]);
