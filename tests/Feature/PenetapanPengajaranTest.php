@@ -6,7 +6,6 @@ use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 class PenetapanPengajaranTest extends TestCase
@@ -15,32 +14,13 @@ class PenetapanPengajaranTest extends TestCase
 
     private function buatPenggunaPeran(string $namaRole): User
     {
-        $role = Role::query()->firstOrCreate(['nama_role' => $namaRole]);
+        $id = $namaRole === 'admin' ? 1 : 2;
+        $role = Role::unguarded(fn () => Role::firstOrCreate(['id_role' => $id], ['nama_role' => $namaRole]));
 
         return User::factory()->create([
             'id_role' => $role->getKey(),
+            'status' => true,
         ]);
-    }
-
-    private function daftarkanRouteApiDummy(): void
-    {
-        if (! Route::has('api.penetapan-pengajaran.opsi')) {
-            Route::prefix('/api/v1/penetapan-pengajaran')->group(function () {
-                Route::get('/opsi', fn () => response()->json(['success' => true, 'data' => []]))->name('api.penetapan-pengajaran.opsi');
-                Route::get('/paket', fn () => response()->json(['success' => true, 'data' => []]));
-                Route::post('/paket', fn () => response()->json(['success' => true, 'data' => []], 201));
-                Route::patch('/paket/{id}', fn () => response()->json(['success' => true, 'data' => []]));
-                Route::delete('/paket/{id}', fn () => response()->json(['success' => true, 'data' => null]));
-                Route::get('/pengampu', fn () => response()->json(['success' => true, 'data' => []]));
-                Route::post('/pengampu', fn () => response()->json(['success' => true, 'data' => []], 201));
-                Route::patch('/pengampu/{id}', fn () => response()->json(['success' => true, 'data' => []]));
-                Route::delete('/pengampu/{id}', fn () => response()->json(['success' => true, 'data' => null]));
-                Route::get('/pengampu/{id}/pengganti', fn () => response()->json(['success' => true, 'data' => []]));
-                Route::post('/pengampu/{id}/pengganti', fn () => response()->json(['success' => true, 'data' => []], 201));
-                Route::patch('/pengampu/{id}/pengganti/{idPengganti}', fn () => response()->json(['success' => true, 'data' => []]));
-                Route::delete('/pengampu/{id}/pengganti/{idPengganti}', fn () => response()->json(['success' => true, 'data' => null]));
-            });
-        }
     }
 
     public function test_menu_sidebar_penetapan_pengajaran_tepat_di_bawah_mata_kuliah_untuk_admin_dan_kaprodi(): void
@@ -77,9 +57,19 @@ class PenetapanPengajaranTest extends TestCase
             ->assertSee('Dosen Pengampu');
     }
 
+    public function test_api_tidak_tersedia_tidak_menghasilkan_sukses_semu(): void
+    {
+        Http::fake(['*' => Http::response(['message' => 'Tidak tersedia'], 503)]);
+        foreach (['admin', 'kaprodi'] as $peran) {
+            $this->actingAs($this->buatPenggunaPeran($peran))
+                ->postJson(route($peran.'.kurikulum.penetapan-pengajaran.paket.store'), [
+                    'id_tahun_akademik' => 8, 'angkatan' => 2025, 'id_mk' => 14, 'jumlah_pertemuan' => 65,
+                ])->assertStatus(503)->assertJsonPath('success', false);
+        }
+    }
+
     public function test_alur_paket_pengampu_dan_pengganti_terhubung_ke_kontrak_api(): void
     {
-        $this->daftarkanRouteApiDummy();
         $admin = $this->buatPenggunaPeran('admin');
 
         Http::fake([
