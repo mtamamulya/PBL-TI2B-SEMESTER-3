@@ -61,6 +61,7 @@ class NotifikasiStafApiTest extends TestCase
                 'id_jenis_kegiatan' => $jenis,
                 'nama_kategori' => 'Lomba Notifikasi',
                 'kebutuhan' => 'surat',
+                'isi_surat' => 'Template surat uji.',
                 'created_at' => now(), 'updated_at' => now(),
             ], 'id_kategori');
         }
