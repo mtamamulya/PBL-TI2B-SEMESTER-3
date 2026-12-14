@@ -3,10 +3,10 @@
 @section('title', 'Penetapan Pengajaran')
 
 @php
-    $selectCls = 'h-10 w-full appearance-none rounded-lg border border-[#E8E8EC] bg-white px-3.5 pr-10 text-sm text-[#2E2E2E] outline-none transition-colors focus:border-[#2277FF] disabled:cursor-not-allowed disabled:bg-[#F4F4F6] disabled:text-[#8E8E93]';
+    $selectCls = 'h-10 w-full appearance-none rounded-lg border border-[#E8E8EC] bg-white px-4 pr-10 text-sm text-[#2E2E2E] outline-none transition-colors focus:border-[#2277FF] disabled:cursor-not-allowed disabled:bg-[#F4F4F6] disabled:text-[#8E8E93] sm:text-base';
     $inputCls = 'h-10 w-full rounded-lg border border-[#E8E8EC] bg-white px-3.5 text-sm text-[#2E2E2E] outline-none transition-colors focus:border-[#2277FF] disabled:cursor-not-allowed disabled:bg-[#F4F4F6]';
-    $th = 'border border-[#00002F]/15 px-3.5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-[#0A0A0A]';
-    $td = 'border border-[#00002F]/15 px-3.5 py-3 text-sm text-[#1C2024]';
+    $th = 'border border-[#00002F]/15 px-4 py-3 font-semibold text-[#0A0A0A]';
+    $td = 'border border-[#00002F]/15 px-4 py-3 text-[#1C2024]';
     $konfigurasi = [
         'baseUrl' => route($routePrefix),
         'loginUrl' => $loginUrl,
@@ -25,13 +25,7 @@
         <h1 class="text-[28px] font-bold leading-tight tracking-[-0.2px] text-[#111] sm:text-[32px] sm:leading-[38px]">
             Penetapan Pengajaran
         </h1>
-        <nav aria-label="Breadcrumb" class="flex flex-wrap items-center gap-1.5 text-sm text-[#6B6B72] sm:text-base">
-            <a href="{{ route($dashboardRoute) }}" class="transition-colors hover:text-[#2277FF]">Dashboard</a>
-            <span aria-hidden="true">/</span>
-            <span>Kurikulum</span>
-            <span aria-hidden="true">/</span>
-            <span class="font-medium text-[#111]">Penetapan Pengajaran</span>
-        </nav>
+        <x-admin.breadcrumb :items="[['Dashboard', $dashboardRoute], ['Kurikulum'], ['Penetapan Pengajaran']]" />
     </div>
 
     {{-- Notifikasi Sukses --}}
@@ -124,7 +118,7 @@
             {{-- Penanda Konteks Sedang Diedit --}}
             <div class="flex items-center justify-between gap-3 rounded-lg border border-[#CFE0FF] bg-[#EEF4FF] px-4 py-2.5 text-xs text-[#0B3A8C] sm:col-span-2 lg:col-span-1">
                 <div class="min-w-0">
-                    <div class="font-semibold uppercase tracking-wider text-[#2277FF]">Konteks Aktif Dikelola</div>
+                    <div class="font-medium text-[#2277FF]">Konteks Aktif Dikelola</div>
                     <div class="mt-0.5 truncate text-sm font-bold text-[#0B3A8C]" x-text="labelKonteksAktif()"></div>
                 </div>
                 <span class="shrink-0 rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1F66E5] shadow-2xs" x-text="paketList.length + ' MK'"></span>
@@ -209,7 +203,7 @@
                     <thead class="bg-[#000055]/[0.03]">
                         <tr>
                             <th class="{{ $th }} w-14 text-center">No</th>
-                            <th class="{{ $th }} w-32">Kode MK</th>
+                            <th class="{{ $th }} w-32 text-center">Kode MK</th>
                             <th class="{{ $th }}">Nama Mata Kuliah</th>
                             <th class="{{ $th }} w-24 text-center">Smt</th>
                             <th class="{{ $th }} w-28 text-center">SKS (T/P)</th>
@@ -228,9 +222,9 @@
                         <template x-for="(p, idx) in paketList" :key="p.id">
                             <tr class="transition-colors hover:bg-[#F7F7F8]">
                                 <td class="{{ $td }} text-center font-medium" x-text="idx + 1"></td>
-                                <td class="{{ $td }} font-mono text-xs font-semibold text-[#0B3A8C]" x-text="p.kode_mk"></td>
+                                <td class="{{ $td }} text-center" x-text="p.kode_mk"></td>
                                 <td class="{{ $td }}">
-                                    <div class="font-semibold text-[#0A0A0A]" x-text="p.nama_mk"></div>
+                                    <div class="font-medium text-[#0A0A0A]" x-text="p.nama_mk"></div>
                                 </td>
                                 <td class="{{ $td }} text-center" x-text="p.semester ?? '-'"></td>
                                 <td class="{{ $td }} text-center" x-text="(p.sks_teori !== undefined && p.sks_praktik !== undefined) ? (p.sks_teori + ' / ' + p.sks_praktik) : '-'"></td>
@@ -387,10 +381,10 @@
                                             : 'hover:bg-[#F7F7F8]'"
                                         class="transition-colors"
                                     >
-                                        <td class="{{ $td }} font-bold text-[#0B3A8C]" x-text="row.nama_kelas"></td>
+                                        <td class="{{ $td }} font-medium" x-text="row.nama_kelas"></td>
                                         <td class="{{ $td }}">
                                             <template x-if="row.penugasan">
-                                                <span class="font-semibold text-[#0A0A0A]" x-text="row.penugasan.nama_dosen"></span>
+                                                <span class="font-medium text-[#0A0A0A]" x-text="row.penugasan.nama_dosen"></span>
                                             </template>
                                             <template x-if="!row.penugasan">
                                                 <span class="italic text-[#8E8E93]">Belum ada dosen pengampu utama</span>
@@ -531,7 +525,7 @@
                                                         Pengganti
                                                     </span>
                                                 </td>
-                                                <td class="{{ $td }} font-semibold text-[#0A0A0A]" x-text="pg.nama_dosen"></td>
+                                                <td class="{{ $td }} font-medium text-[#0A0A0A]" x-text="pg.nama_dosen"></td>
                                                 <td class="{{ $td }}">
                                                     <span class="font-medium text-[#111]" x-text="formatRentangPertemuan(pg)"></span>
                                                 </td>
