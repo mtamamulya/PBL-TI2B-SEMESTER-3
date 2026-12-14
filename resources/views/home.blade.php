@@ -4,6 +4,9 @@
 @section('description', 'Program Studi Teknologi Rekayasa Komputer, Politeknik Negeri Semarang')
 
 @php
+    $profilTrk = \App\Support\ProfilProdiLanding::ambil();
+    $misiList = $profilTrk['misi'] ?? [];
+
     /*
      * DATA SEMENTARA (hardcode). Nanti pindahkan ke controller / database
      * lalu kirim lewat return view('home', compact(...)).
@@ -184,11 +187,7 @@
                 <div class="mb-12 grid items-center gap-8 md:grid-cols-2 md:gap-12">
                     <div>
                         <h3 class="mb-4 text-2xl font-bold text-[#0B3A8C] md:text-3xl">Apa itu TRK?</h3>
-                        <p class="text-sm leading-relaxed text-gray-600 md:text-[15px]">
-                            TRK (Teknologi Rekayasa Komputer) adalah program studi yang mempelajari perangkat keras & lunak
-                            komputer dan elektronika. Mengedepankan inovasi dan karakter, kami menumbuhkan generasi pelopor
-                            teknologi dan informasi untuk Indonesia Emas 2045.
-                        </p>
+                        <p class="whitespace-pre-line break-words text-sm leading-relaxed text-gray-600 md:text-[15px]">{{ $profilTrk['deskripsi'] ?? 'Deskripsi program studi belum tersedia.' }}</p>
                     </div>
                     <div class="relative aspect-[16/6] w-full overflow-hidden rounded-[20px] bg-[#E4EDFB] shadow-md">
                         <img src="{{ asset('images/mahasiswa trk.jpeg') }}" alt="Mahasiswa TRK"
@@ -209,7 +208,7 @@
                             <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
                             <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
                         </svg>
-                        <div class="text-xl font-black text-[#0B3A8C] md:text-2xl">400+</div>
+                        <div class="text-xl font-black text-[#0B3A8C] md:text-2xl">{{ number_format($jumlahMahasiswa, 0, ',', '.') }}</div>
                         <div class="mt-1 text-xs font-semibold text-gray-700">Mahasiswa aktif</div>
                     </div>
                     <div
@@ -220,7 +219,7 @@
                             <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
                             <polyline points="9 22 9 12 15 12 15 22"></polyline>
                         </svg>
-                        <div class="text-xl font-black text-[#0B3A8C] md:text-2xl">20+</div>
+                        <div class="text-xl font-black text-[#0B3A8C] md:text-2xl">{{ number_format($jumlahDosen, 0, ',', '.') }}</div>
                         <div class="mt-1 text-xs font-semibold text-gray-700">Dosen tetap</div>
                     </div>
                     <div
@@ -244,7 +243,7 @@
                             <polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"></polyline>
                         </svg>
                         <div class="text-sm font-bold text-[#0B3A8C] md:text-base">Akreditasi</div>
-                        <div class="mt-1 text-[11px] font-semibold text-gray-700">Baik Sekali</div>
+                        <div class="mt-1 max-w-full [overflow-wrap:anywhere] text-[11px] font-semibold text-gray-700">{{ $peringkatAkreditasi !== '' ? $peringkatAkreditasi : 'Belum tersedia' }}</div>
                     </div>
                 </div>
 
@@ -264,10 +263,7 @@
                         </div>
                         <h4 class="relative z-10 mb-3 text-lg font-bold text-[#FFD121] md:text-xl">Visi Program Studi</h4>
                         <p
-                            class="relative z-10 mx-auto max-w-[800px] text-[13px] font-medium leading-relaxed text-white md:text-[15px]">
-                            Program Studi Teknologi Rekayasa Komputer Politeknik Negeri Semarang menjadi program studi yang
-                            unggul, inovatif, dan berkarakter dalam penerapan Ilmu Pengetahuan dan Teknologi Informatika
-                        </p>
+                            class="relative z-10 mx-auto max-w-[800px] whitespace-pre-line break-words text-[13px] font-medium leading-relaxed text-white md:text-[15px]">{{ $profilTrk['visi'] ?? 'Visi program studi belum tersedia.' }}</p>
                     </div>
 
                     {{-- Misi --}}
@@ -282,32 +278,23 @@
                                 <circle cx="12" cy="12" r="2"></circle>
                             </svg>
                             <div class="mt-4 text-[15px] font-bold text-[#0B3A8C]">Misi program studi</div>
-                            <div class="mt-1 text-5xl font-black text-[#27F]">5</div>
+                            <div class="mt-1 text-5xl font-black text-[#27F]">{{ count($misiList) }}</div>
                             <div class="mt-1 text-xs font-semibold text-gray-500">poin misi</div>
                         </div>
 
                         <div
                             class="flex flex-col gap-5 rounded-[20px] border border-gray-100 bg-white p-6 shadow-sm md:p-8">
-                            @php
-                                $misiList = [
-                                    'Melaksanakan pendidikan tinggi vokasi bidang teknologi informatika yang unggul, inovatif dan berkarakter.',
-                                    'Melaksanakan dan mengembangkan penelitian terapan dan pengabdian kepada masyarakat dalam bidang teknologi informatika yang relevan dengan kebutuhan industri dan masyarakat.',
-                                    'Melaksanakan tata kelola program studi melalui perbaikan berkelanjutan.',
-                                    'Menerapkan budaya akademik yang berkarakter.',
-                                    'Mengembangkan kerjasama dengan pemangku kepentingan.'
-                                ];
-                            @endphp
-
-                            @foreach($misiList as $index => $misi)
+                            @forelse($misiList as $misi)
                                 <div class="flex items-start gap-4">
                                     <div
                                         class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#E4EDFB] text-xs font-bold text-[#0B3A8C]">
-                                        {{ $index + 1 }}
+                                        {{ $loop->iteration }}
                                     </div>
-                                    <p class="mt-1 text-xs font-medium leading-relaxed text-gray-700 md:text-[13px]">{{ $misi }}
-                                    </p>
+                                    <p class="mt-1 min-w-0 whitespace-pre-line break-words text-xs font-medium leading-relaxed text-gray-700 md:text-[13px]">{{ $misi }}</p>
                                 </div>
-                            @endforeach
+                            @empty
+                                <p class="my-auto text-sm text-gray-600">Misi program studi belum tersedia.</p>
+                            @endforelse
                         </div>
                     </div>
                 </div>

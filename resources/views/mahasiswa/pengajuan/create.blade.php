@@ -12,6 +12,7 @@
     $initialMemberIds = array_map('intval', (array) old('member_ids', $d['member_ids'] ?? []));
     $savedDetails = old('detail', $d['detail'] ?? ($savedDetails ?? []));
     $initialDocuments = old('documents', $item['documents'] ?? []);
+    $initialDocuments = is_array($initialDocuments) ? array_values($initialDocuments) : [];
 
     $sectionClass = 'flex flex-col gap-4.5 rounded-lg border border-gray-300 bg-white p-4.5';
     $numClass     = 'flex size-[26px] shrink-0 items-center justify-center rounded-full bg-brand text-[13px] font-semibold text-white';
@@ -74,6 +75,7 @@
 
          documents: @js(array_values($initialDocuments)),
          documentTypes: @js($documentTypes ?? ['Dokumentasi', 'Surat Mitra', 'Surat Mahasiswa', 'Surat Pengabdian']),
+         maxDocuments: 5,
          submitting: false,
          get filteredStudents() {
              const q = this.memberSearch.trim().toLowerCase();
@@ -98,7 +100,11 @@
              this.selectedMemberIds = this.selectedMemberIds.filter(id => Number(id) !== Number(idUser));
          },
          addDocument() {
-             this.documents.push({ name: '', type: this.documentTypes[0] ?? 'Dokumentasi', url: '' });
+             if (this.documents.length >= this.maxDocuments) return;
+             const defaultType = this.documentTypes.includes('Dokumen Pendukung')
+                 ? 'Dokumen Pendukung'
+                 : (this.documentTypes[0] ?? 'Dokumentasi');
+             this.documents.push({ name: '', type: defaultType, url: '' });
          },
          removeDocument(index) {
              this.documents.splice(index, 1);
@@ -135,10 +141,6 @@
          get memberFields() {
              const fields = this.activeCategory?.form_isian ?? this.activeCategory?.isian;
              return Array.isArray(fields) ? fields.filter(f => f.jenis_input !== 'berkas' && this.isMemberField(f)) : [];
-         },
-         get fileFields() {
-             if (!this.activeCategory || !Array.isArray(this.activeCategory.isian)) return [];
-             return this.activeCategory.isian.filter(f => f.jenis_input === 'berkas');
          },
          isAdvisorField(field) {
              return ['dosen pembimbing', 'advisor', 'advisors', 'supervisor', 'supervisors']
@@ -235,10 +237,9 @@
                      .map(id => this.savedDetails[String(id)])
                      .find(value => value !== undefined && value !== null && value !== '');
                  const value = existing ?? '';
-                 this.fieldValues[String(field.id_isian_kategori)] = field.jenis_input === 'tanggal' && value
+                 this.fieldValues[key] = field.jenis_input === 'tanggal' && value
                      ? String(value).slice(0, 10)
                      : value;
-                 this.fieldValues[key] = existing ?? '';
 
                  if (Array.isArray(field.pilihan) && existing !== undefined && existing !== null && existing !== '') {
                      const matched = field.pilihan.find(opt => String(opt.nilai) === String(existing));
@@ -259,8 +260,22 @@
              }
          }
      }"
-     x-init="initMultiValues(); initFieldValues(); syncEndDateFromDuration(); $watch('selectedCategoryId', () => { multiValues = {}; fieldValues = {}; advisorOpen = {}; autoEndDate = false; initMultiValues(); initFieldValues(); syncEndDateFromDuration(); })">
-          x-init="initMultiValues(); initFieldValues(); $watch('selectedCategoryId', () => { multiValues = {}; fieldValues = {}; choiceSearches = {}; choiceOpen = {}; initMultiValues(); initFieldValues(); })">
+     x-init="
+         initMultiValues();
+         initFieldValues();
+         syncEndDateFromDuration();
+         $watch('selectedCategoryId', () => {
+             multiValues = {};
+             fieldValues = {};
+             advisorOpen = {};
+             choiceSearches = {};
+             choiceOpen = {};
+             autoEndDate = false;
+             initMultiValues();
+             initFieldValues();
+             syncEndDateFromDuration();
+         })
+     ">
 
     {{-- Header Halaman (Style Halaman Kegiatan Mahasiswa) --}}
     <div class="flex flex-wrap items-start justify-between gap-4">
@@ -492,7 +507,7 @@
                     <div class="flex flex-col gap-2"
                          :class="field.jenis_input === 'paragraf' || field.key === 'deskripsi' ? 'sm:col-span-2' : ''">
                         <label class="text-sm font-medium text-gray-700">
-                            <span x-text="field.label || field.input"></span>
+                            <span x-text="field.key === 'level' ? (participation === 'Tim' ? 'Tingkat Kejuaraan' : 'Tingkat Lomba') : (field.label || field.input)"></span>
                             <span x-show="field.wajib" class="text-red-500">*</span>
                             <span x-show="!field.wajib" class="font-normal text-gray-400">(opsional)</span>
                         </label>
@@ -539,12 +554,12 @@
 
                                 {{-- Teks Pendek --}}
                                 <template x-if="!isAdvisorField(field) && field.jenis_input === 'teks' && !Array.isArray(field.pilihan)">
-                                    <input type="text"
+                                    <input :type="field.key === 'info url' ? 'url' : 'text'"
                                            :name="'detail[' + field.id_isian_kategori + ']'"
                                            x-model="fieldValues[String(field.id_isian_kategori)]"
                                            :required="field.wajib"
                                            class="{{ $input }}"
-                                           :placeholder="'Masukkan ' + (field.label || field.input).toLowerCase() + '...'">
+                                           :placeholder="field.key === 'info url' ? 'https://...' : 'Masukkan ' + (field.label || field.input).toLowerCase() + '...'">
                                 </template>
 
                                 {{-- Teks Panjang / Paragraf --}}
@@ -574,11 +589,10 @@
                                            x-model="fieldValues[String(field.id_isian_kategori)]"
                                            :required="field.wajib"
                                            x-on:input="$nextTick(() => { if (isStartDateField(field)) syncEndDateFromDuration(true) })"
+                                           x-on:change="$nextTick(() => { if (isStartDateField(field)) syncEndDateFromDuration(true) })"
                                            class="{{ $input }}">
                                 </template>
 
-                                {{-- Pilihan Baku --}}
-                                <template x-if="!isAdvisorField(field) && Array.isArray(field.pilihan)">
                                 {{-- Pilihan Baku: Autocomplete Ketik 1 Huruf (Dosen Pembimbing) --}}
                                 <template x-if="Array.isArray(field.pilihan) && isDosenField(field)">
                                     <div class="relative" @click.outside="choiceOpen[String(field.id_isian_kategori)] = false">
@@ -645,7 +659,7 @@
                             </div>
                         </template>
                         <p x-show="isDurationField(field)" class="text-xs text-gray-500">
-                            Tanggal selesai akan terisi otomatis setelah tanggal mulai dan durasi diisi.
+                            Tanggal selesai terisi otomatis dari tanggal mulai dan durasi.
                         </p>
 
                         {{-- MODE 2: LEBIH DARI SATU ISIAN / REPEATABLE (jumlah_isian === 0) --}}
@@ -668,20 +682,7 @@
                                             </div>
                                         </template>
 
-                                        <template x-if="!Array.isArray(field.pilihan) && field.jenis_input === 'berkas'">
-                                            <div class="flex flex-1 flex-col gap-1">
-                                                <input type="file"
-                                                       :name="'detail_files[' + field.id_isian_kategori + '][]'"
-                                                       accept=".pdf,.jpg,.jpeg,.png"
-                                                       :required="field.wajib && idx === 0 && !val"
-                                                       class="block w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-100 file:px-3.5 file:py-1.5 file:text-xs file:font-medium file:text-brand hover:file:bg-blue-200">
-                                                <template x-if="val">
-                                                    <p class="text-xs text-emerald-700">Berkas tersimpan: <span x-text="val"></span></p>
-                                                </template>
-                                            </div>
-                                        </template>
-
-                                        <template x-if="!Array.isArray(field.pilihan) && field.jenis_input !== 'berkas'">
+                                        <template x-if="!Array.isArray(field.pilihan)">
                                             <input :type="['angka', 'rupiah'].includes(field.jenis_input) ? 'number' : (field.jenis_input === 'tanggal' ? 'date' : 'text')"
                                                    :name="'detail[' + field.id_isian_kategori + '][]'"
                                                    x-model="multiValues[field.id_isian_kategori][idx]"
@@ -710,7 +711,7 @@
             </div>
         </section>
 
-        {{-- 3. DOKUMEN PENDUKUNG (BERKAS & TAUTAN) --}}
+        {{-- 3. DOKUMEN PENDUKUNG (TAUTAN) --}}
         <section x-show="activeCategory !== null" x-cloak class="{{ $sectionClass }}" aria-labelledby="h-dokumen">
             <div class="flex items-center gap-2.5">
                 <span class="{{ $numClass }}">3</span>
@@ -718,7 +719,7 @@
             </div>
 
             <div class="flex flex-col gap-5">
-                {{-- Berkas Wajib/Opsional dari Kategori Admin --}}
+                {{-- Berkas khusus pengajuan dosen --}}
                 @if ($formDosen ?? false)
                     <div class="grid gap-2">
                         <label for="lampiran" class="text-sm font-medium text-gray-700">Lampiran pengajuan <span class="text-red-500">*</span></label>
@@ -727,42 +728,13 @@
                         <p id="lampiran-hint" class="text-xs text-gray-500">PDF, JPG, atau PNG. Maksimal 2 MB.</p>
                     </div>
                 @endif
-                <template x-if="fileFields.length > 0">
-                    <div class="flex flex-col gap-4">
-                        <p class="text-sm text-gray-500">Unggah berkas pendukung sesuai persyaratan kategori (format PDF, JPG, JPEG, atau PNG).</p>
 
-                        <template x-for="(field, index) in fileFields" :key="field.id_isian_kategori">
-                            <div class="overflow-hidden rounded-md border border-gray-300">
-                                <div class="flex items-center justify-between gap-3 bg-gray-100 px-3.5 py-2.5 text-gray-900 border-b border-gray-300">
-                                    <h3 class="text-sm font-medium" x-text="'Dokumen ' + (index + 1) + ' — ' + field.input"></h3>
-                                    <span x-show="field.wajib" class="rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-medium text-brand">Wajib</span>
-                                </div>
-                                <div class="flex flex-col gap-2 p-3.5">
-                                    <label class="text-sm font-medium text-gray-700">
-                                        <span x-text="field.input"></span>
-                                        <span x-show="field.wajib" class="text-red-500">*</span>
-                                    </label>
-                                    <input type="file"
-                                           :name="'detail_files[' + field.id_isian_kategori + ']'"
-                                           accept=".pdf,.jpg,.jpeg,.png"
-                                           :required="field.wajib && !savedDetails[field.id_isian_kategori]"
-                                           class="block w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-100 file:px-3.5 file:py-1.5 file:text-sm file:font-medium file:text-brand hover:file:bg-blue-200">
-                                    <template x-if="savedDetails[field.id_isian_kategori]">
-                                        <p class="text-xs text-emerald-700">Berkas tersimpan: <span x-text="savedDetails[field.id_isian_kategori]"></span> (unggah baru jika ingin mengganti).</p>
-                                    </template>
-                                </div>
-                            </div>
-                        </template>
-                    </div>
-                </template>
-
-                {{-- DOKUMEN PENDUKUNG (TAUTAN GOOGLE DRIVE / URL) --}}
                 <div class="flex flex-col gap-3">
                     <div class="flex flex-col gap-1">
                         <span class="text-sm font-medium text-gray-700">
                             Dokumen Pendukung <span class="font-normal text-gray-400">(opsional, tautan Google Drive / URL)</span>
                         </span>
-                        <p class="text-xs text-gray-500">Tambahkan tautan Google Drive atau dokumen pendukung lainnya jika diperlukan.</p>
+                        <p class="text-xs text-gray-500">Tambahkan tautan Google Drive, OneDrive, atau dokumen pendukung lainnya jika diperlukan.</p>
                     </div>
 
                     <template x-for="(doc, idx) in documents" :key="idx">
@@ -784,8 +756,8 @@
                                     <label class="text-sm font-medium text-gray-700">Jenis Dokumen <span class="text-red-500">*</span></label>
                                     <div class="relative">
                                         <select x-model="doc.type" :name="'documents[' + idx + '][type]'" required class="{{ $select }}">
-                                            <template x-for="t in documentTypes" :key="t">
-                                                <option :value="t" x-text="t"></option>
+                                            <template x-for="type in documentTypes" :key="type">
+                                                <option :value="type" x-text="type"></option>
                                             </template>
                                         </select>
                                         <i class="ti ti-chevron-down pointer-events-none absolute right-3.5 top-3 text-base text-gray-400"></i>
@@ -795,16 +767,24 @@
                             <div class="flex flex-col gap-1.5">
                                 <label class="text-sm font-medium text-gray-700">Tautan Dokumen (Link Google Drive) <span class="text-red-500">*</span></label>
                                 <input type="url" x-model="doc.url" :name="'documents[' + idx + '][url]'" required maxlength="500"
-                                       class="{{ $input }}" placeholder="https://drive.google.com/...">
+                                       class="{{ $input }}" placeholder="https://drive.google.com/... atau https://1drv.ms/...">
                             </div>
                         </div>
                     </template>
 
-                    <button type="button" @click="addDocument()"
-                            class="flex h-9 w-fit items-center gap-1.5 rounded-lg bg-blue-100 px-3.5 text-sm font-medium text-brand hover:bg-blue-200">
+                    <button type="button" @click="addDocument()" :disabled="documents.length >= maxDocuments"
+                            class="flex h-9 w-fit items-center gap-1.5 rounded-lg bg-blue-100 px-3.5 text-sm font-medium text-brand hover:bg-blue-200 disabled:cursor-not-allowed disabled:opacity-50">
                         <i class="ti ti-plus text-sm"></i>
                         Tambah Tautan Dokumen
                     </button>
+                    <p class="text-xs text-gray-500">Maksimal 5 dokumen. Pastikan akses tautan dapat dibuka.</p>
+                    @foreach ($errors->getMessages() as $field => $messages)
+                        @if ($field === 'documents' || str_starts_with($field, 'documents.'))
+                            @foreach ($messages as $message)
+                                <p class="text-xs text-red-600">{{ $message }}</p>
+                            @endforeach
+                        @endif
+                    @endforeach
                 </div>
             </div>
         </section>

@@ -17,7 +17,6 @@
 @section('content')
 <main
     x-data="penetapanPengajaranApp(@js($konfigurasi))"
-    x-init="init()"
     x-on:keydown.escape.window="tutupSemuaModal()"
     class="flex flex-col gap-6 px-4 py-8 sm:px-6"
 >
@@ -66,19 +65,6 @@
             </button>
             <button type="button" x-on:click="notifikasi.galat = ''" aria-label="Tutup pesan galat" class="cursor-pointer px-1 font-bold text-red-700 hover:opacity-75">&times;</button>
         </div>
-    </div>
-
-    {{-- Banner Mode Simulasi Lokal (hanya muncul bila backend API belum di-merge) --}}
-    <div
-        x-show="modeSimulasi"
-        x-cloak
-        role="note"
-        class="flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-900"
-    >
-        <span class="mt-0.5 inline-block size-2 shrink-0 rounded-full bg-amber-500"></span>
-        <span>
-            <strong>Mode Data Contoh Lokal:</strong> Sebagian atau seluruh endpoint <code>/api/v1/penetapan-pengajaran</code> belum terdaftar di server lokal, sehingga halaman menggunakan data simulasi sesuai kontrak.
-        </span>
     </div>
 
     {{-- Kartu Filter Konteks --}}
@@ -200,7 +186,7 @@
                 <button
                     type="button"
                     x-on:click="bukaModalTambahPaket()"
-                    :disabled="!filter.id_tahun_akademik || !filter.angkatan || loading.opsi"
+                    :disabled="!filter.id_tahun_akademik || !filter.angkatan || loading.opsi || loading.paket || !opsi.mata_kuliah.length"
                     class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md bg-[#2277FF] px-4 py-2 text-sm font-medium text-white shadow-[0_1px_2px_rgba(0,0,0,0.12)] transition-colors hover:bg-[#1B65DB] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2277FF] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
@@ -353,12 +339,18 @@
                         <button
                             type="button"
                             x-on:click="bukaModalTambahPengampu()"
+                            :disabled="loading.pengampu || !kelasTersedia().length"
+                            :class="{ 'opacity-50 cursor-not-allowed': loading.pengampu || !kelasTersedia().length }"
                             class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md bg-[#2277FF] px-3.5 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-[#1B65DB] sm:text-sm"
                         >
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
                             Tetapkan Pengampu Kelas
                         </button>
                     </div>
+
+                    <p x-show="!loading.pengampu && opsi.kelas.length && !kelasTersedia().length" class="text-sm text-gray-600">
+                        Semua kelas sudah memiliki pengampu. Gunakan Ubah untuk mengganti dosen.
+                    </p>
 
                     {{-- Loading Pengampu --}}
                     <div x-show="loading.pengampu" class="flex items-center justify-center gap-2 rounded-lg border border-[#E8E8EC] bg-[#FAFAFB] py-10 text-sm text-[#6B6B72]" role="status">
@@ -477,7 +469,7 @@
 
                                 <button
                                     type="button"
-                                    x-on:click="bukaModalTambahPengganti()"
+                                    x-on:click="bukaModalTambahPengganti()" :disabled="loading.pengganti || !!penggantiError"
                                     class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md bg-[#1F66E5] px-3.5 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-[#1550BD] sm:text-sm"
                                 >
                                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
@@ -619,7 +611,7 @@
 
                 <div class="flex flex-col gap-1.5">
                     <label for="input-paket-pertemuan" class="text-sm font-medium text-[#0A0A0A]">Jumlah Pertemuan</label>
-                    <input id="input-paket-pertemuan" type="number" min="1" max="64" x-model="formPaket.jumlah_pertemuan" class="{{ $inputCls }}">
+                    <input id="input-paket-pertemuan" type="number" min="1" max="65535" x-model="formPaket.jumlah_pertemuan" class="{{ $inputCls }}">
                     <p class="text-xs text-[#6B6B72]">Berlaku untuk seluruh kelas yang mengikuti mata kuliah ini pada paket periode aktif.</p>
                     <template x-if="formError.fields.jumlah_pertemuan">
                         <p class="text-xs font-medium text-red-600" x-text="formError.fields.jumlah_pertemuan[0]"></p>
@@ -670,7 +662,7 @@
 
                 <div class="flex flex-col gap-1.5">
                     <label for="input-edit-pertemuan" class="text-sm font-medium text-[#0A0A0A]">Jumlah Pertemuan Baru</label>
-                    <input id="input-edit-pertemuan" x-ref="fokusEditPaket" type="number" min="1" max="64" x-model="formEditPaket.jumlah_pertemuan" class="{{ $inputCls }}">
+                    <input id="input-edit-pertemuan" x-ref="fokusEditPaket" type="number" min="1" max="65535" x-model="formEditPaket.jumlah_pertemuan" class="{{ $inputCls }}">
                     <template x-if="formError.fields.jumlah_pertemuan">
                         <p class="text-xs font-medium text-red-600" x-text="formError.fields.jumlah_pertemuan[0]"></p>
                     </template>
@@ -764,12 +756,12 @@
                             id="input-pengampu-kelas"
                             x-ref="fokusPengampuKelas"
                             x-model="formPengampu.id_enrollment_tingkat_kelas"
-                            :disabled="formPengampu.mode === 'edit'"
+                            :disabled="submitting || formPengampu.mode === 'edit'"
                             class="{{ $selectCls }}"
                         >
                             <option value="">-- Pilih Kelas --</option>
-                            <template x-for="k in opsi.kelas" :key="k.id_enrollment_tingkat_kelas">
-                                <option :value="String(k.id_enrollment_tingkat_kelas)" x-text="k.nama_kelas"></option>
+                            <template x-for="k in kelasFormPengampu()" :key="k.id_enrollment_tingkat_kelas">
+                                <option :value="String(k.id_enrollment_tingkat_kelas)" :selected="String(k.id_enrollment_tingkat_kelas) === formPengampu.id_enrollment_tingkat_kelas" x-text="k.nama_kelas"></option>
                             </template>
                         </select>
                         <svg class="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-[#1C2024]" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6l6 -6"/></svg>
@@ -782,7 +774,7 @@
                 <div class="flex flex-col gap-1.5">
                     <label for="input-pengampu-dosen" class="text-sm font-medium text-[#0A0A0A]">Dosen Pengampu Utama</label>
                     <div class="relative">
-                        <select id="input-pengampu-dosen" x-ref="fokusPengampuDosen" x-model="formPengampu.id_dosen" class="{{ $selectCls }}">
+                        <select id="input-pengampu-dosen" x-ref="fokusPengampuDosen" x-model="formPengampu.id_dosen" :disabled="submitting" class="{{ $selectCls }}">
                             <option value="">-- Pilih Dosen --</option>
                             <template x-for="d in opsi.dosen" :key="d.id_dosen">
                                 <option :value="String(d.id_dosen)" x-text="d.nama_dosen"></option>
@@ -897,7 +889,7 @@
                             id="input-pengganti-mulai"
                             type="number"
                             min="1"
-                            :max="paketTerpilih() ? paketTerpilih().jumlah_pertemuan : 64"
+                            :max="paketTerpilih() ? paketTerpilih().jumlah_pertemuan : 65535"
                             x-model="formPengganti.pertemuan_mulai"
                             class="{{ $inputCls }}"
                         >
@@ -912,7 +904,7 @@
                             id="input-pengganti-sampai"
                             type="number"
                             min="1"
-                            :max="paketTerpilih() ? paketTerpilih().jumlah_pertemuan : 64"
+                            :max="paketTerpilih() ? paketTerpilih().jumlah_pertemuan : 65535"
                             x-model="formPengganti.pertemuan_sampai"
                             class="{{ $inputCls }}"
                         >
@@ -986,7 +978,8 @@ function penetapanPengajaranApp(cfg) {
         baseUrl: cfg.baseUrl,
         loginUrl: cfg.loginUrl,
         tabAktif: cfg.initial.tab || 'paket',
-        modeSimulasi: false,
+        versi: { opsi: 0, paket: 0, pengampu: 0, pengganti: 0 },
+        penggantiError: '',
         submitting: false,
         elemenFokusSebelumModal: null,
 
@@ -1051,11 +1044,7 @@ function penetapanPengajaranApp(cfg) {
         },
 
         async init() {
-            await this.muatOpsi(true);
-            if (this.filter.id_tahun_akademik && this.filter.angkatan) {
-                await this.muatPaket();
-            }
-            this.sinkronUrl();
+            await this.muatUlangSemua();
         },
 
         async requestJson(url, options = {}) {
@@ -1087,25 +1076,21 @@ function penetapanPengajaranApp(cfg) {
                 json = {};
             }
 
-            if (json?.meta?.simulasi) {
-                this.modeSimulasi = true;
-            }
-
             if (resp.status === 401) {
                 this.notifikasi.galat = 'Sesi login Anda telah berakhir. Mengalihkan ke halaman masuk...';
                 setTimeout(() => { window.location.href = this.loginUrl; }, 1000);
                 throw { status: 401, message: 'Sesi tidak sah.', errors: {} };
             }
 
-            if (!resp.ok) {
+            if (!resp.ok || json?.success !== true) {
                 throw {
                     status: resp.status,
-                    message: json.message || (resp.status === 403
+                    message: json?.message || (resp.status === 403
                         ? 'Anda tidak memiliki izin untuk melakukan tindakan ini.'
                         : resp.status === 404
                             ? 'Data tidak ditemukan atau sudah diarsipkan.'
                             : 'Terjadi kesalahan saat memproses permintaan.'),
-                    errors: json.errors || {},
+                    errors: json?.errors || {},
                 };
             }
 
@@ -1182,7 +1167,8 @@ function penetapanPengajaranApp(cfg) {
             this.sinkronUrl();
         },
 
-        async muatOpsi(inisial = false) {
+        async muatOpsi() {
+            const versi = ++this.versi.opsi;
             this.loading.opsi = true;
             try {
                 const params = new URLSearchParams();
@@ -1191,6 +1177,7 @@ function penetapanPengajaranApp(cfg) {
                 const qs = params.toString();
 
                 const res = await this.requestJson(this.baseUrl + '/opsi' + (qs ? '?' + qs : ''));
+                if (versi !== this.versi.opsi) return false;
                 const data = res.data || {};
                 this.opsi.periode = Array.isArray(data.periode) ? data.periode : [];
                 this.opsi.angkatan = Array.isArray(data.angkatan) ? data.angkatan : [];
@@ -1208,120 +1195,125 @@ function penetapanPengajaranApp(cfg) {
                     perluMuatOpsiUlang = true;
                 }
 
-                if (inisial && perluMuatOpsiUlang && this.filter.id_tahun_akademik && this.filter.angkatan) {
+                if (perluMuatOpsiUlang && this.filter.id_tahun_akademik && this.filter.angkatan) {
                     const p2 = new URLSearchParams({
                         id_tahun_akademik: this.filter.id_tahun_akademik,
                         angkatan: this.filter.angkatan,
                     });
                     const res2 = await this.requestJson(this.baseUrl + '/opsi?' + p2.toString());
+                    if (versi !== this.versi.opsi) return false;
                     const d2 = res2.data || {};
                     this.opsi.mata_kuliah = Array.isArray(d2.mata_kuliah) ? d2.mata_kuliah : [];
                     this.opsi.kelas = Array.isArray(d2.kelas) ? d2.kelas : [];
                     this.opsi.dosen = Array.isArray(d2.dosen) ? d2.dosen : [];
                 }
+                return true;
             } catch (err) {
-                if (err.status !== 401) {
-                    this.notifikasi.galat = err.message || 'Gagal memuat opsi filter.';
-                }
+                if (versi !== this.versi.opsi) return false;
+                this.opsi.mata_kuliah = [];
+                this.opsi.kelas = [];
+                this.opsi.dosen = [];
+                if (err.status !== 401) this.notifikasi.galat = err.message || 'Gagal memuat opsi filter.';
+                return false;
             } finally {
-                this.loading.opsi = false;
+                if (versi === this.versi.opsi) this.loading.opsi = false;
             }
+        },
+
+        // Batalkan hasil permintaan lama, termasuk ketika pilihan kembali ke ID semula.
+        resetPengganti() {
+            this.versi.pengganti++;
+            this.loading.pengganti = false;
+            this.selectedPenugasanId = '';
+            this.penggantiList = [];
+            this.penggantiError = '';
+        },
+
+        resetPengampu() {
+            this.versi.pengampu++;
+            this.loading.pengampu = false;
+            this.pengampuList = [];
+            this.resetPengganti();
         },
 
         async ubahFilterKonteks() {
-            // Kosongkan pilihan mata kuliah & kelas yang tidak relevan saat filter berubah
             this.selectedPaketId = '';
-            this.pengampuList = [];
-            this.selectedPenugasanId = '';
-            this.penggantiList = [];
-            this.notifikasi.galat = '';
-            this.sinkronUrl();
-
-            await this.muatOpsi(false);
-            if (this.filter.id_tahun_akademik && this.filter.angkatan) {
-                await this.muatPaket();
-            }
+            await this.muatUlangSemua();
         },
 
         async muatUlangSemua() {
+            const pilihan = this.selectedPaketId;
+            this.versi.paket++;
+            this.loading.paket = false;
+            this.paketList = [];
+            this.selectedPaketId = '';
+            this.resetPengampu();
             this.notifikasi.galat = '';
-            await this.muatOpsi(false);
-            if (this.filter.id_tahun_akademik && this.filter.angkatan) {
-                await this.muatPaket();
-                if (this.selectedPaketId) {
-                    await this.muatPengampu();
-                }
+            this.notifikasi.sukses = '';
+            if (!await this.muatOpsi()) return;
+            this.sinkronUrl();
+            if (!this.filter.id_tahun_akademik || !this.filter.angkatan) return;
+            if (await this.muatPaket() && pilihan && this.paketList.some(p => String(p.id) === pilihan)) {
+                this.selectedPaketId = pilihan;
+                await this.muatPengampu();
             }
         },
 
         async muatPaket() {
+            const versi = ++this.versi.paket;
             this.loading.paket = true;
             try {
-                const params = new URLSearchParams({
-                    id_tahun_akademik: this.filter.id_tahun_akademik,
-                    angkatan: this.filter.angkatan,
-                });
+                const params = new URLSearchParams(this.filter);
                 const res = await this.requestJson(this.baseUrl + '/paket?' + params.toString());
+                if (versi !== this.versi.paket) return false;
                 this.paketList = Array.isArray(res.data) ? res.data : [];
-
-                if (this.selectedPaketId && !this.paketList.some(p => String(p.id) === String(this.selectedPaketId))) {
+                if (!this.paketTerpilih()) {
                     this.selectedPaketId = '';
-                    this.pengampuList = [];
-                    this.selectedPenugasanId = '';
-                    this.penggantiList = [];
+                    this.resetPengampu();
                 }
+                return true;
             } catch (err) {
-                if (err.status !== 401) {
-                    this.notifikasi.galat = err.message || 'Gagal memuat daftar paket mata kuliah.';
-                }
+                if (versi !== this.versi.paket) return false;
+                this.paketList = [];
+                this.selectedPaketId = '';
+                this.resetPengampu();
+                if (err.status !== 401) this.notifikasi.galat = err.message || 'Gagal memuat daftar paket mata kuliah.';
+                return false;
             } finally {
-                this.loading.paket = false;
+                if (versi === this.versi.paket) this.loading.paket = false;
             }
         },
 
         async bukaPengampuUntukPaket(idPaket) {
             this.selectedPaketId = String(idPaket);
-            this.selectedPenugasanId = '';
-            this.penggantiList = [];
             this.pilihTab('pengampu');
-            await this.muatPengampu();
+            await this.ubahPaketTerpilih();
         },
 
         async ubahPaketTerpilih() {
-            this.selectedPenugasanId = '';
-            this.penggantiList = [];
-            if (this.selectedPaketId) {
-                await this.muatPengampu();
-            } else {
-                this.pengampuList = [];
-            }
+            this.resetPengampu();
+            if (this.selectedPaketId) await this.muatPengampu();
         },
 
         async muatPengampu() {
             if (!this.selectedPaketId) return;
+            const pilihan = this.selectedPenugasanId;
+            this.resetPengampu();
+            const versi = this.versi.pengampu;
             this.loading.pengampu = true;
             try {
                 const res = await this.requestJson(this.baseUrl + '/pengampu?id_paket=' + encodeURIComponent(this.selectedPaketId));
+                if (versi !== this.versi.pengampu) return;
                 this.pengampuList = Array.isArray(res.data) ? res.data : [];
-
-                if (this.selectedPenugasanId && !this.pengampuList.some(row => String(row.id) === String(this.selectedPenugasanId))) {
-                    this.selectedPenugasanId = '';
-                    this.penggantiList = [];
-                }
-
-                if (!this.selectedPenugasanId && this.pengampuList.length > 0) {
-                    await this.pilihPenugasanUntukPengganti(this.pengampuList[0].id);
-                }
+                const kelas = this.pengampuList.find(p => String(p.id) === pilihan);
+                if (kelas) await this.pilihPenugasanUntukPengganti(kelas.id);
             } catch (err) {
-                if (err.status === 404) {
-                    this.notifikasi.galat = err.message;
-                    this.selectedPaketId = '';
-                    await this.muatPaket();
-                } else if (err.status !== 401) {
-                    this.notifikasi.galat = err.message || 'Gagal memuat daftar pengampu kelas.';
-                }
+                if (versi !== this.versi.pengampu) return;
+                this.selectedPaketId = '';
+                if (err.status !== 401) this.notifikasi.galat = err.message || 'Gagal memuat daftar pengampu kelas.';
+                if (err.status === 404) await this.muatPaket();
             } finally {
-                this.loading.pengampu = false;
+                if (versi === this.versi.pengampu) this.loading.pengampu = false;
             }
         },
 
@@ -1332,22 +1324,24 @@ function penetapanPengajaranApp(cfg) {
 
         async muatPengganti() {
             if (!this.selectedPenugasanId) return;
+            const versi = ++this.versi.pengganti;
+            this.penggantiList = [];
             this.loading.pengganti = true;
             this.penggantiError = '';
             try {
                 const res = await this.requestJson(this.baseUrl + '/pengampu/' + encodeURIComponent(this.selectedPenugasanId) + '/pengganti');
+                if (versi !== this.versi.pengganti) return;
                 this.penggantiList = Array.isArray(res.data) ? res.data : [];
             } catch (err) {
-                this.penggantiList = [];
+                if (versi !== this.versi.pengganti) return;
                 if (err.status === 404) {
                     this.notifikasi.galat = err.message;
-                    this.selectedPenugasanId = '';
-                    await this.muatPengampu();
+                    this.resetPengganti();
                 } else if (err.status !== 401) {
                     this.penggantiError = err.message || 'Gagal memuat daftar dosen pengganti.';
                 }
             } finally {
-                this.loading.pengganti = false;
+                if (versi === this.versi.pengganti) this.loading.pengganti = false;
             }
         },
 
@@ -1472,9 +1466,7 @@ function penetapanPengajaranApp(cfg) {
 
                 if (String(this.selectedPaketId) === String(idArsip)) {
                     this.selectedPaketId = '';
-                    this.pengampuList = [];
-                    this.selectedPenugasanId = '';
-                    this.penggantiList = [];
+                    this.resetPengampu();
                 }
                 await this.muatPaket();
             } catch (err) {
@@ -1490,7 +1482,20 @@ function penetapanPengajaranApp(cfg) {
         },
 
         // --- CRUD PENGAMPU ---
+        kelasTersedia() {
+            const terisi = new Set(this.pengampuList.map(p => String(p.id_enrollment_tingkat_kelas)));
+            return this.opsi.kelas.filter(k => !terisi.has(String(k.id_enrollment_tingkat_kelas)));
+        },
+
+        kelasFormPengampu() {
+            if (this.formPengampu.mode !== 'edit') return this.kelasTersedia();
+            return this.pengampuList.filter(p => String(p.id) === String(this.formPengampu.id_penugasan));
+        },
+
         bukaModalTambahPengampu(idKelas = '') {
+            const tersedia = this.kelasTersedia();
+            if (this.loading.pengampu || !tersedia.length) return;
+            if (idKelas && !tersedia.some(k => String(k.id_enrollment_tingkat_kelas) === String(idKelas))) return;
             this.formPengampu = {
                 mode: 'create',
                 id_penugasan: null,
@@ -1511,42 +1516,80 @@ function penetapanPengajaranApp(cfg) {
         },
 
         async simpanPengampu() {
-            if (this.submitting) return;
-            this.submitting = true;
+            if (this.submitting || this.loading.pengampu) return;
+            const form = this.formPengampu;
+            const edit = form.mode === 'edit';
+            const paket = Number(this.selectedPaketId);
+            const kelas = Number(form.id_enrollment_tingkat_kelas);
+            const dosen = Number(form.id_dosen);
             this.resetFormError();
+            this.notifikasi.sukses = '';
+            this.notifikasi.galat = '';
+            if (!this.kelasFormPengampu().some(k => Number(k.id_enrollment_tingkat_kelas) === kelas)) {
+                this.formError.fields.id_enrollment_tingkat_kelas = ['Pilih kelas yang masih tersedia.'];
+                return;
+            }
+
+            const url = this.baseUrl + '/pengampu';
+            const sesuai = p => p?.id && Number(p.id_paket) === paket
+                && Number(p.id_enrollment_tingkat_kelas) === kelas && Number(p.id_dosen) === dosen
+                && (!edit || Number(p.id) === Number(form.id_penugasan));
+            let hasil;
+            this.submitting = true;
             try {
-                let res;
-                if (this.formPengampu.mode === 'edit') {
-                    res = await this.requestJson(this.baseUrl + '/pengampu/' + encodeURIComponent(this.formPengampu.id_penugasan), {
-                        method: 'PATCH',
-                        body: {
-                            id_dosen: this.formPengampu.id_dosen ? Number(this.formPengampu.id_dosen) : null,
-                        },
-                    });
-                } else {
-                    res = await this.requestJson(this.baseUrl + '/pengampu', {
-                        method: 'POST',
-                        body: {
-                            id_paket: Number(this.selectedPaketId),
-                            id_enrollment_tingkat_kelas: this.formPengampu.id_enrollment_tingkat_kelas ? Number(this.formPengampu.id_enrollment_tingkat_kelas) : null,
-                            id_dosen: this.formPengampu.id_dosen ? Number(this.formPengampu.id_dosen) : null,
-                        },
-                    });
-                }
-                this.submitting = false;
-                this.tutupModal('formPengampu');
-                this.notifikasi.sukses = res.message || 'Dosen pengampu berhasil disimpan.';
-                await this.muatPengampu();
+                const res = await this.requestJson(edit ? url + '/' + form.id_penugasan : url, {
+                    method: edit ? 'PATCH' : 'POST',
+                    body: edit ? { id_dosen: dosen || null } : {
+                        id_paket: paket, id_enrollment_tingkat_kelas: kelas, id_dosen: dosen || null,
+                    },
+                });
+                if (!sesuai(res.data)) throw { status: 502 };
+                hasil = res.data;
             } catch (err) {
-                this.submitting = false;
                 if (err.status === 404) {
+                    this.submitting = false;
                     this.tutupModal('formPengampu');
                     this.notifikasi.galat = err.message;
                     await this.muatPengampu();
-                } else if (err.status !== 401) {
-                    this.tanganiErrorForm(err);
+                    return;
                 }
+                if (err.status !== 0 && err.status < 500 && (edit || err.status !== 409)) {
+                    if (err.status !== 401) this.tanganiErrorForm(err);
+                    return;
+                }
+
+                // Respons bisa terputus setelah transaksi selesai. Konfirmasi tanpa mengulang mutasi.
+                let daftar;
+                try {
+                    daftar = (await this.requestJson(url + '?id_paket=' + paket)).data;
+                } catch (cek) {
+                    if (cek.status === 401) return;
+                }
+                if (Array.isArray(daftar)) {
+                    hasil = daftar.find(sesuai);
+                    this.pengampuList = daftar;
+                    if (!this.penugasanTerpilih()) this.resetPengganti();
+                    if (!hasil && !edit && daftar.some(p => Number(p.id_enrollment_tingkat_kelas) === kelas)) {
+                        this.submitting = false;
+                        this.tutupModal('formPengampu');
+                        this.notifikasi.galat = 'Kelas sudah memiliki pengampu lain. Gunakan Ubah untuk mengganti dosen.';
+                        return;
+                    }
+                }
+                if (!hasil) {
+                    this.formError.umum = err.status === 409 ? err.message
+                        : 'Status penyimpanan belum terkonfirmasi. Muat ulang daftar pengampu sebelum mencoba lagi.';
+                    return;
+                }
+            } finally {
+                this.submitting = false;
             }
+
+            this.pengampuList = [...this.pengampuList.filter(p => Number(p.id_enrollment_tingkat_kelas) !== kelas), hasil];
+            this.tutupModal('formPengampu');
+            this.notifikasi.sukses = 'Pengampu kelas ' + hasil.nama_kelas + ' sudah tersimpan: ' + hasil.nama_dosen + '.';
+            // Muat data pengganti secara terpisah saat pengguna memilih Kelola Pengganti.
+            this.resetPengganti();
         },
 
         bukaModalLepasPengampu(penugasan) {
@@ -1567,8 +1610,7 @@ function penetapanPengajaranApp(cfg) {
                 this.tutupModal('lepasPengampu');
                 this.notifikasi.sukses = res.message || 'Dosen pengampu berhasil dilepas.';
                 if (String(this.selectedPenugasanId) === String(idTarget)) {
-                    this.selectedPenugasanId = '';
-                    this.penggantiList = [];
+                    this.resetPengganti();
                 }
                 await this.muatPengampu();
             } catch (err) {

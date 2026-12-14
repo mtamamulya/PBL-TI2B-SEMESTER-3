@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Dosen;
+use App\Models\EnrollmentKelasMataKuliah;
 use App\Models\Kelas;
 use App\Models\Mahasiswa;
 use App\Models\MataKuliah;
@@ -38,7 +39,7 @@ class PenggantiPengajaranTest extends TestCase
         ]);
     }
 
-    private function siapkanSkenario(): array
+    private function siapkanSkenario(bool $lama = false): array
     {
         $this->seed(DatabaseSeeder::class);
 
@@ -94,6 +95,7 @@ class PenggantiPengajaranTest extends TestCase
             'status' => false,
         ]);
 
+        $periode = $lama ? $taLama : $taAktif;
         $tingkat1 = Tingkat::firstOrCreate(['tingkat' => 1], ['keterangan' => 'Tingkat 1'])->getKey();
         $kelasA = Kelas::firstOrCreate(['jenis_kelas' => 'A'], ['keterangan' => 'Kelas A'])->getKey();
         $kelasB = Kelas::firstOrCreate(['jenis_kelas' => 'B'], ['keterangan' => 'Kelas B'])->getKey();
@@ -102,23 +104,23 @@ class PenggantiPengajaranTest extends TestCase
             'id_kelas' => $kelasA,
             'id_prodi' => $prodi->id_prodi,
             'id_tingkat' => $tingkat1,
-            'id_tahun_akademik' => $taAktif->id_tahun_akademik,
+            'id_tahun_akademik' => $periode->id_tahun_akademik,
         ]);
         $etkB = DB::table('enrollment_tingkat_kelas')->insertGetId([
             'id_kelas' => $kelasB,
             'id_prodi' => $prodi->id_prodi,
             'id_tingkat' => $tingkat1,
-            'id_tahun_akademik' => $taAktif->id_tahun_akademik,
+            'id_tahun_akademik' => $periode->id_tahun_akademik,
         ]);
 
         $emk = DB::table('enrollment_mata_kuliah')->insertGetId([
             'id_mk' => $mk->id_mk,
-            'id_tahun_akademik' => $taAktif->id_tahun_akademik,
+            'id_tahun_akademik' => $periode->id_tahun_akademik,
         ]);
 
         $idPaket = DB::table('paket_pengajaran')->insertGetId([
             'id_enrollment_mk' => $emk,
-            'angkatan' => 2026,
+            'angkatan' => $lama ? 2025 : 2026,
             'jumlah_pertemuan' => 16,
             'aktif' => true,
             'created_at' => now(),
@@ -265,6 +267,45 @@ class PenggantiPengajaranTest extends TestCase
             'pertemuan_mulai' => 1,
             'pertemuan_sampai' => 2,
         ])->assertStatus(404);
+    }
+
+    public function test_periode_lama_terpisah_dan_konflik_dengan_perubahan_induk(): void
+    {
+        $s = $this->siapkanSkenario(true);
+        $id = $s['penugasanA'];
+        $url = "{$this->base}/pengampu/$id/pengganti";
+        $paket = "{$this->base}/paket/{$s['idPaket']}";
+        $data = ['id_dosen' => $s['dosenPengganti1']->getKey(), 'pertemuan_mulai' => 1, 'pertemuan_sampai' => 16];
+        Sanctum::actingAs($s['kaprodi']);
+        $pengganti = $this->postJson($url, $data)->assertCreated()->json('data.id');
+        $this->getJson($url)->assertOk()->assertJsonPath('data.0.id', $pengganti);
+        $this->assertSame($pengganti, EnrollmentKelasMataKuliah::findOrFail($id)->pengganti()->sole()->getKey());
+
+        Sanctum::actingAs($s['dosenPengganti1']->user);
+        $this->getJson("{$this->base}/dosen?id_tahun_akademik={$s['taLama']->getKey()}")
+            ->assertOk()->assertJsonPath('data.0.peran', 'pengganti')->assertJsonPath('data.0.jumlah_pertemuan', 16);
+        $this->getJson("{$this->base}/dosen?id_tahun_akademik={$s['taAktif']->getKey()}")
+            ->assertOk()->assertJsonCount(0, 'data');
+
+        Sanctum::actingAs($s['admin']);
+        $this->patchJson($paket, ['jumlah_pertemuan' => 15])->assertConflict();
+        $this->patchJson("{$this->base}/pengampu/$id", ['id_dosen' => $data['id_dosen']])->assertConflict();
+        $data['pertemuan_sampai'] = 1;
+        $this->patchJson("$url/$pengganti", $data)->assertOk();
+        $this->patchJson($paket, ['jumlah_pertemuan' => 15])->assertOk();
+        $this->deleteJson("$url/$pengganti")->assertOk();
+        $this->getJson($url)->assertOk()->assertJsonCount(0, 'data');
+        $this->patchJson("{$this->base}/pengampu/$id", ['id_dosen' => $data['id_dosen']])->assertOk();
+    }
+
+    public function test_dosen_hanya_mendapat_penugasan_dalam_paket_aktif(): void
+    {
+        $s = $this->siapkanSkenario();
+        DB::table('enrollment_kelas_mata_kuliah')->where('id_enrollment_kelas_mk', $s['penugasanB'])->update(['id_paket' => null]);
+        Sanctum::actingAs($s['dosenUtama']->user);
+        $this->getJson("{$this->base}/dosen?id_tahun_akademik={$s['taAktif']->getKey()}")
+            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id_penugasan', $s['penugasanA']);
+        $this->assertDatabaseHas('enrollment_kelas_mata_kuliah', ['id_enrollment_kelas_mk' => $s['penugasanB'], 'id_paket' => null]);
     }
 
     public function test_endpoint_baca_dosen_dan_arsip(): void

@@ -40,4 +40,9 @@ class EnrollmentKelasMataKuliah extends Model
     {
         return $this->hasMany(Pengajaran::class, 'id_enrollment_kelas_mk', 'id_enrollment_kelas_mk');
     }
+
+    public function pengganti(): HasMany
+    {
+        return $this->hasMany(PenggantiPengajaran::class, 'id_penugasan', 'id_enrollment_kelas_mk');
+    }
 }

@@ -52,7 +52,7 @@ class MataKuliahAkreditasiWebApiTest extends TestCase
     private function akreditasi(array $ubah = []): array
     {
         return $ubah + [
-            'id_akreditasi' => 3, 'lembaga' => 'LAM INFOKOM', 'nomor_sk' => '123/SK', 'tahun_terbit' => 2024,
+            'id_akreditasi' => 3, 'lembaga' => 'LAM INFOKOM', 'peringkat' => 'Baik Sekali', 'nomor_sk' => '123/SK', 'tahun_terbit' => 2024,
             'berlaku_sampai' => '2029-12-31', 'status' => true, 'link' => 'http://x/a.pdf',
         ];
     }
@@ -121,10 +121,26 @@ class MataKuliahAkreditasiWebApiTest extends TestCase
         Http::fake(['*/akreditasi*' => Http::response($this->amplop([$this->akreditasi()]))]);
         $this->masuk(1);
 
-        $this->get(action([AdminAkreditasiController::class, 'index']))->assertOk()->assertViewHas('akreditasi', [[
-            'id' => '3', 'lembaga' => 'LAM INFOKOM', 'peringkat' => '', 'nomor_sk' => '123/SK',
+        $this->get(action([AdminAkreditasiController::class, 'index']))->assertOk()->assertSee('id="fPeringkat"', false)->assertViewHas('akreditasi', [[
+            'id' => '3', 'lembaga' => 'LAM INFOKOM', 'peringkat' => 'Baik Sekali', 'nomor_sk' => '123/SK',
             'year' => '2024', 'berlaku_sampai' => '2029-12-31', 'status' => 'aktif', 'pdf_url' => 'http://x/a.pdf',
         ]]);
+    }
+
+    public function test_form_akreditasi_admin_meneruskan_peringkat_saat_tambah_dan_edit(): void
+    {
+        $this->masuk(1);
+        Http::fake(fn (HttpRequest $r) => Http::response($this->amplop(
+            $r->method() === 'GET' ? [$this->akreditasi()] : $this->akreditasi()
+        )));
+
+        $data = ['lembaga' => 'LAM INFOKOM', 'year' => '2024'];
+        $this->postJson(route('admin.akreditasi.store'), $data + ['peringkat' => 'Baik Sekali'])
+            ->assertCreated()->assertJsonPath('item.peringkat', 'Baik Sekali');
+        $this->putJson(route('admin.akreditasi.update', 3), $data + ['peringkat' => 'Unggul'])->assertOk();
+
+        Http::assertSent(fn (HttpRequest $r) => $r->method() === 'POST' && $r['peringkat'] === 'Baik Sekali');
+        Http::assertSent(fn (HttpRequest $r) => $r->method() === 'PUT' && $r['peringkat'] === 'Unggul');
     }
 
     public function test_aktifkan_memanggil_api_lalu_mengirim_ulang_semua_baris(): void
@@ -144,6 +160,7 @@ class MataKuliahAkreditasiWebApiTest extends TestCase
         $this->masuk(2);
 
         $this->get(route('kaprodi.akreditasi'))->assertOk()
+            ->assertSee('<th>Peringkat</th>', false)->assertSee('Baik Sekali')->assertDontSee('id="fPeringkat"', false)
             ->assertSee('LAM INFOKOM')->assertSee('Lihat PDF')
             ->assertDontSee('id="btnAdd"', false)->assertDontSee('id="modalKonfirmasi"', false);
         $this->postJson('/kaprodi/akreditasi')->assertMethodNotAllowed();

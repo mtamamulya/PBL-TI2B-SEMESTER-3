@@ -5408,6 +5408,11 @@ components:
           type: string
           description: Lembaga pemberi akreditasi (disimpan pada kolom keterangan).
           example: BAN-PT
+        peringkat:
+          type: string
+          nullable: true
+          maxLength: 50
+          example: Baik Sekali
         nomor_sk:
           type: string
           nullable: true
@@ -5433,6 +5438,11 @@ components:
       type: object
       required: [lembaga, tahun_terbit]
       properties:
+        peringkat:
+          type: string
+          minLength: 1
+          maxLength: 50
+          example: Unggul
         lembaga:
           type: string
           example: BAN-PT
