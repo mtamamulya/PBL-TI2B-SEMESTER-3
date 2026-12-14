@@ -67,6 +67,13 @@ class AdminKaprodiPenetapanPengajaranController extends Controller
         return PenetapanPengajaranProxy::delete("/paket/{$idPaket}");
     }
 
+    public function pengampuPaket(Request $request, int $idPaket): JsonResponse
+    {
+        return PenetapanPengajaranProxy::patch("/paket/{$idPaket}/pengampu", [
+            'id_dosen' => $request->input('id_dosen'),
+        ]);
+    }
+
     public function pengampuIndex(Request $request): JsonResponse
     {
         return PenetapanPengajaranProxy::get('/pengampu', [

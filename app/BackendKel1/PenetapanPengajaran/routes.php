@@ -16,6 +16,7 @@ Route::prefix('penetapan-pengajaran')->middleware('auth:sanctum')->group(functio
             Route::get('paket', 'index');
             Route::post('paket', 'store');
             Route::patch('paket/{id}', 'update')->whereNumber('id');
+            Route::patch('paket/{id}/pengampu', 'tetapkanPengampuPaket')->whereNumber('id');
             Route::delete('paket/{id}', 'arsip')->whereNumber('id');
             Route::get('pengampu', 'pengampu');
             Route::post('pengampu', 'tambahPengampu');

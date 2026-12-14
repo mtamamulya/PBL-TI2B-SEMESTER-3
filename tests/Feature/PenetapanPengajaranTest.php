@@ -81,6 +81,18 @@ class PenetapanPengajaranTest extends TestCase
         }
     }
 
+    public function test_pengampu_paket_tanpa_kelas_untuk_admin_dan_kaprodi(): void
+    {
+        Http::fake(['*/api/v1/penetapan-pengajaran/paket/21/pengampu' => Http::response([
+            'success' => true, 'data' => ['id' => 21, 'id_dosen_utama' => 7],
+        ])]);
+        foreach (['admin', 'kaprodi'] as $peran) {
+            $this->actingAs($this->buatPenggunaPeran($peran))
+                ->patchJson(route($peran.'.kurikulum.penetapan-pengajaran.paket.pengampu', 21), ['id_dosen' => 7])
+                ->assertOk()->assertJsonPath('data.id_dosen_utama', 7);
+        }
+    }
+
     public function test_api_tidak_tersedia_tidak_menghasilkan_sukses_semu(): void
     {
         Http::fake(['*' => Http::response(['message' => 'Tidak tersedia'], 503)]);

@@ -122,6 +122,7 @@ Route::prefix('admin')->middleware(AdminOnly::class)->group(function () {
             Route::get('/opsi', 'opsi')->name('.opsi');
             Route::get('/paket', 'paketIndex')->name('.paket.index');
             Route::post('/paket', 'paketStore')->name('.paket.store');
+            Route::patch('/paket/{idPaket}/pengampu', 'pengampuPaket')->whereNumber('idPaket')->name('.paket.pengampu');
             Route::patch('/paket/{idPaket}', 'paketUpdate')->whereNumber('idPaket')->name('.paket.update');
             Route::delete('/paket/{idPaket}', 'paketDestroy')->whereNumber('idPaket')->name('.paket.destroy');
             Route::get('/pengampu', 'pengampuIndex')->name('.pengampu.index');
@@ -325,6 +326,7 @@ Route::prefix('kaprodi')->middleware(KaprodiOnly::class)->group(function () {
             Route::get('/opsi', 'opsi')->name('.opsi');
             Route::get('/paket', 'paketIndex')->name('.paket.index');
             Route::post('/paket', 'paketStore')->name('.paket.store');
+            Route::patch('/paket/{idPaket}/pengampu', 'pengampuPaket')->whereNumber('idPaket')->name('.paket.pengampu');
             Route::patch('/paket/{idPaket}', 'paketUpdate')->whereNumber('idPaket')->name('.paket.update');
             Route::delete('/paket/{idPaket}', 'paketDestroy')->whereNumber('idPaket')->name('.paket.destroy');
             Route::get('/pengampu', 'pengampuIndex')->name('.pengampu.index');
