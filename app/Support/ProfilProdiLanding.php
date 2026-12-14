@@ -46,7 +46,14 @@ class ProfilProdiLanding
             return $cadangan;
         }
 
-        // Kolom yang dikosongkan admin tetap kosong (null menimpa cadangan), kunci selalu lengkap.
+        // Identitas wajib tetap tersedia saat respons API hanya berisi sebagian data.
+        foreach (['nama_prodi', 'jenjang'] as $key) {
+            if (blank($data[$key] ?? null)) {
+                $data[$key] = $cadangan[$key];
+            }
+        }
+
+        // Kolom opsional yang dikosongkan admin tetap kosong.
         return array_merge($cadangan, $data);
     }
 

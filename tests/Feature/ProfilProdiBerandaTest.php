@@ -17,6 +17,25 @@ class ProfilProdiBerandaTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_identitas_beranda_mengikuti_api_profil_prodi(): void
+    {
+        Http::fake([
+            '*/prodi/profil' => Http::response(['data' => [
+                'kode_prodi' => 'TIK', 'nama_prodi' => 'Teknik Informasi & Komunikasi', 'jenjang' => 'D3',
+            ]]),
+            '*' => Http::response(['data' => []]),
+        ]);
+
+        $this->get('/')->assertOk()
+            ->assertSee('<title>Teknik Informasi &amp; Komunikasi - POLINES</title>', false)
+            ->assertSeeText('Tentang TIK')->assertSeeText('Apa itu TIK?')
+            ->assertSeeText('D3 (Diploma III) Teknik Informasi & Komunikasi')
+            ->assertSeeText('Kabar Terbaru TIK')->assertSeeText('Kabar TIK')
+            ->assertSeeText('Mahasiswa Teknik Informasi & Komunikasi')
+            ->assertSeeText('Teknik Informasi & Komunikasi POLINES')
+            ->assertDontSeeText('Teknologi Rekayasa Komputer')->assertDontSeeText('Tentang TRK');
+    }
+
     public function test_kartu_akreditasi_mengikuti_peringkat_aktif_saat_beranda_dimuat_ulang(): void
     {
         Http::fake([

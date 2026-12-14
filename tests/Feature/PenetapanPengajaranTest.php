@@ -81,6 +81,18 @@ class PenetapanPengajaranTest extends TestCase
         }
     }
 
+    public function test_pengampu_paket_tanpa_kelas_untuk_admin_dan_kaprodi(): void
+    {
+        Http::fake(['*/api/v1/penetapan-pengajaran/paket/21/pengampu' => Http::response([
+            'success' => true, 'data' => ['id' => 21, 'id_dosen_utama' => 7],
+        ])]);
+        foreach (['admin', 'kaprodi'] as $peran) {
+            $this->actingAs($this->buatPenggunaPeran($peran))
+                ->patchJson(route($peran.'.kurikulum.penetapan-pengajaran.paket.pengampu', 21), ['id_dosen' => 7])
+                ->assertOk()->assertJsonPath('data.id_dosen_utama', 7);
+        }
+    }
+
     public function test_api_tidak_tersedia_tidak_menghasilkan_sukses_semu(): void
     {
         Http::fake(['*' => Http::response(['message' => 'Tidak tersedia'], 503)]);
@@ -167,5 +179,22 @@ class PenetapanPengajaranTest extends TestCase
             ])
             ->assertStatus(409)
             ->assertJsonPath('message', 'Rentang pertemuan bentrok dengan pengganti lain.');
+    }
+
+    public function test_tab_detail_dan_pulihkan_arsip_kedua_peran(): void
+    {
+        Http::fake(['*/penetapan-pengajaran/arsip*' => Http::response(['success' => true, 'data' => []])]);
+        foreach (['admin', 'kaprodi'] as $role) {
+            $this->actingAs($this->buatPenggunaPeran($role));
+            $nama = $role.'.kurikulum.penetapan-pengajaran';
+            $this->get(route($nama, ['tab' => 'arsip']))->assertOk()->assertSeeText('Arsip')
+                ->assertDontSeeText('1. Paket Mata Kuliah')
+                ->assertDontSeeText('2. Dosen Pengampu')
+                ->assertDontSeeText('3. Arsip')
+                ->assertViewHas('initialQuery', fn ($q) => $q['tab'] === 'arsip');
+            $this->getJson(route($nama.'.arsip.index', ['id_tahun_akademik' => 8, 'angkatan' => 2026]))->assertOk();
+            $this->getJson(route($nama.'.arsip.detail', 8))->assertOk();
+            $this->patchJson(route($nama.'.arsip.pulihkan', 8))->assertOk();
+        }
     }
 }

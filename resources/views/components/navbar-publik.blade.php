@@ -1,19 +1,20 @@
 @php
     $profil = \App\Support\ProfilProdiLanding::ambil();
+    $kodeProdi = $profil['kode_prodi'];
     $logoNavbar = \App\Support\ProfilProdiLanding::logoNavbar($profil);
-    $namaProdi = filled($profil['nama_prodi'] ?? null) ? $profil['nama_prodi'] : 'Teknologi Rekayasa Komputer';
+    $namaProdi = $profil['nama_prodi'];
 
     // Menu tanpa dropdown: [label, href]
     // Menu dengan dropdown: [label, [[sub-label, href], ...]]
     $menu = [
-        ['Tentang TRK', [
-            ['Tentang TRK', route('home') . '#tentang'],
+        ['Tentang '.$kodeProdi, [
+            ['Tentang '.$kodeProdi, route('home') . '#tentang'],
             ['Mata Kuliah', route('mata-kuliah')],
             ['Akreditasi', route('akreditasi')],
         ]],
         ['Dosen', route('home') . '#dosen'],
         ['Kurikulum', route('kurikulum')],
-        ['Kabar TRK', route('home') . '#kabar'],
+        ['Kabar '.$kodeProdi, route('home') . '#kabar'],
         ['Prestasi', route('home') . '#prestasi'],
         ['Fasilitas', route('home') . '#fasilitas'],
         ['Layanan', route('home') . '#layanan'],

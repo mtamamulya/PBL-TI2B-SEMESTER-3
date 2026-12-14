@@ -14,6 +14,7 @@ class UpdateProfilRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'nama' => ['prohibited'],
             'foto_profil' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ];
     }
@@ -21,6 +22,7 @@ class UpdateProfilRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'nama.prohibited' => 'Nama dosen hanya dapat diubah oleh pengelola data dosen.',
             'foto_profil.image' => 'File foto profil harus berupa gambar.',
             'foto_profil.mimes' => 'Format foto profil harus jpg, jpeg, png, atau webp.',
             'foto_profil.max' => 'Ukuran foto profil maksimal 2 MB.',

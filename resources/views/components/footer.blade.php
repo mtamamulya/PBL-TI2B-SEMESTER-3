@@ -2,6 +2,7 @@
     $A = 'https://api.builder.io/api/v1/image/assets/TEMP/';
 
     $profil = \App\Support\ProfilProdiLanding::ambil();
+    $kodeProdi = $profil['kode_prodi'];
     $logoFooter = \App\Support\ProfilProdiLanding::logoFooter($profil);
 
     $email = is_string($profil['email'] ?? null) ? trim($profil['email']) : '';
@@ -19,10 +20,10 @@
     # Layanan > Daftar, Masuk, WhatsApp, Lihat di Peta, Hubungi Email
     $footerCols = [
         'Quick Links' => [
-            ['label' => 'Tentang TRK', 'url' => "#tentang"],
+            ['label' => 'Tentang '.$kodeProdi, 'url' => "#tentang"],
             ['label' => 'Dosen', 'url' => "#dosen"],
             ['label' => 'Kurikulum', 'url' => "#kurikulum"],
-            ['label' => 'Kabar TRK', 'url' => route('publik.berita.index')],
+            ['label' => 'Kabar '.$kodeProdi, 'url' => route('publik.berita.index')],
             ['label' => 'Prestasi', 'url' => route('publik.prestasi.index')],
             ['label' => 'Fasilitas', 'url' => "#fasilitas"]
         ],
@@ -49,7 +50,7 @@
 
                     <div class="flex items-center gap-2 sm:gap-2.5">
                         <img src="{{ $logoFooter }}"
-                             alt="Logo TRK"
+                             alt="Logo {{ $kodeProdi }}"
                              onerror="this.onerror=null;this.src='{{ asset('images/logo_trk remove.png') }}';"
                              class="h-[36px] w-auto sm:h-[42px] md:h-[46px] object-contain">
                         <div class="flex flex-col font-['Plus_Jakarta_Sans',sans-serif] font-extrabold uppercase leading-[1.08] tracking-tight text-white">
@@ -133,7 +134,7 @@
         {{-- Divider & Bottom Copyright (statis) --}}
         <div class="mt-6 border-t border-white/15 pt-4 sm:mt-7">
             <div class="flex flex-col items-center justify-between gap-2.5 text-[11px] text-[#A0AEC0] sm:text-xs md:flex-row">
-                <span>&copy; 2026 Teknologi Rekayasa Komputer POLINES. All rights reserved</span>
+                <span>&copy; 2026 {{ $profil['nama_prodi'] }} POLINES. All rights reserved</span>
                 <span class="flex flex-wrap items-center justify-center gap-2 md:gap-3">
                     <a href="#" class="hover:text-white transition-colors">Terms &amp; Conditions</a>
                     <span>|</span>
