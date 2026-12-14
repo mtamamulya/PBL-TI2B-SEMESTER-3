@@ -186,7 +186,7 @@
                 dosen: '-',
                 dosen_lengkap: '-',
             },
-            editId: null,
+            editId: @js(request()->route('id')),
             isFetchingOpsi: true,
             isSubmitting: false,
             errors: {},
@@ -197,8 +197,8 @@
                 return `${this.detail.matkul} · ${this.detail.kurikulum} · Kelas ${kelasBersih} · ${this.detail.prodi} · ${this.detail.tahun_akademik}`;
             },
 
-            dokumen: [{ id: 1, nama: '', id_jenis_dokumen: '', tautan: '' }],
-            urutDokumen: 1,
+            dokumen: [],
+            urutDokumen: 0,
             tambahDokumen() {
                 this.urutDokumen++;
                 this.dokumen.push({ id: this.urutDokumen, nama: '', id_jenis_dokumen: '', tautan: '' });
@@ -215,9 +215,6 @@
             },
 
             async init() {
-                const segments = window.location.pathname.split('/').filter(Boolean);
-                this.editId = segments[segments.length - 2];
-
                 try {
                     const [resOpsi, resDetail] = await Promise.all([
                         fetch('/api/v1/pengajaran/opsi', { credentials: 'same-origin', headers: this.header() }),
