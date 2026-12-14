@@ -144,12 +144,21 @@ class PengajaranTest extends TestCase
 
         $this->get(route('pengajaran.index'))
             ->assertOk()
+            ->assertSee('Daftar pengajaran gagal dimuat.')
+            ->assertSee('Muat ulang')
             ->assertDontSee('Tambah Pengajaran');
 
         $this->get('/pengajaran/create')->assertNotFound();
 
+        $this->get(route('pengajaran.show', $item->getKey()))
+            ->assertOk()
+            ->assertSee('Detail pengajaran gagal dimuat.')
+            ->assertSee('Masuk kembali');
+
         $this->get(route('pengajaran.edit', $item->getKey()))
             ->assertOk()
+            ->assertSee('Dokumen gagal disimpan.')
+            ->assertSee('Data pengajaran atau jenis dokumen gagal dimuat.')
             ->assertSee('Dokumen Pendukung')
             ->assertSee('Tambah dokumen');
     }
