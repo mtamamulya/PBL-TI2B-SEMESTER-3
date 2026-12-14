@@ -187,7 +187,10 @@ class PenetapanPengajaranTest extends TestCase
         foreach (['admin', 'kaprodi'] as $role) {
             $this->actingAs($this->buatPenggunaPeran($role));
             $nama = $role.'.kurikulum.penetapan-pengajaran';
-            $this->get(route($nama, ['tab' => 'arsip']))->assertOk()->assertSeeText('3. Arsip')
+            $this->get(route($nama, ['tab' => 'arsip']))->assertOk()->assertSeeText('Arsip')
+                ->assertDontSeeText('1. Paket Mata Kuliah')
+                ->assertDontSeeText('2. Dosen Pengampu')
+                ->assertDontSeeText('3. Arsip')
                 ->assertViewHas('initialQuery', fn ($q) => $q['tab'] === 'arsip');
             $this->getJson(route($nama.'.arsip.index', ['id_tahun_akademik' => 8, 'angkatan' => 2026]))->assertOk();
             $this->getJson(route($nama.'.arsip.detail', 8))->assertOk();

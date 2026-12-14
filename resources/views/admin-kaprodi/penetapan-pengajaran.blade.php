@@ -144,7 +144,7 @@
                     : 'border-b-2 border-transparent text-[#6B6B72] hover:text-[#111] font-medium'"
                 class="-mb-px cursor-pointer px-4 py-3 text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2277FF]"
             >
-                1. Paket Mata Kuliah
+                Paket Mata Kuliah
                 <span class="ml-1.5 rounded-full bg-[#EEF4FF] px-2 py-0.5 text-xs font-semibold text-[#1F66E5]" x-text="paketList.length"></span>
             </button>
 
@@ -160,13 +160,13 @@
                     : 'border-b-2 border-transparent text-[#6B6B72] hover:text-[#111] font-medium'"
                 class="-mb-px cursor-pointer px-4 py-3 text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2277FF]"
             >
-                2. Dosen Pengampu &amp; Pengganti
+                Dosen Pengampu &amp; Pengganti
             </button>
             <button type="button" id="tab-btn-arsip" role="tab" aria-controls="panel-arsip"
                 :aria-selected="(tabAktif === 'arsip').toString()" x-on:click="pilihTab('arsip')"
                 :class="tabAktif === 'arsip' ? 'border-[#2277FF] text-[#2277FF] font-bold' : 'border-transparent text-[#6B6B72] hover:text-[#111] font-medium'"
                 class="-mb-px cursor-pointer border-b-2 px-4 py-3 text-sm transition-colors focus-visible:ring-2 focus-visible:ring-[#2277FF]">
-                3. Arsip
+                Arsip
             </button>
         </div>
 
