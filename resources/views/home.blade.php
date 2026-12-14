@@ -74,48 +74,32 @@
             background-color: #FFD121 !important;
         }
 
-        /* Efek masuk section saat navbar diklik: isi section naik + memudar bergantian */
-        [data-reveal].reveal-hide>* {
-            opacity: 0;
-            transform: translateY(36px);
-        }
-
-        [data-reveal].reveal-play>* {
-            animation: revealUp .8s cubic-bezier(.16, 1, .3, 1) both;
-        }
-
-        [data-reveal].reveal-play>*:nth-child(2) {
-            animation-delay: .12s;
-        }
-
-        [data-reveal].reveal-play>*:nth-child(3) {
-            animation-delay: .24s;
-        }
-
-        [data-reveal].reveal-play>*:nth-child(4) {
-            animation-delay: .36s;
-        }
-
-        @keyframes revealUp {
-            from {
+        @media screen and (prefers-reduced-motion: no-preference) {
+            .home-reveal-pending:not(:focus-within) {
                 opacity: 0;
-                transform: translateY(36px);
+                translate: 0 18px;
             }
 
-            to {
-                opacity: 1;
-                transform: none;
+            .home-reveal-visible:not(:focus-within) {
+                animation: home-reveal .65s cubic-bezier(.22, 1, .36, 1) var(--home-reveal-delay, 0ms) backwards;
+            }
+
+            @keyframes home-reveal {
+                from {
+                    opacity: 0;
+                    translate: 0 18px;
+                }
+
+                to {
+                    opacity: 1;
+                    translate: 0 0;
+                }
             }
         }
 
         @media (prefers-reduced-motion: reduce) {
-            [data-reveal].reveal-hide>* {
-                opacity: 1;
-                transform: none;
-            }
-
-            [data-reveal].reveal-play>* {
-                animation: none;
+            html {
+                scroll-behavior: auto;
             }
         }
     </style>
@@ -197,7 +181,7 @@
                 </div>
 
                 {{-- 4 Kartu Statistik --}}
-                <div class="mb-12 grid grid-cols-2 gap-4 md:grid-cols-4 md:gap-5">
+                <div data-reveal-group class="mb-12 grid grid-cols-2 gap-4 md:grid-cols-4 md:gap-5">
                     <div
                         class="flex flex-col items-center justify-center rounded-2xl bg-[#E4EDFB] p-5 text-center shadow-sm">
                         <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"
@@ -376,7 +360,7 @@
                 subtitle="Ikuti perkembangan terkini seputar penelitian, kegiatan akademik, dan seputar informasi penting lainnya" />
 
             @if (count($news ?? []) > 0)
-                <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <div data-reveal-group class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     @foreach ($news as $n)
                         <article
                             class="relative h-[200px] overflow-hidden rounded-[12px] bg-white shadow-sm transition-transform hover:-translate-y-1">
@@ -433,7 +417,7 @@
                 @endforeach
             </div>
 
-            <div class="grid w-full gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div data-reveal-group class="grid w-full gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 @forelse ($prestasi as $a)
                     <a href="{{ route('publik.prestasi.show', $a['id']) }}" aria-label="Lihat detail prestasi {{ $a['title'] }}"
                         class="relative block h-[180px] overflow-hidden rounded-[12px] bg-[#DCE8FA] font-['Poppins',sans-serif] shadow-sm transition-transform hover:-translate-y-1">
@@ -626,7 +610,7 @@
             </div>
 
             {{-- Kartu Biru --}}
-            <div class="grid gap-3 md:grid-cols-2">
+            <div data-reveal-group class="grid gap-3 md:grid-cols-2">
                 @foreach ($services as $s)
                     <a href="{{ route('login') }}"
                         class="relative flex flex-col justify-between overflow-hidden rounded-[12px] px-4 py-3 text-white shadow-sm transition-transform hover:-translate-y-1"
@@ -779,41 +763,39 @@
 
 @push('scripts')
     <script>
-        // Klik menu navbar -> scroll ke section, lalu isinya masuk dengan animasi
         (function () {
-            function play(sec) {
-                if (!sec || sec.dataset.revealing) return;
-                sec.dataset.revealing = '1';
-                var done = false;
-                function go() {
-                    if (done) return; done = true;
-                    sec.classList.remove('reveal-hide');
-                    void sec.offsetWidth; // restart animasi
-                    sec.classList.add('reveal-play');
-                    setTimeout(function () { sec.classList.remove('reveal-play'); delete sec.dataset.revealing; }, 1300);
-                }
-                sec.classList.remove('reveal-play');
-                sec.classList.add('reveal-hide');
-                // tunggu scroll berhenti (scrollend), cadangan 900 ms jika tidak ada scroll
-                window.addEventListener('scrollend', go, { once: true });
-                setTimeout(go, 900);
-            }
-
-            document.addEventListener('click', function (e) {
-                var a = e.target.closest('a[href*="#"]');
-                if (!a || a.pathname !== location.pathname) return;
-                var sec = a.hash.length > 1 && document.querySelector('[data-reveal]' + a.hash);
-                if (!sec) return;
-                var menu = a.closest('details'); // tutup menu hamburger di layar kecil
-                document.querySelectorAll('header details[open]').forEach(function (d) { d.open = false; });
-                play(sec);
+            document.querySelector('header')?.addEventListener('click', (event) => {
+                const link = event.target.closest('a[href*="#"]');
+                if (link?.origin !== location.origin || link.pathname !== location.pathname) return;
+                if (!document.getElementById(link.hash.slice(1))?.hasAttribute('data-reveal')) return;
+                document.querySelectorAll('header details[open]').forEach((menu) => { menu.open = false; });
             });
 
-            // Datang dari halaman lain dengan alamat /#dosen dst.
-            if (location.hash.length > 1) {
-                var s = document.querySelector('[data-reveal]' + location.hash);
-                if (s) window.addEventListener('load', function () { play(s); });
-            }
+            if (!('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+            const items = [...document.querySelectorAll(
+                '[data-reveal] > div > :not([data-reveal-group]), [data-reveal-group] > *'
+            )].filter((item) => {
+                const rect = item.getBoundingClientRect();
+                return rect.height > 0 && rect.top >= window.innerHeight;
+            });
+
+            const observer = new IntersectionObserver((entries) => {
+                entries.filter((entry) => entry.isIntersecting).forEach(({ target }, index) => {
+                    observer.unobserve(target);
+                    target.style.setProperty('--home-reveal-delay', `${Math.min(index, 3) * 55}ms`);
+                    target.classList.replace('home-reveal-pending', 'home-reveal-visible');
+                });
+            });
+
+            items.forEach((item) => {
+                item.classList.add('home-reveal-pending');
+                observer.observe(item);
+                item.addEventListener('focusin', () => {
+                    observer.unobserve(item);
+                    item.classList.remove('home-reveal-pending', 'home-reveal-visible');
+                }, { once: true });
+            });
         })();
     </script>
 @endpush
