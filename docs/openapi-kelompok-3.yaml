@@ -586,7 +586,7 @@ paths:
           description: 'ID enrollment kelas mata kuliah'
     put:
       summary: 'Ganti daftar dokumen pengajaran'
-      description: 'Kirim ulang seluruh dokumen yang ingin dipertahankan. Daftar kosong atau dokumen yang tidak dikirim menghapus lampiran lama.'
+      description: 'Tanpa field dokumen atau dengan nilai null, lampiran lama tetap tersimpan. Kirim daftar lengkap untuk menggantinya, atau [] untuk menghapus semua lampiran.'
       responses:
         '200':
           description: 'Ganti daftar dokumen pengajaran'
@@ -623,7 +623,7 @@ paths:
               $ref: '#/components/schemas/DokumenPengajaran'
     patch:
       summary: 'Ganti daftar dokumen pengajaran'
-      description: 'Kirim ulang seluruh dokumen yang ingin dipertahankan. Daftar kosong atau dokumen yang tidak dikirim menghapus lampiran lama.'
+      description: 'Tanpa field dokumen atau dengan nilai null, lampiran lama tetap tersimpan. Kirim daftar lengkap untuk menggantinya, atau [] untuk menghapus semua lampiran.'
       responses:
         '200':
           description: 'Ganti daftar dokumen pengajaran'

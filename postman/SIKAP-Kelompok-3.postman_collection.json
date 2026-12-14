@@ -637,7 +637,7 @@
               ],
               "query": []
             },
-            "description": "Kirim ulang seluruh dokumen yang ingin dipertahankan. Daftar kosong atau dokumen yang tidak dikirim menghapus lampiran lama.",
+            "description": "Tanpa field dokumen atau dengan nilai null, lampiran lama tetap tersimpan. Kirim daftar lengkap untuk menggantinya, atau [] untuk menghapus semua lampiran.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"dokumen\": [\n    {\n      \"nama\": \"Modul\",\n      \"id_jenis_dokumen\": \"{{idJenisDokumen}}\",\n      \"tautan\": \"https://example.org/bukti.pdf\"\n    }\n  ]\n}",
@@ -674,7 +674,7 @@
               ],
               "query": []
             },
-            "description": "Kirim ulang seluruh dokumen yang ingin dipertahankan. Daftar kosong atau dokumen yang tidak dikirim menghapus lampiran lama.",
+            "description": "Tanpa field dokumen atau dengan nilai null, lampiran lama tetap tersimpan. Kirim daftar lengkap untuk menggantinya, atau [] untuk menghapus semua lampiran.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"dokumen\": [\n    {\n      \"nama\": \"Modul\",\n      \"id_jenis_dokumen\": \"{{idJenisDokumen}}\",\n      \"tautan\": \"https://example.org/bukti.pdf\"\n    }\n  ]\n}",

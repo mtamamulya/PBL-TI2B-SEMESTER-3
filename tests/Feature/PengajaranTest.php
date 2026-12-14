@@ -306,6 +306,18 @@ class PengajaranTest extends TestCase
         ]);
         $this->assertDatabaseCount('pengajaran', 1);
 
+        $dokumenId = DB::table('pengajaran')->sole()->id_dokumen;
+        $url = self::API.'/'.$item->getKey();
+        foreach ([[], ['dokumen' => null]] as $payload) {
+            $this->putJson($url, $payload)->assertOk();
+            $this->patchJson($url, $payload)->assertOk();
+            $this->assertDatabaseHas('pengajaran', [
+                'id_enrollment_kelas_mk' => $item->getKey(),
+                'id_dokumen' => $dokumenId,
+            ]);
+            $this->assertDatabaseHas('dokumen', ['id_dokumen' => $dokumenId, 'nama_file' => 'RPS Jaringan Komputer']);
+        }
+
         // Mengosongkan dokumen menghapus lampiran lama
         $this->sebagai($saya)->putJson(self::API.'/'.$item->getKey(), [
             'dokumen' => [],
