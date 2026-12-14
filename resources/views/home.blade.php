@@ -85,6 +85,21 @@
         }
 
         @media screen and (prefers-reduced-motion: no-preference) {
+            .home-nav-wait > div {
+                opacity: 0;
+                transition: opacity .15s ease-out;
+            }
+
+            .home-nav-enter > div {
+                transform-origin: center top;
+                animation: home-section-in .85s cubic-bezier(.16, .78, .26, 1) both;
+            }
+
+            @keyframes home-section-in {
+                from { opacity: 0; transform: translateY(clamp(40px, 7vh, 76px)) scale(.97); }
+                to { opacity: 1; transform: translateY(0) scale(1); }
+            }
+
             .home-reveal-pending:not(:focus-within) {
                 opacity: 0;
                 translate: 0 18px;
@@ -172,7 +187,7 @@
                 {{-- Header Judul --}}
                 <div class="mb-12 flex flex-col items-center text-center md:mb-16">
                     <h2 class="text-3xl font-bold text-[#27F] md:text-5xl">Tentang {{ $kodeProdi }}</h2>
-                    <p class="mt-2.5 text-xs font-semibold text-gray-500 md:text-sm">{{ $jenjangProdi }} {{ $namaProdi }} ·
+                    <p class="mt-2.5 text-xs font-semibold text-gray-500 md:text-sm">{{ $jenjangProdi }} {{ $namaProdi }} Â·
                         Politeknik Negeri Semarang</p>
                     <div class="mt-3 h-1 w-12 rounded-full bg-[#FFD121]"></div>
                 </div>
@@ -412,7 +427,7 @@
         class="scroll-mt-16 md:scroll-mt-[70px] border-b-[8px] border-[#FFD121] bg-white px-5 py-8 md:py-10">
         <div class="mx-auto flex max-w-[1000px] flex-col items-center gap-5 md:gap-6">
             <x-section-header title="Prestasi"
-                :subtitle="'Capaian mahasiswa '.$namaProdi.' · Politeknik Negeri Semarang'" />
+                :subtitle="'Capaian mahasiswa '.$namaProdi.' Â· Politeknik Negeri Semarang'" />
 
             {{-- Jarak padding dalam kotak statistik dikurangi --}}
             <div class="grid w-full grid-cols-3 rounded-xl bg-[#CDDEF9] py-3 font-['Poppins',sans-serif] shadow-sm">
@@ -447,7 +462,7 @@
                                 {{ $a['title'] }}
                             </div>
                             <div class="truncate text-[9px] font-medium">
-                                {{ $a['badge'] }}{{ $a['sub'] ? ' · ' . $a['sub'] : '' }}
+                                {{ $a['badge'] }}{{ $a['sub'] ? ' Â· ' . $a['sub'] : '' }}
                             </div>
                             @if ($a['catatan'])
                                 <div class="line-clamp-2 text-[9px] leading-3">{{ $a['catatan'] }}</div>
@@ -601,7 +616,7 @@
         class="scroll-mt-16 md:scroll-mt-[70px] border-t-[8px] border-[#FFD121] bg-[#F2F6FD] px-5 py-8 md:py-10">
         <div class="mx-auto flex max-w-[850px] flex-col gap-4">
             <x-section-header title="Layanan"
-                :subtitle="'Pusat layanan terpadu '.$namaProdi.' · Politeknik Negeri Semarang'" />
+                :subtitle="'Pusat layanan terpadu '.$namaProdi.' Â· Politeknik Negeri Semarang'" />
 
             {{-- Banner Kuning --}}
             <div
@@ -773,23 +788,83 @@
 @push('scripts')
     <script>
         (function () {
-            document.querySelector('header')?.addEventListener('click', (event) => {
+            const header = document.querySelector('header');
+            const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+            const selector = '[data-reveal] > div > :not([data-reveal-group]), [data-reveal-group] > *';
+            let observer;
+            let cancelEntry;
+
+            function revealSection(section) {
+                cancelEntry?.();
+                if (reducedMotion.matches) return;
+
+                // Navbar menggerakkan seluruh isi sekaligus, tanpa animasi scroll per kartu.
+                section.querySelectorAll(selector).forEach(item => {
+                    observer?.unobserve(item);
+                    item.classList.remove('home-reveal-pending', 'home-reveal-visible');
+                });
+                const content = section.firstElementChild;
+                if (!content) return;
+
+                const events = new AbortController();
+                const options = { signal: events.signal, passive: true };
+                let timer;
+                function clear() {
+                    events.abort();
+                    clearTimeout(timer);
+                    section.classList.remove('home-nav-wait', 'home-nav-enter');
+                    cancelEntry = null;
+                }
+
+                function arrive() {
+                    clearTimeout(timer);
+                    const rect = section.getBoundingClientRect();
+                    if (rect.bottom <= header.getBoundingClientRect().bottom || rect.top >= innerHeight) {
+                        clear();
+                        return;
+                    }
+                    section.classList.replace('home-nav-wait', 'home-nav-enter');
+                    content.addEventListener('animationend', event => {
+                        if (event.animationName === 'home-section-in') clear();
+                    }, options);
+                    timer = setTimeout(clear, 1100);
+                }
+
+                cancelEntry = clear;
+                section.classList.add('home-nav-wait');
+                for (const event of ['touchstart', 'wheel', 'keydown']) {
+                    window.addEventListener(event, clear, options);
+                }
+                reducedMotion.addEventListener('change', clear, options);
+
+                // Tunggu scroll anchor berhenti, termasuk saat klik ulang dan di ujung halaman.
+                function waitForScroll() {
+                    if (!section.classList.contains('home-nav-wait')) return;
+                    clearTimeout(timer);
+                    timer = setTimeout(arrive, 85);
+                }
+                window.addEventListener('scroll', waitForScroll, options);
+                waitForScroll();
+            }
+
+            header?.addEventListener('click', event => {
+                if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
                 const link = event.target.closest('a[href*="#"]');
                 if (link?.origin !== location.origin || link.pathname !== location.pathname) return;
-                if (!document.getElementById(link.hash.slice(1))?.hasAttribute('data-reveal')) return;
-                document.querySelectorAll('header details[open]').forEach((menu) => { menu.open = false; });
+                const section = document.getElementById(link.hash.slice(1));
+                if (!section?.hasAttribute('data-reveal')) return;
+                header.querySelectorAll('details[open]').forEach(menu => { menu.open = false; });
+                revealSection(section);
             });
 
-            if (!('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+            if (!('IntersectionObserver' in window) || reducedMotion.matches) return;
 
-            const items = [...document.querySelectorAll(
-                '[data-reveal] > div > :not([data-reveal-group]), [data-reveal-group] > *'
-            )].filter((item) => {
+            const items = [...document.querySelectorAll(selector)].filter((item) => {
                 const rect = item.getBoundingClientRect();
                 return rect.height > 0 && rect.top >= window.innerHeight;
             });
 
-            const observer = new IntersectionObserver((entries) => {
+            observer = new IntersectionObserver((entries) => {
                 entries.filter((entry) => entry.isIntersecting).forEach(({ target }, index) => {
                     observer.unobserve(target);
                     target.style.setProperty('--home-reveal-delay', `${Math.min(index, 3) * 55}ms`);
