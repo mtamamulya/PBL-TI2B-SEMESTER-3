@@ -9,6 +9,6 @@
         <p class="text-2xl text-gray-400">Dashboard / Pengajaran / Edit Dokumen</p>
     </div>
 
-    @include('dosen.pengajaran._form', ['isEdit' => true])
+    @include('dosen.pengajaran._form')
 
 @endsection

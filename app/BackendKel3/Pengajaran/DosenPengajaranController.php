@@ -105,13 +105,17 @@ class DosenPengajaranController extends Controller
             $item = $this->milikDosen($request, $id);
             $data = $this->validasiDokumen($request);
 
-            DB::transaction(function () use ($item, $data) {
-                $this->simpanDokumen($item, $data['dokumen'] ?? []);
-            });
+            if (isset($data['dokumen'])) {
+                DB::transaction(function () use ($item, $data) {
+                    $this->simpanDokumen($item, $data['dokumen']);
+                });
+            }
 
             return response()->json([
                 'status' => 'success',
-                'message' => 'Dokumen pendukung pengajaran berhasil disimpan.',
+                'message' => isset($data['dokumen'])
+                    ? 'Dokumen pendukung pengajaran berhasil disimpan.'
+                    : 'Dokumen pendukung pengajaran tidak diubah.',
                 'data' => $item,
             ]);
 
