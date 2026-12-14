@@ -251,10 +251,12 @@
                                             type="button"
                                             x-on:click="bukaModalEditPaket(p)"
                                             aria-label="Ubah jumlah pertemuan"
-                                            class="{{ $tombolAksiPaket }} bg-[#E3EDFF] text-[#1F66E5] hover:bg-[#CFE0FF]"
+                                            class="{{ $tombolAksiPaket }} bg-[#E3EDFF] text-[#1F73FF] hover:bg-[#CFE0FF]"
                                         >
-                                            <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                                <path d="M7 7H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-1M20.4 6.6a2.1 2.1 0 0 0-3-3L9 12v3h3l8.4-8.4zM16 5l3 3"/>
+                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.33" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                <path d="M7 7h-1a2 2 0 0 0 -2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2 -2v-1" />
+                                                <path d="M20.385 6.585a2.1 2.1 0 0 0 -2.97 -2.97l-8.415 8.385v3h3l8.385 -8.415z" />
+                                                <path d="M16 5l3 3" />
                                             </svg>
                                             <span class="{{ $labelAksiPaket }}" aria-hidden="true">Ubah jumlah pertemuan</span>
                                         </button>
@@ -262,11 +264,14 @@
                                             type="button"
                                             x-on:click="bukaModalArsipPaket(p)"
                                             aria-label="Arsipkan paket mata kuliah"
-                                            class="{{ $tombolAksiPaket }} bg-red-100 text-red-700 hover:bg-red-200"
+                                            class="{{ $tombolAksiPaket }} bg-[#FFD9D9] text-[#E5484D] hover:bg-red-200"
                                         >
-                                            <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                                <rect x="3" y="4" width="18" height="5" rx="1"/>
-                                                <path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/>
+                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.33" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                <path d="M4 7l16 0" />
+                                                <path d="M10 11l0 6" />
+                                                <path d="M14 11l0 6" />
+                                                <path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12" />
+                                                <path d="M9 7v-3a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1v3" />
                                             </svg>
                                             <span class="{{ $labelAksiPaket }}" aria-hidden="true">Arsipkan paket mata kuliah</span>
                                         </button>
