@@ -87,6 +87,7 @@ class AdminAkreditasiController extends Controller
     {
         return [
             'lembaga' => $request->input('lembaga'),
+            'peringkat' => $request->input('peringkat'),
             'nomor_sk' => $request->input('nomor_sk'),
             'tahun_terbit' => $request->input('year'),
             'berlaku_sampai' => $request->input('berlaku_sampai'),
@@ -105,7 +106,7 @@ class AdminAkreditasiController extends Controller
         return [
             'id' => (string) $a['id_akreditasi'],
             'lembaga' => (string) $a['lembaga'],
-            'peringkat' => '',
+            'peringkat' => (string) ($a['peringkat'] ?? ''),
             'nomor_sk' => (string) ($a['nomor_sk'] ?? ''),
             'year' => (string) ($a['tahun_terbit'] ?? ''),
             'berlaku_sampai' => (string) ($a['berlaku_sampai'] ?? ''),

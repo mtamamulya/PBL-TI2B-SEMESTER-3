@@ -22,7 +22,7 @@ class AdminKaprodiPenetapanPengajaranController extends Controller
             'initialQuery' => [
                 'id_tahun_akademik' => $request->query('id_tahun_akademik'),
                 'angkatan' => $request->query('angkatan'),
-                'tab' => in_array($request->query('tab'), ['paket', 'pengampu'], true) ? $request->query('tab') : 'paket',
+                'tab' => in_array($request->query('tab'), ['paket', 'pengampu', 'arsip'], true) ? $request->query('tab') : 'paket',
             ],
         ]);
     }
@@ -35,6 +35,21 @@ class AdminKaprodiPenetapanPengajaranController extends Controller
         ], fn ($v) => $v !== null && $v !== '');
 
         return PenetapanPengajaranProxy::get('/opsi', $query);
+    }
+
+    public function arsipIndex(Request $request): JsonResponse
+    {
+        return PenetapanPengajaranProxy::get('/arsip', $request->only('id_tahun_akademik', 'angkatan'));
+    }
+
+    public function arsipDetail(int $id): JsonResponse
+    {
+        return PenetapanPengajaranProxy::get("/arsip/{$id}");
+    }
+
+    public function arsipPulihkan(int $id): JsonResponse
+    {
+        return PenetapanPengajaranProxy::patch("/arsip/{$id}/pulihkan");
     }
 
     public function paketIndex(Request $request): JsonResponse
@@ -65,6 +80,13 @@ class AdminKaprodiPenetapanPengajaranController extends Controller
     public function paketDestroy(int $idPaket): JsonResponse
     {
         return PenetapanPengajaranProxy::delete("/paket/{$idPaket}");
+    }
+
+    public function pengampuPaket(Request $request, int $idPaket): JsonResponse
+    {
+        return PenetapanPengajaranProxy::patch("/paket/{$idPaket}/pengampu", [
+            'id_dosen' => $request->input('id_dosen'),
+        ]);
     }
 
     public function pengampuIndex(Request $request): JsonResponse

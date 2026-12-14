@@ -11,11 +11,13 @@
 <form x-data="formPengajaran()" @submit.prevent="submitForm" class="flex flex-col gap-5 rounded-lg bg-white p-4.5 shadow-sm">
     
     {{-- Indikator Loading --}}
+    @include('dosen.pengajaran._error')
+
     <div x-show="isFetchingOpsi" class="flex items-center justify-center rounded-lg bg-blue-50 p-4 text-brand">
         Memuat data pengajaran...
     </div>
 
-    <div x-show="!isFetchingOpsi" class="flex flex-col gap-5" x-cloak>
+    <div x-show="!isFetchingOpsi && !loadFailed" class="flex flex-col gap-5" x-cloak>
         {{-- 1. KELAS DAN PERIODE (READ-ONLY DARI PLOTTING ADMIN) --}}
         <section class="{{ $sectionClass }}" aria-labelledby="h-kelas">
             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -160,7 +162,7 @@
         <div class="flex flex-wrap items-center justify-end gap-3 pt-4">
             <a href="{{ route('pengajaran.index') }}"
                class="flex h-11 items-center rounded-md bg-red-500 px-6 text-base text-white hover:bg-red-600">Batal</a>
-            <button type="submit" :disabled="isSubmitting"
+            <button type="submit" :disabled="isSubmitting || loginRequired"
                     class="h-11 cursor-pointer rounded-md bg-brand px-6 text-base text-white hover:bg-blue-700 disabled:opacity-50">
                 <span x-show="!isSubmitting">Simpan</span>
                 <span x-show="isSubmitting">Menyimpan...</span>
@@ -186,7 +188,8 @@
                 dosen: '-',
                 dosen_lengkap: '-',
             },
-            editId: null,
+            editId: @js(request()->route('id')),
+            ...pengajaranFeedback(),
             isFetchingOpsi: true,
             isSubmitting: false,
             errors: {},
@@ -197,8 +200,8 @@
                 return `${this.detail.matkul} · ${this.detail.kurikulum} · Kelas ${kelasBersih} · ${this.detail.prodi} · ${this.detail.tahun_akademik}`;
             },
 
-            dokumen: [{ id: 1, nama: '', id_jenis_dokumen: '', tautan: '' }],
-            urutDokumen: 1,
+            dokumen: [],
+            urutDokumen: 0,
             tambahDokumen() {
                 this.urutDokumen++;
                 this.dokumen.push({ id: this.urutDokumen, nama: '', id_jenis_dokumen: '', tautan: '' });
@@ -215,50 +218,35 @@
             },
 
             async init() {
-                const segments = window.location.pathname.split('/').filter(Boolean);
-                this.editId = segments[segments.length - 2];
-
                 try {
                     const [resOpsi, resDetail] = await Promise.all([
                         fetch('/api/v1/pengajaran/opsi', { credentials: 'same-origin', headers: this.header() }),
                         fetch(`/api/v1/pengajaran/${this.editId}`, { credentials: 'same-origin', headers: this.header() }),
                     ]);
 
-                    if (resOpsi.status === 401 || resDetail.status === 401) {
-                        alert('Sesi login berakhir. Silakan masuk kembali.');
-                        window.location.href = '/login';
-                        return;
+                    const [opsi, data] = await Promise.all([pengajaranData(resOpsi), pengajaranData(resDetail)]);
+                    if (!Array.isArray(opsi.jenis_dokumen) || !data.detail || !Array.isArray(data.dokumen)) {
+                        throw new Error();
                     }
-
-                    const jsonOpsi = await resOpsi.json();
-                    const jsonDetail = await resDetail.json();
-
-                    if (jsonOpsi.status === 'success') {
-                        this.opsi.jenis_dokumen = jsonOpsi.data.jenis_dokumen ?? [];
-                    }
-
-                    if (jsonDetail.status === 'success' && jsonDetail.data.detail) {
-                        this.detail = { ...this.detail, ...jsonDetail.data.detail };
-
-                        if (Array.isArray(jsonDetail.data.dokumen) && jsonDetail.data.dokumen.length > 0) {
-                            this.dokumen = jsonDetail.data.dokumen.map((d, idx) => ({
-                                id: idx + 1,
-                                nama: d.nama ?? '',
-                                id_jenis_dokumen: d.id_jenis_dokumen ? String(d.id_jenis_dokumen) : '',
-                                tautan: d.tautan ?? '',
-                            }));
-                            this.urutDokumen = this.dokumen.length;
-                        }
-                    }
+                    this.opsi.jenis_dokumen = opsi.jenis_dokumen;
+                    this.detail = { ...this.detail, ...data.detail };
+                    this.dokumen = data.dokumen.map((d, idx) => ({
+                        id: idx + 1,
+                        nama: d.nama ?? '',
+                        id_jenis_dokumen: d.id_jenis_dokumen ? String(d.id_jenis_dokumen) : '',
+                        tautan: d.tautan ?? '',
+                    }));
+                    this.urutDokumen = this.dokumen.length;
                 } catch (error) {
-                    console.error('Gagal memuat data pengajaran:', error);
-                    alert('Data pengajaran tidak ditemukan atau gagal dimuat.');
+                    this.showError(error, 'Data pengajaran atau jenis dokumen gagal dimuat.');
                 } finally {
                     this.isFetchingOpsi = false;
                 }
             },
 
             async submitForm() {
+                if (this.isFetchingOpsi || this.loadFailed || this.isSubmitting || this.loginRequired) return;
+                this.errorMessage = '';
                 this.isSubmitting = true;
                 this.errors = {};
 
@@ -278,20 +266,18 @@
                         body: JSON.stringify(payload)
                     });
 
-                    const result = await response.json();
-
                     if (response.status === 422) {
-                        this.errors = result.errors;
-                    } else if (response.ok) {
-                        window.location.href = '/pengajaran';
+                        this.errors = (await response.json()).errors ?? {};
+                        this.errorMessage = this.errors.dokumen?.[0] || 'Periksa kembali isian dokumen yang ditandai.';
                     } else {
-                        alert(result.message || 'Terjadi kesalahan pada server');
+                        await pengajaranData(response);
+                        window.location.href = '/pengajaran';
                     }
                 } catch (error) {
-                    console.error('Gagal menyimpan:', error);
-                    alert('Terjadi kesalahan jaringan.');
+                    this.showError(error, 'Dokumen gagal disimpan. Silakan coba lagi.', false);
                 } finally {
                     this.isSubmitting = false;
+                    if (this.errorMessage) this.$nextTick(() => this.$refs.feedback.focus());
                 }
             }
         }));

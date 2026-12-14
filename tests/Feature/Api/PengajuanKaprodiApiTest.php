@@ -45,7 +45,7 @@ class PengajuanKaprodiApiTest extends TestCase
         $nomor = str_pad((string) self::$urut, 4, '0', STR_PAD_LEFT);
 
         $jenis = JenisKegiatan::firstOrCreate(['nama_jenis_kegiatan' => 'Kegiatan Mahasiswa']);
-        $kategori = Kategori::firstOrCreate(
+        $kategori = Kategori::updateOrCreate(
             ['id_jenis_kegiatan' => $jenis->id_jenis_kegiatan, 'nama_kategori' => 'Lomba'],
             ['kebutuhan' => 'surat', 'isi_surat' => 'Surat tugas [NOMOR_SURAT]', 'lampiran_peserta' => false]
         );
@@ -179,5 +179,14 @@ class PengajuanKaprodiApiTest extends TestCase
             'id_kegiatan' => $k->id_kegiatan,
             'nomor_sk' => null,
         ]);
+    }
+
+    public function test_kegiatan_tanpa_template_surat_tidak_masuk_pengajuan_kaprodi(): void
+    {
+        $k = $this->buatPengajuan('direview', 'Magang Tanpa Surat');
+        Kategori::where('id_kategori', $k->id_kategori)->update(['isi_surat' => '']);
+
+        $this->sebagai()->getJson(self::API)->assertOk()->assertJsonPath('meta.total', 0);
+        $this->sebagai()->getJson(self::API.'/'.$k->id_kegiatan)->assertNotFound();
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -37,5 +38,10 @@ class Kategori extends Model
     public function kegiatan(): HasMany
     {
         return $this->hasMany(Kegiatan::class, 'id_kategori', 'id_kategori');
+    }
+
+    public function scopeButuhSurat(Builder $query): Builder
+    {
+        return $query->whereNotNull('isi_surat')->where('isi_surat', '!=', '');
     }
 }

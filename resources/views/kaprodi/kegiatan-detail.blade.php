@@ -153,6 +153,8 @@
                     @endforelse
                 </ul>
             </section>
+
+            @include('admin-kaprodi.dokumentasi-kegiatan', ['peran' => 'kaprodi'])
         </div>
     </div>
 </main>

@@ -44,6 +44,7 @@ class PengajuanAdminController extends Controller
         $statusFilter = $request->query('status', 'antrean');
 
         $query = Kegiatan::query()
+            ->whereHas('kategori', fn (Builder $k) => $k->butuhSurat())
             ->with([
                 'kategori.jenisKegiatan',
                 'user.mahasiswa',
@@ -288,6 +289,7 @@ class PengajuanAdminController extends Controller
     private function cariLengkap(int $id): ?Kegiatan
     {
         return Kegiatan::query()
+            ->whereHas('kategori', fn (Builder $k) => $k->butuhSurat())
             ->with([
                 'kategori.jenisKegiatan',
                 'user.mahasiswa',

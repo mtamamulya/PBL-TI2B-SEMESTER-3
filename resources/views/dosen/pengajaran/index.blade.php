@@ -60,12 +60,14 @@
         </div>
 
         {{-- Indikator Loading --}}
+        @include('dosen.pengajaran._error')
+
         <div x-show="isLoading" class="py-10 text-center text-sm text-gray-500">
             Mengambil data dari server...
         </div>
 
         {{-- Tabel Daftar Pengajaran --}}
-        <div x-show="!isLoading" class="overflow-x-auto rounded-md border border-gray-300">
+        <div x-show="!isLoading && !loadFailed" x-cloak class="overflow-x-auto rounded-md border border-gray-300">
             <table class="w-full min-w-[900px] table-fixed border-collapse text-sm">
                 <thead>
                     <tr class="bg-gray-100 text-left">
@@ -113,7 +115,9 @@
             </p>
         </div>
 
-        <x-tabel-footer />
+        <div x-show="!isLoading && !loadFailed" x-cloak>
+            <x-tabel-footer />
+        </div>
     </section>
 
     <x-tabel-js />
@@ -128,6 +132,7 @@
             opsiKelas: [],
             opsiTahun: [],
             opsiSemester: [],
+            ...pengajaranFeedback(),
             isLoading: true,
 
             cari: '',
@@ -149,16 +154,16 @@
                         headers: { 'Accept': 'application/json' }
                     });
 
-                    const json = await respon.json();
-
-                    if (json.status === 'success') {
-                        this.daftar = json.data.pengajaran;
-                        this.opsiKelas = json.data.daftarKelas;
-                        this.opsiTahun = json.data.daftarTahun;
-                        this.opsiSemester = json.data.daftarSemester;
+                    const data = await pengajaranData(respon);
+                    if (![data.pengajaran, data.daftarKelas, data.daftarTahun, data.daftarSemester].every(Array.isArray)) {
+                        throw new Error();
                     }
+                    this.daftar = data.pengajaran;
+                    this.opsiKelas = data.daftarKelas;
+                    this.opsiTahun = data.daftarTahun;
+                    this.opsiSemester = data.daftarSemester;
                 } catch (error) {
-                    console.error("Gagal mengambil API Pengajaran:", error);
+                    this.showError(error, 'Daftar pengajaran gagal dimuat.');
                 } finally {
                     this.isLoading = false;
                 }

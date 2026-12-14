@@ -3,10 +3,12 @@
 @section('title', 'Penetapan Pengajaran')
 
 @php
-    $selectCls = 'h-10 w-full appearance-none rounded-lg border border-[#E8E8EC] bg-white px-3.5 pr-10 text-sm text-[#2E2E2E] outline-none transition-colors focus:border-[#2277FF] disabled:cursor-not-allowed disabled:bg-[#F4F4F6] disabled:text-[#8E8E93]';
+    $selectCls = 'h-10 w-full appearance-none rounded-lg border border-[#E8E8EC] bg-white px-4 pr-10 text-sm text-[#2E2E2E] outline-none transition-colors focus:border-[#2277FF] disabled:cursor-not-allowed disabled:bg-[#F4F4F6] disabled:text-[#8E8E93] sm:text-base';
     $inputCls = 'h-10 w-full rounded-lg border border-[#E8E8EC] bg-white px-3.5 text-sm text-[#2E2E2E] outline-none transition-colors focus:border-[#2277FF] disabled:cursor-not-allowed disabled:bg-[#F4F4F6]';
-    $th = 'border border-[#00002F]/15 px-3.5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-[#0A0A0A]';
-    $td = 'border border-[#00002F]/15 px-3.5 py-3 text-sm text-[#1C2024]';
+    $th = 'border border-[#00002F]/15 px-4 py-3 font-semibold text-[#0A0A0A]';
+    $td = 'border border-[#00002F]/15 px-4 py-3 text-[#1C2024]';
+    $tombolAksiPaket = 'group relative inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-md transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2277FF] sm:size-8';
+    $labelAksiPaket = 'pointer-events-none invisible absolute right-full top-1/2 z-10 mr-2 -translate-y-1/2 whitespace-nowrap rounded-md bg-[#1C2024] px-2 py-1 text-xs font-medium text-white shadow-sm group-hover:visible group-focus-visible:visible';
     $konfigurasi = [
         'baseUrl' => route($routePrefix),
         'loginUrl' => $loginUrl,
@@ -17,7 +19,6 @@
 @section('content')
 <main
     x-data="penetapanPengajaranApp(@js($konfigurasi))"
-    x-init="init()"
     x-on:keydown.escape.window="tutupSemuaModal()"
     class="flex flex-col gap-6 px-4 py-8 sm:px-6"
 >
@@ -26,13 +27,7 @@
         <h1 class="text-[28px] font-bold leading-tight tracking-[-0.2px] text-[#111] sm:text-[32px] sm:leading-[38px]">
             Penetapan Pengajaran
         </h1>
-        <nav aria-label="Breadcrumb" class="flex flex-wrap items-center gap-1.5 text-sm text-[#6B6B72] sm:text-base">
-            <a href="{{ route($dashboardRoute) }}" class="transition-colors hover:text-[#2277FF]">Dashboard</a>
-            <span aria-hidden="true">/</span>
-            <span>Kurikulum</span>
-            <span aria-hidden="true">/</span>
-            <span class="font-medium text-[#111]">Penetapan Pengajaran</span>
-        </nav>
+        <x-admin.breadcrumb :items="[['Dashboard', $dashboardRoute], ['Kurikulum'], ['Penetapan Pengajaran']]" />
     </div>
 
     {{-- Notifikasi Sukses --}}
@@ -66,19 +61,6 @@
             </button>
             <button type="button" x-on:click="notifikasi.galat = ''" aria-label="Tutup pesan galat" class="cursor-pointer px-1 font-bold text-red-700 hover:opacity-75">&times;</button>
         </div>
-    </div>
-
-    {{-- Banner Mode Simulasi Lokal (hanya muncul bila backend API belum di-merge) --}}
-    <div
-        x-show="modeSimulasi"
-        x-cloak
-        role="note"
-        class="flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-900"
-    >
-        <span class="mt-0.5 inline-block size-2 shrink-0 rounded-full bg-amber-500"></span>
-        <span>
-            <strong>Mode Data Contoh Lokal:</strong> Sebagian atau seluruh endpoint <code>/api/v1/penetapan-pengajaran</code> belum terdaftar di server lokal, sehingga halaman menggunakan data simulasi sesuai kontrak.
-        </span>
     </div>
 
     {{-- Kartu Filter Konteks --}}
@@ -138,7 +120,7 @@
             {{-- Penanda Konteks Sedang Diedit --}}
             <div class="flex items-center justify-between gap-3 rounded-lg border border-[#CFE0FF] bg-[#EEF4FF] px-4 py-2.5 text-xs text-[#0B3A8C] sm:col-span-2 lg:col-span-1">
                 <div class="min-w-0">
-                    <div class="font-semibold uppercase tracking-wider text-[#2277FF]">Konteks Aktif Dikelola</div>
+                    <div class="font-medium text-[#2277FF]">Konteks Aktif Dikelola</div>
                     <div class="mt-0.5 truncate text-sm font-bold text-[#0B3A8C]" x-text="labelKonteksAktif()"></div>
                 </div>
                 <span class="shrink-0 rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1F66E5] shadow-2xs" x-text="paketList.length + ' MK'"></span>
@@ -149,7 +131,7 @@
     {{-- Kontainer Utama Bertab --}}
     <section class="flex flex-col rounded-lg bg-white shadow-sm">
         {{-- Navigasi Tab --}}
-        <div role="tablist" aria-label="Bagian Penetapan Pengajaran" class="flex border-b border-[#E8E8EC] px-4 pt-2 sm:px-6">
+        <div role="tablist" aria-label="Bagian Penetapan Pengajaran" class="flex flex-wrap border-b border-[#E8E8EC] px-2 pt-2 sm:px-6">
             <button
                 type="button"
                 id="tab-btn-paket"
@@ -162,7 +144,7 @@
                     : 'border-b-2 border-transparent text-[#6B6B72] hover:text-[#111] font-medium'"
                 class="-mb-px cursor-pointer px-4 py-3 text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2277FF]"
             >
-                1. Paket Mata Kuliah
+                Paket Mata Kuliah
                 <span class="ml-1.5 rounded-full bg-[#EEF4FF] px-2 py-0.5 text-xs font-semibold text-[#1F66E5]" x-text="paketList.length"></span>
             </button>
 
@@ -178,7 +160,13 @@
                     : 'border-b-2 border-transparent text-[#6B6B72] hover:text-[#111] font-medium'"
                 class="-mb-px cursor-pointer px-4 py-3 text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2277FF]"
             >
-                2. Dosen Pengampu &amp; Pengganti
+                Dosen Pengampu &amp; Pengganti
+            </button>
+            <button type="button" id="tab-btn-arsip" role="tab" aria-controls="panel-arsip"
+                :aria-selected="(tabAktif === 'arsip').toString()" x-on:click="pilihTab('arsip')"
+                :class="tabAktif === 'arsip' ? 'border-[#2277FF] text-[#2277FF] font-bold' : 'border-transparent text-[#6B6B72] hover:text-[#111] font-medium'"
+                class="-mb-px cursor-pointer border-b-2 px-4 py-3 text-sm transition-colors focus-visible:ring-2 focus-visible:ring-[#2277FF]">
+                Arsip
             </button>
         </div>
 
@@ -200,7 +188,7 @@
                 <button
                     type="button"
                     x-on:click="bukaModalTambahPaket()"
-                    :disabled="!filter.id_tahun_akademik || !filter.angkatan || loading.opsi"
+                    :disabled="!filter.id_tahun_akademik || !filter.angkatan || loading.opsi || loading.paket || !opsi.mata_kuliah.length"
                     class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md bg-[#2277FF] px-4 py-2 text-sm font-medium text-white shadow-[0_1px_2px_rgba(0,0,0,0.12)] transition-colors hover:bg-[#1B65DB] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2277FF] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
@@ -223,12 +211,12 @@
                     <thead class="bg-[#000055]/[0.03]">
                         <tr>
                             <th class="{{ $th }} w-14 text-center">No</th>
-                            <th class="{{ $th }} w-32">Kode MK</th>
+                            <th class="{{ $th }} w-32 text-center">Kode MK</th>
                             <th class="{{ $th }}">Nama Mata Kuliah</th>
                             <th class="{{ $th }} w-24 text-center">Smt</th>
                             <th class="{{ $th }} w-28 text-center">SKS (T/P)</th>
                             <th class="{{ $th }} w-36 text-center">Pertemuan</th>
-                            <th class="{{ $th }} w-64 text-center">Aksi</th>
+                            <th class="{{ $th }} w-36 text-center">Aksi</th>
                         </tr>
                     </thead>
                     <tbody class="bg-white">
@@ -242,9 +230,9 @@
                         <template x-for="(p, idx) in paketList" :key="p.id">
                             <tr class="transition-colors hover:bg-[#F7F7F8]">
                                 <td class="{{ $td }} text-center font-medium" x-text="idx + 1"></td>
-                                <td class="{{ $td }} font-mono text-xs font-semibold text-[#0B3A8C]" x-text="p.kode_mk"></td>
+                                <td class="{{ $td }} text-center" x-text="p.kode_mk"></td>
                                 <td class="{{ $td }}">
-                                    <div class="font-semibold text-[#0A0A0A]" x-text="p.nama_mk"></div>
+                                    <div class="font-medium text-[#0A0A0A]" x-text="p.nama_mk"></div>
                                 </td>
                                 <td class="{{ $td }} text-center" x-text="p.semester ?? '-'"></td>
                                 <td class="{{ $td }} text-center" x-text="(p.sks_teori !== undefined && p.sks_praktik !== undefined) ? (p.sks_teori + ' / ' + p.sks_praktik) : '-'"></td>
@@ -252,27 +240,43 @@
                                     <span class="inline-flex items-center rounded-full bg-[#EEF4FF] px-2.5 py-0.5 text-xs font-bold text-[#1F66E5]" x-text="p.jumlah_pertemuan + ' Pertemuan'"></span>
                                 </td>
                                 <td class="{{ $td }} text-center">
-                                    <div class="flex flex-wrap items-center justify-center gap-1.5">
+                                    <div class="flex items-center justify-center gap-2">
                                         <button
                                             type="button"
                                             x-on:click="bukaPengampuUntukPaket(p.id)"
-                                            class="cursor-pointer rounded-md border border-[#CFE0FF] bg-[#EEF4FF] px-2.5 py-1.5 text-xs font-semibold text-[#1F66E5] transition-colors hover:bg-[#DCE9FF]"
+                                            aria-label="Kelola dosen pengampu"
+                                            class="{{ $tombolAksiPaket }} bg-[#E3EDFF] text-[#1F66E5] hover:bg-[#CFE0FF]"
                                         >
-                                            Pengampu
+                                            <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                <circle cx="9" cy="7" r="3"/>
+                                                <path d="M3 20v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2M16 4.1a3 3 0 0 1 0 5.8M21 20v-2a4 4 0 0 0-3-3.9"/>
+                                            </svg>
+                                            <span class="{{ $labelAksiPaket }}" aria-hidden="true">Kelola dosen pengampu</span>
                                         </button>
                                         <button
                                             type="button"
                                             x-on:click="bukaModalEditPaket(p)"
-                                            class="cursor-pointer rounded-md border border-[#E4E4E7] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#2E2E2E] transition-colors hover:bg-gray-100"
+                                            aria-label="Ubah jumlah pertemuan"
+                                            class="{{ $tombolAksiPaket }} bg-[#E3EDFF] text-[#1F73FF] hover:bg-[#CFE0FF]"
                                         >
-                                            Ubah Pertemuan
+                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.33" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                <path d="M7 7h-1a2 2 0 0 0 -2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2 -2v-1" />
+                                                <path d="M20.385 6.585a2.1 2.1 0 0 0 -2.97 -2.97l-8.415 8.385v3h3l8.385 -8.415z" />
+                                                <path d="M16 5l3 3" />
+                                            </svg>
+                                            <span class="{{ $labelAksiPaket }}" aria-hidden="true">Ubah jumlah pertemuan</span>
                                         </button>
                                         <button
                                             type="button"
                                             x-on:click="bukaModalArsipPaket(p)"
-                                            class="cursor-pointer rounded-md border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-semibold text-red-700 transition-colors hover:bg-red-100"
+                                            aria-label="Arsipkan paket mata kuliah"
+                                            class="{{ $tombolAksiPaket }} bg-[#FFF1D6] text-[#C77700] hover:bg-orange-100"
                                         >
-                                            Arsipkan
+                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                <rect x="3" y="4" width="18" height="5" rx="1"/>
+                                                <path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/>
+                                            </svg>
+                                            <span class="{{ $labelAksiPaket }}" aria-hidden="true">Arsipkan paket mata kuliah</span>
                                         </button>
                                     </div>
                                 </td>
@@ -282,6 +286,8 @@
                 </table>
             </div>
         </div>
+
+        @include('admin-kaprodi.arsip-pengajaran')
 
         {{-- TAB 2: DOSEN PENGAMPU & DOSEN PENGGANTI --}}
         <div
@@ -348,15 +354,18 @@
                             <h2 class="text-lg font-bold text-[#0A0A0A]">
                                 Dosen Pengampu Utama — <span class="text-[#1F66E5]" x-text="paketTerpilih().kode_mk + ' ' + paketTerpilih().nama_mk"></span>
                             </h2>
-                            <p class="mt-0.5 text-sm text-[#6B6B72]">Satu kelas memiliki satu pengampu utama. Kelas berbeda dapat diampu dosen berbeda.</p>
+                            <p class="mt-0.5 text-sm text-[#6B6B72]">Pengampu utama paket
+                                <strong class="text-[#0A0A0A]" x-text="paketTerpilih()?.nama_dosen_utama || 'Belum ditetapkan'"></strong></p>
                         </div>
                         <button
                             type="button"
-                            x-on:click="bukaModalTambahPengampu()"
+                            x-on:click="bukaModalPengampuPaket()"
+                            :disabled="loading.pengampu || submitting"
+                            :class="{ 'opacity-50 cursor-not-allowed': loading.pengampu || submitting }"
                             class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md bg-[#2277FF] px-3.5 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-[#1B65DB] sm:text-sm"
                         >
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-                            Tetapkan Pengampu Kelas
+                            <span x-text="paketTerpilih()?.id_dosen_utama ? 'Ubah Pengampu Paket' : 'Tetapkan Pengampu'"></span>
                         </button>
                     </div>
 
@@ -376,15 +385,14 @@
                                 <tr>
                                     <th class="{{ $th }} w-28">Kelas</th>
                                     <th class="{{ $th }}">Dosen Pengampu Utama</th>
-                                    <th class="{{ $th }} w-36 text-center">Status</th>
                                     <th class="{{ $th }} w-72 text-center">Aksi</th>
                                 </tr>
                             </thead>
                             <tbody class="bg-white">
                                 <template x-if="barisKelasGabungan().length === 0">
                                     <tr>
-                                        <td colspan="4" class="border border-[#00002F]/15 px-4 py-8 text-center text-sm text-[#71717A]">
-                                            Belum ada data penempatan kelas untuk periode dan angkatan ini.
+                                        <td colspan="3" class="border border-[#00002F]/15 px-4 py-8 text-center text-sm text-[#71717A]">
+                                            Belum ada kelas. Pengampu paket akan diterapkan otomatis saat kelas tersedia.
                                         </td>
                                     </tr>
                                 </template>
@@ -395,21 +403,13 @@
                                             : 'hover:bg-[#F7F7F8]'"
                                         class="transition-colors"
                                     >
-                                        <td class="{{ $td }} font-bold text-[#0B3A8C]" x-text="row.nama_kelas"></td>
+                                        <td class="{{ $td }} font-medium" x-text="row.nama_kelas"></td>
                                         <td class="{{ $td }}">
                                             <template x-if="row.penugasan">
-                                                <span class="font-semibold text-[#0A0A0A]" x-text="row.penugasan.nama_dosen"></span>
+                                                <span class="font-medium text-[#0A0A0A]" x-text="row.penugasan.nama_dosen"></span>
                                             </template>
                                             <template x-if="!row.penugasan">
                                                 <span class="italic text-[#8E8E93]">Belum ada dosen pengampu utama</span>
-                                            </template>
-                                        </td>
-                                        <td class="{{ $td }} text-center">
-                                            <template x-if="row.penugasan">
-                                                <span class="inline-flex rounded-full bg-[#E6F3D3] px-2.5 py-0.5 text-xs font-semibold text-[#3F6B04]">Aktif</span>
-                                            </template>
-                                            <template x-if="!row.penugasan">
-                                                <span class="inline-flex rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-semibold text-gray-600">Kosong</span>
                                             </template>
                                         </td>
                                         <td class="{{ $td }} text-center">
@@ -428,16 +428,31 @@
                                                     <button
                                                         type="button"
                                                         x-on:click="bukaModalEditPengampu(row.penugasan)"
-                                                        class="cursor-pointer rounded-md border border-[#E4E4E7] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#2E2E2E] hover:bg-gray-100"
+                                                        :aria-label="'Ubah pengampu kelas ' + row.nama_kelas"
+                                                        class="{{ $tombolAksiPaket }} bg-[#E3EDFF] text-[#1F73FF] hover:bg-[#CFE0FF]"
                                                     >
-                                                        Ubah
+                                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.33" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                            <path d="M7 7h-1a2 2 0 0 0 -2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2 -2v-1" />
+                                                            <path d="M20.385 6.585a2.1 2.1 0 0 0 -2.97 -2.97l-8.415 8.385v3h3l8.385 -8.415z" />
+                                                            <path d="M16 5l3 3" />
+                                                        </svg>
+                                                        <span class="{{ $labelAksiPaket }}" aria-hidden="true">Ubah pengampu kelas</span>
                                                     </button>
                                                     <button
                                                         type="button"
+                                                        x-show="!paketTerpilih()?.id_dosen_utama"
                                                         x-on:click="bukaModalLepasPengampu(row.penugasan)"
-                                                        class="cursor-pointer rounded-md border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100"
+                                                        :aria-label="'Lepas pengampu kelas ' + row.nama_kelas"
+                                                        class="{{ $tombolAksiPaket }} bg-[#FFD9D9] text-[#E5484D] hover:bg-red-200"
                                                     >
-                                                        Lepas
+                                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.33" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                            <path d="M4 7l16 0" />
+                                                            <path d="M10 11l0 6" />
+                                                            <path d="M14 11l0 6" />
+                                                            <path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12" />
+                                                            <path d="M9 7v-3a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1v3" />
+                                                        </svg>
+                                                        <span class="{{ $labelAksiPaket }}" aria-hidden="true">Lepas pengampu kelas</span>
                                                     </button>
                                                 </div>
                                             </template>
@@ -477,7 +492,7 @@
 
                                 <button
                                     type="button"
-                                    x-on:click="bukaModalTambahPengganti()"
+                                    x-on:click="bukaModalTambahPengganti()" :disabled="loading.pengganti || !!penggantiError"
                                     class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md bg-[#1F66E5] px-3.5 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-[#1550BD] sm:text-sm"
                                 >
                                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
@@ -539,7 +554,7 @@
                                                         Pengganti
                                                     </span>
                                                 </td>
-                                                <td class="{{ $td }} font-semibold text-[#0A0A0A]" x-text="pg.nama_dosen"></td>
+                                                <td class="{{ $td }} font-medium text-[#0A0A0A]" x-text="pg.nama_dosen"></td>
                                                 <td class="{{ $td }}">
                                                     <span class="font-medium text-[#111]" x-text="formatRentangPertemuan(pg)"></span>
                                                 </td>
@@ -548,16 +563,30 @@
                                                         <button
                                                             type="button"
                                                             x-on:click="bukaModalEditPengganti(pg)"
-                                                            class="cursor-pointer rounded-md border border-[#E4E4E7] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#2E2E2E] hover:bg-gray-100"
+                                                            :aria-label="'Ubah dosen pengganti ' + pg.nama_dosen"
+                                                            class="{{ $tombolAksiPaket }} bg-[#E3EDFF] text-[#1F73FF] hover:bg-[#CFE0FF]"
                                                         >
-                                                            Ubah
+                                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.33" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                                <path d="M7 7h-1a2 2 0 0 0 -2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2 -2v-1" />
+                                                                <path d="M20.385 6.585a2.1 2.1 0 0 0 -2.97 -2.97l-8.415 8.385v3h3l8.385 -8.415z" />
+                                                                <path d="M16 5l3 3" />
+                                                            </svg>
+                                                            <span class="{{ $labelAksiPaket }}" aria-hidden="true">Ubah dosen pengganti</span>
                                                         </button>
                                                         <button
                                                             type="button"
                                                             x-on:click="bukaModalHapusPengganti(pg)"
-                                                            class="cursor-pointer rounded-md border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100"
+                                                            :aria-label="'Hapus dosen pengganti ' + pg.nama_dosen"
+                                                            class="{{ $tombolAksiPaket }} bg-[#FFD9D9] text-[#E5484D] hover:bg-red-200"
                                                         >
-                                                            Hapus
+                                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.33" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                                <path d="M4 7l16 0" />
+                                                                <path d="M10 11l0 6" />
+                                                                <path d="M14 11l0 6" />
+                                                                <path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12" />
+                                                                <path d="M9 7v-3a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1v3" />
+                                                            </svg>
+                                                            <span class="{{ $labelAksiPaket }}" aria-hidden="true">Hapus dosen pengganti</span>
                                                         </button>
                                                     </div>
                                                 </td>
@@ -619,7 +648,7 @@
 
                 <div class="flex flex-col gap-1.5">
                     <label for="input-paket-pertemuan" class="text-sm font-medium text-[#0A0A0A]">Jumlah Pertemuan</label>
-                    <input id="input-paket-pertemuan" type="number" min="1" max="64" x-model="formPaket.jumlah_pertemuan" class="{{ $inputCls }}">
+                    <input id="input-paket-pertemuan" type="number" min="1" max="65535" x-model="formPaket.jumlah_pertemuan" class="{{ $inputCls }}">
                     <p class="text-xs text-[#6B6B72]">Berlaku untuk seluruh kelas yang mengikuti mata kuliah ini pada paket periode aktif.</p>
                     <template x-if="formError.fields.jumlah_pertemuan">
                         <p class="text-xs font-medium text-red-600" x-text="formError.fields.jumlah_pertemuan[0]"></p>
@@ -670,7 +699,7 @@
 
                 <div class="flex flex-col gap-1.5">
                     <label for="input-edit-pertemuan" class="text-sm font-medium text-[#0A0A0A]">Jumlah Pertemuan Baru</label>
-                    <input id="input-edit-pertemuan" x-ref="fokusEditPaket" type="number" min="1" max="64" x-model="formEditPaket.jumlah_pertemuan" class="{{ $inputCls }}">
+                    <input id="input-edit-pertemuan" x-ref="fokusEditPaket" type="number" min="1" max="65535" x-model="formEditPaket.jumlah_pertemuan" class="{{ $inputCls }}">
                     <template x-if="formError.fields.jumlah_pertemuan">
                         <p class="text-xs font-medium text-red-600" x-text="formError.fields.jumlah_pertemuan[0]"></p>
                     </template>
@@ -746,7 +775,7 @@
         <div x-on:click.outside="tutupModal('formPengampu')" class="w-full max-w-lg rounded-xl bg-white p-5 shadow-xl sm:p-6">
             <div class="flex items-start justify-between gap-3 border-b border-[#E8E8EC] pb-3">
                 <div>
-                    <h3 id="judul-modal-pengampu" class="text-lg font-bold text-[#0A0A0A]" x-text="formPengampu.mode === 'edit' ? 'Ubah Dosen Pengampu Utama' : 'Tetapkan Dosen Pengampu Utama'"></h3>
+                    <h3 id="judul-modal-pengampu" class="text-lg font-bold text-[#0A0A0A]" x-text="formPengampu.mode === 'paket' ? 'Pengampu Utama Paket' : formPengampu.mode === 'edit' ? 'Ubah Dosen Pengampu Utama' : 'Tetapkan Dosen Pengampu Utama'"></h3>
                     <p class="mt-0.5 text-xs text-[#6B6B72]" x-text="paketTerpilih() ? (paketTerpilih().kode_mk + ' — ' + paketTerpilih().nama_mk) : ''"></p>
                 </div>
                 <button type="button" x-on:click="tutupModal('formPengampu')" aria-label="Tutup dialog" class="cursor-pointer text-xl leading-none text-[#71717A] hover:text-[#111]">&times;</button>
@@ -757,19 +786,25 @@
                     <div role="alert" class="rounded-md border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-800" x-text="formError.umum"></div>
                 </template>
 
-                <div class="flex flex-col gap-1.5">
+                <p x-show="formPengampu.mode === 'paket'" class="text-sm text-[#6B6B72]">
+                    Berlaku untuk semua kelas saat ini dan yang akan dibuat. Pengampu yang ditetapkan per kelas tetap dipertahankan.
+                </p>
+                <p x-show="formPengampu.mode === 'edit' && paketTerpilih()?.id_dosen_utama" class="text-sm text-[#6B6B72]">
+                    Pilih <strong x-text="paketTerpilih()?.nama_dosen_utama"></strong> agar kelas ini kembali mengikuti perubahan pengampu paket.
+                </p>
+                <div x-show="formPengampu.mode !== 'paket'" class="flex flex-col gap-1.5">
                     <label for="input-pengampu-kelas" class="text-sm font-medium text-[#0A0A0A]">Kelas</label>
                     <div class="relative">
                         <select
                             id="input-pengampu-kelas"
                             x-ref="fokusPengampuKelas"
                             x-model="formPengampu.id_enrollment_tingkat_kelas"
-                            :disabled="formPengampu.mode === 'edit'"
+                            :disabled="submitting || formPengampu.mode === 'edit'"
                             class="{{ $selectCls }}"
                         >
                             <option value="">-- Pilih Kelas --</option>
-                            <template x-for="k in opsi.kelas" :key="k.id_enrollment_tingkat_kelas">
-                                <option :value="String(k.id_enrollment_tingkat_kelas)" x-text="k.nama_kelas"></option>
+                            <template x-for="k in kelasFormPengampu()" :key="k.id_enrollment_tingkat_kelas">
+                                <option :value="String(k.id_enrollment_tingkat_kelas)" :selected="String(k.id_enrollment_tingkat_kelas) === formPengampu.id_enrollment_tingkat_kelas" x-text="k.nama_kelas"></option>
                             </template>
                         </select>
                         <svg class="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-[#1C2024]" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6l6 -6"/></svg>
@@ -782,7 +817,7 @@
                 <div class="flex flex-col gap-1.5">
                     <label for="input-pengampu-dosen" class="text-sm font-medium text-[#0A0A0A]">Dosen Pengampu Utama</label>
                     <div class="relative">
-                        <select id="input-pengampu-dosen" x-ref="fokusPengampuDosen" x-model="formPengampu.id_dosen" class="{{ $selectCls }}">
+                        <select id="input-pengampu-dosen" x-ref="fokusPengampuDosen" x-model="formPengampu.id_dosen" :disabled="submitting" class="{{ $selectCls }}">
                             <option value="">-- Pilih Dosen --</option>
                             <template x-for="d in opsi.dosen" :key="d.id_dosen">
                                 <option :value="String(d.id_dosen)" x-text="d.nama_dosen"></option>
@@ -897,7 +932,7 @@
                             id="input-pengganti-mulai"
                             type="number"
                             min="1"
-                            :max="paketTerpilih() ? paketTerpilih().jumlah_pertemuan : 64"
+                            :max="paketTerpilih() ? paketTerpilih().jumlah_pertemuan : 65535"
                             x-model="formPengganti.pertemuan_mulai"
                             class="{{ $inputCls }}"
                         >
@@ -912,7 +947,7 @@
                             id="input-pengganti-sampai"
                             type="number"
                             min="1"
-                            :max="paketTerpilih() ? paketTerpilih().jumlah_pertemuan : 64"
+                            :max="paketTerpilih() ? paketTerpilih().jumlah_pertemuan : 65535"
                             x-model="formPengganti.pertemuan_sampai"
                             class="{{ $inputCls }}"
                         >
@@ -986,7 +1021,8 @@ function penetapanPengajaranApp(cfg) {
         baseUrl: cfg.baseUrl,
         loginUrl: cfg.loginUrl,
         tabAktif: cfg.initial.tab || 'paket',
-        modeSimulasi: false,
+        versi: { opsi: 0, arsip: 0, detailArsip: 0, paket: 0, pengampu: 0, pengganti: 0 },
+        penggantiError: '',
         submitting: false,
         elemenFokusSebelumModal: null,
 
@@ -1004,6 +1040,11 @@ function penetapanPengajaranApp(cfg) {
         },
 
         paketList: [],
+        arsipList: [],
+        galatArsip: '',
+        galatDetail: '',
+        detailArsip: null,
+        konfirmasiPulih: false,
         selectedPaketId: '',
         pengampuList: [],
         selectedPenugasanId: '',
@@ -1012,6 +1053,8 @@ function penetapanPengajaranApp(cfg) {
         loading: {
             opsi: false,
             paket: false,
+            arsip: false,
+            detailArsip: false,
             pengampu: false,
             pengganti: false,
         },
@@ -1051,11 +1094,7 @@ function penetapanPengajaranApp(cfg) {
         },
 
         async init() {
-            await this.muatOpsi(true);
-            if (this.filter.id_tahun_akademik && this.filter.angkatan) {
-                await this.muatPaket();
-            }
-            this.sinkronUrl();
+            await this.muatUlangSemua();
         },
 
         async requestJson(url, options = {}) {
@@ -1087,25 +1126,21 @@ function penetapanPengajaranApp(cfg) {
                 json = {};
             }
 
-            if (json?.meta?.simulasi) {
-                this.modeSimulasi = true;
-            }
-
             if (resp.status === 401) {
                 this.notifikasi.galat = 'Sesi login Anda telah berakhir. Mengalihkan ke halaman masuk...';
                 setTimeout(() => { window.location.href = this.loginUrl; }, 1000);
                 throw { status: 401, message: 'Sesi tidak sah.', errors: {} };
             }
 
-            if (!resp.ok) {
+            if (!resp.ok || json?.success !== true) {
                 throw {
                     status: resp.status,
-                    message: json.message || (resp.status === 403
+                    message: json?.message || (resp.status === 403
                         ? 'Anda tidak memiliki izin untuk melakukan tindakan ini.'
                         : resp.status === 404
                             ? 'Data tidak ditemukan atau sudah diarsipkan.'
                             : 'Terjadi kesalahan saat memproses permintaan.'),
-                    errors: json.errors || {},
+                    errors: json?.errors || {},
                 };
             }
 
@@ -1180,9 +1215,68 @@ function penetapanPengajaranApp(cfg) {
         pilihTab(tab) {
             this.tabAktif = tab;
             this.sinkronUrl();
+            if (tab === 'arsip' && !this.loading.opsi) return this.muatArsip();
         },
 
-        async muatOpsi(inisial = false) {
+        waktuArsip(tanggal) {
+            return new Date(tanggal.replace(' ', 'T') + 'Z').toLocaleString('id-ID', {
+                dateStyle: 'long', timeStyle: 'short', timeZone: 'Asia/Jakarta',
+            }) + ' WIB';
+        },
+
+        async muatArsip() {
+            if (!this.filter.id_tahun_akademik || !this.filter.angkatan) return;
+            const versi = ++this.versi.arsip;
+            this.arsipList = [];
+            this.galatArsip = '';
+            this.loading.arsip = true;
+            try {
+                const res = await this.requestJson(this.baseUrl + '/arsip?' + new URLSearchParams(this.filter));
+                if (versi === this.versi.arsip) this.arsipList = res.data;
+            } catch (err) {
+                if (versi === this.versi.arsip) this.galatArsip = err.message || 'Gagal memuat arsip.';
+            } finally {
+                if (versi === this.versi.arsip) this.loading.arsip = false;
+            }
+        },
+
+        async bukaArsip(paket, pulihkan) {
+            const versi = ++this.versi.detailArsip;
+            this.konfirmasiPulih = pulihkan;
+            this.detailArsip = null;
+            this.galatDetail = '';
+            this.loading.detailArsip = true;
+            this.$refs.dialogArsip.showModal();
+            try {
+                const res = await this.requestJson(this.baseUrl + '/arsip/' + paket.id);
+                if (versi === this.versi.detailArsip) this.detailArsip = res.data;
+            } catch (err) {
+                if (versi === this.versi.detailArsip) this.galatDetail = err.message || 'Detail tidak tersedia.';
+            } finally {
+                if (versi === this.versi.detailArsip) this.loading.detailArsip = false;
+            }
+        },
+
+        async pulihkanPaket() {
+            if (!this.konfirmasiPulih || !this.detailArsip || this.submitting) return;
+            this.submitting = true;
+            this.galatDetail = '';
+            this.notifikasi.sukses = '';
+            this.notifikasi.galat = '';
+            try {
+                const res = await this.requestJson(this.baseUrl + '/arsip/' + this.detailArsip.id + '/pulihkan', { method: 'PATCH' });
+                this.$refs.dialogArsip.close();
+                this.notifikasi.sukses = res.message || 'Paket berhasil dipulihkan.';
+                await Promise.all([this.muatPaket(), this.muatArsip()]);
+            } catch (err) {
+                this.galatDetail = err.message || 'Paket gagal dipulihkan.';
+            } finally {
+                this.submitting = false;
+            }
+        },
+
+        async muatOpsi() {
+            const versi = ++this.versi.opsi;
             this.loading.opsi = true;
             try {
                 const params = new URLSearchParams();
@@ -1191,6 +1285,7 @@ function penetapanPengajaranApp(cfg) {
                 const qs = params.toString();
 
                 const res = await this.requestJson(this.baseUrl + '/opsi' + (qs ? '?' + qs : ''));
+                if (versi !== this.versi.opsi) return false;
                 const data = res.data || {};
                 this.opsi.periode = Array.isArray(data.periode) ? data.periode : [];
                 this.opsi.angkatan = Array.isArray(data.angkatan) ? data.angkatan : [];
@@ -1208,120 +1303,130 @@ function penetapanPengajaranApp(cfg) {
                     perluMuatOpsiUlang = true;
                 }
 
-                if (inisial && perluMuatOpsiUlang && this.filter.id_tahun_akademik && this.filter.angkatan) {
+                if (perluMuatOpsiUlang && this.filter.id_tahun_akademik && this.filter.angkatan) {
                     const p2 = new URLSearchParams({
                         id_tahun_akademik: this.filter.id_tahun_akademik,
                         angkatan: this.filter.angkatan,
                     });
                     const res2 = await this.requestJson(this.baseUrl + '/opsi?' + p2.toString());
+                    if (versi !== this.versi.opsi) return false;
                     const d2 = res2.data || {};
                     this.opsi.mata_kuliah = Array.isArray(d2.mata_kuliah) ? d2.mata_kuliah : [];
                     this.opsi.kelas = Array.isArray(d2.kelas) ? d2.kelas : [];
                     this.opsi.dosen = Array.isArray(d2.dosen) ? d2.dosen : [];
                 }
+                return true;
             } catch (err) {
-                if (err.status !== 401) {
-                    this.notifikasi.galat = err.message || 'Gagal memuat opsi filter.';
-                }
+                if (versi !== this.versi.opsi) return false;
+                this.opsi.mata_kuliah = [];
+                this.opsi.kelas = [];
+                this.opsi.dosen = [];
+                if (err.status !== 401) this.notifikasi.galat = err.message || 'Gagal memuat opsi filter.';
+                return false;
             } finally {
-                this.loading.opsi = false;
+                if (versi === this.versi.opsi) this.loading.opsi = false;
             }
+        },
+
+        // Batalkan hasil permintaan lama, termasuk ketika pilihan kembali ke ID semula.
+        resetPengganti() {
+            this.versi.pengganti++;
+            this.loading.pengganti = false;
+            this.selectedPenugasanId = '';
+            this.penggantiList = [];
+            this.penggantiError = '';
+        },
+
+        resetPengampu() {
+            this.versi.pengampu++;
+            this.loading.pengampu = false;
+            this.pengampuList = [];
+            this.resetPengganti();
         },
 
         async ubahFilterKonteks() {
-            // Kosongkan pilihan mata kuliah & kelas yang tidak relevan saat filter berubah
             this.selectedPaketId = '';
-            this.pengampuList = [];
-            this.selectedPenugasanId = '';
-            this.penggantiList = [];
-            this.notifikasi.galat = '';
-            this.sinkronUrl();
-
-            await this.muatOpsi(false);
-            if (this.filter.id_tahun_akademik && this.filter.angkatan) {
-                await this.muatPaket();
-            }
+            await this.muatUlangSemua();
         },
 
         async muatUlangSemua() {
+            const pilihan = this.selectedPaketId;
+            this.versi.arsip++;
+            this.arsipList = [];
+            this.loading.arsip = false;
+            this.galatArsip = '';
+            this.versi.paket++;
+            this.loading.paket = false;
+            this.paketList = [];
+            this.selectedPaketId = '';
+            this.resetPengampu();
             this.notifikasi.galat = '';
-            await this.muatOpsi(false);
-            if (this.filter.id_tahun_akademik && this.filter.angkatan) {
-                await this.muatPaket();
-                if (this.selectedPaketId) {
-                    await this.muatPengampu();
-                }
+            this.notifikasi.sukses = '';
+            if (!await this.muatOpsi()) return;
+            this.sinkronUrl();
+            if (!this.filter.id_tahun_akademik || !this.filter.angkatan) return;
+            if (this.tabAktif === 'arsip') await this.muatArsip();
+            if (await this.muatPaket() && pilihan && this.paketList.some(p => String(p.id) === pilihan)) {
+                this.selectedPaketId = pilihan;
+                await this.muatPengampu();
             }
         },
 
         async muatPaket() {
+            const versi = ++this.versi.paket;
             this.loading.paket = true;
             try {
-                const params = new URLSearchParams({
-                    id_tahun_akademik: this.filter.id_tahun_akademik,
-                    angkatan: this.filter.angkatan,
-                });
+                const params = new URLSearchParams(this.filter);
                 const res = await this.requestJson(this.baseUrl + '/paket?' + params.toString());
+                if (versi !== this.versi.paket) return false;
                 this.paketList = Array.isArray(res.data) ? res.data : [];
-
-                if (this.selectedPaketId && !this.paketList.some(p => String(p.id) === String(this.selectedPaketId))) {
+                if (!this.paketTerpilih()) {
                     this.selectedPaketId = '';
-                    this.pengampuList = [];
-                    this.selectedPenugasanId = '';
-                    this.penggantiList = [];
+                    this.resetPengampu();
                 }
+                return true;
             } catch (err) {
-                if (err.status !== 401) {
-                    this.notifikasi.galat = err.message || 'Gagal memuat daftar paket mata kuliah.';
-                }
+                if (versi !== this.versi.paket) return false;
+                this.paketList = [];
+                this.selectedPaketId = '';
+                this.resetPengampu();
+                if (err.status !== 401) this.notifikasi.galat = err.message || 'Gagal memuat daftar paket mata kuliah.';
+                return false;
             } finally {
-                this.loading.paket = false;
+                if (versi === this.versi.paket) this.loading.paket = false;
             }
         },
 
         async bukaPengampuUntukPaket(idPaket) {
             this.selectedPaketId = String(idPaket);
-            this.selectedPenugasanId = '';
-            this.penggantiList = [];
             this.pilihTab('pengampu');
-            await this.muatPengampu();
+            await this.ubahPaketTerpilih();
         },
 
         async ubahPaketTerpilih() {
-            this.selectedPenugasanId = '';
-            this.penggantiList = [];
-            if (this.selectedPaketId) {
-                await this.muatPengampu();
-            } else {
-                this.pengampuList = [];
-            }
+            this.resetPengampu();
+            if (this.selectedPaketId) await this.muatPengampu();
         },
 
         async muatPengampu() {
             if (!this.selectedPaketId) return;
+            const pilihan = this.selectedPenugasanId;
+            this.resetPengampu();
+            const versi = this.versi.pengampu;
             this.loading.pengampu = true;
             try {
                 const res = await this.requestJson(this.baseUrl + '/pengampu?id_paket=' + encodeURIComponent(this.selectedPaketId));
+                if (versi !== this.versi.pengampu) return;
                 this.pengampuList = Array.isArray(res.data) ? res.data : [];
-
-                if (this.selectedPenugasanId && !this.pengampuList.some(row => String(row.id) === String(this.selectedPenugasanId))) {
-                    this.selectedPenugasanId = '';
-                    this.penggantiList = [];
-                }
-
-                if (!this.selectedPenugasanId && this.pengampuList.length > 0) {
-                    await this.pilihPenugasanUntukPengganti(this.pengampuList[0].id);
-                }
+                const kelas = this.pengampuList.find(p => String(p.id) === pilihan);
+                if (kelas) await this.pilihPenugasanUntukPengganti(kelas.id);
             } catch (err) {
-                if (err.status === 404) {
-                    this.notifikasi.galat = err.message;
-                    this.selectedPaketId = '';
-                    await this.muatPaket();
-                } else if (err.status !== 401) {
-                    this.notifikasi.galat = err.message || 'Gagal memuat daftar pengampu kelas.';
-                }
+                if (versi !== this.versi.pengampu) return;
+                this.selectedPaketId = '';
+                if (err.status !== 401) this.notifikasi.galat = err.message || 'Gagal memuat daftar pengampu kelas.';
+                if (err.status === 404) await this.muatPaket();
             } finally {
-                this.loading.pengampu = false;
+                if (versi === this.versi.pengampu) this.loading.pengampu = false;
             }
         },
 
@@ -1332,22 +1437,24 @@ function penetapanPengajaranApp(cfg) {
 
         async muatPengganti() {
             if (!this.selectedPenugasanId) return;
+            const versi = ++this.versi.pengganti;
+            this.penggantiList = [];
             this.loading.pengganti = true;
             this.penggantiError = '';
             try {
                 const res = await this.requestJson(this.baseUrl + '/pengampu/' + encodeURIComponent(this.selectedPenugasanId) + '/pengganti');
+                if (versi !== this.versi.pengganti) return;
                 this.penggantiList = Array.isArray(res.data) ? res.data : [];
             } catch (err) {
-                this.penggantiList = [];
+                if (versi !== this.versi.pengganti) return;
                 if (err.status === 404) {
                     this.notifikasi.galat = err.message;
-                    this.selectedPenugasanId = '';
-                    await this.muatPengampu();
+                    this.resetPengganti();
                 } else if (err.status !== 401) {
                     this.penggantiError = err.message || 'Gagal memuat daftar dosen pengganti.';
                 }
             } finally {
-                this.loading.pengganti = false;
+                if (versi === this.versi.pengganti) this.loading.pengganti = false;
             }
         },
 
@@ -1472,9 +1579,7 @@ function penetapanPengajaranApp(cfg) {
 
                 if (String(this.selectedPaketId) === String(idArsip)) {
                     this.selectedPaketId = '';
-                    this.pengampuList = [];
-                    this.selectedPenugasanId = '';
-                    this.penggantiList = [];
+                    this.resetPengampu();
                 }
                 await this.muatPaket();
             } catch (err) {
@@ -1490,7 +1595,50 @@ function penetapanPengajaranApp(cfg) {
         },
 
         // --- CRUD PENGAMPU ---
+        kelasTersedia() {
+            const terisi = new Set(this.pengampuList.map(p => String(p.id_enrollment_tingkat_kelas)));
+            return this.opsi.kelas.filter(k => !terisi.has(String(k.id_enrollment_tingkat_kelas)));
+        },
+
+        kelasFormPengampu() {
+            if (this.formPengampu.mode !== 'edit') return this.kelasTersedia();
+            return this.pengampuList.filter(p => String(p.id) === String(this.formPengampu.id_penugasan));
+        },
+
+        bukaModalPengampuPaket() {
+            const paket = this.paketTerpilih();
+            if (!paket || this.loading.pengampu || this.submitting) return;
+            this.formPengampu = {
+                mode: 'paket', id_dosen: String(paket.id_dosen_utama || ''), id_enrollment_tingkat_kelas: '',
+            };
+            this.bukaModal('formPengampu', 'fokusPengampuDosen');
+        },
+
+        async simpanPengampuPaket(id, dosen) {
+            this.submitting = true;
+            try {
+                const res = await this.requestJson(this.baseUrl + '/paket/' + id + '/pengampu', {
+                    method: 'PATCH', body: { id_dosen: dosen || null },
+                });
+                if (!dosen || Number(res.data?.id) !== id || Number(res.data?.id_dosen_utama) !== dosen) {
+                    throw new Error('Penyimpanan belum terkonfirmasi. Muat ulang halaman untuk memeriksa pengampu.');
+                }
+                this.paketList = this.paketList.map(p => Number(p.id) === id ? res.data : p);
+                this.submitting = false;
+                this.tutupModal('formPengampu');
+                this.notifikasi.sukses = 'Pengampu paket berhasil disimpan.';
+                await this.muatPengampu();
+            } catch (err) {
+                this.tanganiErrorForm(err);
+            } finally {
+                this.submitting = false;
+            }
+        },
+
         bukaModalTambahPengampu(idKelas = '') {
+            const tersedia = this.kelasTersedia();
+            if (this.loading.pengampu || !tersedia.length) return;
+            if (idKelas && !tersedia.some(k => String(k.id_enrollment_tingkat_kelas) === String(idKelas))) return;
             this.formPengampu = {
                 mode: 'create',
                 id_penugasan: null,
@@ -1511,42 +1659,81 @@ function penetapanPengajaranApp(cfg) {
         },
 
         async simpanPengampu() {
-            if (this.submitting) return;
-            this.submitting = true;
+            if (this.submitting || this.loading.pengampu) return;
+            const form = this.formPengampu;
+            const edit = form.mode === 'edit';
+            const paket = Number(this.selectedPaketId);
+            const kelas = Number(form.id_enrollment_tingkat_kelas);
+            const dosen = Number(form.id_dosen);
             this.resetFormError();
+            this.notifikasi.sukses = '';
+            this.notifikasi.galat = '';
+            if (form.mode === 'paket') return this.simpanPengampuPaket(paket, dosen);
+            if (!this.kelasFormPengampu().some(k => Number(k.id_enrollment_tingkat_kelas) === kelas)) {
+                this.formError.fields.id_enrollment_tingkat_kelas = ['Pilih kelas yang masih tersedia.'];
+                return;
+            }
+
+            const url = this.baseUrl + '/pengampu';
+            const sesuai = p => p?.id && Number(p.id_paket) === paket
+                && Number(p.id_enrollment_tingkat_kelas) === kelas && Number(p.id_dosen) === dosen
+                && (!edit || Number(p.id) === Number(form.id_penugasan));
+            let hasil;
+            this.submitting = true;
             try {
-                let res;
-                if (this.formPengampu.mode === 'edit') {
-                    res = await this.requestJson(this.baseUrl + '/pengampu/' + encodeURIComponent(this.formPengampu.id_penugasan), {
-                        method: 'PATCH',
-                        body: {
-                            id_dosen: this.formPengampu.id_dosen ? Number(this.formPengampu.id_dosen) : null,
-                        },
-                    });
-                } else {
-                    res = await this.requestJson(this.baseUrl + '/pengampu', {
-                        method: 'POST',
-                        body: {
-                            id_paket: Number(this.selectedPaketId),
-                            id_enrollment_tingkat_kelas: this.formPengampu.id_enrollment_tingkat_kelas ? Number(this.formPengampu.id_enrollment_tingkat_kelas) : null,
-                            id_dosen: this.formPengampu.id_dosen ? Number(this.formPengampu.id_dosen) : null,
-                        },
-                    });
-                }
-                this.submitting = false;
-                this.tutupModal('formPengampu');
-                this.notifikasi.sukses = res.message || 'Dosen pengampu berhasil disimpan.';
-                await this.muatPengampu();
+                const res = await this.requestJson(edit ? url + '/' + form.id_penugasan : url, {
+                    method: edit ? 'PATCH' : 'POST',
+                    body: edit ? { id_dosen: dosen || null } : {
+                        id_paket: paket, id_enrollment_tingkat_kelas: kelas, id_dosen: dosen || null,
+                    },
+                });
+                if (!sesuai(res.data)) throw { status: 502 };
+                hasil = res.data;
             } catch (err) {
-                this.submitting = false;
                 if (err.status === 404) {
+                    this.submitting = false;
                     this.tutupModal('formPengampu');
                     this.notifikasi.galat = err.message;
                     await this.muatPengampu();
-                } else if (err.status !== 401) {
-                    this.tanganiErrorForm(err);
+                    return;
                 }
+                if (err.status !== 0 && err.status < 500 && (edit || err.status !== 409)) {
+                    if (err.status !== 401) this.tanganiErrorForm(err);
+                    return;
+                }
+
+                // Respons bisa terputus setelah transaksi selesai. Konfirmasi tanpa mengulang mutasi.
+                let daftar;
+                try {
+                    daftar = (await this.requestJson(url + '?id_paket=' + paket)).data;
+                } catch (cek) {
+                    if (cek.status === 401) return;
+                }
+                if (Array.isArray(daftar)) {
+                    hasil = daftar.find(sesuai);
+                    this.pengampuList = daftar;
+                    if (!this.penugasanTerpilih()) this.resetPengganti();
+                    if (!hasil && !edit && daftar.some(p => Number(p.id_enrollment_tingkat_kelas) === kelas)) {
+                        this.submitting = false;
+                        this.tutupModal('formPengampu');
+                        this.notifikasi.galat = 'Kelas sudah memiliki pengampu lain. Gunakan Ubah untuk mengganti dosen.';
+                        return;
+                    }
+                }
+                if (!hasil) {
+                    this.formError.umum = err.status === 409 ? err.message
+                        : 'Status penyimpanan belum terkonfirmasi. Muat ulang daftar pengampu sebelum mencoba lagi.';
+                    return;
+                }
+            } finally {
+                this.submitting = false;
             }
+
+            this.pengampuList = [...this.pengampuList.filter(p => Number(p.id_enrollment_tingkat_kelas) !== kelas), hasil];
+            this.tutupModal('formPengampu');
+            this.notifikasi.sukses = 'Pengampu kelas ' + hasil.nama_kelas + ' sudah tersimpan: ' + hasil.nama_dosen + '.';
+            // Muat data pengganti secara terpisah saat pengguna memilih Kelola Pengganti.
+            this.resetPengganti();
         },
 
         bukaModalLepasPengampu(penugasan) {
@@ -1567,8 +1754,7 @@ function penetapanPengajaranApp(cfg) {
                 this.tutupModal('lepasPengampu');
                 this.notifikasi.sukses = res.message || 'Dosen pengampu berhasil dilepas.';
                 if (String(this.selectedPenugasanId) === String(idTarget)) {
-                    this.selectedPenugasanId = '';
-                    this.penggantiList = [];
+                    this.resetPengganti();
                 }
                 await this.muatPengampu();
             } catch (err) {

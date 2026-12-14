@@ -27,7 +27,7 @@ class DashboardPengajuanTest extends TestCase
             'id_role' => $roles['mahasiswa'],
         ]);
         $jenis = JenisKegiatan::firstOrCreate(['nama_jenis_kegiatan' => 'Kegiatan Mahasiswa']);
-        $kategori = Kategori::create(['id_jenis_kegiatan' => $jenis->getKey(), 'nama_kategori' => 'Magang']);
+        $kategori = Kategori::create(['id_jenis_kegiatan' => $jenis->getKey(), 'nama_kategori' => 'Magang', 'isi_surat' => 'Surat uji.']);
         $this->withSession(['api_token' => 'token-uji']);
         $items = [];
         foreach (['admin' => 'diajukan', 'kaprodi' => 'direview'] as $peran => $status) {

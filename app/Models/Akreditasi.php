@@ -14,6 +14,7 @@ class Akreditasi extends Model
     protected $fillable = [
         'id_user',
         'keterangan',
+        'peringkat',
         'link',
         'tahun_terbit',
         'berlaku_sampai',
