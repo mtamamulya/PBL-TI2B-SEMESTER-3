@@ -424,18 +424,30 @@
                                                         type="button"
                                                         x-on:click="bukaModalEditPengampu(row.penugasan)"
                                                         :aria-label="'Ubah pengampu kelas ' + row.nama_kelas"
-                                                        title="Ubah pengampu kelas"
-                                                        class="cursor-pointer rounded-md bg-[#E3EDFF] p-2 text-[#2277FF] hover:bg-[#CFE0FF]"
+                                                        class="{{ $tombolAksiPaket }} bg-[#E3EDFF] text-[#1F73FF] hover:bg-[#CFE0FF]"
                                                     >
-                                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 17.5 16.5 4a2.5 2.5 0 0 1 3.5 3.5L6.5 21H3zM14 6.5l3.5 3.5"/></svg>
+                                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.33" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                            <path d="M7 7h-1a2 2 0 0 0 -2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2 -2v-1" />
+                                                            <path d="M20.385 6.585a2.1 2.1 0 0 0 -2.97 -2.97l-8.415 8.385v3h3l8.385 -8.415z" />
+                                                            <path d="M16 5l3 3" />
+                                                        </svg>
+                                                        <span class="{{ $labelAksiPaket }}" aria-hidden="true">Ubah pengampu kelas</span>
                                                     </button>
                                                     <button
                                                         type="button"
                                                         x-show="!paketTerpilih()?.id_dosen_utama"
                                                         x-on:click="bukaModalLepasPengampu(row.penugasan)"
-                                                        class="cursor-pointer rounded-md border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100"
+                                                        :aria-label="'Lepas pengampu kelas ' + row.nama_kelas"
+                                                        class="{{ $tombolAksiPaket }} bg-[#FFD9D9] text-[#E5484D] hover:bg-red-200"
                                                     >
-                                                        Lepas
+                                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.33" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                            <path d="M4 7l16 0" />
+                                                            <path d="M10 11l0 6" />
+                                                            <path d="M14 11l0 6" />
+                                                            <path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12" />
+                                                            <path d="M9 7v-3a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1v3" />
+                                                        </svg>
+                                                        <span class="{{ $labelAksiPaket }}" aria-hidden="true">Lepas pengampu kelas</span>
                                                     </button>
                                                 </div>
                                             </template>
@@ -546,16 +558,30 @@
                                                         <button
                                                             type="button"
                                                             x-on:click="bukaModalEditPengganti(pg)"
-                                                            class="cursor-pointer rounded-md border border-[#E4E4E7] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#2E2E2E] hover:bg-gray-100"
+                                                            :aria-label="'Ubah dosen pengganti ' + pg.nama_dosen"
+                                                            class="{{ $tombolAksiPaket }} bg-[#E3EDFF] text-[#1F73FF] hover:bg-[#CFE0FF]"
                                                         >
-                                                            Ubah
+                                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.33" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                                <path d="M7 7h-1a2 2 0 0 0 -2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2 -2v-1" />
+                                                                <path d="M20.385 6.585a2.1 2.1 0 0 0 -2.97 -2.97l-8.415 8.385v3h3l8.385 -8.415z" />
+                                                                <path d="M16 5l3 3" />
+                                                            </svg>
+                                                            <span class="{{ $labelAksiPaket }}" aria-hidden="true">Ubah dosen pengganti</span>
                                                         </button>
                                                         <button
                                                             type="button"
                                                             x-on:click="bukaModalHapusPengganti(pg)"
-                                                            class="cursor-pointer rounded-md border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100"
+                                                            :aria-label="'Hapus dosen pengganti ' + pg.nama_dosen"
+                                                            class="{{ $tombolAksiPaket }} bg-[#FFD9D9] text-[#E5484D] hover:bg-red-200"
                                                         >
-                                                            Hapus
+                                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.33" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                                <path d="M4 7l16 0" />
+                                                                <path d="M10 11l0 6" />
+                                                                <path d="M14 11l0 6" />
+                                                                <path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12" />
+                                                                <path d="M9 7v-3a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1v3" />
+                                                            </svg>
+                                                            <span class="{{ $labelAksiPaket }}" aria-hidden="true">Hapus dosen pengganti</span>
                                                         </button>
                                                     </div>
                                                 </td>
