@@ -9,6 +9,8 @@ use App\Support\ApiResponse;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 /** Data Kegiatan (disetujui) untuk admin (lihat+hapus) dan kaprodi (lihat). Rute: PeranApi 1,2. */
 class KegiatanAdminController extends Controller
@@ -95,7 +97,15 @@ class KegiatanAdminController extends Controller
         }
 
         try {
-            $k->delete();
+            DB::transaction(function () use ($k) {
+                $id = $k->getKey();
+                DB::table('kegiatan')->where('id_kegiatan', $id)->lockForUpdate()->firstOrFail();
+                $paths = DB::table('dokumentasi_kegiatan')->where('id_kegiatan', $id)->pluck('path_file')->all();
+                $k->delete();
+                if ($paths) {
+                    DB::afterCommit(fn () => Storage::disk('local')->delete($paths));
+                }
+            });
         } catch (QueryException) {
             return ApiResponse::gagal('Kegiatan masih dipakai data lain (misalnya prestasi), hapus data tersebut dulu.', 409);
         }

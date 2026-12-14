@@ -19,6 +19,7 @@ use App\Http\Controllers\Kelompok1\Admin\AdminPengajuanController;
 use App\Http\Controllers\Kelompok1\Admin\AdminPrestasiController;
 use App\Http\Controllers\Kelompok1\Admin\AdminProfilController;
 use App\Http\Controllers\Kelompok1\Admin\AdminTinjauPengajuanController;
+use App\Http\Controllers\Kelompok1\AdminKaprodi\AdminKaprodiDokumentasiKegiatanController;
 use App\Http\Controllers\Kelompok1\AdminKaprodi\AdminKaprodiKegiatanHapusController;
 use App\Http\Controllers\Kelompok1\AdminKaprodi\AdminKaprodiKegiatanLaporanController;
 use App\Http\Controllers\Kelompok1\AdminKaprodi\AdminKaprodiKelompokBidangController;
@@ -82,7 +83,18 @@ Route::post('/lupa-sandi/sandi', [PemulihanController::class, 'simpan'])->name('
 Route::get('/lupa-sandi/email', fn () => redirect()->route('password.request'));
 
 // ---------- Admin (dijaga AdminOnly) ----------
-Route::prefix('admin')->middleware(AdminOnly::class)->group(function () {
+$ruteDokumentasi = static function (string $peran): void {
+    Route::prefix('kegiatan/{id}/dokumentasi')->whereNumber('id')->name($peran.'.kegiatan.dokumentasi.')
+        ->controller(AdminKaprodiDokumentasiKegiatanController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/', 'store')->name('store');
+            Route::get('/{file}', 'show')->whereNumber('file')->name('show');
+            Route::delete('/{file}', 'destroy')->whereNumber('file')->name('destroy');
+        });
+};
+
+Route::prefix('admin')->middleware(AdminOnly::class)->group(function () use ($ruteDokumentasi) {
+    $ruteDokumentasi('admin');
     Route::get('/dashboard', [AdminDashboardController::class, 'index'])->name('admin.dashboard');
     Route::get('/notifikasi', [AdminKaprodiNotifikasiController::class, 'index'])->name('admin.notifikasi');
     Route::post('/notifikasi/baca-semua', [AdminKaprodiNotifikasiController::class, 'bacaSemua'])->name('admin.notifikasi.baca-semua');
@@ -290,7 +302,8 @@ Route::prefix('admin')->middleware(AdminOnly::class)->group(function () {
 });
 
 // ---------- Kaprodi (dijaga KaprodiOnly) ----------
-Route::prefix('kaprodi')->middleware(KaprodiOnly::class)->group(function () {
+Route::prefix('kaprodi')->middleware(KaprodiOnly::class)->group(function () use ($ruteDokumentasi) {
+    $ruteDokumentasi('kaprodi');
     Route::get('/dashboard', [KaprodiDashboardController::class, 'index'])->name('kaprodi.dashboard');
     Route::get('/notifikasi', [AdminKaprodiNotifikasiController::class, 'index'])->name('kaprodi.notifikasi');
     Route::post('/notifikasi/baca-semua', [AdminKaprodiNotifikasiController::class, 'bacaSemua'])->name('kaprodi.notifikasi.baca-semua');
