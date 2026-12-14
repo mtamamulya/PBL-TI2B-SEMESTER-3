@@ -61,7 +61,7 @@ class ProfilController extends Controller
 
     /**
      * PATCH /api/v1/dosen/profil
-     * Mengubah foto profil user dan/atau nama dosen yang sedang login.
+     * Mengubah foto profil dosen yang sedang login.
      */
     public function update(UpdateProfilRequest $request): JsonResponse
     {
@@ -70,13 +70,6 @@ class ProfilController extends Controller
 
         if (! $dosen || ! $user) {
             return ApiResponse::gagal('Data profil dosen tidak ditemukan untuk akun ini.', 404);
-        }
-
-        if ($request->filled('nama')) {
-            $dosen->update([
-                'nama' => $request->input('nama'),
-            ]);
-            $dosen->refresh();
         }
 
         if ($request->hasFile('foto_profil')) {

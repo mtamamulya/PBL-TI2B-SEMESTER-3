@@ -103,7 +103,7 @@ class ProfilTest extends TestCase
             ]);
     }
 
-    public function test_dosen_dapat_mengubah_nama_dan_field_lain_diabaikan(): void
+    public function test_dosen_tidak_dapat_mengubah_identitas_sendiri(): void
     {
         $user = $this->buatUserDosen('dosen.edit@polines.ac.id');
         $dosen = Dosen::create([
@@ -120,8 +120,10 @@ class ProfilTest extends TestCase
             'id_dosen' => 99999,
         ]);
 
-        $response->assertStatus(200)
-            ->assertJsonPath('data.nama', 'Nama Baru Gelar Baru')
+        $response->assertUnprocessable()->assertJsonValidationErrors('nama');
+        $this->assertSame('Nama Lama', $dosen->fresh()->nama);
+        $this->getJson('/api/v1/dosen/profil')->assertOk()
+            ->assertJsonPath('data.nama', 'Nama Lama')
             ->assertJsonPath('data.nip', '199002022015041002')
             ->assertJsonPath('data.id_dosen', $dosen->id_dosen);
     }
