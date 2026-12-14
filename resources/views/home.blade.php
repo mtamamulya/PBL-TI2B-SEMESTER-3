@@ -1,11 +1,21 @@
 @extends('layouts.publik')
 
-@section('title', 'Teknologi Rekayasa Komputer - POLINES')
-@section('description', 'Program Studi Teknologi Rekayasa Komputer, Politeknik Negeri Semarang')
-
 @php
     $profilTrk = \App\Support\ProfilProdiLanding::ambil();
+    $kodeProdi = $profilTrk['kode_prodi'];
+    $namaProdi = $profilTrk['nama_prodi'];
+    $jenjangProdi = match ($profilTrk['jenjang']) {
+        'D3' => 'D3 (Diploma III)',
+        'D4' => 'D4 (Sarjana Terapan)',
+        default => $profilTrk['jenjang'],
+    };
     $misiList = $profilTrk['misi'] ?? [];
+@endphp
+
+@section('title', $namaProdi.' - POLINES')
+@section('description', 'Program Studi '.$jenjangProdi.' '.$namaProdi.', Politeknik Negeri Semarang')
+
+@php
 
     /*
      * DATA SEMENTARA (hardcode). Nanti pindahkan ke controller / database
@@ -24,10 +34,10 @@
      * Ubah 'title' dan 'text' sesuai keterangan yang diinginkan.
      */
     $heroSlides = [
-        ['img' => 'images/slides/PBL.jpeg', 'title' => 'Pembelajaran Based-Learning (PBL)', 'text' => 'Mahasiswa Teknologi Rekayasa Komputer mengimplementasikan Kecerdasan Buatan dengan meciptakan Alat Pendeteksi Suhu & Kelembapan dan Program monitoring berbasis website  yang bekerjasama dengan Rumah Sakit Nasional Diponegoro (RSND).'],
-        ['img' => 'images/slides/KKL.jpg', 'title' => 'Kuliah Kerja Lapangan (KKL)', 'text' => 'Mahasiswa Teknologi Rekayasa Komputer melaksanakan Kuliah Kerja Lapangan (KKL) dengan mengunjungi AirNav Indonesia Kantor Cabang Denpasar untuk mempelajari sistem navigasi penerbangan dan teknologi komunikasi udara berbasis industri.'],
-        ['img' => 'images/slides/tefa.jpg', 'title' => 'Teaching Factory (TeFa)', 'text' => 'Mahasiswa Teknologi Rekayasa Komputer melaksanakan kegiatan Teaching Factory (TeFa) melalui praktik langsung pengembangan perangkat lunak dan manajemen sistem jaringan untuk mempersiapkan keterampilan teknis yang siap kerja di industri.'],
-        ['img' => 'images/slides/magang.jpg', 'title' => 'Magang Industri', 'text' => 'Mahasiswa Teknologi Rekayasa Komputer melaksanakan kegiatan Magang di Paragon Technology and Innovation untuk mendapatkan pengalaman kerja nyata dan mengimplementasikan solusi teknologi dalam mendukung inovasi perusahaan.'],
+        ['img' => 'images/slides/PBL.jpeg', 'title' => 'Pembelajaran Based-Learning (PBL)', 'text' => 'Mahasiswa '.$namaProdi.' mengimplementasikan Kecerdasan Buatan dengan meciptakan Alat Pendeteksi Suhu & Kelembapan dan Program monitoring berbasis website  yang bekerjasama dengan Rumah Sakit Nasional Diponegoro (RSND).'],
+        ['img' => 'images/slides/KKL.jpg', 'title' => 'Kuliah Kerja Lapangan (KKL)', 'text' => 'Mahasiswa '.$namaProdi.' melaksanakan Kuliah Kerja Lapangan (KKL) dengan mengunjungi AirNav Indonesia Kantor Cabang Denpasar untuk mempelajari sistem navigasi penerbangan dan teknologi komunikasi udara berbasis industri.'],
+        ['img' => 'images/slides/tefa.jpg', 'title' => 'Teaching Factory (TeFa)', 'text' => 'Mahasiswa '.$namaProdi.' melaksanakan kegiatan Teaching Factory (TeFa) melalui praktik langsung pengembangan perangkat lunak dan manajemen sistem jaringan untuk mempersiapkan keterampilan teknis yang siap kerja di industri.'],
+        ['img' => 'images/slides/magang.jpg', 'title' => 'Magang Industri', 'text' => 'Mahasiswa '.$namaProdi.' melaksanakan kegiatan Magang di Paragon Technology and Innovation untuk mendapatkan pengalaman kerja nyata dan mengimplementasikan solusi teknologi dalam mendukung inovasi perusahaan.'],
     ];
 
     $lecturers = [
@@ -52,7 +62,7 @@
     ];
 
     $services = [
-        ['title' => 'Mahasiswa', 'kicker' => 'LAYANAN AKADEMIK', 'desc' => 'Akses informasi akademik, kegiatan, dan layanan pendukung selama masa studi di TRK', 'bg' => 'linear-gradient(108deg,#0A5BE0 1.5%,#0647B8 99%)'],
+        ['title' => 'Mahasiswa', 'kicker' => 'LAYANAN AKADEMIK', 'desc' => 'Akses informasi akademik, kegiatan, dan layanan pendukung selama masa studi di '.$kodeProdi, 'bg' => 'linear-gradient(108deg,#0A5BE0 1.5%,#0647B8 99%)'],
         ['title' => 'Dosen', 'kicker' => 'LAYANAN PENGAJARAN', 'desc' => 'Kelola kegiatan pengajaran dan layanan administrasi program studi dengan lebih mudah', 'bg' => 'linear-gradient(108deg,#0443AE 1.5%,#022F80 99%)'],
     ];
 @endphp
@@ -75,6 +85,21 @@
         }
 
         @media screen and (prefers-reduced-motion: no-preference) {
+            .home-nav-wait > div {
+                opacity: 0;
+                transition: opacity .15s ease-out;
+            }
+
+            .home-nav-enter > div {
+                transform-origin: center top;
+                animation: home-section-in .85s cubic-bezier(.16, .78, .26, 1) both;
+            }
+
+            @keyframes home-section-in {
+                from { opacity: 0; transform: translateY(clamp(40px, 7vh, 76px)) scale(.97); }
+                to { opacity: 1; transform: translateY(0) scale(1); }
+            }
+
             .home-reveal-pending:not(:focus-within) {
                 opacity: 0;
                 translate: 0 18px;
@@ -112,7 +137,7 @@
         --}}
         <section id="hero"
             class="relative mt-16 flex h-[calc(100dvh-64px)] max-h-[calc(100dvh-64px)] flex-col bg-[#0043AD] md:mt-[70px] md:h-[calc(100dvh-70px)] md:max-h-[calc(100dvh-70px)]"
-            aria-roledescription="carousel" aria-label="Kegiatan TRK">
+            aria-roledescription="carousel" aria-label="Kegiatan {{ $kodeProdi }}">
 
             {{-- Area foto: foto bertumpuk, yang aktif tampil (fade) --}}
             <div class="relative min-h-0 flex-1 overflow-hidden bg-[linear-gradient(135deg,#0043AD,#001B47)]">
@@ -161,8 +186,8 @@
 
                 {{-- Header Judul --}}
                 <div class="mb-12 flex flex-col items-center text-center md:mb-16">
-                    <h2 class="text-3xl font-bold text-[#27F] md:text-5xl">Tentang TRK</h2>
-                    <p class="mt-2.5 text-xs font-semibold text-gray-500 md:text-sm">Teknologi Rekayasa Komputer ·
+                    <h2 class="text-3xl font-bold text-[#27F] md:text-5xl">Tentang {{ $kodeProdi }}</h2>
+                    <p class="mt-2.5 text-xs font-semibold text-gray-500 md:text-sm">{{ $jenjangProdi }} {{ $namaProdi }} Â·
                         Politeknik Negeri Semarang</p>
                     <div class="mt-3 h-1 w-12 rounded-full bg-[#FFD121]"></div>
                 </div>
@@ -170,11 +195,11 @@
                 {{-- Apa itu TRK --}}
                 <div class="mb-12 grid items-center gap-8 md:grid-cols-2 md:gap-12">
                     <div>
-                        <h3 class="mb-4 text-2xl font-bold text-[#0B3A8C] md:text-3xl">Apa itu TRK?</h3>
+                        <h3 class="mb-4 text-2xl font-bold text-[#0B3A8C] md:text-3xl">Apa itu {{ $kodeProdi }}?</h3>
                         <p class="whitespace-pre-line break-words text-sm leading-relaxed text-gray-600 md:text-[15px]">{{ $profilTrk['deskripsi'] ?? 'Deskripsi program studi belum tersedia.' }}</p>
                     </div>
                     <div class="relative aspect-[16/6] w-full overflow-hidden rounded-[20px] bg-[#E4EDFB] shadow-md">
-                        <img src="{{ asset('images/mahasiswa trk.jpeg') }}" alt="Mahasiswa TRK"
+                        <img src="{{ asset('images/mahasiswa trk.jpeg') }}" alt="Mahasiswa {{ $kodeProdi }}"
                             onerror="this.style.visibility='hidden'"
                             class="absolute inset-0 h-full w-full object-cover object-center">
                     </div>
@@ -298,11 +323,10 @@
             <div class="mx-auto max-w-[1000px]">
                 <h2 class="text-2xl font-extrabold leading-tight md:text-4xl">
                     DOSEN
-                    <span class="mt-1 block text-xl md:text-2xl">Teknologi Rekayasa Komputer</span>
+                    <span class="mt-1 block text-xl md:text-2xl">{{ $namaProdi }}</span>
                 </h2>
                 <p class="mt-2 max-w-[700px] text-xs font-medium leading-relaxed text-white/80 md:text-sm">
-                    Mari mengenal lebih dekat dengan para tenaga pendidik yang ada di Program Studi Teknologi Rekayasa
-                    Komputer.
+                    Mari mengenal lebih dekat dengan para tenaga pendidik yang ada di Program Studi {{ $namaProdi }}.
                 </p>
 
                 <div class="relative mt-6 md:mt-8">
@@ -356,7 +380,7 @@
     <section id="kabar" data-reveal
         class="scroll-mt-16 md:scroll-mt-[70px] border-t-[8px] border-[#FFD121] bg-[#E4EDFB] px-5 py-8 md:py-10">
         <div class="mx-auto flex max-w-[1000px] flex-col gap-4 md:gap-5">
-            <x-section-header title="Kabar Terbaru TRK"
+            <x-section-header :title="'Kabar Terbaru '.$kodeProdi"
                 subtitle="Ikuti perkembangan terkini seputar penelitian, kegiatan akademik, dan seputar informasi penting lainnya" />
 
             @if (count($news ?? []) > 0)
@@ -403,7 +427,7 @@
         class="scroll-mt-16 md:scroll-mt-[70px] border-b-[8px] border-[#FFD121] bg-white px-5 py-8 md:py-10">
         <div class="mx-auto flex max-w-[1000px] flex-col items-center gap-5 md:gap-6">
             <x-section-header title="Prestasi"
-                subtitle="Capaian mahasiswa Teknologi Rekayasa Komputer · Politeknik Negeri Semarang" />
+                :subtitle="'Capaian mahasiswa '.$namaProdi.' Â· Politeknik Negeri Semarang'" />
 
             {{-- Jarak padding dalam kotak statistik dikurangi --}}
             <div class="grid w-full grid-cols-3 rounded-xl bg-[#CDDEF9] py-3 font-['Poppins',sans-serif] shadow-sm">
@@ -438,7 +462,7 @@
                                 {{ $a['title'] }}
                             </div>
                             <div class="truncate text-[9px] font-medium">
-                                {{ $a['badge'] }}{{ $a['sub'] ? ' · ' . $a['sub'] : '' }}
+                                {{ $a['badge'] }}{{ $a['sub'] ? ' Â· ' . $a['sub'] : '' }}
                             </div>
                             @if ($a['catatan'])
                                 <div class="line-clamp-2 text-[9px] leading-3">{{ $a['catatan'] }}</div>
@@ -471,7 +495,7 @@
         <div class="mx-auto max-w-[960px]">
             <h2 class="text-2xl font-extrabold leading-tight md:text-3xl">
                 FASILITAS
-                <span class="mt-1 block text-lg md:text-xl">Teknologi Rekayasa Komputer</span>
+                <span class="mt-1 block text-lg md:text-xl">{{ $namaProdi }}</span>
             </h2>
             <p class="mt-1.5 max-w-[600px] text-xs font-medium leading-relaxed text-white/80 md:text-sm">
                 Bukan sekadar ruang belajar biasa, tempat ini dirancang untuk mewadahi setiap ide dan potensi besar
@@ -592,12 +616,12 @@
         class="scroll-mt-16 md:scroll-mt-[70px] border-t-[8px] border-[#FFD121] bg-[#F2F6FD] px-5 py-8 md:py-10">
         <div class="mx-auto flex max-w-[850px] flex-col gap-4">
             <x-section-header title="Layanan"
-                subtitle="Pusat layanan terpadu Teknologi Rekayasa Komputer · Politeknik Negeri Semarang" />
+                :subtitle="'Pusat layanan terpadu '.$namaProdi.' Â· Politeknik Negeri Semarang'" />
 
             {{-- Banner Kuning --}}
             <div
                 class="flex flex-col items-start gap-2 rounded-[12px] bg-[#FFC928] px-5 py-4 shadow-sm transition-transform hover:-translate-y-1">
-                <h3 class="text-lg font-extrabold text-[#023389] md:text-xl">Ingin kuliah di Teknologi Rekayasa Komputer?
+                <h3 class="text-lg font-extrabold text-[#023389] md:text-xl">Ingin kuliah di {{ $namaProdi }}?
                 </h3>
                 <p class="max-w-[700px] text-[10px] font-semibold leading-relaxed text-[#043DA0] md:text-[11px]">
                     Informasi mengenai program studi, persyaratan, dan tahapan pendaftaran dapat Anda pelajari terlebih
@@ -764,23 +788,83 @@
 @push('scripts')
     <script>
         (function () {
-            document.querySelector('header')?.addEventListener('click', (event) => {
+            const header = document.querySelector('header');
+            const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+            const selector = '[data-reveal] > div > :not([data-reveal-group]), [data-reveal-group] > *';
+            let observer;
+            let cancelEntry;
+
+            function revealSection(section) {
+                cancelEntry?.();
+                if (reducedMotion.matches) return;
+
+                // Navbar menggerakkan seluruh isi sekaligus, tanpa animasi scroll per kartu.
+                section.querySelectorAll(selector).forEach(item => {
+                    observer?.unobserve(item);
+                    item.classList.remove('home-reveal-pending', 'home-reveal-visible');
+                });
+                const content = section.firstElementChild;
+                if (!content) return;
+
+                const events = new AbortController();
+                const options = { signal: events.signal, passive: true };
+                let timer;
+                function clear() {
+                    events.abort();
+                    clearTimeout(timer);
+                    section.classList.remove('home-nav-wait', 'home-nav-enter');
+                    cancelEntry = null;
+                }
+
+                function arrive() {
+                    clearTimeout(timer);
+                    const rect = section.getBoundingClientRect();
+                    if (rect.bottom <= header.getBoundingClientRect().bottom || rect.top >= innerHeight) {
+                        clear();
+                        return;
+                    }
+                    section.classList.replace('home-nav-wait', 'home-nav-enter');
+                    content.addEventListener('animationend', event => {
+                        if (event.animationName === 'home-section-in') clear();
+                    }, options);
+                    timer = setTimeout(clear, 1100);
+                }
+
+                cancelEntry = clear;
+                section.classList.add('home-nav-wait');
+                for (const event of ['touchstart', 'wheel', 'keydown']) {
+                    window.addEventListener(event, clear, options);
+                }
+                reducedMotion.addEventListener('change', clear, options);
+
+                // Tunggu scroll anchor berhenti, termasuk saat klik ulang dan di ujung halaman.
+                function waitForScroll() {
+                    if (!section.classList.contains('home-nav-wait')) return;
+                    clearTimeout(timer);
+                    timer = setTimeout(arrive, 85);
+                }
+                window.addEventListener('scroll', waitForScroll, options);
+                waitForScroll();
+            }
+
+            header?.addEventListener('click', event => {
+                if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
                 const link = event.target.closest('a[href*="#"]');
                 if (link?.origin !== location.origin || link.pathname !== location.pathname) return;
-                if (!document.getElementById(link.hash.slice(1))?.hasAttribute('data-reveal')) return;
-                document.querySelectorAll('header details[open]').forEach((menu) => { menu.open = false; });
+                const section = document.getElementById(link.hash.slice(1));
+                if (!section?.hasAttribute('data-reveal')) return;
+                header.querySelectorAll('details[open]').forEach(menu => { menu.open = false; });
+                revealSection(section);
             });
 
-            if (!('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+            if (!('IntersectionObserver' in window) || reducedMotion.matches) return;
 
-            const items = [...document.querySelectorAll(
-                '[data-reveal] > div > :not([data-reveal-group]), [data-reveal-group] > *'
-            )].filter((item) => {
+            const items = [...document.querySelectorAll(selector)].filter((item) => {
                 const rect = item.getBoundingClientRect();
                 return rect.height > 0 && rect.top >= window.innerHeight;
             });
 
-            const observer = new IntersectionObserver((entries) => {
+            observer = new IntersectionObserver((entries) => {
                 entries.filter((entry) => entry.isIntersecting).forEach(({ target }, index) => {
                     observer.unobserve(target);
                     target.style.setProperty('--home-reveal-delay', `${Math.min(index, 3) * 55}ms`);

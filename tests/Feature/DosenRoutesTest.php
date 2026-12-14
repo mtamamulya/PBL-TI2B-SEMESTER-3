@@ -212,7 +212,7 @@ class DosenRoutesTest extends TestCase
             $roles[$name] = User::factory()->create(['id_role' => $role, 'status' => true]);
         }
         $jenis = DB::table('jenis_kegiatan')->insertGetId(['nama_jenis_kegiatan' => 'Kegiatan Dosen'], 'id_jenis_kegiatan');
-        $kategori = DB::table('kategori')->insertGetId(['nama_kategori' => 'Seminar', 'id_jenis_kegiatan' => $jenis], 'id_kategori');
+        $kategori = DB::table('kategori')->insertGetId(['nama_kategori' => 'Seminar', 'id_jenis_kegiatan' => $jenis, 'isi_surat' => 'Template surat uji.'], 'id_kategori');
         Storage::fake('public');
         $this->actingAs($roles['dosen'])->get(route('pengajuan.dosen.create'))->assertOk()
             ->assertSee('Seminar')->assertSee('action="'.route('pengajuan.dosen.store').'"', false);

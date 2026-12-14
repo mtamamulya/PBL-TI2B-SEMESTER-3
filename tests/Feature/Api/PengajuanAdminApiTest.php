@@ -85,7 +85,7 @@ class PengajuanAdminApiTest extends TestCase
         $nomor = str_pad((string) self::$urut, 4, '0', STR_PAD_LEFT);
 
         $jenis = JenisKegiatan::firstOrCreate(['nama_jenis_kegiatan' => $jenisNama]);
-        $kategori = Kategori::firstOrCreate(
+        $kategori = Kategori::updateOrCreate(
             ['id_jenis_kegiatan' => $jenis->id_jenis_kegiatan, 'nama_kategori' => 'Lomba'],
             ['kebutuhan' => 'surat', 'isi_surat' => 'Surat tugas untuk [NAMA_PENGAJU]', 'lampiran_peserta' => true]
         );
@@ -306,5 +306,16 @@ class PengajuanAdminApiTest extends TestCase
             'aksi' => 'revisi',
             'catatan_revisi' => 'Coba ubah',
         ])->assertStatus(409);
+    }
+
+    public function test_kegiatan_tanpa_template_surat_tidak_masuk_pengajuan(): void
+    {
+        $k = $this->buatPengajuan('diajukan', 'Magang Tanpa Surat');
+        Kategori::where('id_kategori', $k->id_kategori)->update(['isi_surat' => '']);
+
+        $this->sebagai()->getJson(self::API.'?status=semua')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 0);
+        $this->sebagai()->getJson(self::API.'/'.$k->id_kegiatan)->assertNotFound();
     }
 }

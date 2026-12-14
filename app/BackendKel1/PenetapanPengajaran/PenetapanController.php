@@ -9,6 +9,7 @@ use App\Models\MataKuliah;
 use App\Support\ApiResponse;
 use App\Support\SemesterAkademik;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -21,13 +22,17 @@ class PenetapanController
 
     private const PERTEMUAN = 'required|integer|between:1,65535';
 
-    private function paket(bool $staf = true): Builder
+    private function paket(bool $staf = true, bool $arsip = false): Builder
     {
         $query = DB::table('paket_pengajaran as p')
             ->join('enrollment_mata_kuliah as e', 'e.id_enrollment_mk', '=', 'p.id_enrollment_mk')
             ->join('mata_kuliah as m', 'm.id_mk', '=', 'e.id_mk')
-            ->whereNull('p.deleted_at')
+            ->when($arsip, fn ($q) => $q->whereNotNull('p.deleted_at'), fn ($q) => $q->whereNull('p.deleted_at'))
             ->select('p.id_paket as id', 'e.id_tahun_akademik', 'p.angkatan', 'm.id_mk', 'm.kode_mk', 'm.nama_mk', 'm.semester', 'm.sks_teori', 'm.sks_praktik', 'p.jumlah_pertemuan');
+
+        if ($arsip) {
+            $query->addSelect('p.deleted_at as diarsipkan');
+        }
 
         return $staf ? $query->leftJoin('dosen as utama', 'utama.id_dosen', '=', 'p.id_dosen_utama')
             ->addSelect('p.id_dosen_utama', 'utama.nama as nama_dosen_utama') : $query;
@@ -149,19 +154,123 @@ class PenetapanController
         return DB::transaction(function () use ($id) {
             $this->kunciPaket($id);
             $arsip = $this->tandaArsip();
-            DB::table('enrollment_kelas_mata_kuliah')->where('id_paket', $id)->whereNull('deleted_at')->update($arsip);
+            $kelas = DB::table('enrollment_kelas_mata_kuliah')->where('id_paket', $id);
+            // Presisi kolom hanya detik. Pisahkan pelepasan kelas pada detik yang sama.
+            while ((clone $kelas)->where('deleted_at', $arsip['deleted_at'])->exists()) {
+                $arsip['deleted_at'] = $arsip['deleted_at']->addSecond();
+            }
+            $kelas->whereNull('deleted_at')->update($arsip);
             DB::table('paket_pengajaran')->where('id_paket', $id)->update($arsip);
 
             return ApiResponse::ok(null, 'Paket dan penugasan diarsipkan.');
         });
     }
 
-    private function penugasan(): Builder
+    public function daftarArsip(Request $request)
+    {
+        $d = $request->validate(['id_tahun_akademik' => self::PERIODE, 'angkatan' => self::ANGKATAN]);
+
+        return ApiResponse::ok($this->paket(arsip: true)
+            ->where('e.id_tahun_akademik', $d['id_tahun_akademik'])->where('p.angkatan', $d['angkatan'])
+            ->orderByDesc('p.deleted_at')->orderByDesc('p.id_paket')->get());
+    }
+
+    public function detailArsip(int $id)
+    {
+        $p = $this->paket(arsip: true)->where('p.id_paket', $id)->firstOrFail();
+        $kelas = $this->penugasan($p->diarsipkan)->where('k.id_paket', $id)->orderBy('c.jenis_kelas')->get();
+        $pengganti = DB::table('pengganti_pengajaran as g')->join('dosen as d', 'd.id_dosen', '=', 'g.id_dosen')
+            ->whereIn('g.id_penugasan', $kelas->pluck('id'))->whereNull('g.deleted_at')
+            ->orderBy('g.pertemuan_mulai')->get(['g.id_penugasan', 'd.nama as nama_dosen', 'g.pertemuan_mulai', 'g.pertemuan_sampai'])
+            ->groupBy('id_penugasan');
+        foreach ($kelas as $row) {
+            $row->pengganti = $pengganti->get($row->id, []);
+        }
+        $p->kelas = $kelas;
+
+        return ApiResponse::ok($p);
+    }
+
+    public function hapusArsip(int $id)
+    {
+        return DB::transaction(function () use ($id) {
+            $paket = DB::table('paket_pengajaran')->where('id_paket', $id)->whereNotNull('deleted_at')->whereNull('aktif');
+            (clone $paket)->lockForUpdate()->firstOrFail();
+
+            $kelas = DB::table('enrollment_kelas_mata_kuliah')->where('id_paket', $id);
+            $baris = (clone $kelas)->lockForUpdate()->get(['id_enrollment_kelas_mk', 'deleted_at', 'aktif']);
+            if ($baris->contains(fn ($k) => ! $k->deleted_at || $k->aktif)) {
+                return ApiResponse::gagal('Paket masih memiliki penugasan aktif.', 409);
+            }
+
+            // Pertahankan riwayat yang menjadi induk dokumen pengajaran.
+            $ids = $baris->pluck('id_enrollment_kelas_mk');
+            $tertaut = DB::table('pengajaran')->whereIn('id_enrollment_kelas_mk', $ids)
+                ->lockForUpdate()->pluck('id_enrollment_kelas_mk');
+            (clone $kelas)->whereIn('id_enrollment_kelas_mk', $tertaut)->update(['id_paket' => null, 'updated_at' => now()]);
+            DB::table('pengganti_pengajaran')->whereIn('id_penugasan', $ids->diff($tertaut))->delete();
+            $kelas->delete();
+            $paket->delete();
+
+            return ApiResponse::ok(null, 'Paket dihapus permanen dari arsip.');
+        }, 3);
+    }
+
+    public function pulihkan(int $id)
+    {
+        try {
+            return DB::transaction(function () use ($id) {
+                $p = DB::table('paket_pengajaran')->where('id_paket', $id)->whereNotNull('deleted_at')->lockForUpdate()->firstOrFail();
+                $mk = EnrollmentMataKuliah::with('mataKuliah.kurikulum')->findOrFail($p->id_enrollment_mk);
+                $duplikat = DB::table('paket_pengajaran')->where('id_enrollment_mk', $p->id_enrollment_mk)
+                    ->where('angkatan', $p->angkatan)->whereNull('deleted_at')->lockForUpdate()->first();
+                if ($duplikat) {
+                    return ApiResponse::gagal('Mata kuliah ini sudah aktif untuk periode dan angkatan yang sama.', 409);
+                }
+
+                $arsip = DB::table('enrollment_kelas_mata_kuliah')->where('id_paket', $id)->where('deleted_at', $p->deleted_at);
+                $kelas = (clone $arsip)->lockForUpdate()->get();
+                $lama = $kelas->pluck('id_enrollment_tingkat_kelas');
+                $tersedia = $this->kelas($mk->id_tahun_akademik, $p->angkatan)
+                    ->where('k.id_prodi', $mk->mataKuliah->kurikulum->id_prodi)
+                    ->lockForUpdate()->pluck('k.id_enrollment_tingkat_kelas');
+                if ($lama->diff($tersedia)->isNotEmpty() || $lama->duplicates()->isNotEmpty()) {
+                    return ApiResponse::gagal('Kelas arsip tidak sesuai atau memiliki penugasan ganda. Periksa detail arsip.', 409);
+                }
+                $target = $p->id_dosen_utama ? $tersedia : $lama;
+                if (DB::table('enrollment_kelas_mata_kuliah')->where('id_enrollment_mk', $p->id_enrollment_mk)
+                    ->whereIn('id_enrollment_tingkat_kelas', $target)->whereNull('deleted_at')->lockForUpdate()->first()) {
+                    return ApiResponse::gagal('Salah satu kelas sudah memiliki pengampu aktif untuk mata kuliah ini.', 409);
+                }
+
+                $pengganti = DB::table('pengganti_pengajaran')->whereIn('id_penugasan', $kelas->pluck('id_enrollment_kelas_mk'))
+                    ->whereNull('deleted_at')->lockForUpdate()->pluck('id_dosen');
+                $dosen = $kelas->pluck('id_dosen')->concat($pengganti)->push($p->id_dosen_utama)->filter()->unique();
+                if (Dosen::whereKey($dosen->all())->whereHas('user', fn ($q) => $q->where('status', true))->count() !== $dosen->count()) {
+                    return ApiResponse::gagal('Ada dosen pengampu atau pengganti yang sudah tidak aktif.', 409);
+                }
+
+                $aktif = ['aktif' => true, 'deleted_at' => null, 'updated_at' => now()];
+                DB::table('paket_pengajaran')->where('id_paket', $id)->update($aktif);
+                // ID lama menjaga keterkaitan pengganti dan dokumen dengan penugasan.
+                $arsip->update($aktif);
+                foreach ($target->diff($lama) as $kelasId) {
+                    PengampuPaket::tambahkan($p, $kelasId, $p->id_dosen_utama);
+                }
+
+                return ApiResponse::ok($this->paket()->where('p.id_paket', $id)->first(), 'Paket dan penugasan berhasil dipulihkan.');
+            }, 3);
+        } catch (UniqueConstraintViolationException) {
+            return ApiResponse::gagal('Paket atau penugasan sudah aktif. Muat ulang daftar.', 409);
+        }
+    }
+
+    private function penugasan(?string $waktuArsip = null): Builder
     {
         return DB::table('enrollment_kelas_mata_kuliah as k')
             ->join('enrollment_tingkat_kelas as t', 'k.id_enrollment_tingkat_kelas', '=', 't.id_enrollment_tingkat_kelas')
             ->join('kelas as c', 'c.id_kelas', '=', 't.id_kelas')->join('dosen as d', 'd.id_dosen', '=', 'k.id_dosen')
-            ->whereNull('k.deleted_at')->select('k.id_enrollment_kelas_mk as id', 'k.id_paket', 'k.id_enrollment_tingkat_kelas', 'c.jenis_kelas as nama_kelas', 'k.id_dosen', 'd.nama as nama_dosen');
+            ->where('k.deleted_at', $waktuArsip)->select('k.id_enrollment_kelas_mk as id', 'k.id_paket', 'k.id_enrollment_tingkat_kelas', 'c.jenis_kelas as nama_kelas', 'k.id_dosen', 'd.nama as nama_dosen');
     }
 
     public function pengampu(Request $r)

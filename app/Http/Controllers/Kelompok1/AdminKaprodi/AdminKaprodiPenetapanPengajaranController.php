@@ -22,7 +22,7 @@ class AdminKaprodiPenetapanPengajaranController extends Controller
             'initialQuery' => [
                 'id_tahun_akademik' => $request->query('id_tahun_akademik'),
                 'angkatan' => $request->query('angkatan'),
-                'tab' => in_array($request->query('tab'), ['paket', 'pengampu'], true) ? $request->query('tab') : 'paket',
+                'tab' => in_array($request->query('tab'), ['paket', 'pengampu', 'arsip'], true) ? $request->query('tab') : 'paket',
             ],
         ]);
     }
@@ -35,6 +35,26 @@ class AdminKaprodiPenetapanPengajaranController extends Controller
         ], fn ($v) => $v !== null && $v !== '');
 
         return PenetapanPengajaranProxy::get('/opsi', $query);
+    }
+
+    public function arsipIndex(Request $request): JsonResponse
+    {
+        return PenetapanPengajaranProxy::get('/arsip', $request->only('id_tahun_akademik', 'angkatan'));
+    }
+
+    public function arsipDetail(int $id): JsonResponse
+    {
+        return PenetapanPengajaranProxy::get("/arsip/{$id}");
+    }
+
+    public function arsipHapus(int $id): JsonResponse
+    {
+        return PenetapanPengajaranProxy::delete("/arsip/{$id}");
+    }
+
+    public function arsipPulihkan(int $id): JsonResponse
+    {
+        return PenetapanPengajaranProxy::patch("/arsip/{$id}/pulihkan");
     }
 
     public function paketIndex(Request $request): JsonResponse

@@ -47,6 +47,7 @@ class PengajuanKaprodiController extends Controller
             ])
             // Hanya pengajuan yang pernah dikirim admin ke kaprodi (pernah berstatus direview)
             ->whereHas('timeline', fn (Builder $t) => $t->where('status', 'direview'))
+            ->whereHas('kategori', fn (Builder $k) => $k->butuhSurat())
             ->when($statusFilter === 'menunggu', function (Builder $q) {
                 $q->whereHas('statusTerkini', fn (Builder $t) => $t->where('status', 'direview'));
             })
@@ -168,6 +169,7 @@ class PengajuanKaprodiController extends Controller
     {
         return Kegiatan::query()
             ->whereHas('timeline', fn (Builder $t) => $t->where('status', 'direview'))
+            ->whereHas('kategori', fn (Builder $k) => $k->butuhSurat())
             ->with([
                 'kategori.jenisKegiatan',
                 'user.mahasiswa',

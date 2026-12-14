@@ -131,7 +131,7 @@
     {{-- Kontainer Utama Bertab --}}
     <section class="flex flex-col rounded-lg bg-white shadow-sm">
         {{-- Navigasi Tab --}}
-        <div role="tablist" aria-label="Bagian Penetapan Pengajaran" class="flex border-b border-[#E8E8EC] px-4 pt-2 sm:px-6">
+        <div role="tablist" aria-label="Bagian Penetapan Pengajaran" class="flex flex-wrap border-b border-[#E8E8EC] px-2 pt-2 sm:px-6">
             <button
                 type="button"
                 id="tab-btn-paket"
@@ -144,7 +144,7 @@
                     : 'border-b-2 border-transparent text-[#6B6B72] hover:text-[#111] font-medium'"
                 class="-mb-px cursor-pointer px-4 py-3 text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2277FF]"
             >
-                1. Paket Mata Kuliah
+                Paket Mata Kuliah
                 <span class="ml-1.5 rounded-full bg-[#EEF4FF] px-2 py-0.5 text-xs font-semibold text-[#1F66E5]" x-text="paketList.length"></span>
             </button>
 
@@ -160,7 +160,13 @@
                     : 'border-b-2 border-transparent text-[#6B6B72] hover:text-[#111] font-medium'"
                 class="-mb-px cursor-pointer px-4 py-3 text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2277FF]"
             >
-                2. Dosen Pengampu &amp; Pengganti
+                Dosen Pengampu &amp; Pengganti
+            </button>
+            <button type="button" id="tab-btn-arsip" role="tab" aria-controls="panel-arsip"
+                :aria-selected="(tabAktif === 'arsip').toString()" x-on:click="pilihTab('arsip')"
+                :class="tabAktif === 'arsip' ? 'border-[#2277FF] text-[#2277FF] font-bold' : 'border-transparent text-[#6B6B72] hover:text-[#111] font-medium'"
+                class="-mb-px cursor-pointer border-b-2 px-4 py-3 text-sm transition-colors focus-visible:ring-2 focus-visible:ring-[#2277FF]">
+                Arsip
             </button>
         </div>
 
@@ -251,10 +257,12 @@
                                             type="button"
                                             x-on:click="bukaModalEditPaket(p)"
                                             aria-label="Ubah jumlah pertemuan"
-                                            class="{{ $tombolAksiPaket }} bg-[#E3EDFF] text-[#1F66E5] hover:bg-[#CFE0FF]"
+                                            class="{{ $tombolAksiPaket }} bg-[#E3EDFF] text-[#1F73FF] hover:bg-[#CFE0FF]"
                                         >
-                                            <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                                <path d="M7 7H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-1M20.4 6.6a2.1 2.1 0 0 0-3-3L9 12v3h3l8.4-8.4zM16 5l3 3"/>
+                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.33" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                <path d="M7 7h-1a2 2 0 0 0 -2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2 -2v-1" />
+                                                <path d="M20.385 6.585a2.1 2.1 0 0 0 -2.97 -2.97l-8.415 8.385v3h3l8.385 -8.415z" />
+                                                <path d="M16 5l3 3" />
                                             </svg>
                                             <span class="{{ $labelAksiPaket }}" aria-hidden="true">Ubah jumlah pertemuan</span>
                                         </button>
@@ -262,9 +270,9 @@
                                             type="button"
                                             x-on:click="bukaModalArsipPaket(p)"
                                             aria-label="Arsipkan paket mata kuliah"
-                                            class="{{ $tombolAksiPaket }} bg-red-100 text-red-700 hover:bg-red-200"
+                                            class="{{ $tombolAksiPaket }} bg-[#FFF1D6] text-[#C77700] hover:bg-orange-100"
                                         >
-                                            <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                                 <rect x="3" y="4" width="18" height="5" rx="1"/>
                                                 <path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/>
                                             </svg>
@@ -278,6 +286,8 @@
                 </table>
             </div>
         </div>
+
+        @include('admin-kaprodi.arsip-pengajaran')
 
         {{-- TAB 2: DOSEN PENGAMPU & DOSEN PENGGANTI --}}
         <div
@@ -419,18 +429,30 @@
                                                         type="button"
                                                         x-on:click="bukaModalEditPengampu(row.penugasan)"
                                                         :aria-label="'Ubah pengampu kelas ' + row.nama_kelas"
-                                                        title="Ubah pengampu kelas"
-                                                        class="cursor-pointer rounded-md bg-[#E3EDFF] p-2 text-[#2277FF] hover:bg-[#CFE0FF]"
+                                                        class="{{ $tombolAksiPaket }} bg-[#E3EDFF] text-[#1F73FF] hover:bg-[#CFE0FF]"
                                                     >
-                                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 17.5 16.5 4a2.5 2.5 0 0 1 3.5 3.5L6.5 21H3zM14 6.5l3.5 3.5"/></svg>
+                                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.33" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                            <path d="M7 7h-1a2 2 0 0 0 -2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2 -2v-1" />
+                                                            <path d="M20.385 6.585a2.1 2.1 0 0 0 -2.97 -2.97l-8.415 8.385v3h3l8.385 -8.415z" />
+                                                            <path d="M16 5l3 3" />
+                                                        </svg>
+                                                        <span class="{{ $labelAksiPaket }}" aria-hidden="true">Ubah pengampu kelas</span>
                                                     </button>
                                                     <button
                                                         type="button"
                                                         x-show="!paketTerpilih()?.id_dosen_utama"
                                                         x-on:click="bukaModalLepasPengampu(row.penugasan)"
-                                                        class="cursor-pointer rounded-md border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100"
+                                                        :aria-label="'Lepas pengampu kelas ' + row.nama_kelas"
+                                                        class="{{ $tombolAksiPaket }} bg-[#FFD9D9] text-[#E5484D] hover:bg-red-200"
                                                     >
-                                                        Lepas
+                                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.33" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                            <path d="M4 7l16 0" />
+                                                            <path d="M10 11l0 6" />
+                                                            <path d="M14 11l0 6" />
+                                                            <path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12" />
+                                                            <path d="M9 7v-3a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1v3" />
+                                                        </svg>
+                                                        <span class="{{ $labelAksiPaket }}" aria-hidden="true">Lepas pengampu kelas</span>
                                                     </button>
                                                 </div>
                                             </template>
@@ -541,16 +563,30 @@
                                                         <button
                                                             type="button"
                                                             x-on:click="bukaModalEditPengganti(pg)"
-                                                            class="cursor-pointer rounded-md border border-[#E4E4E7] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#2E2E2E] hover:bg-gray-100"
+                                                            :aria-label="'Ubah dosen pengganti ' + pg.nama_dosen"
+                                                            class="{{ $tombolAksiPaket }} bg-[#E3EDFF] text-[#1F73FF] hover:bg-[#CFE0FF]"
                                                         >
-                                                            Ubah
+                                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.33" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                                <path d="M7 7h-1a2 2 0 0 0 -2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2 -2v-1" />
+                                                                <path d="M20.385 6.585a2.1 2.1 0 0 0 -2.97 -2.97l-8.415 8.385v3h3l8.385 -8.415z" />
+                                                                <path d="M16 5l3 3" />
+                                                            </svg>
+                                                            <span class="{{ $labelAksiPaket }}" aria-hidden="true">Ubah dosen pengganti</span>
                                                         </button>
                                                         <button
                                                             type="button"
                                                             x-on:click="bukaModalHapusPengganti(pg)"
-                                                            class="cursor-pointer rounded-md border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100"
+                                                            :aria-label="'Hapus dosen pengganti ' + pg.nama_dosen"
+                                                            class="{{ $tombolAksiPaket }} bg-[#FFD9D9] text-[#E5484D] hover:bg-red-200"
                                                         >
-                                                            Hapus
+                                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.33" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                                <path d="M4 7l16 0" />
+                                                                <path d="M10 11l0 6" />
+                                                                <path d="M14 11l0 6" />
+                                                                <path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12" />
+                                                                <path d="M9 7v-3a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1v3" />
+                                                            </svg>
+                                                            <span class="{{ $labelAksiPaket }}" aria-hidden="true">Hapus dosen pengganti</span>
                                                         </button>
                                                     </div>
                                                 </td>
@@ -985,7 +1021,7 @@ function penetapanPengajaranApp(cfg) {
         baseUrl: cfg.baseUrl,
         loginUrl: cfg.loginUrl,
         tabAktif: cfg.initial.tab || 'paket',
-        versi: { opsi: 0, paket: 0, pengampu: 0, pengganti: 0 },
+        versi: { opsi: 0, arsip: 0, detailArsip: 0, paket: 0, pengampu: 0, pengganti: 0 },
         penggantiError: '',
         submitting: false,
         elemenFokusSebelumModal: null,
@@ -1004,6 +1040,11 @@ function penetapanPengajaranApp(cfg) {
         },
 
         paketList: [],
+        arsipList: [],
+        galatArsip: '',
+        galatDetail: '',
+        detailArsip: null,
+        aksiArsip: 'detail',
         selectedPaketId: '',
         pengampuList: [],
         selectedPenugasanId: '',
@@ -1012,6 +1053,8 @@ function penetapanPengajaranApp(cfg) {
         loading: {
             opsi: false,
             paket: false,
+            arsip: false,
+            detailArsip: false,
             pengampu: false,
             pengganti: false,
         },
@@ -1172,6 +1215,69 @@ function penetapanPengajaranApp(cfg) {
         pilihTab(tab) {
             this.tabAktif = tab;
             this.sinkronUrl();
+            if (tab === 'arsip' && !this.loading.opsi) return this.muatArsip();
+        },
+
+        waktuArsip(tanggal) {
+            return new Date(tanggal.replace(' ', 'T') + 'Z').toLocaleString('id-ID', {
+                dateStyle: 'long', timeStyle: 'short', timeZone: 'Asia/Jakarta',
+            }) + ' WIB';
+        },
+
+        async muatArsip() {
+            if (!this.filter.id_tahun_akademik || !this.filter.angkatan) return;
+            const versi = ++this.versi.arsip;
+            this.arsipList = [];
+            this.galatArsip = '';
+            this.loading.arsip = true;
+            try {
+                const res = await this.requestJson(this.baseUrl + '/arsip?' + new URLSearchParams(this.filter));
+                if (versi === this.versi.arsip) this.arsipList = res.data;
+            } catch (err) {
+                if (versi === this.versi.arsip) this.galatArsip = err.message || 'Gagal memuat arsip.';
+            } finally {
+                if (versi === this.versi.arsip) this.loading.arsip = false;
+            }
+        },
+
+        async bukaArsip(paket, aksi = 'detail') {
+            const versi = ++this.versi.detailArsip;
+            this.aksiArsip = aksi;
+            this.detailArsip = null;
+            this.galatDetail = '';
+            this.loading.detailArsip = true;
+            this.$refs.dialogArsip.showModal();
+            try {
+                const res = await this.requestJson(this.baseUrl + '/arsip/' + paket.id);
+                if (versi === this.versi.detailArsip) this.detailArsip = res.data;
+            } catch (err) {
+                if (versi === this.versi.detailArsip) this.galatDetail = err.message || 'Detail tidak tersedia.';
+            } finally {
+                if (versi === this.versi.detailArsip) this.loading.detailArsip = false;
+            }
+        },
+
+        async konfirmasiArsip() {
+            if (!['pulih', 'hapus'].includes(this.aksiArsip) || !this.detailArsip || this.submitting) return;
+            const hapus = this.aksiArsip === 'hapus';
+            const url = this.baseUrl + '/arsip/' + this.detailArsip.id;
+            this.submitting = true;
+            this.galatDetail = '';
+            this.notifikasi.sukses = '';
+            this.notifikasi.galat = '';
+            try {
+                const res = hapus
+                    ? await this.requestJson(url, { method: 'DELETE' })
+                    : await this.requestJson(url + '/pulihkan', { method: 'PATCH' });
+                this.$refs.dialogArsip.close();
+                this.notifikasi.sukses = res.message || (hapus ? 'Paket dihapus permanen.' : 'Paket berhasil dipulihkan.');
+                if (hapus) await this.muatArsip();
+                else await Promise.all([this.muatPaket(), this.muatArsip()]);
+            } catch (err) {
+                this.galatDetail = err.message || (hapus ? 'Paket gagal dihapus.' : 'Paket gagal dipulihkan.');
+            } finally {
+                this.submitting = false;
+            }
         },
 
         async muatOpsi() {
@@ -1250,6 +1356,10 @@ function penetapanPengajaranApp(cfg) {
 
         async muatUlangSemua() {
             const pilihan = this.selectedPaketId;
+            this.versi.arsip++;
+            this.arsipList = [];
+            this.loading.arsip = false;
+            this.galatArsip = '';
             this.versi.paket++;
             this.loading.paket = false;
             this.paketList = [];
@@ -1260,6 +1370,7 @@ function penetapanPengajaranApp(cfg) {
             if (!await this.muatOpsi()) return;
             this.sinkronUrl();
             if (!this.filter.id_tahun_akademik || !this.filter.angkatan) return;
+            if (this.tabAktif === 'arsip') await this.muatArsip();
             if (await this.muatPaket() && pilihan && this.paketList.some(p => String(p.id) === pilihan)) {
                 this.selectedPaketId = pilihan;
                 await this.muatPengampu();
