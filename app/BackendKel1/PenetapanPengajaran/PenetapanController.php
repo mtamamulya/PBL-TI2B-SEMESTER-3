@@ -191,6 +191,31 @@ class PenetapanController
         return ApiResponse::ok($p);
     }
 
+    public function hapusArsip(int $id)
+    {
+        return DB::transaction(function () use ($id) {
+            $paket = DB::table('paket_pengajaran')->where('id_paket', $id)->whereNotNull('deleted_at')->whereNull('aktif');
+            (clone $paket)->lockForUpdate()->firstOrFail();
+
+            $kelas = DB::table('enrollment_kelas_mata_kuliah')->where('id_paket', $id);
+            $baris = (clone $kelas)->lockForUpdate()->get(['id_enrollment_kelas_mk', 'deleted_at', 'aktif']);
+            if ($baris->contains(fn ($k) => ! $k->deleted_at || $k->aktif)) {
+                return ApiResponse::gagal('Paket masih memiliki penugasan aktif.', 409);
+            }
+
+            // Pertahankan riwayat yang menjadi induk dokumen pengajaran.
+            $ids = $baris->pluck('id_enrollment_kelas_mk');
+            $tertaut = DB::table('pengajaran')->whereIn('id_enrollment_kelas_mk', $ids)
+                ->lockForUpdate()->pluck('id_enrollment_kelas_mk');
+            (clone $kelas)->whereIn('id_enrollment_kelas_mk', $tertaut)->update(['id_paket' => null, 'updated_at' => now()]);
+            DB::table('pengganti_pengajaran')->whereIn('id_penugasan', $ids->diff($tertaut))->delete();
+            $kelas->delete();
+            $paket->delete();
+
+            return ApiResponse::ok(null, 'Paket dihapus permanen dari arsip.');
+        }, 3);
+    }
+
     public function pulihkan(int $id)
     {
         try {

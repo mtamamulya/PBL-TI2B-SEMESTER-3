@@ -177,12 +177,12 @@ test('detail arsip menunggu konfirmasi dan memuat ulang kedua daftar setelah pul
     };
     await app.pilihTab('arsip');
     assert.equal(app.arsipList.length, 1);
-    await app.bukaArsip(paket, false);
-    await app.pulihkanPaket();
+    await app.bukaArsip(paket);
+    await app.konfirmasiArsip();
     assert.equal(aktif, false);
     assert.equal(terbuka, true);
-    app.konfirmasiPulih = true;
-    await app.pulihkanPaket();
+    app.aksiArsip = 'pulih';
+    await app.konfirmasiArsip();
     assert.equal(terbuka, false);
     assert.equal(app.arsipList.length, 0);
     assert.equal(app.paketList[0].id, 17);
@@ -192,10 +192,31 @@ test('konflik pemulihan tetap menampilkan arsip dan alasan penolakan', async () 
     const app = halaman();
     app.arsipList = [{id: 8}];
     app.detailArsip = app.arsipList[0];
-    app.konfirmasiPulih = true;
+    app.aksiArsip = 'pulih';
     app.requestJson = async () => { throw {status: 409, message: 'Paket sudah aktif.'}; };
-    await app.pulihkanPaket();
+    await app.konfirmasiArsip();
     assert.equal(app.galatDetail, 'Paket sudah aktif.');
     assert.equal(app.arsipList.length, 1);
     assert.equal(app.submitting, false);
+});
+
+test('hapus permanen hanya dikirim setelah konfirmasi dan memperbarui daftar arsip', async () => {
+    const app = halaman();
+    const paket = {id: 19, kelas: []};
+    app.arsipList = [paket];
+    let dihapus = false;
+    app.$refs = {dialogArsip: {showModal() {}, close() {}}};
+    app.requestJson = async (url, opsi) => {
+        if (url.startsWith('/arsip?')) return {data: []};
+        assert.equal(url, '/arsip/19');
+        if (!opsi) return {data: paket};
+        assert.equal(opsi.method, 'DELETE');
+        dihapus = true;
+        return {data: null};
+    };
+    await app.bukaArsip(paket, 'hapus');
+    assert.equal(dihapus, false);
+    await app.konfirmasiArsip();
+    assert.equal(dihapus, true);
+    assert.equal(app.arsipList.length, 0);
 });

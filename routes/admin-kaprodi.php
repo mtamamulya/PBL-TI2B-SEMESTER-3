@@ -134,6 +134,7 @@ Route::prefix('admin')->middleware(AdminOnly::class)->group(function () use ($ru
             Route::get('/opsi', 'opsi')->name('.opsi');
             Route::get('/arsip', 'arsipIndex')->name('.arsip.index');
             Route::get('/arsip/{id}', 'arsipDetail')->whereNumber('id')->name('.arsip.detail');
+            Route::delete('/arsip/{id}', 'arsipHapus')->whereNumber('id')->name('.arsip.hapus');
             Route::patch('/arsip/{id}/pulihkan', 'arsipPulihkan')->whereNumber('id')->name('.arsip.pulihkan');
             Route::get('/paket', 'paketIndex')->name('.paket.index');
             Route::post('/paket', 'paketStore')->name('.paket.store');
@@ -342,6 +343,7 @@ Route::prefix('kaprodi')->middleware(KaprodiOnly::class)->group(function () use 
             Route::get('/opsi', 'opsi')->name('.opsi');
             Route::get('/arsip', 'arsipIndex')->name('.arsip.index');
             Route::get('/arsip/{id}', 'arsipDetail')->whereNumber('id')->name('.arsip.detail');
+            Route::delete('/arsip/{id}', 'arsipHapus')->whereNumber('id')->name('.arsip.hapus');
             Route::patch('/arsip/{id}/pulihkan', 'arsipPulihkan')->whereNumber('id')->name('.arsip.pulihkan');
             Route::get('/paket', 'paketIndex')->name('.paket.index');
             Route::post('/paket', 'paketStore')->name('.paket.store');

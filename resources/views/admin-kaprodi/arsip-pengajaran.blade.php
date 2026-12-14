@@ -27,19 +27,34 @@
                         <td class="{{ $td }}" x-text="waktuArsip(p.diarsipkan)"></td>
                         <td class="{{ $td }}">
                             <div class="flex justify-center gap-2">
-                                <button type="button" @click="bukaArsip(p, false)" :aria-label="'Detail arsip ' + p.nama_mk"
+                                <button type="button" @click="bukaArsip(p)" :aria-label="'Detail arsip ' + p.nama_mk"
                                     class="{{ $tombolAksiPaket }} bg-[#E3EDFF] text-[#1F73FF] hover:bg-[#CFE0FF]">
                                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
                                         <path d="M2 12Q12 -4 22 12Q12 28 2 12Z"/><circle cx="12" cy="12" r="3"/>
                                     </svg>
                                     <span class="{{ $labelAksiPaket }}" aria-hidden="true">Detail arsip</span>
                                 </button>
-                                <button type="button" @click="bukaArsip(p, true)" :aria-label="'Pulihkan ' + p.nama_mk"
+                                <button type="button" @click="bukaArsip(p, 'pulih')" :aria-label="'Pulihkan ' + p.nama_mk"
                                     class="{{ $tombolAksiPaket }} bg-green-100 text-green-700 hover:bg-green-200">
                                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                         <path d="M3 4v6h6M3 10a9 9 0 1 1 2 8M12 7v5l3 2"/>
                                     </svg>
                                     <span class="{{ $labelAksiPaket }}" aria-hidden="true">Pulihkan paket</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    x-on:click="bukaArsip(p, 'hapus')"
+                                    :aria-label="'Hapus permanen ' + p.nama_mk"
+                                    class="{{ $tombolAksiPaket }} bg-[#FFD9D9] text-[#E5484D] hover:bg-red-200"
+                                >
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.33" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M4 7l16 0" />
+                                        <path d="M10 11l0 6" />
+                                        <path d="M14 11l0 6" />
+                                        <path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12" />
+                                        <path d="M9 7v-3a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1v3" />
+                                    </svg>
+                                    <span class="{{ $labelAksiPaket }}" aria-hidden="true">Hapus permanen</span>
                                 </button>
                             </div>
                         </td>
@@ -52,7 +67,7 @@
     <dialog x-ref="dialogArsip" aria-labelledby="judul-arsip" @cancel="if (submitting) $event.preventDefault()"
         class="m-auto max-h-[85vh] w-[92%] max-w-2xl overflow-y-auto rounded-xl bg-white p-5 text-sm shadow-xl backdrop:bg-black/45 sm:p-6">
         <div class="flex items-center justify-between gap-3 border-b border-gray-200 pb-3">
-            <h3 id="judul-arsip" class="text-lg font-bold" x-text="konfirmasiPulih ? 'Pulihkan Paket Mata Kuliah?' : 'Detail Arsip Paket Mata Kuliah'"></h3>
+            <h3 id="judul-arsip" class="text-lg font-bold" x-text="aksiArsip === 'hapus' ? 'Hapus Permanen Paket Mata Kuliah?' : aksiArsip === 'pulih' ? 'Pulihkan Paket Mata Kuliah?' : 'Detail Arsip Paket Mata Kuliah'"></h3>
             <button type="button" autofocus :disabled="submitting" aria-label="Tutup" class="cursor-pointer px-2 text-xl" @click="$refs.dialogArsip.close()">&times;</button>
         </div>
         <p x-show="loading.detailArsip" role="status" class="my-4">Memuat detail arsip...</p>
@@ -74,17 +89,23 @@
                         </template>
                     </div>
                 </template>
-                <p x-show="konfirmasiPulih" class="rounded-lg bg-blue-50 p-3 text-blue-900">
+                <p x-show="aksiArsip === 'hapus'" class="rounded-lg bg-red-50 p-3 text-red-800">
+                    Paket ini tidak dapat dipulihkan setelah dihapus. Riwayat penugasan dan pengganti ikut dihapus, kecuali yang terkait dengan dokumen pengajaran. Dokumen dan data master mata kuliah tetap tersimpan.
+                </p>
+                <p x-show="aksiArsip === 'pulih'" class="rounded-lg bg-blue-50 p-3 text-blue-900">
                     Paket, pengampu, dan pengganti di atas akan aktif kembali. Jika paket memiliki pengampu utama, kelas baru yang sesuai juga akan mendapat pengampu tersebut.
                 </p>
             </div>
         </template>
         <p role="alert" x-show="galatDetail" x-text="galatDetail" class="mt-4 text-red-700"></p>
         <div class="mt-5 flex flex-wrap justify-end gap-3">
-            <button type="button" :disabled="submitting" @click="$refs.dialogArsip.close()" class="cursor-pointer rounded-md border border-gray-200 px-4 py-2" x-text="konfirmasiPulih ? 'Batal' : 'Tutup'"></button>
-            <button type="button" x-show="detailArsip" :disabled="submitting" @click="konfirmasiPulih ? pulihkanPaket() : konfirmasiPulih = true"
+            <button type="button" :disabled="submitting" @click="$refs.dialogArsip.close()" class="cursor-pointer rounded-md border border-gray-200 px-4 py-2" x-text="aksiArsip === 'detail' ? 'Tutup' : 'Batal'"></button>
+            <button type="button" x-show="detailArsip && aksiArsip === 'hapus'" :disabled="submitting" @click="konfirmasiArsip()"
+                class="cursor-pointer rounded-md bg-red-600 px-4 py-2 font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+                x-text="submitting ? 'Menghapus...' : 'Ya, Hapus Permanen'"></button>
+            <button type="button" x-show="detailArsip && aksiArsip !== 'hapus'" :disabled="submitting" @click="aksiArsip === 'pulih' ? konfirmasiArsip() : aksiArsip = 'pulih'"
                 class="cursor-pointer rounded-md bg-green-700 px-4 py-2 font-semibold text-white hover:bg-green-800 disabled:opacity-50"
-                x-text="submitting ? 'Memulihkan...' : konfirmasiPulih ? 'Ya, Pulihkan Paket' : 'Pulihkan Paket'"></button>
+                x-text="submitting ? 'Memulihkan...' : aksiArsip === 'pulih' ? 'Ya, Pulihkan Paket' : 'Pulihkan Paket'"></button>
         </div>
     </dialog>
 </div>

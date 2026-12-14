@@ -1044,7 +1044,7 @@ function penetapanPengajaranApp(cfg) {
         galatArsip: '',
         galatDetail: '',
         detailArsip: null,
-        konfirmasiPulih: false,
+        aksiArsip: 'detail',
         selectedPaketId: '',
         pengampuList: [],
         selectedPenugasanId: '',
@@ -1240,9 +1240,9 @@ function penetapanPengajaranApp(cfg) {
             }
         },
 
-        async bukaArsip(paket, pulihkan) {
+        async bukaArsip(paket, aksi = 'detail') {
             const versi = ++this.versi.detailArsip;
-            this.konfirmasiPulih = pulihkan;
+            this.aksiArsip = aksi;
             this.detailArsip = null;
             this.galatDetail = '';
             this.loading.detailArsip = true;
@@ -1257,19 +1257,24 @@ function penetapanPengajaranApp(cfg) {
             }
         },
 
-        async pulihkanPaket() {
-            if (!this.konfirmasiPulih || !this.detailArsip || this.submitting) return;
+        async konfirmasiArsip() {
+            if (!['pulih', 'hapus'].includes(this.aksiArsip) || !this.detailArsip || this.submitting) return;
+            const hapus = this.aksiArsip === 'hapus';
+            const url = this.baseUrl + '/arsip/' + this.detailArsip.id;
             this.submitting = true;
             this.galatDetail = '';
             this.notifikasi.sukses = '';
             this.notifikasi.galat = '';
             try {
-                const res = await this.requestJson(this.baseUrl + '/arsip/' + this.detailArsip.id + '/pulihkan', { method: 'PATCH' });
+                const res = hapus
+                    ? await this.requestJson(url, { method: 'DELETE' })
+                    : await this.requestJson(url + '/pulihkan', { method: 'PATCH' });
                 this.$refs.dialogArsip.close();
-                this.notifikasi.sukses = res.message || 'Paket berhasil dipulihkan.';
-                await Promise.all([this.muatPaket(), this.muatArsip()]);
+                this.notifikasi.sukses = res.message || (hapus ? 'Paket dihapus permanen.' : 'Paket berhasil dipulihkan.');
+                if (hapus) await this.muatArsip();
+                else await Promise.all([this.muatPaket(), this.muatArsip()]);
             } catch (err) {
-                this.galatDetail = err.message || 'Paket gagal dipulihkan.';
+                this.galatDetail = err.message || (hapus ? 'Paket gagal dihapus.' : 'Paket gagal dipulihkan.');
             } finally {
                 this.submitting = false;
             }
