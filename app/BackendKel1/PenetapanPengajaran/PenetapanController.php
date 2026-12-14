@@ -21,18 +21,21 @@ class PenetapanController
 
     private const PERTEMUAN = 'required|integer|between:1,65535';
 
-    private function paket(): Builder
+    private function paket(bool $staf = true): Builder
     {
-        return DB::table('paket_pengajaran as p')
+        $query = DB::table('paket_pengajaran as p')
             ->join('enrollment_mata_kuliah as e', 'e.id_enrollment_mk', '=', 'p.id_enrollment_mk')
             ->join('mata_kuliah as m', 'm.id_mk', '=', 'e.id_mk')
             ->whereNull('p.deleted_at')
             ->select('p.id_paket as id', 'e.id_tahun_akademik', 'p.angkatan', 'm.id_mk', 'm.kode_mk', 'm.nama_mk', 'm.semester', 'm.sks_teori', 'm.sks_praktik', 'p.jumlah_pertemuan');
+
+        return $staf ? $query->leftJoin('dosen as utama', 'utama.id_dosen', '=', 'p.id_dosen_utama')
+            ->addSelect('p.id_dosen_utama', 'utama.nama as nama_dosen_utama') : $query;
     }
 
-    private function daftar(int $periode, int $angkatan)
+    private function daftar(int $periode, int $angkatan, bool $staf = true)
     {
-        return ApiResponse::ok($this->paket()->where('e.id_tahun_akademik', $periode)->where('p.angkatan', $angkatan)->orderBy('m.kode_mk')->get());
+        return ApiResponse::ok($this->paket($staf)->where('e.id_tahun_akademik', $periode)->where('p.angkatan', $angkatan)->orderBy('m.kode_mk')->get());
     }
 
     public function index(Request $r)
@@ -48,7 +51,7 @@ class PenetapanController
         $mahasiswa = $r->user()->mahasiswa;
         abort_unless($mahasiswa, 403);
 
-        return $this->daftar($d['id_tahun_akademik'], $mahasiswa->tahun_masuk);
+        return $this->daftar($d['id_tahun_akademik'], $mahasiswa->tahun_masuk, false);
     }
 
     private function kelas(int $periode, int $angkatan): Builder
@@ -179,6 +182,36 @@ class PenetapanController
         return (int) $d['id_dosen'];
     }
 
+    public function tetapkanPengampuPaket(Request $r, int $id)
+    {
+        $dosen = $this->dosenAktif($r);
+
+        return DB::transaction(function () use ($id, $dosen) {
+            $p = $this->kunciPaket($id);
+            $mk = EnrollmentMataKuliah::with('mataKuliah.kurikulum')->findOrFail($p->id_enrollment_mk);
+            $kelas = $this->kelas($mk->id_tahun_akademik, $p->angkatan)
+                ->where('k.id_prodi', $mk->mataKuliah->kurikulum->id_prodi)
+                ->lockForUpdate()->pluck('k.id_enrollment_tingkat_kelas');
+
+            $aktif = DB::table('enrollment_kelas_mata_kuliah')->where('id_paket', $id)->whereNull('deleted_at');
+            $terisi = (clone $aktif)->lockForUpdate()->pluck('id_enrollment_tingkat_kelas');
+            $otomatis = $aktif->where('ikuti_paket', true);
+            if (DB::table('pengganti_pengajaran')->whereNull('deleted_at')->where('id_dosen', $dosen)
+                ->whereIn('id_penugasan', (clone $otomatis)->select('id_enrollment_kelas_mk'))
+                ->lockForUpdate()->first()) {
+                return ApiResponse::gagal('Dosen masih menjadi pengganti di salah satu kelas. Sesuaikan pengganti terlebih dahulu.', 409);
+            }
+
+            DB::table('paket_pengajaran')->where('id_paket', $id)->update(['id_dosen_utama' => $dosen, 'updated_at' => now()]);
+            $otomatis->update(['id_dosen' => $dosen, 'updated_at' => now()]);
+            foreach ($kelas->diff($terisi) as $kelasId) {
+                PengampuPaket::tambahkan($p, $kelasId, $dosen);
+            }
+
+            return ApiResponse::ok($this->paket()->where('p.id_paket', $id)->first(), 'Pengampu paket tersimpan.');
+        }, 3);
+    }
+
     public function tambahPengampu(Request $r)
     {
         $d = $r->validate(['id_paket' => 'required|integer', 'id_enrollment_tingkat_kelas' => 'required|integer']);
@@ -208,14 +241,14 @@ class PenetapanController
         });
     }
 
-    private function kunciPenugasan(int $id): Builder
+    private function kunciPenugasan(int $id): array
     {
         $q = DB::table('enrollment_kelas_mata_kuliah')->where('id_enrollment_kelas_mk', $id)->whereNotNull('id_paket')->whereNull('deleted_at');
         $paket = $this->kunciPaket((clone $q)->firstOrFail()->id_paket);
         $q->where('id_paket', $paket->id_paket);
         (clone $q)->lockForUpdate()->firstOrFail();
 
-        return $q;
+        return [$q, $paket];
     }
 
     public function ubahPengampu(Request $r, int $id)
@@ -223,12 +256,12 @@ class PenetapanController
         $dosen = $this->dosenAktif($r);
 
         return DB::transaction(function () use ($id, $dosen) {
-            $q = $this->kunciPenugasan($id);
+            [$q, $paket] = $this->kunciPenugasan($id);
             if (DB::table('pengganti_pengajaran')->where('id_penugasan', $id)
                 ->where('id_dosen', $dosen)->whereNull('deleted_at')->lockForUpdate()->first(['id_pengganti'])) {
                 return ApiResponse::gagal('Dosen masih tercatat sebagai pengganti.', 409);
             }
-            $q->update(['id_dosen' => $dosen, 'updated_at' => now()]);
+            $q->update(['id_dosen' => $dosen, 'ikuti_paket' => (int) $paket->id_dosen_utama === $dosen, 'updated_at' => now()]);
 
             return ApiResponse::ok($this->penugasan()->where('k.id_enrollment_kelas_mk', $id)->first());
         });
@@ -237,7 +270,11 @@ class PenetapanController
     public function lepasPengampu(int $id)
     {
         return DB::transaction(function () use ($id) {
-            $this->kunciPenugasan($id)->update($this->tandaArsip());
+            [$q, $paket] = $this->kunciPenugasan($id);
+            if ($paket->id_dosen_utama !== null) {
+                return ApiResponse::gagal('Gunakan Ubah untuk mengganti pengampu kelas pada paket ini.', 409);
+            }
+            $q->update($this->tandaArsip());
 
             return ApiResponse::ok(null, 'Penugasan diarsipkan.');
         });

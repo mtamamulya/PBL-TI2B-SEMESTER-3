@@ -11,6 +11,7 @@ use App\Models\Prodi;
 use App\Models\TahunAkademik;
 use App\Models\Tingkat;
 use App\Models\User;
+use App\Repositories\PenempatanKelasMahasiswa;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -387,5 +388,73 @@ class PenggantiPengajaranTest extends TestCase
             'id_penugasan' => $s['penugasanA'],
             'id_dosen' => $s['dosenPengganti1']->id_dosen,
         ]);
+    }
+
+    public function test_pengampu_paket_berlaku_sebelum_dan_sesudah_ada_kelas(): void
+    {
+        $s = $this->siapkanSkenario();
+        Sanctum::actingAs($s['admin']);
+        $periode = $s['taAktif'];
+        $paket = $s['idPaket'];
+        $utama = $s['dosenUtama']->getKey();
+        $lain = $s['dosenLain']->getKey();
+        $baru = $s['dosenPengganti1']->getKey();
+        $url = "{$this->base}/paket/{$paket}/pengampu";
+        $tabel = 'enrollment_kelas_mata_kuliah';
+        DB::table($tabel)->where('id_paket', $paket)->delete();
+        $kelas = DB::table('enrollment_tingkat_kelas')->where('id_tahun_akademik', $periode->getKey());
+        $a = (array) (clone $kelas)->orderBy('id_enrollment_tingkat_kelas')->first();
+        $kelas->delete();
+
+        $this->patchJson($url, ['id_dosen' => -1])->assertUnprocessable();
+        $this->patchJson($url, ['id_dosen' => $utama])->assertOk()->assertJsonPath('data.id_dosen_utama', $utama);
+        $this->assertDatabaseMissing($tabel, ['id_paket' => $paket]);
+
+        $m = $s['mahasiswa'];
+        $m->nim = '4.33.26.1.09';
+        $m->tahun_masuk = 2026;
+        $this->assertSame('dibuat', app(PenempatanKelasMahasiswa::class)->tempatkan($m, $periode));
+        $b = DB::table($tabel)->where('id_paket', $paket)->sole();
+        $this->assertEquals($utama, $b->id_dosen);
+
+        DB::table('kurikulum')->where('id_kurikulum', $s['mk']->id_kurikulum)->update(['tahun_terbit' => 2024]);
+        $mk = $s['mk']->replicate();
+        $mk->kode_mk = 'TRK211';
+        $mk->nama_mk = 'Interoperabilitas';
+        $mk->save();
+        $paketKedua = $this->postJson("{$this->base}/paket", [
+            'id_tahun_akademik' => $periode->getKey(), 'angkatan' => 2026, 'id_mk' => $mk->getKey(), 'jumlah_pertemuan' => 16,
+        ])->assertCreated()->json('data.id');
+        Sanctum::actingAs($s['kaprodi']);
+        $this->patchJson("{$this->base}/paket/{$paketKedua}/pengampu", ['id_dosen' => $utama])->assertOk();
+        $this->assertDatabaseHas($tabel, ['id_paket' => $paketKedua, 'id_enrollment_tingkat_kelas' => $b->id_enrollment_tingkat_kelas, 'id_dosen' => $utama]);
+
+        DB::table('enrollment_tingkat_kelas')->insert($a);
+        $edit = "{$this->base}/pengampu/{$b->id_enrollment_kelas_mk}";
+        $this->patchJson($edit, ['id_dosen' => $lain])->assertOk();
+        $this->patchJson($url, ['id_dosen' => $baru])->assertOk();
+        $this->assertDatabaseHas($tabel, ['id_enrollment_kelas_mk' => $b->id_enrollment_kelas_mk, 'id_dosen' => $lain]);
+        $this->assertDatabaseHas($tabel, ['id_paket' => $paket, 'id_enrollment_tingkat_kelas' => $a['id_enrollment_tingkat_kelas'], 'id_dosen' => $baru]);
+        $this->patchJson($edit, ['id_dosen' => $baru])->assertOk();
+        $this->patchJson($url, ['id_dosen' => $utama])->assertOk();
+        $this->assertSame(2, DB::table($tabel)->where('id_paket', $paket)->where('id_dosen', $utama)->count());
+
+        $this->postJson($edit.'/pengganti', [
+            'id_dosen' => $lain, 'pertemuan_mulai' => 1, 'pertemuan_sampai' => 2,
+        ])->assertCreated();
+        $this->patchJson($url, ['id_dosen' => $lain])->assertConflict();
+        $this->assertDatabaseHas('paket_pengajaran', ['id_paket' => $paket, 'id_dosen_utama' => $utama]);
+        $this->deleteJson($edit)->assertConflict();
+    }
+
+    public function test_penetapan_lama_per_kelas_tetap_dipertahankan(): void
+    {
+        $s = $this->siapkanSkenario();
+        Sanctum::actingAs($s['admin']);
+        $this->patchJson($this->base.'/paket/'.$s['idPaket'].'/pengampu', [
+            'id_dosen' => $s['dosenLain']->getKey(),
+        ])->assertOk();
+        $this->assertSame(2, DB::table('enrollment_kelas_mata_kuliah')->where('id_paket', $s['idPaket'])
+            ->where('id_dosen', $s['dosenUtama']->getKey())->count());
     }
 }

@@ -218,6 +218,8 @@ class KegiatanWebTest extends TestCase
         $response = $this->masuk($idRole, $role)->get("/$role/kegiatan/$jenis/12")
             ->assertOk()
             ->assertViewIs("$role.kegiatan-detail")
+            ->assertSeeText('Dokumentasi Kegiatan')
+            ->assertSee("/$role/kegiatan/12/dokumentasi", false)
             ->assertViewHas('d', fn ($d) => ! array_key_exists('Documents', $d['info']) && $d['info']['Penyelenggara'] === 'Polines')
             ->assertDontSeeText('Metadata lama tersembunyi')
             ->assertSeeText('Lampiran tanpa alamat')
@@ -528,5 +530,28 @@ class KegiatanWebTest extends TestCase
             ->assertSessionHasErrors(['anggota', 'id_kategori']);
 
         Http::assertNothingSent();
+    }
+
+    public function test_dokumentasi_kedua_peran_menggunakan_token_sesi_dan_berkas_privat(): void
+    {
+        Http::fake(['*/admin/kegiatan/12/dokumentasi*' => function (Request $req) {
+            $this->assertTrue($req->hasHeader('Authorization', 'Bearer token-uji'));
+            if ($req->method() === 'GET' && str_contains($req->url(), '/dokumentasi/7')) {
+                return Http::response('%PDF-1.4', 200, ['Content-Type' => 'application/pdf', 'Content-Disposition' => 'attachment; filename=arsip.pdf']);
+            }
+            if ($req->method() === 'POST') {
+                $this->assertTrue($req->hasFile('file'));
+            }
+
+            return Http::response(['success' => true, 'data' => []]);
+        }]);
+        foreach (['admin' => 1, 'kaprodi' => 2] as $role => $id) {
+            $this->masuk($id, $role);
+            $url = "/$role/kegiatan/12/dokumentasi";
+            $this->getJson($url)->assertOk();
+            $this->postJson($url, ['file' => UploadedFile::fake()->create('arsip.pdf', 10240)])->assertCreated();
+            $this->get("$url/7?unduh=1")->assertOk()->assertDownload('arsip.pdf')->assertContent('%PDF-1.4');
+            $this->deleteJson("$url/7")->assertOk();
+        }
     }
 }

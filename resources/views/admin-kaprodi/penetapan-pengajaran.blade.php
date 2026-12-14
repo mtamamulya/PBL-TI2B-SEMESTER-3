@@ -3,10 +3,12 @@
 @section('title', 'Penetapan Pengajaran')
 
 @php
-    $selectCls = 'h-10 w-full appearance-none rounded-lg border border-[#E8E8EC] bg-white px-3.5 pr-10 text-sm text-[#2E2E2E] outline-none transition-colors focus:border-[#2277FF] disabled:cursor-not-allowed disabled:bg-[#F4F4F6] disabled:text-[#8E8E93]';
+    $selectCls = 'h-10 w-full appearance-none rounded-lg border border-[#E8E8EC] bg-white px-4 pr-10 text-sm text-[#2E2E2E] outline-none transition-colors focus:border-[#2277FF] disabled:cursor-not-allowed disabled:bg-[#F4F4F6] disabled:text-[#8E8E93] sm:text-base';
     $inputCls = 'h-10 w-full rounded-lg border border-[#E8E8EC] bg-white px-3.5 text-sm text-[#2E2E2E] outline-none transition-colors focus:border-[#2277FF] disabled:cursor-not-allowed disabled:bg-[#F4F4F6]';
-    $th = 'border border-[#00002F]/15 px-3.5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-[#0A0A0A]';
-    $td = 'border border-[#00002F]/15 px-3.5 py-3 text-sm text-[#1C2024]';
+    $th = 'border border-[#00002F]/15 px-4 py-3 font-semibold text-[#0A0A0A]';
+    $td = 'border border-[#00002F]/15 px-4 py-3 text-[#1C2024]';
+    $tombolAksiPaket = 'group relative inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-md transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2277FF] sm:size-8';
+    $labelAksiPaket = 'pointer-events-none invisible absolute right-full top-1/2 z-10 mr-2 -translate-y-1/2 whitespace-nowrap rounded-md bg-[#1C2024] px-2 py-1 text-xs font-medium text-white shadow-sm group-hover:visible group-focus-visible:visible';
     $konfigurasi = [
         'baseUrl' => route($routePrefix),
         'loginUrl' => $loginUrl,
@@ -25,13 +27,7 @@
         <h1 class="text-[28px] font-bold leading-tight tracking-[-0.2px] text-[#111] sm:text-[32px] sm:leading-[38px]">
             Penetapan Pengajaran
         </h1>
-        <nav aria-label="Breadcrumb" class="flex flex-wrap items-center gap-1.5 text-sm text-[#6B6B72] sm:text-base">
-            <a href="{{ route($dashboardRoute) }}" class="transition-colors hover:text-[#2277FF]">Dashboard</a>
-            <span aria-hidden="true">/</span>
-            <span>Kurikulum</span>
-            <span aria-hidden="true">/</span>
-            <span class="font-medium text-[#111]">Penetapan Pengajaran</span>
-        </nav>
+        <x-admin.breadcrumb :items="[['Dashboard', $dashboardRoute], ['Kurikulum'], ['Penetapan Pengajaran']]" />
     </div>
 
     {{-- Notifikasi Sukses --}}
@@ -124,7 +120,7 @@
             {{-- Penanda Konteks Sedang Diedit --}}
             <div class="flex items-center justify-between gap-3 rounded-lg border border-[#CFE0FF] bg-[#EEF4FF] px-4 py-2.5 text-xs text-[#0B3A8C] sm:col-span-2 lg:col-span-1">
                 <div class="min-w-0">
-                    <div class="font-semibold uppercase tracking-wider text-[#2277FF]">Konteks Aktif Dikelola</div>
+                    <div class="font-medium text-[#2277FF]">Konteks Aktif Dikelola</div>
                     <div class="mt-0.5 truncate text-sm font-bold text-[#0B3A8C]" x-text="labelKonteksAktif()"></div>
                 </div>
                 <span class="shrink-0 rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1F66E5] shadow-2xs" x-text="paketList.length + ' MK'"></span>
@@ -209,12 +205,12 @@
                     <thead class="bg-[#000055]/[0.03]">
                         <tr>
                             <th class="{{ $th }} w-14 text-center">No</th>
-                            <th class="{{ $th }} w-32">Kode MK</th>
+                            <th class="{{ $th }} w-32 text-center">Kode MK</th>
                             <th class="{{ $th }}">Nama Mata Kuliah</th>
                             <th class="{{ $th }} w-24 text-center">Smt</th>
                             <th class="{{ $th }} w-28 text-center">SKS (T/P)</th>
                             <th class="{{ $th }} w-36 text-center">Pertemuan</th>
-                            <th class="{{ $th }} w-64 text-center">Aksi</th>
+                            <th class="{{ $th }} w-36 text-center">Aksi</th>
                         </tr>
                     </thead>
                     <tbody class="bg-white">
@@ -228,9 +224,9 @@
                         <template x-for="(p, idx) in paketList" :key="p.id">
                             <tr class="transition-colors hover:bg-[#F7F7F8]">
                                 <td class="{{ $td }} text-center font-medium" x-text="idx + 1"></td>
-                                <td class="{{ $td }} font-mono text-xs font-semibold text-[#0B3A8C]" x-text="p.kode_mk"></td>
+                                <td class="{{ $td }} text-center" x-text="p.kode_mk"></td>
                                 <td class="{{ $td }}">
-                                    <div class="font-semibold text-[#0A0A0A]" x-text="p.nama_mk"></div>
+                                    <div class="font-medium text-[#0A0A0A]" x-text="p.nama_mk"></div>
                                 </td>
                                 <td class="{{ $td }} text-center" x-text="p.semester ?? '-'"></td>
                                 <td class="{{ $td }} text-center" x-text="(p.sks_teori !== undefined && p.sks_praktik !== undefined) ? (p.sks_teori + ' / ' + p.sks_praktik) : '-'"></td>
@@ -238,27 +234,41 @@
                                     <span class="inline-flex items-center rounded-full bg-[#EEF4FF] px-2.5 py-0.5 text-xs font-bold text-[#1F66E5]" x-text="p.jumlah_pertemuan + ' Pertemuan'"></span>
                                 </td>
                                 <td class="{{ $td }} text-center">
-                                    <div class="flex flex-wrap items-center justify-center gap-1.5">
+                                    <div class="flex items-center justify-center gap-2">
                                         <button
                                             type="button"
                                             x-on:click="bukaPengampuUntukPaket(p.id)"
-                                            class="cursor-pointer rounded-md border border-[#CFE0FF] bg-[#EEF4FF] px-2.5 py-1.5 text-xs font-semibold text-[#1F66E5] transition-colors hover:bg-[#DCE9FF]"
+                                            aria-label="Kelola dosen pengampu"
+                                            class="{{ $tombolAksiPaket }} bg-[#E3EDFF] text-[#1F66E5] hover:bg-[#CFE0FF]"
                                         >
-                                            Pengampu
+                                            <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                <circle cx="9" cy="7" r="3"/>
+                                                <path d="M3 20v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2M16 4.1a3 3 0 0 1 0 5.8M21 20v-2a4 4 0 0 0-3-3.9"/>
+                                            </svg>
+                                            <span class="{{ $labelAksiPaket }}" aria-hidden="true">Kelola dosen pengampu</span>
                                         </button>
                                         <button
                                             type="button"
                                             x-on:click="bukaModalEditPaket(p)"
-                                            class="cursor-pointer rounded-md border border-[#E4E4E7] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#2E2E2E] transition-colors hover:bg-gray-100"
+                                            aria-label="Ubah jumlah pertemuan"
+                                            class="{{ $tombolAksiPaket }} bg-[#E3EDFF] text-[#1F66E5] hover:bg-[#CFE0FF]"
                                         >
-                                            Ubah Pertemuan
+                                            <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                <path d="M7 7H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-1M20.4 6.6a2.1 2.1 0 0 0-3-3L9 12v3h3l8.4-8.4zM16 5l3 3"/>
+                                            </svg>
+                                            <span class="{{ $labelAksiPaket }}" aria-hidden="true">Ubah jumlah pertemuan</span>
                                         </button>
                                         <button
                                             type="button"
                                             x-on:click="bukaModalArsipPaket(p)"
-                                            class="cursor-pointer rounded-md border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-semibold text-red-700 transition-colors hover:bg-red-100"
+                                            aria-label="Arsipkan paket mata kuliah"
+                                            class="{{ $tombolAksiPaket }} bg-red-100 text-red-700 hover:bg-red-200"
                                         >
-                                            Arsipkan
+                                            <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                <rect x="3" y="4" width="18" height="5" rx="1"/>
+                                                <path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/>
+                                            </svg>
+                                            <span class="{{ $labelAksiPaket }}" aria-hidden="true">Arsipkan paket mata kuliah</span>
                                         </button>
                                     </div>
                                 </td>
@@ -334,23 +344,20 @@
                             <h2 class="text-lg font-bold text-[#0A0A0A]">
                                 Dosen Pengampu Utama — <span class="text-[#1F66E5]" x-text="paketTerpilih().kode_mk + ' ' + paketTerpilih().nama_mk"></span>
                             </h2>
-                            <p class="mt-0.5 text-sm text-[#6B6B72]">Satu kelas memiliki satu pengampu utama. Kelas berbeda dapat diampu dosen berbeda.</p>
+                            <p class="mt-0.5 text-sm text-[#6B6B72]">Pengampu utama paket
+                                <strong class="text-[#0A0A0A]" x-text="paketTerpilih()?.nama_dosen_utama || 'Belum ditetapkan'"></strong></p>
                         </div>
                         <button
                             type="button"
-                            x-on:click="bukaModalTambahPengampu()"
-                            :disabled="loading.pengampu || !kelasTersedia().length"
-                            :class="{ 'opacity-50 cursor-not-allowed': loading.pengampu || !kelasTersedia().length }"
+                            x-on:click="bukaModalPengampuPaket()"
+                            :disabled="loading.pengampu || submitting"
+                            :class="{ 'opacity-50 cursor-not-allowed': loading.pengampu || submitting }"
                             class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md bg-[#2277FF] px-3.5 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-[#1B65DB] sm:text-sm"
                         >
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-                            Tetapkan Pengampu Kelas
+                            <span x-text="paketTerpilih()?.id_dosen_utama ? 'Ubah Pengampu Paket' : 'Tetapkan Pengampu'"></span>
                         </button>
                     </div>
-
-                    <p x-show="!loading.pengampu && opsi.kelas.length && !kelasTersedia().length" class="text-sm text-gray-600">
-                        Semua kelas sudah memiliki pengampu. Gunakan Ubah untuk mengganti dosen.
-                    </p>
 
                     {{-- Loading Pengampu --}}
                     <div x-show="loading.pengampu" class="flex items-center justify-center gap-2 rounded-lg border border-[#E8E8EC] bg-[#FAFAFB] py-10 text-sm text-[#6B6B72]" role="status">
@@ -368,15 +375,14 @@
                                 <tr>
                                     <th class="{{ $th }} w-28">Kelas</th>
                                     <th class="{{ $th }}">Dosen Pengampu Utama</th>
-                                    <th class="{{ $th }} w-36 text-center">Status</th>
                                     <th class="{{ $th }} w-72 text-center">Aksi</th>
                                 </tr>
                             </thead>
                             <tbody class="bg-white">
                                 <template x-if="barisKelasGabungan().length === 0">
                                     <tr>
-                                        <td colspan="4" class="border border-[#00002F]/15 px-4 py-8 text-center text-sm text-[#71717A]">
-                                            Belum ada data penempatan kelas untuk periode dan angkatan ini.
+                                        <td colspan="3" class="border border-[#00002F]/15 px-4 py-8 text-center text-sm text-[#71717A]">
+                                            Belum ada kelas. Pengampu paket akan diterapkan otomatis saat kelas tersedia.
                                         </td>
                                     </tr>
                                 </template>
@@ -387,21 +393,13 @@
                                             : 'hover:bg-[#F7F7F8]'"
                                         class="transition-colors"
                                     >
-                                        <td class="{{ $td }} font-bold text-[#0B3A8C]" x-text="row.nama_kelas"></td>
+                                        <td class="{{ $td }} font-medium" x-text="row.nama_kelas"></td>
                                         <td class="{{ $td }}">
                                             <template x-if="row.penugasan">
-                                                <span class="font-semibold text-[#0A0A0A]" x-text="row.penugasan.nama_dosen"></span>
+                                                <span class="font-medium text-[#0A0A0A]" x-text="row.penugasan.nama_dosen"></span>
                                             </template>
                                             <template x-if="!row.penugasan">
                                                 <span class="italic text-[#8E8E93]">Belum ada dosen pengampu utama</span>
-                                            </template>
-                                        </td>
-                                        <td class="{{ $td }} text-center">
-                                            <template x-if="row.penugasan">
-                                                <span class="inline-flex rounded-full bg-[#E6F3D3] px-2.5 py-0.5 text-xs font-semibold text-[#3F6B04]">Aktif</span>
-                                            </template>
-                                            <template x-if="!row.penugasan">
-                                                <span class="inline-flex rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-semibold text-gray-600">Kosong</span>
                                             </template>
                                         </td>
                                         <td class="{{ $td }} text-center">
@@ -420,12 +418,15 @@
                                                     <button
                                                         type="button"
                                                         x-on:click="bukaModalEditPengampu(row.penugasan)"
-                                                        class="cursor-pointer rounded-md border border-[#E4E4E7] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#2E2E2E] hover:bg-gray-100"
+                                                        :aria-label="'Ubah pengampu kelas ' + row.nama_kelas"
+                                                        title="Ubah pengampu kelas"
+                                                        class="cursor-pointer rounded-md bg-[#E3EDFF] p-2 text-[#2277FF] hover:bg-[#CFE0FF]"
                                                     >
-                                                        Ubah
+                                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 17.5 16.5 4a2.5 2.5 0 0 1 3.5 3.5L6.5 21H3zM14 6.5l3.5 3.5"/></svg>
                                                     </button>
                                                     <button
                                                         type="button"
+                                                        x-show="!paketTerpilih()?.id_dosen_utama"
                                                         x-on:click="bukaModalLepasPengampu(row.penugasan)"
                                                         class="cursor-pointer rounded-md border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100"
                                                     >
@@ -531,7 +532,7 @@
                                                         Pengganti
                                                     </span>
                                                 </td>
-                                                <td class="{{ $td }} font-semibold text-[#0A0A0A]" x-text="pg.nama_dosen"></td>
+                                                <td class="{{ $td }} font-medium text-[#0A0A0A]" x-text="pg.nama_dosen"></td>
                                                 <td class="{{ $td }}">
                                                     <span class="font-medium text-[#111]" x-text="formatRentangPertemuan(pg)"></span>
                                                 </td>
@@ -738,7 +739,7 @@
         <div x-on:click.outside="tutupModal('formPengampu')" class="w-full max-w-lg rounded-xl bg-white p-5 shadow-xl sm:p-6">
             <div class="flex items-start justify-between gap-3 border-b border-[#E8E8EC] pb-3">
                 <div>
-                    <h3 id="judul-modal-pengampu" class="text-lg font-bold text-[#0A0A0A]" x-text="formPengampu.mode === 'edit' ? 'Ubah Dosen Pengampu Utama' : 'Tetapkan Dosen Pengampu Utama'"></h3>
+                    <h3 id="judul-modal-pengampu" class="text-lg font-bold text-[#0A0A0A]" x-text="formPengampu.mode === 'paket' ? 'Pengampu Utama Paket' : formPengampu.mode === 'edit' ? 'Ubah Dosen Pengampu Utama' : 'Tetapkan Dosen Pengampu Utama'"></h3>
                     <p class="mt-0.5 text-xs text-[#6B6B72]" x-text="paketTerpilih() ? (paketTerpilih().kode_mk + ' — ' + paketTerpilih().nama_mk) : ''"></p>
                 </div>
                 <button type="button" x-on:click="tutupModal('formPengampu')" aria-label="Tutup dialog" class="cursor-pointer text-xl leading-none text-[#71717A] hover:text-[#111]">&times;</button>
@@ -749,7 +750,13 @@
                     <div role="alert" class="rounded-md border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-800" x-text="formError.umum"></div>
                 </template>
 
-                <div class="flex flex-col gap-1.5">
+                <p x-show="formPengampu.mode === 'paket'" class="text-sm text-[#6B6B72]">
+                    Berlaku untuk semua kelas saat ini dan yang akan dibuat. Pengampu yang ditetapkan per kelas tetap dipertahankan.
+                </p>
+                <p x-show="formPengampu.mode === 'edit' && paketTerpilih()?.id_dosen_utama" class="text-sm text-[#6B6B72]">
+                    Pilih <strong x-text="paketTerpilih()?.nama_dosen_utama"></strong> agar kelas ini kembali mengikuti perubahan pengampu paket.
+                </p>
+                <div x-show="formPengampu.mode !== 'paket'" class="flex flex-col gap-1.5">
                     <label for="input-pengampu-kelas" class="text-sm font-medium text-[#0A0A0A]">Kelas</label>
                     <div class="relative">
                         <select
@@ -1492,6 +1499,36 @@ function penetapanPengajaranApp(cfg) {
             return this.pengampuList.filter(p => String(p.id) === String(this.formPengampu.id_penugasan));
         },
 
+        bukaModalPengampuPaket() {
+            const paket = this.paketTerpilih();
+            if (!paket || this.loading.pengampu || this.submitting) return;
+            this.formPengampu = {
+                mode: 'paket', id_dosen: String(paket.id_dosen_utama || ''), id_enrollment_tingkat_kelas: '',
+            };
+            this.bukaModal('formPengampu', 'fokusPengampuDosen');
+        },
+
+        async simpanPengampuPaket(id, dosen) {
+            this.submitting = true;
+            try {
+                const res = await this.requestJson(this.baseUrl + '/paket/' + id + '/pengampu', {
+                    method: 'PATCH', body: { id_dosen: dosen || null },
+                });
+                if (!dosen || Number(res.data?.id) !== id || Number(res.data?.id_dosen_utama) !== dosen) {
+                    throw new Error('Penyimpanan belum terkonfirmasi. Muat ulang halaman untuk memeriksa pengampu.');
+                }
+                this.paketList = this.paketList.map(p => Number(p.id) === id ? res.data : p);
+                this.submitting = false;
+                this.tutupModal('formPengampu');
+                this.notifikasi.sukses = 'Pengampu paket berhasil disimpan.';
+                await this.muatPengampu();
+            } catch (err) {
+                this.tanganiErrorForm(err);
+            } finally {
+                this.submitting = false;
+            }
+        },
+
         bukaModalTambahPengampu(idKelas = '') {
             const tersedia = this.kelasTersedia();
             if (this.loading.pengampu || !tersedia.length) return;
@@ -1525,6 +1562,7 @@ function penetapanPengajaranApp(cfg) {
             this.resetFormError();
             this.notifikasi.sukses = '';
             this.notifikasi.galat = '';
+            if (form.mode === 'paket') return this.simpanPengampuPaket(paket, dosen);
             if (!this.kelasFormPengampu().some(k => Number(k.id_enrollment_tingkat_kelas) === kelas)) {
                 this.formError.fields.id_enrollment_tingkat_kelas = ['Pilih kelas yang masih tersedia.'];
                 return;

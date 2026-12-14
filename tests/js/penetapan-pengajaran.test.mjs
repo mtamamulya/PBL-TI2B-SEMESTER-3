@@ -138,3 +138,22 @@ test('galat permintaan pengampu lama tidak membatalkan paket baru', async () => 
     assert.equal(app.selectedPaketId, '2');
     assert.equal(app.notifikasi.galat, '');
 });
+
+test('pengampu paket bisa disimpan tanpa kelas dan diedit kembali', async () => {
+    const app = halaman();
+    app.selectedPaketId = '21';
+    app.paketList = [{ id: 21 }];
+    app.bukaModalPengampuPaket();
+    assert.equal(app.modal.formPengampu, true);
+    app.formPengampu.id_dosen = '7';
+    const calls = [];
+    app.requestJson = async (url, opts) => {
+        calls.push([url, opts?.method, opts?.body?.id_dosen]);
+        return opts ? { data: { id: 21, id_dosen_utama: 7 } } : { data: [] };
+    };
+    await app.simpanPengampu();
+    assert.deepEqual(calls, [['/paket/21/pengampu', 'PATCH', 7], ['/pengampu?id_paket=21', undefined, undefined]]);
+    assert.equal(app.modal.formPengampu, false);
+    app.bukaModalPengampuPaket();
+    assert.equal(app.formPengampu.id_dosen, '7');
+});
