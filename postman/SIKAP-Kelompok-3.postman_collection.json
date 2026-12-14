@@ -140,7 +140,17 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "if (pm.response.code === 200) pm.collectionVariables.set('token', pm.response.json().data.token);"
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"token\", \"user\");",
+                  "    pm.expect(body.data.token).to.be.a(\"string\").and.not.empty;",
+                  "    if (pm.response.code === 200) {",
+                  "        pm.collectionVariables.set(\"token\", body.data.token);",
+                  "    }",
+                  "});"
                 ]
               }
             }
@@ -174,7 +184,16 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "if (pm.response.code === 200) pm.collectionVariables.set('token', '');"
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.eql(null);",
+                  "    if (pm.response.code === 200) {",
+                  "        pm.collectionVariables.set(\"token\", \"\");",
+                  "    }",
+                  "});"
                 ]
               }
             }
@@ -215,7 +234,25 @@
               ]
             },
             "description": "Mencakup kegiatan milik dosen dan kegiatan yang diikuti sebagai anggota. Empat kartu web memakai penugasan_mengajar, penelitian, pengabdian, dan pengajuan_menunggu. API juga mengembalikan total_kegiatan dan perlu_revisi."
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"ringkasan\", \"daftar_menunggu\", \"grafik_per_tahun\");",
+                  "    pm.expect(body.data.ringkasan).to.include.all.keys(\"penugasan_mengajar\", \"penelitian\", \"pengabdian\", \"pengajuan_menunggu\", \"perlu_revisi\", \"total_kegiatan\");",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "GET - Daftar notifikasi dosen",
@@ -239,7 +276,25 @@
               "query": []
             },
             "description": "Mengembalikan maksimal 30 kejadian timeline, diurutkan dari tanggal status terbaru lalu ID timeline terbesar. Status baca tersimpan per akun. Kejadian berusia 30 hari atau lebih dianggap sudah dibaca. Lonceng web menghitung dari maksimal 50 kejadian."
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"array\");",
+                  "    body.data.forEach(row => pm.expect(row).to.include.all.keys(\"id_timeline\", \"belum_dibaca\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "POST - Tandai satu notifikasi dosen sudah dibaca",
@@ -265,7 +320,25 @@
               "query": []
             },
             "description": "Gunakan id_timeline dari daftar notifikasi. POST tanpa body ini idempoten dan hanya mengubah status baca akun dosen yang memanggil."
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"id_timeline\", \"belum_dibaca\");",
+                  "    pm.expect(body.data.belum_dibaca).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "POST - Tandai semua notifikasi dosen sudah dibaca",
@@ -290,7 +363,24 @@
               "query": []
             },
             "description": "POST tanpa body ini menandai seluruh timeline kegiatan yang dapat dilihat dosen, termasuk di luar 30 terbaru. jumlah_ditandai adalah jumlah timeline dalam cakupan, termasuk yang sudah dibaca, sehingga pemanggilan ulang dapat menghasilkan angka yang sama."
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"jumlah_ditandai\");",
+                  "});"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -320,7 +410,24 @@
               "query": []
             },
             "description": "Lihat profil dan pangkat terakhir"
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"id_dosen\", \"nama\", \"email\", \"foto_profil\");",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "POST (_method=PATCH) - Ganti foto profil",
@@ -360,7 +467,24 @@
                 }
               ]
             }
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"id_dosen\", \"foto_profil\");",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "GET - Riwayat pangkat dan golongan",
@@ -384,7 +508,25 @@
               "query": []
             },
             "description": "Riwayat pangkat dan golongan"
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"array\");",
+                  "    body.data.forEach(row => pm.expect(row).to.include.all.keys(\"pangkat\", \"golongan\", \"nomor_sk\", \"tanggal_sk\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "POST - Kirim OTP perubahan kata sandi dosen",
@@ -410,7 +552,24 @@
               "query": []
             },
             "description": "Khusus akun dosen aktif.\nMenggunakan PemulihanController Kelompok 1.\nOTP dikirim ke email akun yang sedang login.\nBerlaku selama 5 menit dengan jeda pengiriman ulang 60 detik.\nDibatasi 5 permintaan per menit.\nTidak memerlukan request body.\n"
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.eql(null);",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "POST - Verifikasi OTP perubahan kata sandi dosen",
@@ -456,7 +615,17 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "if (pm.response.code === 200) pm.collectionVariables.set('otp_id', pm.response.json().data.otp_id);"
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"otp_id\");",
+                  "    pm.expect(body.data.otp_id).to.be.a(\"number\");",
+                  "    if (pm.response.code === 200) {",
+                  "        pm.collectionVariables.set(\"otp_id\", body.data.otp_id);",
+                  "    }",
+                  "});"
                 ]
               }
             }
@@ -506,7 +675,17 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "if (pm.response.code === 200) pm.collectionVariables.set('token', pm.response.json().data.token);"
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"token\");",
+                  "    pm.expect(body.data.token).to.be.a(\"string\").and.not.empty;",
+                  "    if (pm.response.code === 200) {",
+                  "        pm.collectionVariables.set(\"token\", body.data.token);",
+                  "    }",
+                  "});"
                 ]
               }
             }
@@ -539,7 +718,24 @@
               "query": []
             },
             "description": "Daftar kelas yang diampu"
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.status).to.eql(\"success\");",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"pengajaran\", \"daftarKelas\", \"daftarTahun\", \"daftarSemester\");",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "POST - Penetapan kelas ditolak untuk dosen",
@@ -562,7 +758,24 @@
               "query": []
             },
             "description": "Route lama selalu mengembalikan 403. Penetapan dilakukan dari menu admin."
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.status).to.eql(\"error\");",
+                  "    pm.expect(body.message).to.be.a(\"string\").and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "GET - Opsi jenis dokumen dan nama dosen",
@@ -586,7 +799,24 @@
               "query": []
             },
             "description": "Opsi jenis dokumen dan nama dosen"
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.status).to.eql(\"success\");",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"dosen\", \"jenis_dokumen\");",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "GET - Detail pengajaran dan dokumen",
@@ -610,7 +840,24 @@
               "query": []
             },
             "description": "Detail pengajaran dan dokumen"
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.status).to.eql(\"success\");",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"detail\", \"dokumen\");",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "PUT - Ganti daftar dokumen pengajaran",
@@ -647,7 +894,24 @@
                 }
               }
             }
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.status).to.eql(\"success\");",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"id_enrollment_kelas_mk\");",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "PATCH - Ganti daftar dokumen pengajaran",
@@ -684,7 +948,24 @@
                 }
               }
             }
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.status).to.eql(\"success\");",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"id_enrollment_kelas_mk\");",
+                  "});"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -745,7 +1026,26 @@
               ]
             },
             "description": "Daftar penelitian"
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"array\");",
+                  "    body.data.forEach(row => pm.expect(row).to.include.all.keys(\"id_kegiatan\", \"nama_kegiatan\", \"status\"));",
+                  "    pm.expect(body.meta).to.include.all.keys(\"total\", \"current_page\", \"last_page\", \"per_page\");",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "POST - Simpan penelitian",
@@ -782,7 +1082,24 @@
                 }
               }
             }
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"id_kegiatan\", \"belum_lengkap\");",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "GET - Detail penelitian",
@@ -807,7 +1124,24 @@
               "query": []
             },
             "description": "Detail penelitian"
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"id_kegiatan\", \"nama_kegiatan\", \"id_kategori\");",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "PUT - Ubah penelitian",
@@ -845,7 +1179,24 @@
                 }
               }
             }
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"id_kegiatan\", \"nama_kegiatan\", \"id_kategori\");",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "PATCH - Ubah penelitian",
@@ -883,7 +1234,24 @@
                 }
               }
             }
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"id_kegiatan\", \"nama_kegiatan\", \"id_kategori\");",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "DELETE - Hapus penelitian",
@@ -908,7 +1276,24 @@
               "query": []
             },
             "description": "Hapus penelitian"
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.message).to.be.a(\"string\").and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -940,7 +1325,24 @@
               "query": []
             },
             "description": "Gunakan id_isian_kategori, jenis_input dan wajib untuk menyusun detail penelitian atau pengabdian."
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"kategori\", \"isian\");",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "GET - Daftar pengabdian",
@@ -995,7 +1397,26 @@
               ]
             },
             "description": "Daftar pengabdian"
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"array\");",
+                  "    body.data.forEach(row => pm.expect(row).to.include.all.keys(\"id_kegiatan\", \"nama_kegiatan\", \"status\"));",
+                  "    pm.expect(body.meta).to.include.all.keys(\"total\", \"current_page\", \"last_page\", \"per_page\");",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "POST - Simpan pengabdian",
@@ -1032,7 +1453,24 @@
                 }
               }
             }
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"id_kegiatan\", \"belum_lengkap\");",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "GET - Detail pengabdian",
@@ -1057,7 +1495,24 @@
               "query": []
             },
             "description": "Detail pengabdian"
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"id_kegiatan\", \"nama_kegiatan\", \"id_kategori\");",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "PUT - Ubah pengabdian",
@@ -1095,7 +1550,24 @@
                 }
               }
             }
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"id_kegiatan\", \"nama_kegiatan\", \"id_kategori\");",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "PATCH - Ubah pengabdian",
@@ -1133,7 +1605,24 @@
                 }
               }
             }
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"id_kegiatan\", \"nama_kegiatan\", \"id_kategori\");",
+                  "});"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -1176,7 +1665,25 @@
               ]
             },
             "description": "Daftar pengajuan"
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.status).to.eql(\"success\");",
+                  "    pm.expect(body.data).to.be.an(\"array\");",
+                  "    body.data.forEach(row => pm.expect(row).to.include.all.keys(\"id_kegiatan\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "GET - Riwayat status dan catatan revisi",
@@ -1202,7 +1709,24 @@
               "query": []
             },
             "description": "Riwayat status dan catatan revisi"
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.status).to.eql(\"success\");",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"id_kegiatan\", \"status_terkini\", \"riwayat_tahapan\");",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "POST - Ajukan kegiatan baru",
@@ -1228,7 +1752,24 @@
               "query": []
             },
             "description": "Ajukan kegiatan baru"
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.status).to.eql(\"success\");",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"id_timeline\", \"status\");",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "POST - Ajukan ulang setelah revisi",
@@ -1267,7 +1808,24 @@
                 }
               }
             }
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.status).to.eql(\"success\");",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"id_timeline\", \"status\");",
+                  "});"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -1299,7 +1857,25 @@
               "query": []
             },
             "description": "Daftar lampiran kegiatan"
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"array\");",
+                  "    body.data.forEach(row => pm.expect(row).to.include.all.keys(\"id\", \"jenis_dokumen\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "POST - Unggah lampiran kegiatan",
@@ -1378,7 +1954,25 @@
                 }
               ]
             }
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"array\");",
+                  "    body.data.forEach(row => pm.expect(row).to.include.all.keys(\"id\", \"jenis_dokumen\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "DELETE - Hapus lampiran kegiatan",
@@ -1405,7 +1999,24 @@
               "query": []
             },
             "description": "Bukti yang sudah masuk riwayat tidak dapat dihapus."
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.message).to.be.a(\"string\").and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "GET - Daftar lampiran pengajuan",
@@ -1431,7 +2042,25 @@
               "query": []
             },
             "description": "Daftar lampiran pengajuan"
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"array\");",
+                  "    body.data.forEach(row => pm.expect(row).to.include.all.keys(\"id\", \"jenis_dokumen\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "POST - Unggah lampiran pengajuan",
@@ -1510,7 +2139,25 @@
                 }
               ]
             }
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"array\");",
+                  "    body.data.forEach(row => pm.expect(row).to.include.all.keys(\"id\", \"jenis_dokumen\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "DELETE - Hapus lampiran pengajuan",
@@ -1537,7 +2184,24 @@
               "query": []
             },
             "description": "Bukti yang sudah masuk riwayat tidak dapat dihapus."
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.message).to.be.a(\"string\").and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "GET - Informasi atau pratinjau surat",
@@ -1582,7 +2246,30 @@
               ]
             },
             "description": "Gunakan Accept application/json untuk metadata. Gunakan preview=1 untuk pratinjau atau pdf=1 untuk PDF."
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const pdf = [\"preview\", \"download\", \"pdf\"].some(key => [\"1\", \"true\", \"on\", \"yes\"].includes(pm.request.url.query.get(key)));",
+                  "pm.test(\"Metadata atau PDF surat\", () => {",
+                  "    if (pdf) {",
+                  "        pm.expect(pm.response.headers.get(\"Content-Type\")).to.match(/^application\\/pdf\\b/i);",
+                  "        pm.expect(pm.response.text().slice(0, 5)).to.eql(\"%PDF-\");",
+                  "        return;",
+                  "    }",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"id_kegiatan\", \"nomor_sk\", \"status\");",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "GET - Buka surat final PDF",
@@ -1609,7 +2296,22 @@
               "query": []
             },
             "description": "Memerlukan surat yang sudah terbit dan template kategori. Respons berupa berkas PDF."
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Berkas PDF final\", () => {",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.match(/^application\\/pdf\\b/i);",
+                  "    pm.expect(pm.response.text().slice(0, 5)).to.eql(\"%PDF-\");",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "POST - Simpan tanda tangan penandatangan berwenang",
@@ -1653,7 +2355,24 @@
                 }
               ]
             }
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"tanda_tangan_path\", \"tanda_tangan_url\");",
+                  "});"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -1720,7 +2439,26 @@
               ]
             },
             "description": "Daftar prestasi"
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"array\");",
+                  "    body.data.forEach(row => pm.expect(row).to.include.all.keys(\"id\", \"nama_prestasi\"));",
+                  "    pm.expect(body.meta).to.include.all.keys(\"total\", \"current_page\", \"last_page\", \"per_page\");",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "POST - Tambah prestasi",
@@ -1757,7 +2495,24 @@
                 }
               }
             }
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"id_prestasi\", \"nama_lomba\");",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "GET - Pilihan formulir prestasi",
@@ -1782,7 +2537,24 @@
               "query": []
             },
             "description": "Pilihan formulir prestasi"
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"kegiatan\", \"kandidat\", \"pengaju\");",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "GET - Detail prestasi",
@@ -1807,7 +2579,24 @@
               "query": []
             },
             "description": "Detail prestasi"
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"id_prestasi\", \"nama_lomba\");",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "PUT - Edit prestasi",
@@ -1845,7 +2634,24 @@
                 }
               }
             }
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"id_prestasi\", \"nama_lomba\");",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "PATCH - Edit prestasi",
@@ -1883,7 +2689,24 @@
                 }
               }
             }
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"id_prestasi\", \"nama_lomba\");",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "DELETE - Hapus prestasi",
@@ -1908,7 +2731,24 @@
               "query": []
             },
             "description": "Hapus prestasi"
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.message).to.be.a(\"string\").and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -1975,7 +2815,26 @@
               ]
             },
             "description": "Daftar berita"
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"array\");",
+                  "    body.data.forEach(row => pm.expect(row).to.include.all.keys(\"id_berita\", \"judul_berita\"));",
+                  "    pm.expect(body.meta).to.include.all.keys(\"total\", \"current_page\", \"last_page\", \"per_page\");",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "POST - Tambah berita",
@@ -2046,7 +2905,24 @@
                 }
               ]
             }
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"id_berita\", \"judul_berita\");",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "GET - Pilihan formulir berita",
@@ -2071,7 +2947,24 @@
               "query": []
             },
             "description": "Pilihan formulir berita"
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"kegiatan\", \"prestasi\", \"kategori\", \"status\");",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "GET - Detail berita",
@@ -2096,7 +2989,24 @@
               "query": []
             },
             "description": "Detail berita"
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"id_berita\", \"judul_berita\");",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "PUT - Edit berita",
@@ -2134,7 +3044,24 @@
                 }
               }
             }
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"id_berita\", \"judul_berita\");",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "PATCH - Edit berita",
@@ -2172,7 +3099,24 @@
                 }
               }
             }
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"id_berita\", \"judul_berita\");",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "DELETE - Hapus berita",
@@ -2197,7 +3141,24 @@
               "query": []
             },
             "description": "Hapus berita"
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.message).to.be.a(\"string\").and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
         }
       ]
     }
