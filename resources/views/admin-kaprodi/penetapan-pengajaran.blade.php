@@ -131,7 +131,7 @@
     {{-- Kontainer Utama Bertab --}}
     <section class="flex flex-col rounded-lg bg-white shadow-sm">
         {{-- Navigasi Tab --}}
-        <div role="tablist" aria-label="Bagian Penetapan Pengajaran" class="flex border-b border-[#E8E8EC] px-4 pt-2 sm:px-6">
+        <div role="tablist" aria-label="Bagian Penetapan Pengajaran" class="flex flex-wrap border-b border-[#E8E8EC] px-2 pt-2 sm:px-6">
             <button
                 type="button"
                 id="tab-btn-paket"
@@ -161,6 +161,12 @@
                 class="-mb-px cursor-pointer px-4 py-3 text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2277FF]"
             >
                 2. Dosen Pengampu &amp; Pengganti
+            </button>
+            <button type="button" id="tab-btn-arsip" role="tab" aria-controls="panel-arsip"
+                :aria-selected="(tabAktif === 'arsip').toString()" x-on:click="pilihTab('arsip')"
+                :class="tabAktif === 'arsip' ? 'border-[#2277FF] text-[#2277FF] font-bold' : 'border-transparent text-[#6B6B72] hover:text-[#111] font-medium'"
+                class="-mb-px cursor-pointer border-b-2 px-4 py-3 text-sm transition-colors focus-visible:ring-2 focus-visible:ring-[#2277FF]">
+                3. Arsip
             </button>
         </div>
 
@@ -264,14 +270,11 @@
                                             type="button"
                                             x-on:click="bukaModalArsipPaket(p)"
                                             aria-label="Arsipkan paket mata kuliah"
-                                            class="{{ $tombolAksiPaket }} bg-[#FFD9D9] text-[#E5484D] hover:bg-red-200"
+                                            class="{{ $tombolAksiPaket }} bg-[#FFF1D6] text-[#C77700] hover:bg-orange-100"
                                         >
-                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.33" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                                <path d="M4 7l16 0" />
-                                                <path d="M10 11l0 6" />
-                                                <path d="M14 11l0 6" />
-                                                <path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12" />
-                                                <path d="M9 7v-3a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1v3" />
+                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                <rect x="3" y="4" width="18" height="5" rx="1"/>
+                                                <path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/>
                                             </svg>
                                             <span class="{{ $labelAksiPaket }}" aria-hidden="true">Arsipkan paket mata kuliah</span>
                                         </button>
@@ -283,6 +286,8 @@
                 </table>
             </div>
         </div>
+
+        @include('admin-kaprodi.arsip-pengajaran')
 
         {{-- TAB 2: DOSEN PENGAMPU & DOSEN PENGGANTI --}}
         <div
@@ -1016,7 +1021,7 @@ function penetapanPengajaranApp(cfg) {
         baseUrl: cfg.baseUrl,
         loginUrl: cfg.loginUrl,
         tabAktif: cfg.initial.tab || 'paket',
-        versi: { opsi: 0, paket: 0, pengampu: 0, pengganti: 0 },
+        versi: { opsi: 0, arsip: 0, detailArsip: 0, paket: 0, pengampu: 0, pengganti: 0 },
         penggantiError: '',
         submitting: false,
         elemenFokusSebelumModal: null,
@@ -1035,6 +1040,11 @@ function penetapanPengajaranApp(cfg) {
         },
 
         paketList: [],
+        arsipList: [],
+        galatArsip: '',
+        galatDetail: '',
+        detailArsip: null,
+        konfirmasiPulih: false,
         selectedPaketId: '',
         pengampuList: [],
         selectedPenugasanId: '',
@@ -1043,6 +1053,8 @@ function penetapanPengajaranApp(cfg) {
         loading: {
             opsi: false,
             paket: false,
+            arsip: false,
+            detailArsip: false,
             pengampu: false,
             pengganti: false,
         },
@@ -1203,6 +1215,64 @@ function penetapanPengajaranApp(cfg) {
         pilihTab(tab) {
             this.tabAktif = tab;
             this.sinkronUrl();
+            if (tab === 'arsip' && !this.loading.opsi) return this.muatArsip();
+        },
+
+        waktuArsip(tanggal) {
+            return new Date(tanggal.replace(' ', 'T') + 'Z').toLocaleString('id-ID', {
+                dateStyle: 'long', timeStyle: 'short', timeZone: 'Asia/Jakarta',
+            }) + ' WIB';
+        },
+
+        async muatArsip() {
+            if (!this.filter.id_tahun_akademik || !this.filter.angkatan) return;
+            const versi = ++this.versi.arsip;
+            this.arsipList = [];
+            this.galatArsip = '';
+            this.loading.arsip = true;
+            try {
+                const res = await this.requestJson(this.baseUrl + '/arsip?' + new URLSearchParams(this.filter));
+                if (versi === this.versi.arsip) this.arsipList = res.data;
+            } catch (err) {
+                if (versi === this.versi.arsip) this.galatArsip = err.message || 'Gagal memuat arsip.';
+            } finally {
+                if (versi === this.versi.arsip) this.loading.arsip = false;
+            }
+        },
+
+        async bukaArsip(paket, pulihkan) {
+            const versi = ++this.versi.detailArsip;
+            this.konfirmasiPulih = pulihkan;
+            this.detailArsip = null;
+            this.galatDetail = '';
+            this.loading.detailArsip = true;
+            this.$refs.dialogArsip.showModal();
+            try {
+                const res = await this.requestJson(this.baseUrl + '/arsip/' + paket.id);
+                if (versi === this.versi.detailArsip) this.detailArsip = res.data;
+            } catch (err) {
+                if (versi === this.versi.detailArsip) this.galatDetail = err.message || 'Detail tidak tersedia.';
+            } finally {
+                if (versi === this.versi.detailArsip) this.loading.detailArsip = false;
+            }
+        },
+
+        async pulihkanPaket() {
+            if (!this.konfirmasiPulih || !this.detailArsip || this.submitting) return;
+            this.submitting = true;
+            this.galatDetail = '';
+            this.notifikasi.sukses = '';
+            this.notifikasi.galat = '';
+            try {
+                const res = await this.requestJson(this.baseUrl + '/arsip/' + this.detailArsip.id + '/pulihkan', { method: 'PATCH' });
+                this.$refs.dialogArsip.close();
+                this.notifikasi.sukses = res.message || 'Paket berhasil dipulihkan.';
+                await Promise.all([this.muatPaket(), this.muatArsip()]);
+            } catch (err) {
+                this.galatDetail = err.message || 'Paket gagal dipulihkan.';
+            } finally {
+                this.submitting = false;
+            }
         },
 
         async muatOpsi() {
@@ -1281,6 +1351,10 @@ function penetapanPengajaranApp(cfg) {
 
         async muatUlangSemua() {
             const pilihan = this.selectedPaketId;
+            this.versi.arsip++;
+            this.arsipList = [];
+            this.loading.arsip = false;
+            this.galatArsip = '';
             this.versi.paket++;
             this.loading.paket = false;
             this.paketList = [];
@@ -1291,6 +1365,7 @@ function penetapanPengajaranApp(cfg) {
             if (!await this.muatOpsi()) return;
             this.sinkronUrl();
             if (!this.filter.id_tahun_akademik || !this.filter.angkatan) return;
+            if (this.tabAktif === 'arsip') await this.muatArsip();
             if (await this.muatPaket() && pilihan && this.paketList.some(p => String(p.id) === pilihan)) {
                 this.selectedPaketId = pilihan;
                 await this.muatPengampu();

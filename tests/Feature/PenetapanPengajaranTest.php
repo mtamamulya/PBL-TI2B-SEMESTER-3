@@ -180,4 +180,18 @@ class PenetapanPengajaranTest extends TestCase
             ->assertStatus(409)
             ->assertJsonPath('message', 'Rentang pertemuan bentrok dengan pengganti lain.');
     }
+
+    public function test_tab_detail_dan_pulihkan_arsip_kedua_peran(): void
+    {
+        Http::fake(['*/penetapan-pengajaran/arsip*' => Http::response(['success' => true, 'data' => []])]);
+        foreach (['admin', 'kaprodi'] as $role) {
+            $this->actingAs($this->buatPenggunaPeran($role));
+            $nama = $role.'.kurikulum.penetapan-pengajaran';
+            $this->get(route($nama, ['tab' => 'arsip']))->assertOk()->assertSeeText('3. Arsip')
+                ->assertViewHas('initialQuery', fn ($q) => $q['tab'] === 'arsip');
+            $this->getJson(route($nama.'.arsip.index', ['id_tahun_akademik' => 8, 'angkatan' => 2026]))->assertOk();
+            $this->getJson(route($nama.'.arsip.detail', 8))->assertOk();
+            $this->patchJson(route($nama.'.arsip.pulihkan', 8))->assertOk();
+        }
+    }
 }

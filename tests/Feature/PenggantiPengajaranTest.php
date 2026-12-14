@@ -457,4 +457,91 @@ class PenggantiPengajaranTest extends TestCase
         $this->assertSame(2, DB::table('enrollment_kelas_mata_kuliah')->where('id_paket', $s['idPaket'])
             ->where('id_dosen', $s['dosenUtama']->getKey())->count());
     }
+
+    public function test_arsip_dan_pulihkan_hanya_penugasan_yang_aktif_saat_diarsipkan(): void
+    {
+        $s = $this->siapkanSkenario();
+        $this->freezeTime();
+        Sanctum::actingAs($s['admin']);
+        $id = $s['idPaket'];
+        $url = "{$this->base}/arsip/$id";
+        $periode = $s['taAktif']->getKey();
+        $list = "{$this->base}/arsip?id_tahun_akademik=$periode&angkatan=";
+        $a = $s['penugasanA'];
+        $b = $s['penugasanB'];
+        $pengganti = $s['dosenPengganti1'];
+        $this->postJson("{$this->base}/pengampu/$a/pengganti", [
+            'id_dosen' => $pengganti->getKey(), 'pertemuan_mulai' => 2, 'pertemuan_sampai' => 4,
+        ])->assertCreated();
+        $this->getJson($url)->assertNotFound();
+        $this->deleteJson("{$this->base}/pengampu/$b")->assertOk();
+        $this->deleteJson("{$this->base}/paket/$id")->assertOk();
+        $this->getJson($list.'2025')->assertJsonCount(0, 'data');
+        $this->getJson($list.'2026')->assertOk()->assertJsonPath('data.0.id', $id);
+        $this->getJson($url)->assertOk()->assertJsonCount(1, 'data.kelas')
+            ->assertJsonPath('data.kelas.0.id', $a)
+            ->assertJsonPath('data.kelas.0.pengganti.0.nama_dosen', $pengganti->nama);
+        Sanctum::actingAs($s['mahasiswa']->user);
+        $this->getJson($url)->assertForbidden();
+        $this->patchJson("$url/pulihkan")->assertForbidden();
+        Sanctum::actingAs($s['kaprodi']);
+        $this->patchJson("$url/pulihkan")->assertOk()->assertJsonPath('data.id', $id);
+        $this->getJson("{$this->base}/pengampu?id_paket=$id")->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $a);
+        $this->getJson("{$this->base}/pengampu/$a/pengganti")->assertOk()->assertJsonPath('data.0.pertemuan_sampai', 4);
+        $this->assertSoftDeleted('enrollment_kelas_mata_kuliah', ['id_enrollment_kelas_mk' => $b]);
+        $this->getJson($list.'2026')->assertJsonCount(0, 'data');
+        $this->patchJson("$url/pulihkan")->assertNotFound();
+    }
+
+    public function test_pulihkan_menjaga_pengampu_per_kelas_dan_mengisi_kelas_baru(): void
+    {
+        $s = $this->siapkanSkenario();
+        Sanctum::actingAs($s['kaprodi']);
+        $id = $s['idPaket'];
+        $paket = "{$this->base}/paket/$id";
+        $utama = $s['dosenLain']->getKey();
+        $this->patchJson("$paket/pengampu", ['id_dosen' => $utama])->assertOk();
+        $this->deleteJson($paket)->assertOk();
+        $kelas = (array) DB::table('enrollment_tingkat_kelas')->where('id_tahun_akademik', $s['taAktif']->getKey())->first();
+        unset($kelas['id_enrollment_tingkat_kelas']);
+        $kelas['id_kelas'] = Kelas::firstOrCreate(['jenis_kelas' => 'C'], ['keterangan' => 'Kelas C'])->getKey();
+        $baru = DB::table('enrollment_tingkat_kelas')->insertGetId($kelas);
+        $this->patchJson("{$this->base}/arsip/$id/pulihkan")->assertOk();
+        $this->assertDatabaseHas('enrollment_kelas_mata_kuliah', ['id_paket' => $id, 'id_dosen' => $utama, 'id_enrollment_tingkat_kelas' => $baru, 'ikuti_paket' => true]);
+        $this->assertDatabaseHas('enrollment_kelas_mata_kuliah', ['id_enrollment_kelas_mk' => $s['penugasanA'], 'id_dosen' => $s['dosenUtama']->getKey(), 'deleted_at' => null]);
+    }
+
+    public function test_pemulihan_ditolak_jika_paket_aktif_sudah_ada(): void
+    {
+        $s = $this->siapkanSkenario();
+        Sanctum::actingAs($s['admin']);
+        $id = $s['idPaket'];
+        $this->deleteJson("{$this->base}/paket/$id")->assertOk();
+        $p = DB::table('paket_pengajaran')->where('id_paket', $id)->first();
+        DB::table('paket_pengajaran')->insert(['id_enrollment_mk' => $p->id_enrollment_mk, 'angkatan' => $p->angkatan, 'jumlah_pertemuan' => 16]);
+        $this->patchJson("{$this->base}/arsip/$id/pulihkan")->assertConflict();
+        $this->assertSoftDeleted('paket_pengajaran', ['id_paket' => $id]);
+        $this->assertSoftDeleted('enrollment_kelas_mata_kuliah', ['id_enrollment_kelas_mk' => $s['penugasanA']]);
+    }
+
+    public function test_pulihkan_menolak_dosen_nonaktif_dan_tetap_bisa_tanpa_penugasan(): void
+    {
+        $s = $this->siapkanSkenario();
+        Sanctum::actingAs($s['admin']);
+        $id = $s['idPaket'];
+        $url = "{$this->base}/arsip/$id/pulihkan";
+        $this->deleteJson("{$this->base}/paket/$id")->assertOk();
+        $akun = DB::table('users')->where('id_user', $s['dosenUtama']->id_user);
+        $akun->update(['status' => false]);
+        $this->patchJson($url)->assertConflict();
+        $this->assertSoftDeleted('paket_pengajaran', ['id_paket' => $id]);
+        $akun->update(['status' => true]);
+        $this->patchJson($url)->assertOk();
+        foreach ([$s['penugasanA'], $s['penugasanB']] as $kelas) {
+            $this->deleteJson("{$this->base}/pengampu/$kelas")->assertOk();
+        }
+        $this->deleteJson("{$this->base}/paket/$id")->assertOk();
+        $this->patchJson($url)->assertOk();
+        $this->getJson("{$this->base}/pengampu?id_paket=$id")->assertJsonCount(0, 'data');
+    }
 }

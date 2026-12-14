@@ -157,3 +157,45 @@ test('pengampu paket bisa disimpan tanpa kelas dan diedit kembali', async () => 
     app.bukaModalPengampuPaket();
     assert.equal(app.formPengampu.id_dosen, '7');
 });
+
+test('detail arsip menunggu konfirmasi dan memuat ulang kedua daftar setelah pulih', async () => {
+    const app = halaman();
+    let terbuka = false;
+    app.$refs = {dialogArsip: {showModal() { terbuka = true; }, close() { terbuka = false; }}};
+    const paket = {id: 17, kelas: []};
+    let aktif = false;
+    app.requestJson = async (url, opsi) => {
+        if (url === '/arsip/17') return {data: paket};
+        if (url === '/arsip/17/pulihkan') {
+            assert.equal(opsi.method, 'PATCH');
+            aktif = true;
+            return {data: paket};
+        }
+        if (url === '/arsip?id_tahun_akademik=8&angkatan=2025') return {data: aktif ? [] : [paket]};
+        if (url.startsWith('/paket?')) return {data: [paket]};
+        throw new Error(url);
+    };
+    await app.pilihTab('arsip');
+    assert.equal(app.arsipList.length, 1);
+    await app.bukaArsip(paket, false);
+    await app.pulihkanPaket();
+    assert.equal(aktif, false);
+    assert.equal(terbuka, true);
+    app.konfirmasiPulih = true;
+    await app.pulihkanPaket();
+    assert.equal(terbuka, false);
+    assert.equal(app.arsipList.length, 0);
+    assert.equal(app.paketList[0].id, 17);
+});
+
+test('konflik pemulihan tetap menampilkan arsip dan alasan penolakan', async () => {
+    const app = halaman();
+    app.arsipList = [{id: 8}];
+    app.detailArsip = app.arsipList[0];
+    app.konfirmasiPulih = true;
+    app.requestJson = async () => { throw {status: 409, message: 'Paket sudah aktif.'}; };
+    await app.pulihkanPaket();
+    assert.equal(app.galatDetail, 'Paket sudah aktif.');
+    assert.equal(app.arsipList.length, 1);
+    assert.equal(app.submitting, false);
+});
