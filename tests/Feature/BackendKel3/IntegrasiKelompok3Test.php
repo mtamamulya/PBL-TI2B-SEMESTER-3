@@ -51,6 +51,22 @@ class IntegrasiKelompok3Test extends TestCase
         Timeline::create(['id_kegiatan' => $k->getKey(), 'status' => $status, 'tanggal_status' => now()->addMinutes($minutes)]);
     }
 
+    public function test_filter_draft_hanya_memilih_kegiatan_sendiri_tanpa_riwayat(): void
+    {
+        $draft = $this->activity();
+        $this->activity()->update(['nama_kegiatan' => 'Seminar']);
+        $this->activity($this->other);
+        $this->tambahStatus($this->activity(), 'diajukan');
+
+        $this->actingAs($this->owner, 'sanctum');
+        $this->getJson('/api/v1/dosen/pengajuan?status=Draft&search=Riset')
+            ->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id_kegiatan', $draft->getKey())
+            ->assertJsonPath('data.0.status_terkini', null);
+        $this->getJson('/api/v1/dosen/pengajuan?status=draft')->assertOk()->assertJsonCount(2, 'data');
+        $this->getJson('/api/v1/dosen/pengajuan?status=semua')->assertOk()->assertJsonCount(3, 'data');
+    }
+
     public function test_login_pengajuan_review_admin_kaprodi_sampai_unduh_surat(): void
     {
         $token = $this->postJson('/api/v1/login', [

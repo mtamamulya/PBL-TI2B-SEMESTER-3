@@ -18,7 +18,7 @@
                         :class="aktif === t ? 'border-brand text-gray-900' : 'border-transparent text-gray-400 hover:text-gray-700'"
                         class="-mb-px flex shrink-0 cursor-pointer items-center gap-2 border-b-2 px-3 py-2.5 text-sm">
                     <span x-text="t"></span>
-                    <span x-show="aktif === t" x-cloak
+                    <span x-show="aktif === t && !loading && !galatMuat" x-cloak
                           class="flex h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1.5 text-xs text-white"
                           x-text="jumlah(t)"></span>
                 </button>
@@ -100,7 +100,7 @@
             </template>
 
             <p x-show="tampil.length === 0" x-cloak class="px-4 py-10 text-center text-sm text-gray-500">
-                Belum ada data pengajuan di database untuk akun ini.
+                Tidak ada pengajuan yang cocok dengan filter atau pencarian ini.
             </p>
         </div>
     </section>
@@ -111,7 +111,7 @@
                 daftar: [],
                 loading: true,
                 galatMuat: '',
-                tab: ['Semua', 'Diajukan', 'Direview', 'Direvisi', 'Ditolak', 'Diterima', 'Selesai'],
+                tab: ['Semua', 'Draft', 'Diajukan', 'Direview', 'Direvisi', 'Ditolak', 'Diterima', 'Selesai'],
                 aktif: 'Semua',
                 cari: '',
                 warnaBadge: {

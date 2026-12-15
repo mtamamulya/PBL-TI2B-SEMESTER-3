@@ -96,3 +96,17 @@ test('Daftar berita dapat dicoba lagi dan mengabaikan kegagalan filter lama', as
     assert.equal(berita.daftar[0].id, 42);
     assert.equal(berita.total, 1);
 });
+
+test('Tab Draft hanya menampilkan kegiatan yang belum diajukan dan tetap bisa dicari', async () => {
+    const daftar = komponen('pengajuan/dosen', { fetch: async () => sukses([
+        { nama_kegiatan: 'Riset', status_terkini: null },
+        { nama_kegiatan: 'Riset lain', status_terkini: { status: 'diajukan' } },
+        { nama_kegiatan: 'Seminar', status_terkini: null },
+    ]) })();
+    await daftar.fetchData();
+    assert.ok(daftar.tab.includes('Draft'));
+    daftar.aktif = 'Draft';
+    assert.equal(daftar.jumlah('Draft'), 2);
+    daftar.cari = 'riset';
+    assert.deepEqual(Array.from(daftar.tampil, item => item.judul), ['Riset']);
+});

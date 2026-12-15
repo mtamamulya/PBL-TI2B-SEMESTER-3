@@ -1654,7 +1654,7 @@
                   "key": "status",
                   "value": "",
                   "disabled": true,
-                  "description": "status"
+                  "description": "Gunakan draft untuk kegiatan yang belum pernah diajukan, atau isi status terakhir."
                 },
                 {
                   "key": "search",
