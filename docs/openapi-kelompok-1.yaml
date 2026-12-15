@@ -76,7 +76,7 @@ tags:
   - name: Mahasiswa
     description: Data mahasiswa, status akademik, dan sinkronisasi kelas semester (baca publik/lintas kelompok, kelola khusus admin, ubah profil oleh admin atau mahasiswa pemilik).
   - name: Jenis Dokumen
-    description: Jenis dokumen pendukung kegiatan dan prestasi (baca publik, tulis admin dan kaprodi).
+    description: Jenis dokumen pendukung kegiatan dan prestasi. Daftar dan detail dapat dibaca tanpa token. Hanya Admin aktif yang dapat menambah, mengubah, dan menghapus.
   - name: Profil Prodi
     description: Profil prodi tunggal (identitas, visi, misi, kontak, sosial media, logo). Baca publik, tulis admin dan kaprodi.
   - name: Berita
@@ -1893,7 +1893,7 @@ paths:
     post:
       tags: [Jenis Dokumen]
       summary: Tambah jenis dokumen
-      description: Peran **admin** atau **kaprodi**. `nama_jenis_dokumen` harus unik.
+      description: Khusus Admin aktif. `nama_jenis_dokumen` harus unik.
       security:
         - bearerAuth: []
       requestBody:
@@ -1935,7 +1935,7 @@ paths:
     put:
       tags: [Jenis Dokumen]
       summary: Ubah jenis dokumen
-      description: Peran **admin** atau **kaprodi**.
+      description: Khusus Admin aktif.
       security:
         - bearerAuth: []
       parameters:
@@ -1964,7 +1964,7 @@ paths:
     delete:
       tags: [Jenis Dokumen]
       summary: Hapus jenis dokumen
-      description: Peran **admin** atau **kaprodi**. Gagal jika jenis dokumen masih digunakan pada dokumen kegiatan atau bukti prestasi.
+      description: Khusus Admin aktif. Gagal jika jenis dokumen masih digunakan pada dokumen kegiatan atau bukti prestasi.
       security:
         - bearerAuth: []
       parameters:
@@ -1975,19 +1975,21 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PesanResponse'
-        '400':
-          description: Jenis dokumen masih digunakan dan tidak dapat dihapus.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/GalatUmum'
+                type: object
+                properties:
+                  success: {type: boolean, example: true}
+                  message: {type: string}
+                  data: {type: array, items: {}, example: []}
         '401':
           $ref: '#/components/responses/TidakLogin'
         '403':
           $ref: '#/components/responses/DilarangPeran'
         '404':
-          $ref: '#/components/responses/TidakDitemukan'
+          description: Jenis dokumen tidak ditemukan atau masih digunakan oleh dokumen kegiatan atau bukti prestasi.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GalatUmum'
 
   /skim:
     get:
@@ -2366,21 +2368,70 @@ paths:
       tags: [Kegiatan Admin Kel1]
       summary: Tambah kegiatan (langsung berstatus diterima)
       description: |
-        Peran **admin** atau **kaprodi**. Dikirim sebagai multipart/form-data.
-        Karena multipart tidak mendukung larik bersarang, kirim dengan kunci kurung siku:
-        `anggota[0]=dosen:5`, `dokumen[0][nama]`, `dokumen[0][file]`.
-        Pemilik kegiatan: Kegiatan Prodi = akun pembuat; Kegiatan Dosen = dosen pertama di `anggota`;
-        Kegiatan Mahasiswa = mahasiswa pertama di `anggota` (422 bila tidak ada).
-        Isian `penyelenggara`, `tanggal_mulai`, `tanggal_selesai` yang tidak dimiliki kategorinya
-        dilewati dan dilaporkan di `peringatan`.
+        Admin dan Kaprodi dapat memakai dua format. Gunakan format dinamis untuk mengikuti master terbaru.
+
+        **Form dinamis**. Kirim `isian_dinamis=1` atau sertakan `detail`. Pilih kategori dengan
+        `kebutuhan=kegiatan`. Jenis kegiatan mengikuti kategori. Ambil ID isian dari
+        `GET /kategori-kegiatan/{id}` dan gunakan sebagai kunci di dalam `detail`.
+        Setiap jawaban berupa larik, termasuk untuk satu nilai. Ikuti `wajib`, tipe, jumlah isian,
+        dan nilai pilihan pada master. ID isian yang tidak sesuai kategori ditolak (422).
+
+        **Pemilik**. Untuk kegiatan dosen atau mahasiswa, pemilik dapat dikosongkan.
+        Jika dipilih, pemilik harus sesuai jenis kegiatan dan menjadi ketua. Jika kosong atau
+        kegiatan berjenis Prodi, akun pembuat tercatat sebagai pencatat.
+
+        **Peserta dan berkas**. Jangan kirim `anggota` atau `dokumen` di tingkat teratas dalam
+        mode dinamis. Gunakan isian anggota dan berkas yang tersedia pada kategori.
+        Pilihan individu memakai `Dosen:5` atau `Mahasiswa:12`. Untuk kegiatan mahasiswa atau
+        prodi, `Angkatan:2025` memilih mahasiswa aktif tahun masuk 2025 dengan penempatan terakhir
+        di prodi yang dikelola. Beberapa angkatan dapat digabung. Untuk kegiatan dosen,
+        gunakan `SemuaDosen` untuk seluruh dosen aktif. Peserta ganda dihitung sekali.
+
+        Tanpa berkas, gunakan JSON. Untuk unggahan, kirim setiap nilai sebagai bagian tersendiri
+        dalam multipart/form-data. Contoh jika ID anggota 31 dan ID berkas 32 (sesuaikan dengan master):
+
+        ```text
+        isian_dinamis=1
+        id_kategori=7
+        nama_kegiatan=Kuliah Tamu
+        detail[31][0]=Angkatan:2025
+        detail[31][1]=Dosen:5
+        detail[32][0]=<berkas PDF>
+        ```
+
+        **Form lama**. Tanpa penanda dinamis dan tanpa `detail`, kirim jenis, nama kegiatan,
+        penyelenggara, tanggal, kategori (ID atau nama), dan minimal satu anggota.
+        Untuk kegiatan dosen atau mahasiswa, anggota pertama dengan peran yang sesuai menjadi
+        pemilik. Kegiatan prodi dicatat oleh pembuat. Isian umum yang tidak ada di kategori
+        dilaporkan dalam `peringatan`. Gunakan `anggota[0]` dan `dokumen[0][file]` untuk multipart.
       security:
         - bearerAuth: []
       requestBody:
         required: true
         content:
-          multipart/form-data:
+          application/json:
             schema:
               $ref: '#/components/schemas/KegiatanAdminInput'
+            examples:
+              kuliahTamu:
+                summary: Contoh kegiatan prodi dengan isian anggota bernomor 31
+                value:
+                  isian_dinamis: 1
+                  id_kategori: 7
+                  nama_kegiatan: Kuliah Tamu
+                  detail:
+                    '31': ['Angkatan:2025', 'Angkatan:2024', 'Dosen:5']
+              rapat:
+                summary: Contoh kegiatan dosen tanpa pemilik dengan isian anggota bernomor 45
+                value:
+                  isian_dinamis: 1
+                  id_kategori: 9
+                  nama_kegiatan: Rapat Dosen
+                  detail:
+                    '45': [SemuaDosen]
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/KegiatanAdminMultipart'
       responses:
         '201':
           description: Kegiatan dibuat.
@@ -4984,7 +5035,78 @@ components:
                 type: object
 
     KegiatanAdminInput:
+      oneOf:
+        - $ref: '#/components/schemas/KegiatanDinamis'
+        - $ref: '#/components/schemas/KegiatanLama'
+
+    KegiatanAdminMultipart:
+      oneOf:
+        - $ref: '#/components/schemas/KegiatanDinamisMultipart'
+        - $ref: '#/components/schemas/KegiatanLama'
+
+    KegiatanDinamisDasar:
       type: object
+      required: [id_kategori, nama_kegiatan]
+      not:
+        anyOf:
+          - required: [anggota]
+          - required: [dokumen]
+      properties:
+        isian_dinamis:
+          description: Gunakan 1 atau true untuk mengaktifkan mode dinamis meski tanpa detail.
+          oneOf:
+            - {type: integer, enum: [1]}
+            - {type: boolean, enum: [true]}
+        id_kategori: {type: integer, example: 7}
+        nama_kegiatan: {type: string, maxLength: 255}
+        pemilik:
+          type: string
+          nullable: true
+          description: ID dosen atau mahasiswa sesuai jenis kegiatan. Awalan dapat ditulis dengan huruf besar atau kecil.
+          example: 'mahasiswa:12'
+
+    KegiatanDinamis:
+      allOf:
+        - $ref: '#/components/schemas/KegiatanDinamisDasar'
+        - type: object
+          anyOf:
+            - required: [isian_dinamis]
+            - required: [detail]
+          properties:
+            detail:
+              type: object
+              description: |
+                Kunci berupa ID isian kategori. Tanggal memakai YYYY-MM-DD, nilai rupiah tidak negatif,
+                dan pilihan memakai nilai dari master. Satu isian anggota dapat memuat banyak peserta.
+                Gunakan multipart untuk tipe berkas.
+              additionalProperties:
+                type: array
+                items:
+                  oneOf:
+                    - {type: string, maxLength: 10000}
+                    - {type: number}
+
+    KegiatanDinamisMultipart:
+      description: |
+        Nama bagian mengikuti detail[ID isian][indeks] dengan indeks mulai dari 0.
+        Ganti 31 dan 32 pada contoh dengan ID dari kategori yang dipilih.
+        Berkas maksimal 5 MB per file, dengan format PDF, JPG, JPEG, PNG, DOC, DOCX, XLS, XLSX atau TXT.
+      allOf:
+        - $ref: '#/components/schemas/KegiatanDinamisDasar'
+        - type: object
+          properties:
+            'detail[31][0]': {type: string, example: 'Angkatan:2025'}
+            'detail[32][0]': {type: string, format: binary}
+
+    KegiatanLama:
+      type: object
+      anyOf:
+        - required: [id_kategori]
+        - required: [kategori]
+      not:
+        anyOf:
+          - required: [detail]
+          - required: [isian_dinamis]
       required: [jenis_kegiatan, nama_kegiatan, penyelenggara, tanggal_mulai, tanggal_selesai, anggota]
       properties:
         jenis_kegiatan:
@@ -4992,8 +5114,8 @@ components:
           enum: [Kegiatan Prodi, Kegiatan Dosen, Kegiatan Mahasiswa]
         id_kategori: {type: integer, description: Isi salah satu dari id_kategori atau kategori.}
         kategori: {type: string, description: Nama kategori.}
-        nama_kegiatan: {type: string}
-        penyelenggara: {type: string}
+        nama_kegiatan: {type: string, maxLength: 255}
+        penyelenggara: {type: string, maxLength: 150}
         tanggal_mulai: {type: string, format: date}
         tanggal_selesai: {type: string, format: date}
         anggota:
@@ -5003,7 +5125,7 @@ components:
           items: {type: string, example: 'dosen:5'}
         dokumen:
           type: array
-          description: 'Kirim sebagai dokumen[0][nama], dokumen[0][file], dokumen[0][jenis] atau [id_jenis_dokumen], [keterangan], [tautan].'
+          description: Setiap dokumen yang diisi memerlukan file (maksimal 5 MB) atau tautan serta jenis atau id_jenis_dokumen yang valid.
           items:
             type: object
             properties:
@@ -6266,7 +6388,10 @@ components:
           example: Nama tim
         jenis_input:
           type: string
-          enum: [teks, paragraf, angka, tanggal, berkas, tingkat_kejuaraan, jenis_prestasi, dosen]
+          enum: [teks, paragraf, angka, tanggal, berkas, tingkat_kejuaraan, jenis_prestasi, skim, kelompok_bidang, mahasiswa, jenis_dokumen, dosen, anggota_kegiatan, pilihan]
+          description: |
+            anggota_kegiatan tersedia untuk kebutuhan kegiatan pada Kegiatan Prodi, Kegiatan Dosen
+            dan Kegiatan Mahasiswa. Tipe pilihan hanya dapat dipertahankan pada isian lama tanpa mengubah namanya.
           example: teks
         wajib:
           type: boolean
@@ -6275,12 +6400,12 @@ components:
         jumlah_isian:
           type: integer
           enum: [0, 1]
-          description: 0 = satu isian, 1 = lebih dari satu.
+          description: 1 = satu isian, 0 = isian berulang.
           example: 0
         pilihan:
           type: array
           nullable: true
-          description: Hanya pada detail kategori, untuk tipe pilihan baku (tingkat_kejuaraan, jenis_prestasi, dosen). Selain itu null.
+          description: Opsi dari pilihan baku atau pilihan lama pada detail kategori. Gunakan nilai, bukan label, saat menyimpan jawaban.
           items:
             $ref: '#/components/schemas/Pilihan'
 
@@ -6298,12 +6423,18 @@ components:
           example: Nama tim
         jenis_input:
           type: string
-          enum: [teks, paragraf, angka, tanggal, berkas, tingkat_kejuaraan, jenis_prestasi, dosen]
+          enum: [teks, paragraf, angka, tanggal, berkas, tingkat_kejuaraan, jenis_prestasi, skim, kelompok_bidang, mahasiswa, jenis_dokumen, dosen, anggota_kegiatan, pilihan]
+          description: |
+            anggota_kegiatan tersedia untuk kebutuhan kegiatan pada Kegiatan Prodi, Kegiatan Dosen
+            dan Kegiatan Mahasiswa. Tipe pilihan hanya dapat dipertahankan pada isian lama tanpa mengubah namanya.
         wajib:
           type: boolean
         jumlah_isian:
           type: integer
           enum: [0, 1]
+          default: 1
+          nullable: true
+          description: 1 untuk satu isian. Kirim 0 atau null untuk isian berulang.
 
     Kategori:
       type: object
@@ -6332,6 +6463,9 @@ components:
           type: string
           nullable: true
           description: Template surat balasan (dengan variabel seperti [NAMA_PENGAJU]).
+        lampiran_peserta:
+          type: boolean
+          description: Menandai penggunaan lampiran peserta pada surat kegiatan.
         total_isian:
           type: integer
           description: Hanya pada daftar.
@@ -6345,7 +6479,15 @@ components:
     KategoriInput:
       type: object
       required: [nama_kategori]
+      anyOf:
+        - required: [id_jenis_kegiatan]
+        - required: [jenis]
       properties:
+        lampiran_peserta:
+          type: boolean
+          nullable: true
+          description: Sertakan lampiran peserta pada surat kegiatan.
+          example: false
         id_jenis_kegiatan:
           type: integer
           description: Wajib kalau `jenis` tidak dikirim.
