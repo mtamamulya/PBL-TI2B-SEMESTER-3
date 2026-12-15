@@ -56,7 +56,7 @@ class PengajuanController extends Controller
     {
         $idUser = (int) $request->user()->getKey();
 
-        $kegiatan = Kegiatan::with(['kategori', 'timeline', 'statusTerkini', 'skim', 'kelompokBidang'])
+        $kegiatan = Kegiatan::with(['kategori', 'timeline.pelaku.role', 'statusTerkini', 'skim', 'kelompokBidang'])
             ->where('id_kegiatan', $id) // Sesuai kolom id_kegiatan[cite: 7]
             ->where('id_user', $idUser)
             ->firstOrFail();
@@ -73,6 +73,11 @@ class PengajuanController extends Controller
                 'riwayat_tahapan' => $kegiatan->timeline->map(function ($item) {
                     return [
                         'id_timeline' => $item->id_timeline,
+                        'peran_peninjau' => match (strtolower($item->pelaku?->role?->nama_role ?? '')) {
+                            'admin' => 'Admin',
+                            'kaprodi' => 'Kaprodi',
+                            default => null,
+                        },
                         'status' => $item->status,
                         'catatan_revisi' => $item->catatan_revisi,
                         'tanggal_status' => $item->tanggal_status?->toIso8601String(),
