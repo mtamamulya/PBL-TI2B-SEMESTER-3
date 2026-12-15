@@ -7,8 +7,7 @@
     $dosen = $asal === 'dosen';
     $pengajuanId = (int) ($id ?? request()->route('id') ?? 1);
     $pengaju = auth()->user()->dosen->nama ?? auth()->user()->email ?? 'Dosen';
-    $peninjau = $dosen ? 'Admin' : 'Kuwat Santoso';
-    $judulKeputusan = $dosen ? 'Keputusan Admin' : 'Keputusan Anda';
+    $judulKeputusan = $dosen ? 'Keputusan Peninjau' : 'Keputusan Anda';
     $cardClass = 'flex flex-col gap-4 rounded-lg border border-gray-200 bg-white p-4';
 @endphp
 
@@ -27,7 +26,7 @@
     </div>
 
     <div class="grid grid-cols-1 gap-5 rounded-lg bg-white p-4.5 shadow-sm lg:grid-cols-2 lg:items-start"
-         x-data="tinjauan(@js($pengaju), @js($peninjau), @js($pengajuanId), @js($dosen))">
+         x-data="tinjauan(@js($pengaju), @js($pengajuanId), @js($dosen))">
 
         {{-- KOLOM KIRI: RIWAYAT STATUS (TIMELINE DARI DATABASE) --}}
         <section class="{{ $cardClass }}" aria-labelledby="h-riwayat">
@@ -54,7 +53,7 @@
                                 <span x-show="idx === riwayat.length - 1" class="rounded-full bg-lime-100 px-2 py-0.5 text-xs text-lime-700">Status saat ini</span>
                             </div>
                             <p class="mt-1" x-text="r.waktu"></p>
-                            <p x-text="`Oleh ${r.oleh}`"></p>
+                            <p x-show="r.oleh" x-text="`Oleh ${r.oleh}`"></p>
 
                             <template x-if="r.catatan">
                                 <p class="mt-2 rounded-md px-3 py-2.5 text-xs" :class="gaya[r.tipe].catatanBg" x-text="r.catatan"></p>
@@ -68,7 +67,7 @@
         {{-- KOLOM KANAN: DETAIL, CATATAN REVISI & AJUKAN ULANG --}}
         <div x-show="!loading && !galatMuat" x-cloak class="flex flex-col gap-5">
 
-            {{-- JIKA STATUS DIREVISI: TAMPILKAN CATATAN ADMIN --}}
+            {{-- JIKA STATUS DIREVISI: TAMPILKAN CATATAN PENINJAU --}}
             <template x-if="isDosen && !loading && ['Diterima', 'Selesai'].includes(statusSekarang)">
                 <a href="{{ route('pengajuan.dosen.surat', $pengajuanId) }}" target="_blank" rel="noopener"
                    class="justify-self-start rounded-lg bg-brand px-4 py-2 text-white">Buka Surat</a>
@@ -143,9 +142,8 @@
 @push('scripts')
 <script>
     document.addEventListener('alpine:init', () => {
-        Alpine.data('tinjauan', (pengaju, peninjau, pengajuanId, isDosen) => ({
+        Alpine.data('tinjauan', (pengaju, pengajuanId, isDosen) => ({
             pengaju,
-            peninjau,
             isDosen,
             loading: true,
             submitting: false,
@@ -231,7 +229,7 @@
                             judul: judul,
                             tipe: this.tipeWarna(judul),
                             waktu: tgl,
-                            oleh: judul === 'Diajukan' ? this.pengaju : this.peninjau,
+                            oleh: judul === 'Diajukan' ? this.pengaju : item.peran_peninjau,
                             catatan: item.catatan_revisi
                         };
                     });

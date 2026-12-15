@@ -1295,6 +1295,11 @@ paths:
                               type: integer
                               minimum: 1
                               example: 1
+                            peran_peninjau:
+                              type: string
+                              nullable: true
+                              description: Peran akun peninjau jika tercatat pada tahap ini.
+                              example: Kaprodi
                             status:
                               type: string
                               example: direvisi

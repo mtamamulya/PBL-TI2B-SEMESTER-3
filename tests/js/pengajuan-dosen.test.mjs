@@ -32,7 +32,7 @@ test('Daftar membedakan gagal memuat dan hasil kosong setelah mencoba lagi', asy
 
 test('Detail gagal tidak menampilkan status palsu atau mengirim pengajuan', async () => {
     const responses = [{ ok: false, status: 404 }, sukses({}), sukses({ status_terkini: null, riwayat_tahapan: [] })];
-    const detail = komponen('pengajuan/show', { fetch: async () => responses.shift() })('Dosen', 'Admin', 1, true);
+    const detail = komponen('pengajuan/show', { fetch: async () => responses.shift() })('Dosen', 1, true);
     for (let i = 0; i < 2; i++) {
         await detail.ambilTimeline();
         assert.equal(detail.statusSekarang, null);
@@ -43,4 +43,16 @@ test('Detail gagal tidak menampilkan status palsu atau mengirim pengajuan', asyn
     await detail.ambilTimeline();
     assert.equal(detail.galatMuat, '');
     assert.equal(detail.statusSekarang, 'Draft');
+});
+
+test('Riwayat mengikuti peran peninjau dan tidak menebak pelaku lama', async () => {
+    const data = { status_terkini: 'diterima', riwayat_tahapan: [
+        { status: 'diajukan' },
+        { status: 'direvisi', peran_peninjau: null },
+        { status: 'direview', peran_peninjau: 'Admin' },
+        { status: 'diterima', peran_peninjau: 'Kaprodi' },
+    ] };
+    const detail = komponen('pengajuan/show', { fetch: async () => sukses(data) })('Dosen', 1, true);
+    await detail.ambilTimeline();
+    assert.deepEqual(Array.from(detail.riwayat, r => r.oleh), ['Dosen', null, 'Admin', 'Kaprodi']);
 });
