@@ -1,9 +1,11 @@
 openapi: 3.0.3
 info:
-  title: 'SIKAP | Kelompok 2 - API Mahasiswa'
+  title: 'SIKAP | Kelompok 2 - API'
   version: 1.0.0
   description: |-
-    Dokumentasi API sisi mahasiswa yang disediakan oleh Backend Kelompok 2. Cakupan mencakup dashboard, mata kuliah, profil, prestasi, pengajuan kegiatan, berita mahasiswa, dan dokumen kegiatan.
+    Dokumentasi API yang disediakan oleh Backend Kelompok 2. Cakupan mencakup dashboard, mata kuliah, profil, prestasi, pengajuan kegiatan, berita mahasiswa, dan dokumen kegiatan.
+
+    Cakupan tugas Dashboard dan Kegiatan: `GET /mahasiswa/dashboard` serta `GET /mahasiswa/dashboard/data` menyediakan ringkasan; endpoint `/pengajuan-mahasiswa` mengelola kegiatan dan pengajuan; endpoint `/kegiatan/{kegiatan}/dokumen` mengelola dokumen kegiatan. Berita mencakup API berita mahasiswa, kategori, dan antrean review admin. Pengeditan kegiatan oleh pemilik hanya diizinkan saat status `diajukan`, `direview`, atau `direvisi`. `last_login` ditampilkan oleh halaman web dan bukan field pada respons API dashboard. Halaman/form web `/mahasiswa/kegiatan` bukan endpoint JSON.
 
     Spesifikasi ini hanya menambahkan dokumentasi Kelompok 2. Halaman web yang dirender langsung oleh Laravel bukan endpoint API dan tidak dicantumkan. API notifikasi Kelompok 3 serta endpoint milik kelompok lain juga tidak termasuk. Endpoint mata kuliah di sini adalah wrapper Kelompok 2; data katalog diteruskan ke layanan Kelompok 1.
 
@@ -13,18 +15,20 @@ servers:
     description: API Laravel v1
 tags:
   - name: Dashboard mahasiswa
+  - name: Dashboard kegiatan dosen
   - name: Mata kuliah mahasiswa
   - name: Profil mahasiswa
   - name: Prestasi mahasiswa
   - name: Pengajuan kegiatan
   - name: Berita mahasiswa
+  - name: Berita admin
   - name: Dokumen kegiatan
 paths:
   /mahasiswa/dashboard:
     get:
       tags: [Dashboard mahasiswa]
       summary: Ringkasan dashboard mahasiswa
-      description: Data kegiatan milik atau yang diikuti mahasiswa beserta jumlah per kategori, per semester, status aktif, dan dokumen siap.
+      description: Data kegiatan milik atau yang diikuti mahasiswa beserta jumlah per kategori, per semester, status aktif, dan dokumen siap. `pengajuan_aktif` menghitung status `diajukan`, `direview`, `diterima`, dan `direvisi`; status `ditolak` dan `selesai` tidak dihitung aktif.
       operationId: getDashboardMahasiswaKelompok2
       security:
         - bearerAuth: []
@@ -47,7 +51,7 @@ paths:
     get:
       tags: [Dashboard mahasiswa]
       summary: Data dashboard mahasiswa untuk halaman web
-      description: Endpoint sesi web yang memuat ringkasan kegiatan khusus mahasiswa; halaman dashboard menggunakannya untuk data dari Backend Kelompok 2.
+      description: "Endpoint sesi web yang memuat ringkasan kegiatan khusus mahasiswa; halaman dashboard menggunakannya untuk data dari Backend Kelompok 2. Definisi `pengajuan_aktif` sama dengan endpoint API: `diajukan`, `direview`, `diterima`, dan `direvisi`."
       operationId: getDataDashboardWebMahasiswaKelompok2
       security:
         - sessionCookie: []
@@ -58,6 +62,42 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DashboardMahasiswaResponse'
+        '401':
+          $ref: '#/components/responses/TidakTerautentikasi'
+        '403':
+          $ref: '#/components/responses/AksesDitolak'
+
+  /mahasiswa/dashboard/contoh:
+    get:
+      tags: [Dashboard mahasiswa]
+      summary: Data contoh dashboard mahasiswa (local/testing)
+      description: Endpoint untuk mengisi contoh kartu dashboard saat lingkungan aplikasi `local` atau `testing`. Di lingkungan lain endpoint mengembalikan 404. Endpoint ini tidak memerlukan autentikasi.
+      operationId: getContohDashboardMahasiswaKelompok2
+      responses:
+        '200':
+          description: Data contoh dashboard berhasil diambil.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardContohResponse'
+        '404':
+          $ref: '#/components/responses/TidakDitemukan'
+
+  /dosen/dashboard/kegiatan:
+    get:
+      tags: [Dashboard kegiatan dosen]
+      summary: Ringkasan kegiatan untuk dosen atau admin
+      description: Dosen menerima ringkasan kegiatan milik atau yang diikuti; admin menerima ringkasan semua kegiatan.
+      operationId: getDashboardKegiatanDosenKelompok2
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Ringkasan kegiatan berhasil diambil.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardKegiatanResponse'
         '401':
           $ref: '#/components/responses/TidakTerautentikasi'
         '403':
@@ -248,7 +288,7 @@ paths:
     get:
       tags: [Pengajuan kegiatan]
       summary: Daftar kegiatan dan pengajuan
-      description: Daftar kegiatan milik/diikuti pengguna. Gunakan `only_pengajuan=true` untuk membatasi hasil ke kegiatan dengan timeline pengajuan.
+      description: Daftar kegiatan milik/diikuti pengguna, diurutkan dari ID kegiatan terbaru. Gunakan `only_pengajuan=true` untuk membatasi hasil ke pengajuan milik pengguna (bukan kegiatan yang hanya diikuti) dan memiliki timeline.
       operationId: getPengajuanMahasiswaKelompok2
       security:
         - bearerAuth: []
@@ -274,7 +314,7 @@ paths:
     post:
       tags: [Pengajuan kegiatan]
       summary: Buat pengajuan kegiatan
-      description: Membuat kegiatan mahasiswa beserta detail, tautan dokumen, anggota tim, dan timeline pengajuan (kecuali `tanpa_timeline=true`).
+      description: Membuat kegiatan mahasiswa beserta detail, tautan dokumen, anggota tim, dan timeline pengajuan (kecuali `tanpa_timeline=true`). `id_kategori` harus merupakan kategori yang tersedia.
       operationId: postPengajuanMahasiswaKelompok2
       security:
         - bearerAuth: []
@@ -333,7 +373,7 @@ paths:
     put:
       tags: [Pengajuan kegiatan]
       summary: Perbarui pengajuan kegiatan
-      description: Memperbarui data kegiatan milik mahasiswa. Jika status sebelumnya `Perlu Revisi` atau `Direvisi`, pembaruan otomatis menambahkan riwayat timeline baru berstatus `diajukan`. Kirim `multipart/form-data` bila menyertakan berkas; POST ke URL yang sama juga didukung untuk klien unggah berkas.
+      description: Memperbarui data kegiatan milik pengguna. Pemilik hanya dapat mengedit saat status `diajukan`, `direview`, atau `direvisi`; status lain menghasilkan `403`. Administrator tetap dapat memperbarui kegiatan. Jika status sebelumnya `Perlu Revisi` atau `Direvisi`, pembaruan otomatis menambahkan riwayat timeline baru berstatus `diajukan`. Kirim `multipart/form-data` bila menyertakan berkas; POST ke URL yang sama juga didukung untuk klien unggah berkas.
       operationId: putPengajuanMahasiswaKelompok2
       security:
         - bearerAuth: []
@@ -602,6 +642,92 @@ paths:
                 $ref: '#/components/schemas/KategoriListResponse'
         '401':
           $ref: '#/components/responses/TidakTerautentikasi'
+        '403':
+          $ref: '#/components/responses/AksesDitolak'
+
+  /admin/berita:
+    get:
+      tags: [Berita admin]
+      summary: Daftar berita untuk pemeriksaan admin
+      description: Menampilkan semua berita, paling baru dibuat terlebih dahulu. Dapat difilter berdasarkan status dan teks judul, dengan paginasi.
+      operationId: getDaftarBeritaAdminKelompok2
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          required: false
+          description: Filter status berita.
+          schema:
+            type: string
+            enum: [draft, diajukan, direvisi, revisi, ditolak, publish]
+        - name: q
+          in: query
+          required: false
+          description: Pencarian pada judul berita.
+          schema:
+            type: string
+            maxLength: 255
+        - name: per_page
+          in: query
+          required: false
+          description: Jumlah item per halaman.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 15
+      responses:
+        '200':
+          description: Daftar berita berhasil diambil.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminBeritaListResponse'
+        '401':
+          $ref: '#/components/responses/TidakTerautentikasi'
+        '403':
+          $ref: '#/components/responses/AksesDitolak'
+        '422':
+          $ref: '#/components/responses/ValidasiGagal'
+
+  /admin/berita/{berita}/review:
+    parameters:
+      - name: berita
+        in: path
+        required: true
+        description: ID berita yang akan ditinjau.
+        schema:
+          type: integer
+          minimum: 1
+    patch:
+      tags: [Berita admin]
+      summary: Tinjau dan ubah status berita
+      description: Hanya admin dengan izin review yang dapat memublikasikan, meminta revisi, atau menolak berita. Catatan wajib untuk keputusan `revisi` dan `tolak`.
+      operationId: patchReviewBeritaAdminKelompok2
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewBeritaRequest'
+      responses:
+        '200':
+          description: Status berita berhasil diperbarui.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BeritaResponse'
+        '401':
+          $ref: '#/components/responses/TidakTerautentikasi'
+        '403':
+          $ref: '#/components/responses/AksesDitolak'
+        '404':
+          $ref: '#/components/responses/TidakDitemukan'
+        '422':
+          $ref: '#/components/responses/ValidasiGagal'
 
   /kegiatan/{kegiatan}/dokumen:
     parameters:
@@ -1082,6 +1208,94 @@ components:
               type: array
               items:
                 $ref: '#/components/schemas/ObjekApi'
+    DashboardKegiatanResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+        data:
+          type: object
+          properties:
+            total_kegiatan:
+              type: integer
+            per_kategori:
+              type: array
+              items:
+                type: object
+                properties:
+                  kategori:
+                    type: string
+                  jumlah:
+                    type: integer
+            per_semester:
+              type: array
+              items:
+                type: object
+                properties:
+                  semester:
+                    type: integer
+                  label:
+                    type: string
+                  jumlah:
+                    type: integer
+            kegiatan_selesai:
+              type: array
+              items:
+                $ref: '#/components/schemas/ObjekApi'
+    DashboardContohResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+        data:
+          type: object
+          properties:
+            ringkasan:
+              type: object
+              properties:
+                tahun_akademik:
+                  type: string
+                jenis_semester:
+                  type: string
+                  enum: [Ganjil, Genap]
+                sks_tempuh:
+                  type: integer
+                sks_total:
+                  type: integer
+                semester_ke:
+                  type: integer
+                jumlah_mk:
+                  type: integer
+                sks_semester:
+                  type: integer
+                pengajuan_aktif:
+                  type: integer
+                dokumen_siap:
+                  type: integer
+            mata_kuliah:
+              type: array
+              items:
+                type: object
+                properties:
+                  mk:
+                    type: string
+                  dosen:
+                    type: string
+                  tingkat:
+                    type: integer
+                  semester:
+                    type: string
+                    enum: [Ganjil, Genap]
+                  tahun:
+                    type: string
+                  sks:
+                    type: integer
     KatalogMataKuliahResponse:
       type: object
       properties:
@@ -1453,6 +1667,7 @@ components:
           type: string
           format: date-time
           nullable: true
+          description: Waktu kegiatan/pengajuan dibuat.
         updated_at:
           type: string
           format: date-time
@@ -1599,6 +1814,41 @@ components:
           type: string
         data:
           $ref: '#/components/schemas/ObjekApi'
+    AdminBeritaListResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ObjekApi'
+        meta:
+          type: object
+          properties:
+            current_page:
+              type: integer
+            per_page:
+              type: integer
+            total:
+              type: integer
+            last_page:
+              type: integer
+    ReviewBeritaRequest:
+      type: object
+      required: [keputusan]
+      properties:
+        keputusan:
+          type: string
+          enum: [publish, revisi, tolak]
+        catatan:
+          type: string
+          nullable: true
+          maxLength: 2000
+          description: Wajib jika keputusan `revisi` atau `tolak`.
     KategoriListResponse:
       type: object
       properties:
