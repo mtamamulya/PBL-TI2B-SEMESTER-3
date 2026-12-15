@@ -24,7 +24,7 @@
                     :class="aktif === t ? 'border-brand text-gray-900' : 'border-transparent text-gray-400 hover:text-gray-700'"
                     class="-mb-px flex shrink-0 cursor-pointer items-center gap-2 border-b-2 px-3 py-2.5 text-sm">
                 <span x-text="t"></span>
-                <span x-show="aktif === t" x-cloak
+                <span x-show="aktif === t && !loading && !galatMuat" x-cloak
                       class="flex h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1.5 text-xs text-white"
                       x-text="jumlah(t)"></span>
             </button>
@@ -39,6 +39,8 @@
                    class="h-10 w-full rounded-lg border border-gray-200 bg-white pr-3 pl-10 text-[15px] placeholder:text-gray-400">
         </div>
     </div>
+
+    @include('dosen._galat-muat', ['aksi' => 'muatData()'])
 
     {{-- Tabel --}}
     <div class="overflow-x-auto rounded-md border border-gray-300">
@@ -57,7 +59,7 @@
                     <th scope="col" class="border-b border-gray-300 px-2.5 py-3 font-medium">Aksi</th>
                 </tr>
             </thead>
-            <tbody>
+            <tbody x-show="!loading && !galatMuat" x-cloak>
                 <template x-for="b in daftar" :key="b.id">
                     <tr class="border-b border-gray-300 last:border-b-0 hover:bg-gray-50">
                         <td class="truncate px-2.5 py-3" :title="b.judul" x-text="b.judul"></td>
@@ -83,7 +85,7 @@
                 </template>
             </tbody>
         </table>
-        <p x-show="daftar.length === 0 && !loading" x-cloak class="px-4 py-10 text-center text-sm text-gray-500">
+        <p x-show="daftar.length === 0 && !loading && !galatMuat" x-cloak class="px-4 py-10 text-center text-sm text-gray-500">
             Tidak ada berita yang cocok dengan filter ini.
         </p>
         <p x-show="loading" x-cloak class="px-4 py-10 text-center text-sm text-gray-500">
@@ -92,7 +94,7 @@
     </div>
 
     {{-- Pagination --}}
-    <nav aria-label="Halaman" x-show="totalHalaman > 1" class="flex items-center justify-center gap-2.5 pt-1 pb-4">
+    <nav aria-label="Halaman" x-show="totalHalaman > 1 && !loading && !galatMuat" class="flex items-center justify-center gap-2.5 pt-1 pb-4">
         <button type="button" x-on:click="ke(halaman - 1)" :disabled="halaman === 1" aria-label="Halaman sebelumnya"
                 class="flex size-8 cursor-pointer items-center justify-center rounded border border-brand bg-brand text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">
             <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
@@ -123,7 +125,8 @@ document.addEventListener('alpine:init', () => {
         urut: 'tanggal',
         arah: 'desc',
         permintaan: 0,
-        loading: false,
+        loading: true,
+        galatMuat: '',
         totalHalaman: 1,
         total: 0,
         warna: {
@@ -148,19 +151,24 @@ document.addEventListener('alpine:init', () => {
         async muatData() {
             const nomor = ++this.permintaan;
             this.loading = true;
+            this.galatMuat = '';
             try {
                 const params = new URLSearchParams({urut: this.urut, arah: this.arah});
                 if (this.aktif !== 'Semua') params.append('status', this.aktif.toLowerCase());
                 if (this.cari) params.append('search', this.cari);
                 params.append('page', this.halaman);
 
-                const { data, meta } = await apiBerita(`?${params.toString()}`);
+                const { success, data, meta } = await apiBerita(`?${params.toString()}`);
                 if (nomor !== this.permintaan) return;
+                if (!success || !Array.isArray(data) || !Number.isInteger(meta?.last_page) || !Number.isInteger(meta.total)) {
+                    throw new Error();
+                }
                 this.daftar = data.map(beritaUntukTampilan);
                 this.totalHalaman = meta.last_page;
                 this.total = meta.total;
-            } catch (e) {
-                console.error('Gagal memuat data:', e);
+            } catch {
+                if (nomor !== this.permintaan) return;
+                this.galatMuat = 'Daftar berita gagal dimuat. Periksa koneksi atau masuk kembali jika sesi berakhir.';
             } finally {
                 if (nomor === this.permintaan) this.loading = false;
             }

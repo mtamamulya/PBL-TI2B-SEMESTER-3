@@ -52,6 +52,11 @@ class Timeline extends Model
             ->get()->filter(fn (self $item) => $item->belumDibaca())->count();
     }
 
+    public function pelaku(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'id_user', 'id_user');
+    }
+
     public function kegiatan(): BelongsTo
     {
         return $this->belongsTo(Kegiatan::class, 'id_kegiatan', 'id_kegiatan');
