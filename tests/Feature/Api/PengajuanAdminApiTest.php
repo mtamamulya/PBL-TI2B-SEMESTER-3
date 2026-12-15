@@ -308,10 +308,21 @@ class PengajuanAdminApiTest extends TestCase
         ])->assertStatus(409);
     }
 
-    public function test_kegiatan_tanpa_template_surat_tidak_masuk_pengajuan(): void
+    public function test_surat_tanpa_template_dapat_disorot_sebelum_paginasi_dan_dibuka(): void
+    {
+        $k = $this->buatPengajuan('diajukan', 'Tanpa template');
+        $this->buatPengajuan('diajukan', 'Pengajuan terbaru');
+        Kategori::where('id_kategori', $k->id_kategori)->update(['isi_surat' => '']);
+
+        $this->sebagai()->getJson(self::API.'?per_page=1&sorot='.$k->getKey())
+            ->assertOk()->assertJsonPath('data.0.id_kegiatan', $k->getKey());
+        $this->sebagai()->getJson(self::API.'/'.$k->getKey())->assertOk();
+    }
+
+    public function test_kegiatan_langsung_tidak_masuk_pengajuan(): void
     {
         $k = $this->buatPengajuan('diajukan', 'Magang Tanpa Surat');
-        Kategori::where('id_kategori', $k->id_kategori)->update(['isi_surat' => '']);
+        Kategori::where('id_kategori', $k->id_kategori)->update(['kebutuhan' => 'kegiatan']);
 
         $this->sebagai()->getJson(self::API.'?status=semua')
             ->assertOk()

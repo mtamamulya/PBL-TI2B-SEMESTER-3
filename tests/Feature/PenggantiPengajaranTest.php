@@ -458,6 +458,38 @@ class PenggantiPengajaranTest extends TestCase
             ->where('id_dosen', $s['dosenUtama']->getKey())->count());
     }
 
+    public function test_hapus_permanen_hanya_untuk_arsip_dan_menjaga_tautan_dokumen(): void
+    {
+        $s = $this->siapkanSkenario();
+        $id = $s['idPaket'];
+        $url = "{$this->base}/arsip/$id";
+        $a = $s['penugasanA'];
+        $b = $s['penugasanB'];
+        Sanctum::actingAs($s['admin']);
+        $this->deleteJson($url)->assertNotFound();
+        $this->postJson("{$this->base}/pengampu/$a/pengganti", [
+            'id_dosen' => $s['dosenPengganti1']->getKey(), 'pertemuan_mulai' => 1, 'pertemuan_sampai' => 2,
+        ])->assertCreated();
+
+        $jenis = DB::table('jenis_dokumen')->insertGetId(['nama_jenis_dokumen' => 'Uji arsip']);
+        $dokumen = DB::table('dokumen')->insertGetId(['id_jenis_dokumen' => $jenis, 'nama_file' => 'uji.pdf']);
+        DB::table('pengajaran')->insert(['id_enrollment_kelas_mk' => $b, 'id_dokumen' => $dokumen]);
+        $this->deleteJson("{$this->base}/paket/$id")->assertOk();
+        foreach ([$s['mahasiswa']->user, $s['dosenUtama']->user] as $pengguna) {
+            Sanctum::actingAs($pengguna);
+            $this->deleteJson($url)->assertForbidden();
+        }
+        Sanctum::actingAs($s['kaprodi']);
+        $this->deleteJson($url)->assertOk();
+        $this->assertDatabaseMissing('paket_pengajaran', ['id_paket' => $id]);
+        $this->assertDatabaseMissing('pengganti_pengajaran', ['id_penugasan' => $a]);
+        $this->assertDatabaseMissing('enrollment_kelas_mata_kuliah', ['id_enrollment_kelas_mk' => $a]);
+        $this->assertSoftDeleted('enrollment_kelas_mata_kuliah', ['id_enrollment_kelas_mk' => $b, 'id_paket' => null]);
+        $this->assertDatabaseHas('pengajaran', ['id_enrollment_kelas_mk' => $b, 'id_dokumen' => $dokumen]);
+        $this->patchJson("$url/pulihkan")->assertNotFound();
+        $this->deleteJson($url)->assertNotFound();
+    }
+
     public function test_arsip_dan_pulihkan_hanya_penugasan_yang_aktif_saat_diarsipkan(): void
     {
         $s = $this->siapkanSkenario();

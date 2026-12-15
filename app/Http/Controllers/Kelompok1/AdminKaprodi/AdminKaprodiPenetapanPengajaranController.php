@@ -47,6 +47,11 @@ class AdminKaprodiPenetapanPengajaranController extends Controller
         return PenetapanPengajaranProxy::get("/arsip/{$id}");
     }
 
+    public function arsipHapus(int $id): JsonResponse
+    {
+        return PenetapanPengajaranProxy::delete("/arsip/{$id}");
+    }
+
     public function arsipPulihkan(int $id): JsonResponse
     {
         return PenetapanPengajaranProxy::patch("/arsip/{$id}/pulihkan");

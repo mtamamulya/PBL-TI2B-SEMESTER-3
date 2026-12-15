@@ -153,7 +153,7 @@
                             <th>Aksi</th>
                         </tr>
                     </thead>
-                    <x-baris-pengajuan-dashboard :rows="$rows" detail-route="kaprodi.pengajuan.show" />
+                    <x-baris-pengajuan-dashboard :rows="$rows" list-route="kaprodi.pengajuan" />
                 </table>
             </div>
         </div>

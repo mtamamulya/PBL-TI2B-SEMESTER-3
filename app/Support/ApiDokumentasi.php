@@ -5,7 +5,7 @@ namespace App\Support;
 use Illuminate\Support\Facades\Route;
 
 /**
- * Membaca daftar endpoint dari docs/openapi.yaml tanpa library YAML
+ * Membaca daftar endpoint OpenAPI Kelompok 1 tanpa library YAML
  * (hanya memakai aturan layout yang tertulis di kepala berkas itu).
  */
 class ApiDokumentasi
@@ -55,7 +55,7 @@ class ApiDokumentasi
         return $hasil;
     }
 
-    /** Daftar route API nyata: "metode path" dengan parameter diseragamkan. */
+    /** Rute API Kelompok 1 dengan parameter diseragamkan. */
     public static function routeNyata(): array
     {
         $ada = [];
@@ -64,6 +64,13 @@ class ApiDokumentasi
             if (! str_starts_with($uri, 'api/v1/')) {
                 continue;
             }
+
+            // /me terdaftar sebagai closure di BackendKel1/Autentikasi/routes.php.
+            $aksi = ltrim($r->getActionName(), '\\');
+            if (! str_starts_with($aksi, 'App\\BackendKel1\\') && $r->getName() !== 'api.me') {
+                continue;
+            }
+
             $path = self::seragam(substr($uri, strlen('api/v1')));
             foreach ($r->methods() as $metode) {
                 $ada[strtolower($metode).' '.$path] = true;

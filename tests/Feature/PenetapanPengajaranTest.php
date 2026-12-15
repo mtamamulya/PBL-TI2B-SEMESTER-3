@@ -195,6 +195,7 @@ class PenetapanPengajaranTest extends TestCase
             $this->getJson(route($nama.'.arsip.index', ['id_tahun_akademik' => 8, 'angkatan' => 2026]))->assertOk();
             $this->getJson(route($nama.'.arsip.detail', 8))->assertOk();
             $this->patchJson(route($nama.'.arsip.pulihkan', 8))->assertOk();
+            $this->deleteJson(route($nama.'.arsip.hapus', 8))->assertOk();
         }
     }
 }

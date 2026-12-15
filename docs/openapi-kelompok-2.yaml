@@ -333,7 +333,7 @@ paths:
     put:
       tags: [Pengajuan kegiatan]
       summary: Perbarui pengajuan kegiatan
-      description: Memperbarui data kegiatan milik mahasiswa. Kirim `multipart/form-data` bila menyertakan berkas; POST ke URL yang sama juga didukung untuk klien unggah berkas.
+      description: Memperbarui data kegiatan milik mahasiswa. Jika status sebelumnya `Perlu Revisi` atau `Direvisi`, pembaruan otomatis menambahkan riwayat timeline baru berstatus `diajukan`. Kirim `multipart/form-data` bila menyertakan berkas; POST ke URL yang sama juga didukung untuk klien unggah berkas.
       operationId: putPengajuanMahasiswaKelompok2
       security:
         - bearerAuth: []
@@ -1408,6 +1408,84 @@ components:
           type: string
           format: uri
           maxLength: 500
+    AnggotaKegiatan:
+      type: object
+      properties:
+        id_user:
+          type: integer
+        peran:
+          type: string
+          example: Ketua
+        nama:
+          type: string
+        nim:
+          type: string
+          nullable: true
+        email:
+          type: string
+          nullable: true
+    InfoMahasiswaPengajuan:
+      type: object
+      properties:
+        name:
+          type: string
+        nim:
+          type: string
+        prodi:
+          type: string
+        angkatan:
+          type: string
+    KegiatanItem:
+      type: object
+      properties:
+        id_kegiatan:
+          type: integer
+        id_kategori:
+          type: integer
+        id_user:
+          type: integer
+        nama_kegiatan:
+          type: string
+        dosen_pendamping:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          nullable: true
+        updated_at:
+          type: string
+          format: date-time
+          nullable: true
+        kategori:
+          $ref: '#/components/schemas/ObjekApi'
+        status_terkini:
+          $ref: '#/components/schemas/ObjekApi'
+        timeline:
+          type: array
+          items:
+            $ref: '#/components/schemas/ObjekApi'
+        dokumen:
+          type: array
+          items:
+            $ref: '#/components/schemas/Dokumen'
+        detail:
+          type: array
+          items:
+            $ref: '#/components/schemas/ObjekApi'
+    KegiatanDetail:
+      allOf:
+        - $ref: '#/components/schemas/KegiatanItem'
+        - type: object
+          properties:
+            user:
+              $ref: '#/components/schemas/ObjekApi'
+            student:
+              $ref: '#/components/schemas/InfoMahasiswaPengajuan'
+            anggota:
+              type: array
+              items:
+                $ref: '#/components/schemas/AnggotaKegiatan'
     KegiatanListResponse:
       type: object
       properties:
@@ -1419,7 +1497,7 @@ components:
         data:
           type: array
           items:
-            $ref: '#/components/schemas/ObjekApi'
+            $ref: '#/components/schemas/KegiatanItem'
     KegiatanResponse:
       type: object
       properties:
@@ -1429,7 +1507,7 @@ components:
         message:
           type: string
         data:
-          $ref: '#/components/schemas/ObjekApi'
+          $ref: '#/components/schemas/KegiatanDetail'
     BeritaRequest:
       type: object
       properties:

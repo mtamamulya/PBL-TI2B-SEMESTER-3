@@ -15,6 +15,7 @@ Route::prefix('penetapan-pengajaran')->middleware('auth:sanctum')->group(functio
             Route::get('opsi', 'opsi');
             Route::get('arsip', 'daftarArsip');
             Route::get('arsip/{id}', 'detailArsip')->whereNumber('id');
+            Route::delete('arsip/{id}', 'hapusArsip')->whereNumber('id');
             Route::patch('arsip/{id}/pulihkan', 'pulihkan')->whereNumber('id');
             Route::get('paket', 'index');
             Route::post('paket', 'store');
