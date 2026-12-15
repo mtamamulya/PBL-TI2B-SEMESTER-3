@@ -40,7 +40,9 @@
             Memuat data pengajuan dari database...
         </div>
 
-        <div x-show="!loading" class="flex flex-col gap-5">
+        @include('dosen._galat-muat', ['aksi' => 'fetchData()'])
+
+        <div x-show="!loading && !galatMuat" x-cloak class="flex flex-col gap-5">
             <template x-for="k in tampil" :key="k.id">
                 <article class="flex flex-col gap-5 rounded-lg border border-gray-200 p-4">
                     <div class="flex items-start justify-between gap-3">
@@ -108,6 +110,7 @@
             Alpine.data('pengajuanDosen', () => ({
                 daftar: [],
                 loading: true,
+                galatMuat: '',
                 tab: ['Semua', 'Diajukan', 'Direview', 'Direvisi', 'Ditolak', 'Diterima', 'Selesai'],
                 aktif: 'Semua',
                 cari: '',
@@ -136,7 +139,8 @@
 
                 fetchData() {
                     this.loading = true;
-                    fetch('/api/v1/dosen/pengajuan', {
+                    this.galatMuat = '';
+                    return fetch('/api/v1/dosen/pengajuan', {
                         headers: {
                             'Accept': 'application/json',
                             'X-Requested-With': 'XMLHttpRequest'
@@ -144,37 +148,40 @@
                         credentials: 'same-origin'
                     })
                     .then(res => {
-                        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                        if (!res.ok) throw res;
                         return res.json();
                     })
                     .then(res => {
-                        if (res.status === 'success' && Array.isArray(res.data)) {
-                            this.daftar = res.data.map(item => {
-                                const rawStatus = item.status_terkini?.status || 'draft';
-                                const statusFormatted = rawStatus.charAt(0).toUpperCase() + rawStatus.slice(1).toLowerCase();
-                                const alur = this.alurMap[statusFormatted] || this.alurMap['Draft'];
+                        if (res.status !== 'success' || !Array.isArray(res.data)) throw new Error();
+                        this.daftar = res.data.map(item => {
+                            const rawStatus = item.status_terkini?.status || 'draft';
+                            const statusFormatted = rawStatus.charAt(0).toUpperCase() + rawStatus.slice(1).toLowerCase();
+                            const alur = this.alurMap[statusFormatted] || this.alurMap['Draft'];
 
-                                const rawDate = item.status_terkini?.tanggal_status || item.created_at;
-                                const tanggalFormatted = rawDate 
-                                    ? new Date(rawDate).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })
-                                    : '-';
+                            const rawDate = item.status_terkini?.tanggal_status || item.created_at;
+                            const tanggalFormatted = rawDate
+                                ? new Date(rawDate).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })
+                                : '-';
 
-                                return {
-                                    id: item.id_kegiatan,
-                                    judul: item.nama_kegiatan,
-                                    oleh: '{{ auth()->user()->dosen->nama ?? auth()->user()->email ?? "Dosen" }}',
-                                    kategori: item.kategori?.nama_kategori || 'Umum',
-                                    tanggal: tanggalFormatted,
-                                    status: statusFormatted,
-                                    catatan: item.status_terkini?.catatan_revisi || null,
-                                    langkah: alur.langkah,
-                                    warna: alur.warna,
-                                    label3: alur.label3
-                                };
-                            });
-                        }
+                            return {
+                                id: item.id_kegiatan,
+                                judul: item.nama_kegiatan,
+                                oleh: '{{ auth()->user()->dosen->nama ?? auth()->user()->email ?? "Dosen" }}',
+                                kategori: item.kategori?.nama_kategori || 'Umum',
+                                tanggal: tanggalFormatted,
+                                status: statusFormatted,
+                                catatan: item.status_terkini?.catatan_revisi || null,
+                                langkah: alur.langkah,
+                                warna: alur.warna,
+                                label3: alur.label3
+                            };
+                        });
                     })
-                    .catch(err => console.error('Gagal mengambil daftar pengajuan:', err))
+                    .catch(err => {
+                        this.galatMuat = [401, 419].includes(err.status)
+                            ? 'Sesi berakhir. Silakan masuk kembali.'
+                            : 'Daftar pengajuan gagal dimuat.';
+                    })
                     .finally(() => { this.loading = false; });
                 },
 
