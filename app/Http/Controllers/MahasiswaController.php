@@ -6,6 +6,7 @@ use App\BackendKel1\Kurikulum\KurikulumAngkatan;
 use App\BackendKel2\Akademik\PeriodeAkademik;
 use App\BackendKel2\Dashboard\ContohDashboardMahasiswa;
 use App\BackendKel2\Dashboard\DashboardController as BackendDashboardController;
+use App\BackendKel3\Dashboard\NotifikasiMahasiswa;
 use App\Models\AnggotaKegiatan;
 use App\Models\JenisDokumen;
 use App\Models\Kegiatan;
@@ -482,6 +483,9 @@ class MahasiswaController extends Controller
                 'prodi' => $penempatan?->nama_prodi ?? '—',
             ],
             'prestasi' => $prestasi,
+            'notifikasiTerbaru' => $user instanceof User
+                ? app(NotifikasiMahasiswa::class)->daftar($user, 5)
+                : [],
             'total' => $prestasi->count(),
             'akademik' => $prestasi->where('jenis', 'Akademik')->count(),
             'nonakademik' => $prestasi->where('jenis', 'Nonakademik')->count(),

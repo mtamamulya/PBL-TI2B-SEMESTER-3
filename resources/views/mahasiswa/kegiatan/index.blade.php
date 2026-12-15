@@ -383,6 +383,10 @@
             </div>
 
             <div class="mt-6 flex justify-end gap-2 border-t border-gray-200 pt-4">
+                <a x-show="activeItem?.detail_url" :href="activeItem?.detail_url"
+                   class="flex h-10 items-center rounded-lg border border-gray-300 bg-white px-5 text-sm font-medium text-gray-700 transition hover:bg-gray-50">
+                    Lihat riwayat kegiatan
+                </a>
                 <a x-show="activeItem?.editable && activeItem?.edit_url" :href="activeItem?.edit_url"
                    class="flex h-10 items-center rounded-lg bg-brand px-5 text-sm font-medium text-white transition hover:bg-blue-700">
                     Edit kegiatan
