@@ -35,7 +35,8 @@
 
             <p x-show="loading" class="py-4 text-sm text-gray-500">Memuat riwayat status...</p>
 
-            <ol x-show="!loading" x-cloak>
+            @include('dosen._galat-muat', ['aksi' => 'ambilTimeline()'])
+            <ol x-show="!loading && !galatMuat" x-cloak>
                 <template x-for="(r, idx) in riwayat" :key="r.id_timeline || idx">
                     <li class="flex gap-3">
                         <div class="flex flex-col items-center">
@@ -65,7 +66,7 @@
         </section>
 
         {{-- KOLOM KANAN: DETAIL, CATATAN REVISI & AJUKAN ULANG --}}
-        <div class="flex flex-col gap-5">
+        <div x-show="!loading && !galatMuat" x-cloak class="flex flex-col gap-5">
 
             {{-- JIKA STATUS DIREVISI: TAMPILKAN CATATAN ADMIN --}}
             <template x-if="isDosen && !loading && ['Diterima', 'Selesai'].includes(statusSekarang)">
@@ -148,7 +149,8 @@
             isDosen,
             loading: true,
             submitting: false,
-            statusSekarang: 'Diajukan',
+            statusSekarang: null,
+            galatMuat: '',
             catatanRevisiTerakhir: '',
             catatanPerbaikan: '',
             galat: '',
@@ -190,7 +192,10 @@
 
             ambilTimeline() {
                 this.loading = true;
-                fetch(`/api/v1/dosen/pengajuan/${pengajuanId}/timeline`, {
+                this.galatMuat = '';
+                this.statusSekarang = null;
+                this.catatanRevisiTerakhir = '';
+                return fetch(`/api/v1/dosen/pengajuan/${pengajuanId}/timeline`, {
                     headers: {
                         'Accept': 'application/json',
                         'X-Requested-With': 'XMLHttpRequest'
@@ -198,45 +203,50 @@
                     credentials: 'same-origin'
                 })
                 .then(res => {
-                    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                    if (!res.ok) throw res;
                     return res.json();
                 })
                 .then(res => {
-                    if (res.status === 'success' && res.data) {
-                        this.info.nama = res.data.nama_kegiatan;
-                        this.info.skim = res.data.skim;
-                        this.info.bidang = res.data.kelompok_bidang;
-                        this.info.kategori = res.data.kategori?.nama_kategori || 'Umum';
-                        this.statusSekarang = this.formatStatus(res.data.status_terkini);
+                    if (res.status !== 'success' || !Array.isArray(res.data?.riwayat_tahapan) ||
+                        !Object.hasOwn(res.data, 'status_terkini')) throw new Error();
+                    this.info.nama = res.data.nama_kegiatan;
+                    this.info.skim = res.data.skim;
+                    this.info.bidang = res.data.kelompok_bidang;
+                    this.info.kategori = res.data.kategori?.nama_kategori || 'Umum';
+                    this.statusSekarang = this.formatStatus(res.data.status_terkini);
 
-                        this.riwayat = (res.data.riwayat_tahapan || []).map(item => {
-                            const judul = this.formatStatus(item.status);
-                            const tgl = item.tanggal_status
-                                ? new Date(item.tanggal_status).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) + ' · ' +
-                                  new Date(item.tanggal_status).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }).replace(':', '.')
-                                : '-';
+                    this.riwayat = res.data.riwayat_tahapan.map(item => {
+                        const judul = this.formatStatus(item.status);
+                        const tgl = item.tanggal_status
+                            ? new Date(item.tanggal_status).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) + ' · ' +
+                              new Date(item.tanggal_status).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }).replace(':', '.')
+                            : '-';
 
-                            if (judul === 'Direvisi' && item.catatan_revisi) {
-                                this.catatanRevisiTerakhir = item.catatan_revisi;
-                            }
+                        if (judul === 'Direvisi' && item.catatan_revisi) {
+                            this.catatanRevisiTerakhir = item.catatan_revisi;
+                        }
 
-                            return {
-                                id_timeline: item.id_timeline,
-                                judul: judul,
-                                tipe: this.tipeWarna(judul),
-                                waktu: tgl,
-                                oleh: judul === 'Diajukan' ? this.pengaju : this.peninjau,
-                                catatan: item.catatan_revisi
-                            };
-                        });
-                    }
+                        return {
+                            id_timeline: item.id_timeline,
+                            judul: judul,
+                            tipe: this.tipeWarna(judul),
+                            waktu: tgl,
+                            oleh: judul === 'Diajukan' ? this.pengaju : this.peninjau,
+                            catatan: item.catatan_revisi
+                        };
+                    });
                 })
-                .catch(err => console.error('Gagal mengambil timeline:', err))
+                .catch(err => {
+                    this.statusSekarang = null;
+                    this.galatMuat = [401, 419].includes(err.status)
+                        ? 'Sesi berakhir. Silakan masuk kembali.'
+                        : err.status === 404 ? 'Pengajuan tidak ditemukan.' : 'Riwayat pengajuan gagal dimuat.';
+                })
                 .finally(() => { this.loading = false; });
             },
 
             kirimPengajuan() {
-                if (this.submitting) return;
+                if (this.submitting || this.loading || this.galatMuat || !['Draft', 'Direvisi'].includes(this.statusSekarang)) return;
                 const aksi = this.statusSekarang === 'Direvisi' ? 'ajukan-ulang' : 'ajukan';
                 this.galat = '';
                 this.submitting = true;

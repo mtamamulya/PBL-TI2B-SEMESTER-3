@@ -29,3 +29,18 @@ test('Daftar membedakan gagal memuat dan hasil kosong setelah mencoba lagi', asy
     assert.equal(daftar.galatMuat, '');
     assert.equal(daftar.daftar.length, 0);
 });
+
+test('Detail gagal tidak menampilkan status palsu atau mengirim pengajuan', async () => {
+    const responses = [{ ok: false, status: 404 }, sukses({}), sukses({ status_terkini: null, riwayat_tahapan: [] })];
+    const detail = komponen('pengajuan/show', { fetch: async () => responses.shift() })('Dosen', 'Admin', 1, true);
+    for (let i = 0; i < 2; i++) {
+        await detail.ambilTimeline();
+        assert.equal(detail.statusSekarang, null);
+        assert.ok(detail.galatMuat);
+        detail.kirimPengajuan();
+        assert.equal(detail.submitting, false);
+    }
+    await detail.ambilTimeline();
+    assert.equal(detail.galatMuat, '');
+    assert.equal(detail.statusSekarang, 'Draft');
+});
