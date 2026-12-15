@@ -48,7 +48,7 @@ info:
 
 servers:
   - url: /api/v1
-    description: Server yang sedang dibuka (buka halaman ini di port API, mis. http://127.0.0.1:8001/api/docs)
+    description: Server yang sedang dibuka (buka halaman ini di port API, mis. http://127.0.0.1:8001/api/docs/kelompok-1)
 
 tags:
   - name: Kelas
