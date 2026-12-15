@@ -66,6 +66,46 @@
         </div>
     </div>
 
+    <section class="flex flex-col gap-4 rounded-lg bg-white p-4 shadow-sm" aria-labelledby="notifikasi-prestasi">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h2 id="notifikasi-prestasi" class="text-xl font-medium text-gray-900">Notifikasi terbaru</h2>
+                <p class="text-sm text-gray-500">Pembaruan pengajuan, tag tim, dan informasi lainnya.</p>
+            </div>
+            <a href="{{ route('mahasiswa.notifikasi') }}"
+               class="rounded-lg bg-blue-100 px-4 py-2 text-sm font-medium text-brand transition hover:bg-blue-200">
+                Lihat semua notifikasi
+            </a>
+        </div>
+
+        <div class="divide-y divide-gray-200">
+            @forelse ($notifikasiTerbaru as $item)
+                <article class="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
+                    <span @class([
+                        'mt-1 size-2.5 shrink-0 rounded-full',
+                        'bg-blue-600' => $item['unread'],
+                        'bg-gray-300' => ! $item['unread'],
+                    ]) aria-hidden="true"></span>
+                    <div class="min-w-0 flex-1">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h3 class="font-medium text-gray-900">{{ $item['title'] }}</h3>
+                            <span class="rounded-md bg-gray-100 px-2 py-0.5 text-xs text-gray-600">
+                                {{ ['tim' => 'Tim', 'pengajuan' => 'Pengajuan', 'kegiatan' => 'Kegiatan', 'sistem' => 'Sistem'][$item['type']] ?? ucfirst($item['type']) }}
+                            </span>
+                        </div>
+                        <p class="mt-1 text-sm text-gray-600">{{ $item['body'] }}</p>
+                        <time class="mt-1 block text-xs text-gray-400" datetime="{{ $item['waktu_iso'] }}">{{ $item['time'] }}</time>
+                    </div>
+                    @if ($item['unread'])
+                        <span class="shrink-0 text-xs font-medium text-blue-700">Belum dibaca</span>
+                    @endif
+                </article>
+            @empty
+                <p class="py-2 text-sm text-gray-500">Belum ada notifikasi.</p>
+            @endforelse
+        </div>
+    </section>
+
     {{-- Kartu ringkasan: style kartu putih bersih Pengajuan; angka mengikuti daftar yang tampil --}}
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
         <div class="{{ $statCardCls }}">

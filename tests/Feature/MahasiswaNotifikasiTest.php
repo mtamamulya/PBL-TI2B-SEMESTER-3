@@ -185,6 +185,41 @@ class MahasiswaNotifikasiTest extends TestCase
             ->assertJsonPath('data.terbaru.unread', true);
     }
 
+    public function test_student_prestasi_page_shows_submission_and_team_notifications(): void
+    {
+        $mahasiswa = $this->user(4, 'prestasi-notification-student@example.test');
+        $pemilikTim = $this->user(4, 'prestasi-notification-owner@example.test');
+        $pengajuan = $this->kegiatan($mahasiswa, 'Pengajuan mahasiswa');
+        $timelinePengajuan = $this->tambahStatus($pengajuan, 'diajukan');
+        $kegiatanTim = $this->kegiatan($pemilikTim, 'Kegiatan dengan tag');
+        DB::table('anggota_kegiatan')->insert([
+            'id_kegiatan' => $kegiatanTim->getKey(),
+            'id_user' => $mahasiswa->getKey(),
+            'peran' => 'anggota',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $timelineTim = $this->tambahStatus($kegiatanTim, 'diajukan');
+
+        $this->actingAs($mahasiswa)
+            ->get(route('mahasiswa.prestasi'))
+            ->assertOk()
+            ->assertSee('Notifikasi terbaru')
+            ->assertSee('Pengajuan terkirim')
+            ->assertSee('Anda ditambahkan ke kegiatan')
+            ->assertSee('Lihat semua notifikasi')
+            ->assertViewHas('notifikasiTerbaru', function (array $items) use ($timelinePengajuan, $timelineTim, $pengajuan, $kegiatanTim): bool {
+                $byId = collect($items)->keyBy('id');
+
+                return $byId->has('k-'.$timelinePengajuan->getKey())
+                    && $byId->has('k-'.$timelineTim->getKey())
+                    && $byId['k-'.$timelinePengajuan->getKey()]['type'] === 'pengajuan'
+                    && $byId['k-'.$timelineTim->getKey()]['type'] === 'tim'
+                    && $byId['k-'.$timelinePengajuan->getKey()]['href'] === route('pengajuan.show', $pengajuan->getKey(), false)
+                    && $byId['k-'.$timelineTim->getKey()]['href'] === route('kegiatan.show', $kegiatanTim->getKey(), false);
+            });
+    }
+
     public function test_activity_history_and_application_notifications_have_distinct_types_and_targets(): void
     {
         $mahasiswa = $this->user(4, 'activity-source-student@example.test');
@@ -197,6 +232,80 @@ class MahasiswaNotifikasiTest extends TestCase
 
         $this->assertSame('kegiatan', $item['type']);
         $this->assertSame(route('kegiatan.show', $riwayat->getKey(), false), $item['href']);
+    }
+
+    public function test_tagged_student_notification_opens_read_only_activity_history(): void
+    {
+        $pemilik = $this->user(4, 'activity-owner@example.test');
+        $teman = $this->user(4, 'tagged-student@example.test');
+        $kegiatan = $this->kegiatan($pemilik, 'Kegiatan Tim');
+        $tanggalMulai = DB::table('isian_kategori')->insertGetId([
+            'id_kategori' => $kegiatan->id_kategori,
+            'input' => 'Tanggal Mulai',
+            'jenis_input' => 'tanggal',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ], 'id_isian_kategori');
+        $penyelenggara = DB::table('isian_kategori')->insertGetId([
+            'id_kategori' => $kegiatan->id_kategori,
+            'input' => 'Tempat Magang',
+            'jenis_input' => 'teks',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ], 'id_isian_kategori');
+        $kegiatan->detail()->createMany([
+            ['id_isian_kategori' => $tanggalMulai, 'isian' => '2026-12-01'],
+            ['id_isian_kategori' => $penyelenggara, 'isian' => 'Politeknik Negeri'],
+        ]);
+        DB::table('anggota_kegiatan')->insert([
+            'id_kegiatan' => $kegiatan->getKey(),
+            'id_user' => $teman->getKey(),
+            'peran' => 'anggota',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $timeline = $this->tambahStatus($kegiatan, 'diajukan');
+
+        $this->actingAs($teman);
+        $notificationResponse = $this->get(route('mahasiswa.notifikasi'))->assertOk();
+        $notification = collect($notificationResponse->viewData('notifikasi'))
+            ->firstWhere('id', 'k-'.$timeline->getKey());
+
+        $this->assertSame('tim', $notification['type']);
+        $this->assertSame(route('kegiatan.show', $kegiatan->getKey(), false), $notification['href']);
+        $this->get($notification['href'])
+            ->assertOk()
+            ->assertSee('Riwayat Kegiatan')
+            ->assertSee('Kegiatan Tim')
+            ->assertSee('Diajukan')
+            ->assertSee('1 Desember 2026')
+            ->assertSee('Politeknik Negeri')
+            ->assertDontSee('Edit pengajuan')
+            ->assertDontSee('Hapus pengajuan')
+            ->assertDontSee('Edit kegiatan');
+
+        $this->get(route('kegiatan.index'))
+            ->assertOk()
+            ->assertViewHas('allActivities', function ($activities) use ($kegiatan): bool {
+                $activity = $activities->firstWhere('id', 'kegiatan-'.$kegiatan->getKey());
+
+                return $activity !== null
+                    && $activity['peran'] === 'Anggota'
+                    && $activity['editable'] === false
+                    && $activity['edit_url'] === null
+                    && $activity['detail_url'] === route('kegiatan.show', $kegiatan->getKey());
+            });
+        $this->get(route('pengajuan.index'))
+            ->assertOk()
+            ->assertViewHas('all', fn ($submissions): bool => $submissions->isEmpty());
+
+        $this->get(route('kegiatan.edit', $kegiatan->getKey()))->assertNotFound();
+        $this->put(route('kegiatan.update', $kegiatan->getKey()), ['nama_kegiatan' => 'Diubah'])->assertNotFound();
+        $this->delete(route('pengajuan.destroy', $kegiatan->getKey()))->assertNotFound();
+        $this->assertDatabaseHas('kegiatan', [
+            'id_kegiatan' => $kegiatan->getKey(),
+            'nama_kegiatan' => 'Kegiatan Tim',
+        ]);
     }
 
     public function test_student_notifications_group_older_items_by_calendar_date(): void

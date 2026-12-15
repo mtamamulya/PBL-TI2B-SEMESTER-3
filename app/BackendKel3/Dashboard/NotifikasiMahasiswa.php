@@ -155,7 +155,7 @@ class NotifikasiMahasiswa
             }
 
             $waktu = $this->waktu($item->tanggal_status ?? $item->created_at);
-            $tujuan = $isRiwayatKegiatan ? 'kegiatan.show' : 'pengajuan.show';
+            $tujuan = $isAnggota || $isRiwayatKegiatan ? 'kegiatan.show' : 'pengajuan.show';
             $href = Route::has($tujuan) ? route($tujuan, $kegiatan->getKey(), false) : '#';
             $jenis = $isAnggota ? 'tim' : ($isRiwayatKegiatan ? 'kegiatan' : 'pengajuan');
 
