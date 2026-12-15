@@ -181,8 +181,23 @@ class Kegiatan extends Model implements Workflowable
     public function nilaiIsian(string $input): ?string
     {
         $details = $this->relationLoaded('detail') ? $this->detail : $this->detail()->with('isianKategori')->get();
+        $identitas = $this->identitasIsian($input);
 
-        return $details->first(fn ($detail) => $detail->isianKategori?->input === $input)?->isian;
+        return $details->first(fn ($detail) => $detail->isianKategori
+            && $this->identitasIsian($detail->isianKategori->input) === $identitas)?->isian;
+    }
+
+    private function identitasIsian(string $input): string
+    {
+        $identitas = mb_strtolower(trim(preg_replace('/[\s_-]+/u', ' ', $input) ?? $input));
+        $identitas = trim(preg_replace('/\s*\((?:optional|opsional)\)\s*$/u', '', $identitas) ?? $identitas);
+
+        return match ($identitas) {
+            'organizer', 'nama penyelenggara', 'nama perusahaan', 'perusahaan / penyelenggara', 'company / organizer', 'tempat magang' => 'penyelenggara',
+            'start date' => 'tanggal mulai',
+            'end date' => 'tanggal selesai',
+            default => $identitas,
+        };
     }
 
     public function dokumen(): HasMany
