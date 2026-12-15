@@ -19,6 +19,7 @@
     $mahasiswaLandingActive = request()->routeIs('mahasiswa.index');
     $mahasiswaSubmenuOpen = request()->routeIs('mahasiswa.mata-kuliah*', 'mahasiswa.prestasi*');
 @endphp
+<div x-data="{ openLogoutModal: false }">
 <header class="sticky top-0 z-40 shrink-0 bg-white/95 backdrop-blur-sm">
     <div class="flex h-14 items-center px-3 sm:px-5 lg:h-[68px]">
         <a href="{{ route('pengajuan.index') }}" class="flex min-w-0 items-center gap-2 lg:hidden">
@@ -118,18 +119,16 @@
                     </a>
 
                     @if (Route::has('logout'))
-                        <form method="POST" action="{{ route('logout') }}">
-                            @csrf
-                            <button type="submit" class="flex w-full items-center gap-3 rounded-xl px-2 py-1.5 text-left text-base font-semibold text-[#E5484D] transition hover:bg-[#FEF2F2]">
-                                <svg class="size-5 text-[#E5484D]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M17 16l4-4m0 0-4-4m4 4H7m6 4v1a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h4a3 3 0 0 1 3 3v1"></path>
-                                </svg>
-                                <span>Keluar</span>
-                            </button>
-                        </form>
+                        <button type="button"
+                                x-on:click="openProfile = false; openLogoutModal = true"
+                                class="flex w-full items-center gap-3 rounded-xl px-2 py-1.5 text-left text-base font-semibold text-[#E5484D] transition hover:bg-[#FEF2F2]">
+                            <svg class="size-5 text-[#E5484D]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M17 16l4-4m0 0-4-4m4 4H7m6 4v1a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h4a3 3 0 0 1 3 3v1"></path>
+                            </svg>
+                            <span>Keluar</span>
+                        </button>
                     @endif
                 </div>
-            </div>
             </div>
         </div>
     </div>
@@ -197,6 +196,45 @@
         </nav>
     </div>
 </header>
+
+@if (Route::has('logout'))
+    <div x-show="openLogoutModal" x-cloak x-transition.opacity
+         x-on:keydown.escape.window="openLogoutModal = false"
+         class="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+         x-on:click.self="openLogoutModal = false">
+        <div role="alertdialog" aria-modal="true" aria-labelledby="judul-logout-header"
+             class="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+            <div class="flex items-start gap-3.5">
+                <div class="flex size-11 shrink-0 items-center justify-center rounded-full bg-red-100 text-[#EF4444]">
+                    <svg class="size-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
+                    </svg>
+                </div>
+                <div class="flex flex-col gap-1">
+                    <h3 id="judul-logout-header" class="text-base font-bold text-[#111827] sm:text-lg">Keluar dari aplikasi?</h3>
+                    <p class="text-xs leading-relaxed text-[#6B7280]">
+                        Apakah Anda yakin ingin keluar dari akun ini? Anda perlu masuk kembali untuk mengakses halaman mahasiswa.
+                    </p>
+                </div>
+            </div>
+
+            <div class="mt-6 flex items-center justify-end gap-2 border-t border-[#F3F4F6] pt-4">
+                <button type="button" x-on:click="openLogoutModal = false"
+                        class="rounded-xl border border-[#E5E7EB] bg-white px-4 py-2 text-xs font-semibold text-[#4B5563] transition hover:bg-gray-50">
+                    Batal
+                </button>
+                <form method="POST" action="{{ route('logout') }}" class="inline">
+                    @csrf
+                    <button type="submit"
+                            class="rounded-xl bg-[#EF4444] px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-red-600">
+                        Ya, Keluar
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+@endif
+</div>
 
 @once
     @push('scripts')
