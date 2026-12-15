@@ -78,6 +78,10 @@
                                                 <rect x="4.5" y="5" width="15" height="15.5" rx="2.5"/>
                                                 <path d="M9 3.5h6v3H9zM9 13.5l2.2 2.2 4-4.4"/>
                                             </svg>
+                                            <svg x-show="n.type === 'prestasi'" x-cloak class="size-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                <path d="M8 4h8v4a4 4 0 0 1-8 0V4Z"/>
+                                                <path d="M8 6H5v2a4 4 0 0 0 4 4M16 6h3v2a4 4 0 0 1-4 4M12 12v5m-4 3h8m-7-3h6"/>
+                                            </svg>
                                             {{-- Ikon input kegiatan dari menu Kegiatan --}}
                                             <svg x-show="n.type === 'kegiatan'" x-cloak class="size-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                                 <rect x="3.5" y="5" width="17" height="15.5" rx="2"/>
@@ -155,6 +159,7 @@
 
             label: {
                 pengajuan: 'Pengajuan',
+                prestasi: 'Prestasi',
                 kegiatan: 'Kegiatan',
                 tim: 'Tim',
                 sistem: 'Sistem',
@@ -162,6 +167,7 @@
             },
             warna: {
                 pengajuan: { tile: 'bg-blue-100 text-blue-700', tag: 'bg-blue-100 text-blue-700' },
+                prestasi: { tile: 'bg-orange-100 text-orange-700', tag: 'bg-orange-100 text-orange-700' },
                 kegiatan: { tile: 'bg-amber-100 text-amber-700', tag: 'bg-amber-100 text-amber-700' },
                 tim: { tile: 'bg-violet-100 text-violet-700', tag: 'bg-violet-100 text-violet-700' },
                 sistem: { tile: 'bg-emerald-100 text-emerald-700', tag: 'bg-emerald-100 text-emerald-700' },
@@ -197,6 +203,7 @@
                     ['kegiatan', 'Kegiatan'],
                     ['berita', 'Berita'],
                     ['pengajuan', 'Pengajuan'],
+                    ['prestasi', 'Prestasi'],
                     ['tim', 'Tim'],
                     ['sistem', 'Sistem'],
                 ] : [
