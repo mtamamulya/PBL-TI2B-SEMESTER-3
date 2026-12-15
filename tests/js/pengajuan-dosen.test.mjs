@@ -75,3 +75,24 @@ test('Tanggal pengajuan pertama tetap sama setelah revisi dan persetujuan', asyn
     assert.equal(daftar.daftar[1].tanggal, '');
     assert.equal(daftar.daftar[2].tanggal, '1 November 2026');
 });
+
+test('Daftar berita dapat dicoba lagi dan mengabaikan kegagalan filter lama', async () => {
+    let tolak;
+    const tertunda = new Promise((_, reject) => { tolak = reject; });
+    const berhasil = { success: true, data: [{ id: 42 }], meta: { total: 1, last_page: 1 } };
+    const responses = [{ success: false }, tertunda, berhasil];
+    const berita = komponen('berita/index', {
+        URLSearchParams, apiBerita: async () => responses.shift(), beritaUntukTampilan: row => row,
+    })();
+    await berita.muatData();
+    assert.ok(berita.galatMuat);
+    assert.equal(berita.loading, false);
+    const lama = berita.muatData();
+    berita.aktif = 'Draft';
+    await berita.muatData();
+    tolak(new Error('503'));
+    await lama;
+    assert.equal(berita.galatMuat, '');
+    assert.equal(berita.daftar[0].id, 42);
+    assert.equal(berita.total, 1);
+});
