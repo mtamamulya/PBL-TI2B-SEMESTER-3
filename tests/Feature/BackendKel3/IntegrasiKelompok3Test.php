@@ -67,6 +67,23 @@ class IntegrasiKelompok3Test extends TestCase
         $this->getJson('/api/v1/dosen/pengajuan?status=semua')->assertOk()->assertJsonCount(3, 'data');
     }
 
+    public function test_daftar_memuat_satu_status_per_kegiatan_dan_riwayat_lengkap_tetap_di_detail(): void
+    {
+        $kegiatan = $this->activity();
+        foreach (['diajukan', 'direvisi', 'diajukan', 'direview'] as $menit => $status) {
+            $this->tambahStatus($kegiatan, $status, $menit);
+        }
+
+        $url = '/api/v1/dosen/pengajuan';
+        $this->actingAs($this->owner, 'sanctum');
+        $this->getJson($url)->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonMissingPath('data.0.timeline')
+            ->assertJsonPath('data.0.status_terkini.status', 'direview');
+        $this->getJson($url.'/'.$kegiatan->getKey().'/timeline')
+            ->assertOk()->assertJsonCount(4, 'data.riwayat_tahapan');
+    }
+
     public function test_login_pengajuan_review_admin_kaprodi_sampai_unduh_surat(): void
     {
         $token = $this->postJson('/api/v1/login', [

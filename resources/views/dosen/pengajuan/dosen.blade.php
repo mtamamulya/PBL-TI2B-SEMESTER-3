@@ -158,9 +158,7 @@
                             const statusFormatted = rawStatus.charAt(0).toUpperCase() + rawStatus.slice(1).toLowerCase();
                             const alur = this.alurMap[statusFormatted] || this.alurMap['Draft'];
 
-                            // API mengurutkan timeline dari tahap paling awal.
-                            const pengajuan = item.timeline?.find(t => t.status?.toLowerCase() === 'diajukan');
-                            const rawDate = statusFormatted === 'Draft' ? item.created_at : pengajuan?.tanggal_status;
+                            const rawDate = statusFormatted === 'Draft' ? item.created_at : item.tanggal_pengajuan;
                             const tanggalFormatted = rawDate && !Number.isNaN(Date.parse(rawDate))
                                 ? new Date(rawDate).toLocaleDateString('id-ID', {
                                     day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta',

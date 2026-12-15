@@ -1214,6 +1214,7 @@ paths:
   /dosen/pengajuan:
     get:
       summary: 'Daftar pengajuan'
+      description: Riwayat lengkap tersedia melalui GET /dosen/pengajuan/{id}/timeline.
       responses:
         '200':
           description: 'Daftar pengajuan'
@@ -1231,6 +1232,25 @@ paths:
                     type: array
                     items:
                       type: object
+                      properties:
+                        id_kegiatan:
+                          type: integer
+                        nama_kegiatan:
+                          type: string
+                        tanggal_pengajuan:
+                          type: string
+                          format: date-time
+                          nullable: true
+                          description: Waktu pengajuan pertama, kosong bila belum ada tahap diajukan.
+                        status_terkini:
+                          type: object
+                          nullable: true
+                          properties:
+                            status:
+                              type: string
+                            tanggal_status:
+                              type: string
+                              format: date-time
         '401':
           $ref: '#/components/responses/TidakLogin'
         '403':

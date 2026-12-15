@@ -60,15 +60,11 @@ test('Riwayat mengikuti peran peninjau dan tidak menebak pelaku lama', async () 
 test('Tanggal pengajuan pertama tetap sama setelah revisi dan persetujuan', async () => {
     const kegiatan = {
         created_at: '2026-11-01T01:00:00Z',
-        timeline: [
-            { status: 'diajukan', tanggal_status: '2026-11-01T18:00:00Z' },
-            { status: 'direvisi', tanggal_status: '2026-11-03T01:00:00Z' },
-            { status: 'diajukan', tanggal_status: '2026-11-04T01:00:00Z' },
-        ],
+        tanggal_pengajuan: '2026-11-01T18:00:00Z',
         status_terkini: { status: 'diterima', tanggal_status: '2026-11-05T01:00:00Z' },
     };
     const daftar = komponen('pengajuan/dosen', { fetch: async () => sukses([
-        kegiatan, { ...kegiatan, timeline: [] }, { created_at: kegiatan.created_at },
+        kegiatan, { ...kegiatan, tanggal_pengajuan: null }, { created_at: kegiatan.created_at },
     ]) })();
     await daftar.fetchData();
     assert.equal(daftar.daftar[0].tanggal, '2 November 2026');

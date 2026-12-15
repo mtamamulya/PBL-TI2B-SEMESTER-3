@@ -22,7 +22,11 @@ class PengajuanController extends Controller
         $filterStatus = strtolower(trim($request->string('status')->toString()));
         $search = $request->query('search');
 
-        $query = Kegiatan::with(['kategori', 'statusTerkini', 'timeline'])
+        $query = Kegiatan::with(['kategori', 'statusTerkini'])
+            ->withMin([
+                'timeline as tanggal_pengajuan' => fn ($q) => $q->where('status', AlurPengajuan::STATUS_DIAJUKAN),
+            ], 'tanggal_status')
+            ->withCasts(['tanggal_pengajuan' => 'datetime'])
             ->where('id_user', $request->user()->getKey());
 
         // Draft belum memiliki baris timeline sampai pengajuan pertama.
