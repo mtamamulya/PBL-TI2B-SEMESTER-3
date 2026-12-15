@@ -49,7 +49,7 @@
                         <div class="flex min-w-0 flex-col gap-2 text-[15px]">
                             <h2 class="text-lg font-semibold" x-text="k.judul"></h2>
                             <p>Diajukan oleh <span class="font-semibold" x-text="k.oleh"></span></p>
-                            <p><span x-text="k.kategori"></span> &middot; Diajukan <span x-text="k.tanggal"></span></p>
+                            <p><span x-text="k.kategori"></span> <span x-show="k.tanggal" x-text="(k.status === 'Draft' ? '· Dibuat ' : '· Diajukan ') + k.tanggal"></span></p>
                         </div>
 
                         <div class="flex shrink-0 items-center gap-3">
@@ -158,10 +158,14 @@
                             const statusFormatted = rawStatus.charAt(0).toUpperCase() + rawStatus.slice(1).toLowerCase();
                             const alur = this.alurMap[statusFormatted] || this.alurMap['Draft'];
 
-                            const rawDate = item.status_terkini?.tanggal_status || item.created_at;
-                            const tanggalFormatted = rawDate
-                                ? new Date(rawDate).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })
-                                : '-';
+                            // API mengurutkan timeline dari tahap paling awal.
+                            const pengajuan = item.timeline?.find(t => t.status?.toLowerCase() === 'diajukan');
+                            const rawDate = statusFormatted === 'Draft' ? item.created_at : pengajuan?.tanggal_status;
+                            const tanggalFormatted = rawDate && !Number.isNaN(Date.parse(rawDate))
+                                ? new Date(rawDate).toLocaleDateString('id-ID', {
+                                    day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta',
+                                })
+                                : '';
 
                             return {
                                 id: item.id_kegiatan,
