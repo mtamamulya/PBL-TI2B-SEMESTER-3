@@ -60,15 +60,11 @@ test('Riwayat mengikuti peran peninjau dan tidak menebak pelaku lama', async () 
 test('Tanggal pengajuan pertama tetap sama setelah revisi dan persetujuan', async () => {
     const kegiatan = {
         created_at: '2026-11-01T01:00:00Z',
-        timeline: [
-            { status: 'diajukan', tanggal_status: '2026-11-01T18:00:00Z' },
-            { status: 'direvisi', tanggal_status: '2026-11-03T01:00:00Z' },
-            { status: 'diajukan', tanggal_status: '2026-11-04T01:00:00Z' },
-        ],
+        tanggal_pengajuan: '2026-11-01T18:00:00Z',
         status_terkini: { status: 'diterima', tanggal_status: '2026-11-05T01:00:00Z' },
     };
     const daftar = komponen('pengajuan/dosen', { fetch: async () => sukses([
-        kegiatan, { ...kegiatan, timeline: [] }, { created_at: kegiatan.created_at },
+        kegiatan, { ...kegiatan, tanggal_pengajuan: null }, { created_at: kegiatan.created_at },
     ]) })();
     await daftar.fetchData();
     assert.equal(daftar.daftar[0].tanggal, '2 November 2026');
@@ -95,4 +91,18 @@ test('Daftar berita dapat dicoba lagi dan mengabaikan kegagalan filter lama', as
     assert.equal(berita.galatMuat, '');
     assert.equal(berita.daftar[0].id, 42);
     assert.equal(berita.total, 1);
+});
+
+test('Tab Draft hanya menampilkan kegiatan yang belum diajukan dan tetap bisa dicari', async () => {
+    const daftar = komponen('pengajuan/dosen', { fetch: async () => sukses([
+        { nama_kegiatan: 'Riset', status_terkini: null },
+        { nama_kegiatan: 'Riset lain', status_terkini: { status: 'diajukan' } },
+        { nama_kegiatan: 'Seminar', status_terkini: null },
+    ]) })();
+    await daftar.fetchData();
+    assert.ok(daftar.tab.includes('Draft'));
+    daftar.aktif = 'Draft';
+    assert.equal(daftar.jumlah('Draft'), 2);
+    daftar.cari = 'riset';
+    assert.deepEqual(Array.from(daftar.tampil, item => item.judul), ['Riset']);
 });
