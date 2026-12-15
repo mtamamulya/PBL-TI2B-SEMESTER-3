@@ -181,10 +181,21 @@ class PengajuanKaprodiApiTest extends TestCase
         ]);
     }
 
-    public function test_kegiatan_tanpa_template_surat_tidak_masuk_pengajuan_kaprodi(): void
+    public function test_surat_tanpa_template_dapat_disorot_sebelum_paginasi_dan_dibuka(): void
+    {
+        $k = $this->buatPengajuan('direview', 'Tanpa template');
+        $this->buatPengajuan('direview', 'Pengajuan terbaru');
+        Kategori::where('id_kategori', $k->id_kategori)->update(['isi_surat' => '']);
+
+        $this->sebagai()->getJson(self::API.'?per_page=1&sorot='.$k->getKey())
+            ->assertOk()->assertJsonPath('data.0.id_kegiatan', $k->getKey());
+        $this->sebagai()->getJson(self::API.'/'.$k->getKey())->assertOk();
+    }
+
+    public function test_kegiatan_langsung_tidak_masuk_pengajuan_kaprodi(): void
     {
         $k = $this->buatPengajuan('direview', 'Magang Tanpa Surat');
-        Kategori::where('id_kategori', $k->id_kategori)->update(['isi_surat' => '']);
+        Kategori::where('id_kategori', $k->id_kategori)->update(['kebutuhan' => 'kegiatan']);
 
         $this->sebagai()->getJson(self::API)->assertOk()->assertJsonPath('meta.total', 0);
         $this->sebagai()->getJson(self::API.'/'.$k->id_kegiatan)->assertNotFound();

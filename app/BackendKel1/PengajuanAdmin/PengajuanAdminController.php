@@ -38,6 +38,7 @@ class PengajuanAdminController extends Controller
             'id_kategori' => ['nullable', 'integer'],
             'kebutuhan' => ['nullable', 'in:kegiatan,surat'],
             'q' => ['nullable', 'string', 'max:100'],
+            'sorot' => ['nullable', 'integer', 'min:1'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
 
@@ -78,6 +79,9 @@ class PengajuanAdminController extends Controller
                         ->orWhereHas('user.dosen', fn (Builder $d) => $d->where('nama', 'like', $kata)->orWhere('nip', 'like', $kata));
                 });
             })
+            ->when($request->filled('sorot'), fn (Builder $q) => $q->orderByRaw(
+                'CASE WHEN id_kegiatan = ? THEN 0 ELSE 1 END', [$request->integer('sorot')]
+            ))
             ->orderByDesc('id_kegiatan');
 
         $paginator = $query->paginate((int) $request->query('per_page', 15));

@@ -2818,12 +2818,17 @@ paths:
         Khusus role Admin.
         Menampilkan daftar pengajuan berdasarkan status terkini.
         Filter bawaan antrean mencakup status diajukan dan direvisi.
-        Data diurutkan berdasarkan id_kegiatan menurun.
+        Hanya kategori dengan kebutuhan surat, termasuk yang belum memiliki template.
+        Urutan berdasarkan id_kegiatan menurun setelah mendahulukan pilihan dashboard.
         Pencarian mencakup nama kegiatan, nomor SK, nama pengaju,
         NIM mahasiswa, dan NIP dosen.
       security:
         - bearerAuth: []
       parameters:
+        - in: query
+          name: sorot
+          description: ID kegiatan yang didahulukan sebelum paginasi jika lolos filter dan hak akses.
+          schema: {type: integer, minimum: 1}
         - in: query
           name: status
           schema:
@@ -2977,12 +2982,17 @@ paths:
         Hanya menampilkan pengajuan yang pernah berstatus direview.
         Filter menunggu menampilkan pengajuan dengan status terkini direview.
         Filter semua mencakup seluruh pengajuan yang pernah diteruskan Admin.
-        Data diurutkan berdasarkan id_kegiatan menurun.
+        Hanya kategori dengan kebutuhan surat, termasuk yang belum memiliki template.
+        Urutan berdasarkan id_kegiatan menurun setelah mendahulukan pilihan dashboard.
         Pencarian mencakup nama kegiatan, nomor SK, nama pengaju,
         NIM mahasiswa, dan NIP dosen.
       security:
         - bearerAuth: []
       parameters:
+        - in: query
+          name: sorot
+          description: ID kegiatan yang didahulukan sebelum paginasi jika lolos filter dan hak akses.
+          schema: {type: integer, minimum: 1}
         - in: query
           name: status
           schema:
