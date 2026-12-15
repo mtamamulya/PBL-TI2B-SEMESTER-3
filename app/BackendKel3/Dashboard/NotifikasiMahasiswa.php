@@ -4,6 +4,7 @@ namespace App\BackendKel3\Dashboard;
 
 use App\BackendKel1\NotifikasiStaf\NotifikasiStafDibaca;
 use App\Models\Berita;
+use App\Models\Prestasi;
 use App\Models\Timeline;
 use App\Models\User;
 use App\Support\NotifikasiStaf as FormatNotifikasi;
@@ -23,6 +24,7 @@ class NotifikasiMahasiswa
     {
         $daftar = array_merge(
             $this->notifikasiKegiatan($user, $batas),
+            $this->notifikasiPrestasi($user, $batas),
             $this->notifikasiBerita($batas)
         );
 
@@ -71,6 +73,10 @@ class NotifikasiMahasiswa
                 ->whereKey((int) $cocok[1])
                 ->whereHas('kegiatan', fn ($query) => $query->untukUser($user))
                 ->exists(),
+            preg_match('/^p-(\d+)$/', $kunci, $cocok) === 1 => Prestasi::query()
+                ->whereKey((int) $cocok[1])
+                ->untukUser($user)
+                ->exists(),
             preg_match('/^b-(\d+)$/', $kunci, $cocok) === 1 => $this->beritaStafQuery()
                 ->whereKey((int) $cocok[1])
                 ->exists(),
@@ -96,6 +102,7 @@ class NotifikasiMahasiswa
             ->whereHas('kegiatan', fn ($query) => $query->untukUser($user))
             ->pluck('id_timeline')
             ->map(fn ($id) => 'k-'.$id)
+            ->merge(Prestasi::query()->untukUser($user)->pluck('id_prestasi')->map(fn ($id) => 'p-'.$id))
             ->merge($this->beritaStafQuery()->pluck('id_berita')->map(fn ($id) => 'b-'.$id))
             ->unique()
             ->values();
@@ -160,6 +167,45 @@ class NotifikasiMahasiswa
             $jenis = $isAnggota ? 'tim' : ($isRiwayatKegiatan ? 'kegiatan' : 'pengajuan');
 
             $hasil[] = $this->item('k-'.$item->getKey(), $jenis, $judul, $isi, $waktu, $href);
+        }
+
+        return $hasil;
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function notifikasiPrestasi(User $user, int $batas): array
+    {
+        $prestasi = Prestasi::query()
+            ->untukUser($user)
+            ->orderByDesc('created_at')
+            ->orderByDesc('id_prestasi')
+            ->limit($batas)
+            ->get();
+
+        $hasil = [];
+        foreach ($prestasi as $item) {
+            $isAnggota = (int) $item->id_user !== (int) $user->getKey();
+            $namaPrestasi = (string) ($item->nama_lomba ?: 'Prestasi #'.$item->getKey());
+            if ($isAnggota) {
+                $judul = 'Anda ditambahkan ke prestasi';
+                $isi = "Anda terdaftar sebagai anggota tim pada prestasi \"{$namaPrestasi}\".";
+            } else {
+                $judul = 'Prestasi berhasil diajukan';
+                $isi = "Prestasi \"{$namaPrestasi}\" telah diajukan.";
+            }
+
+            $href = Route::has('mahasiswa.prestasi')
+                ? route('mahasiswa.prestasi', ['detail' => $item->getKey()], false)
+                : '#';
+
+            $hasil[] = $this->item(
+                'p-'.$item->getKey(),
+                $isAnggota ? 'tim' : 'prestasi',
+                $judul,
+                $isi,
+                $this->waktu($item->created_at ?? $item->updated_at),
+                $href
+            );
         }
 
         return $hasil;

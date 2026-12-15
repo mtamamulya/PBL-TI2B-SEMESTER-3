@@ -156,7 +156,7 @@ Route::middleware(MahasiswaOnly::class)->group(function () {
     Route::post('/mahasiswa/notifikasi/baca-semua', [NotifikasiController::class, 'tandaiSemuaMahasiswaDibaca'])
         ->name('mahasiswa.notifikasi.baca-semua');
     Route::post('/mahasiswa/notifikasi/{kunci}/baca', [NotifikasiController::class, 'tandaiMahasiswaDibaca'])
-        ->where('kunci', '[kb]-[0-9]+')
+        ->where('kunci', '[kbp]-[0-9]+')
         ->name('mahasiswa.notifikasi.baca');
 
     Route::get('/mahasiswa/mata-kuliah', [MahasiswaController::class, 'mataKuliah'])->defaults('tab', 'berjalan')->name('mahasiswa.mata-kuliah');
