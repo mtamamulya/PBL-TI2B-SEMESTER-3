@@ -62,7 +62,8 @@ class IntegrasiKelompok3Test extends TestCase
         $this->getJson('/api/v1/dosen/pengajuan?status=Draft&search=Riset')
             ->assertOk()->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.id_kegiatan', $draft->getKey())
-            ->assertJsonPath('data.0.status_terkini', null);
+            ->assertJsonPath('data.0.status_terkini', null)
+            ->assertJsonPath('data.0.tanggal_pengajuan', null);
         $this->getJson('/api/v1/dosen/pengajuan?status=draft')->assertOk()->assertJsonCount(2, 'data');
         $this->getJson('/api/v1/dosen/pengajuan?status=semua')->assertOk()->assertJsonCount(3, 'data');
     }
@@ -82,6 +83,33 @@ class IntegrasiKelompok3Test extends TestCase
             ->assertJsonPath('data.0.status_terkini.status', 'direview');
         $this->getJson($url.'/'.$kegiatan->getKey().'/timeline')
             ->assertOk()->assertJsonCount(4, 'data.riwayat_tahapan');
+    }
+
+    public function test_status_dan_tanggal_daftar_konsisten_dengan_detail_setelah_pengajuan_ulang(): void
+    {
+        $this->freezeSecond();
+        $kegiatan = $this->activity();
+        $this->tambahStatus($kegiatan, 'diajukan', 1);
+        $this->tambahStatus($kegiatan, 'direvisi', 2);
+        $this->tambahStatus($kegiatan, 'diajukan', 3);
+        // Dua keputusan pada detik yang sama mengikuti urutan id timeline.
+        $this->tambahStatus($kegiatan, 'direview', 4);
+        $this->tambahStatus($kegiatan, 'diterima', 4);
+
+        $url = '/api/v1/dosen/pengajuan';
+        $this->actingAs($this->owner, 'sanctum');
+        $this->getJson($url.'?status=draft')->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson($url.'?status=direview')->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson($url.'?status=diterima')->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.status_terkini.status', 'diterima')
+            ->assertJsonPath('data.0.tanggal_pengajuan', now()->addMinute()->toJSON());
+
+        $this->getJson($url.'/'.$kegiatan->getKey().'/timeline')->assertOk()
+            ->assertJsonPath('data.status_terkini', 'diterima')
+            ->assertJsonPath('data.riwayat_tahapan.0.tanggal_status', now()->addMinute()->toIso8601String())
+            ->assertJsonPath('data.riwayat_tahapan.4.status', 'diterima')
+            ->assertJsonPath('data.riwayat_tahapan.4.peran_peninjau', null);
     }
 
     public function test_login_pengajuan_review_admin_kaprodi_sampai_unduh_surat(): void
@@ -111,6 +139,15 @@ class IntegrasiKelompok3Test extends TestCase
                 'aksi' => 'setujui', 'nomor_sk' => 'SK/Integrasi/1', 'tanggal_sk' => now()->toDateString(),
             ])->assertOk()->assertJsonPath('data.status', $status);
         }
+        $this->actingAs($this->owner, 'sanctum')->getJson("$url/timeline")
+            ->assertOk()
+            ->assertJsonPath('data.status_terkini', 'diterima')
+            ->assertJsonPath('data.riwayat_tahapan.0.peran_peninjau', null)
+            ->assertJsonPath('data.riwayat_tahapan.1.status', 'direview')
+            ->assertJsonPath('data.riwayat_tahapan.1.peran_peninjau', 'Admin')
+            ->assertJsonPath('data.riwayat_tahapan.2.status', 'diterima')
+            ->assertJsonPath('data.riwayat_tahapan.2.peran_peninjau', 'Kaprodi');
+
         // Server dosen memakai database yang sama dan storage privat yang kosong.
         Storage::fake('local');
         $this->assertEmpty(Storage::disk('local')->allFiles());
