@@ -475,6 +475,11 @@ class MahasiswaController extends Controller
                 ];
             })->values();
 
+        $requestedDetail = filter_var($request->query('detail'), FILTER_VALIDATE_INT);
+        $prestasiDetailId = is_int($requestedDetail) && $prestasi->contains(
+            fn (array $item): bool => $item['id'] === $requestedDetail
+        ) ? $requestedDetail : null;
+
         return view('mahasiswa.mahasiswa.prestasi', [
             'nama' => $mahasiswa?->nama ?? $user?->email ?? 'Mahasiswa',
             'profil' => [
@@ -482,6 +487,7 @@ class MahasiswaController extends Controller
                 'prodi' => $penempatan?->nama_prodi ?? '—',
             ],
             'prestasi' => $prestasi,
+            'prestasiDetailId' => $prestasiDetailId,
             'total' => $prestasi->count(),
             'akademik' => $prestasi->where('jenis', 'Akademik')->count(),
             'nonakademik' => $prestasi->where('jenis', 'Nonakademik')->count(),
