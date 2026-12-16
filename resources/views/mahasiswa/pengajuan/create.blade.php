@@ -6,11 +6,14 @@
     $d = $item['data'] ?? [];
     $categoriesList = ($categoriesData ?? collect($categoriesList ?? []))->values()->all();
     $mahasiswaOptionsList = ($mahasiswaList ?? collect())->values()->all();
+    $dosenOptionsList = ($dosenList ?? collect())->values()->all();
     $initialCategoryId = (string) old('id_kategori', $d['id_kategori'] ?? ($item['id_kategori'] ?? ($initialCategoryId ?? '')));
     $initialTitle = (string) old('judul', old('title', $d['title'] ?? ($item['title'] ?? ($initialTitle ?? ''))));
     $initialParticipation = old('participation', $d['participation'] ?? 'Individu');
     $initialMemberIds = array_map('intval', (array) old('member_ids', $d['member_ids'] ?? []));
+    $initialMemberRoles = (array) old('member_roles', $d['member_roles'] ?? []);
     $savedDetails = old('detail', $d['detail'] ?? ($savedDetails ?? []));
+    $savedLinkDetails = old('detail_tautan', []);
     $initialDocuments = old('documents', $item['documents'] ?? []);
     $initialDocuments = is_array($initialDocuments) ? array_values($initialDocuments) : [];
 
@@ -36,20 +39,116 @@
      x-data="{
          categories: @js($categoriesList),
          allStudents: @js($mahasiswaOptionsList),
+         allDosen: @js($dosenOptionsList),
          advisorOptions: @js(collect($advisors ?? [])->values()->all()),
          selectedCategoryId: @js($initialCategoryId),
          categoryOpen: false,
          title: @js($initialTitle),
          participation: @js($initialParticipation),
          selectedMemberIds: @js($initialMemberIds),
+         memberRoles: @js($initialMemberRoles),
          memberSearch: '',
          advisorOpen: {},
          savedDetails: @js($savedDetails),
-        fieldValues: {},
+         savedLinkDetails: @js($savedLinkDetails),
+         fieldValues: {},
+         linkValues: {},
          choiceSearches: {},
          choiceOpen: {},
          multiValues: {},
          autoEndDate: false,
+         isTautanField(field) {
+             return field.jenis_input === 'tautan';
+         },
+         isKepesertaanField(field) {
+             return field.jenis_input === 'kepesertaan';
+         },
+         isTeamKepesertaan(field) {
+             return String(this.fieldValues[String(field.id_isian_kategori)] || '').trim().toLowerCase() === 'tim';
+         },
+         onKepesertaanChange(field) {
+             const isTim = this.isTeamKepesertaan(field);
+             this.participation = isTim ? 'Tim' : 'Individu';
+             if (!isTim) {
+                 this.selectedMemberIds = [];
+                 this.memberRoles = {};
+                 this.memberSearch = '';
+             }
+         },
+         docOptions(field) {
+             const raw = Array.isArray(field.jenis_dokumen_pilihan) ? field.jenis_dokumen_pilihan : [];
+             return raw
+                 .map(opt => ({
+                     nilai: String(opt?.nilai ?? opt?.id_jenis_dokumen ?? opt?.id_jenis ?? opt?.id ?? '').trim(),
+                     label: String(opt?.label ?? opt?.nama_jenis_dokumen ?? opt?.nama_jenis ?? opt?.nama ?? '').trim(),
+                 }))
+                 .filter(opt => opt.nilai !== '' && opt.label !== '');
+         },
+         defaultJenisDokumen(field) {
+             const options = this.docOptions(field);
+             return options.length ? options[0].nilai : '';
+         },
+         parseTautanEntry(raw, fallbackDoc = '', validIds = []) {
+             let idJenis = fallbackDoc;
+             let url = '';
+             if (raw && typeof raw === 'object') {
+                 idJenis = String(raw.id_jenis_dokumen ?? fallbackDoc);
+                 url = String(raw.url ?? '');
+             } else if (typeof raw === 'string' && raw.trim().startsWith('{')) {
+                 try {
+                     const parsed = JSON.parse(raw);
+                     idJenis = String(parsed?.id_jenis_dokumen ?? fallbackDoc);
+                     url = String(parsed?.url ?? '');
+                 } catch (e) {}
+             } else if (typeof raw === 'string') {
+                 url = raw;
+             }
+             if (validIds.length > 0 && !validIds.includes(idJenis)) {
+                 idJenis = fallbackDoc;
+             }
+             return { id_jenis_dokumen: idJenis, url };
+         },
+         initLinkValues() {
+             for (const field of this.nonFileFields) {
+                 if (!this.isTautanField(field)) continue;
+                 const key = String(field.id_isian_kategori);
+                 const validIds = this.docOptions(field).map(opt => opt.nilai);
+                 const fallbackDoc = validIds.length ? validIds[0] : '';
+                 const fromOld = this.savedLinkDetails[key];
+                 const fromSaved = this.savedDetails[key];
+
+                 if (Number(field.jumlah_isian) === 0) {
+                     const sourceRows = Array.isArray(fromOld) && fromOld.length > 0
+                         ? fromOld
+                         : (Array.isArray(fromSaved) && fromSaved.length > 0 ? fromSaved : null);
+
+                     this.linkValues[key] = sourceRows
+                         ? sourceRows.map(item => this.parseTautanEntry(item, fallbackDoc, validIds))
+                         : [{ id_jenis_dokumen: fallbackDoc, url: '' }];
+                 } else {
+                     const sourceRow = (fromOld && typeof fromOld === 'object') ? fromOld : fromSaved;
+                     this.linkValues[key] = sourceRow
+                         ? this.parseTautanEntry(sourceRow, fallbackDoc, validIds)
+                         : { id_jenis_dokumen: fallbackDoc, url: '' };
+                 }
+             }
+         },
+         addLinkRow(field) {
+             const key = String(field.id_isian_kategori);
+             if (!Array.isArray(this.linkValues[key])) {
+                 this.linkValues[key] = [];
+             }
+             this.linkValues[key].push({
+                 id_jenis_dokumen: this.defaultJenisDokumen(field),
+                 url: '',
+             });
+         },
+         removeLinkRow(idIsian, idx) {
+             const key = String(idIsian);
+             if (Array.isArray(this.linkValues[key]) && this.linkValues[key].length > 1) {
+                 this.linkValues[key].splice(idx, 1);
+             }
+         },
          isDosenField(field) {
              return field.jenis_input === 'dosen' || /dosen/i.test(String(field.key || field.label || field.input || ''));
          },
@@ -77,27 +176,44 @@
          documentTypes: @js($documentTypes ?? ['Dokumentasi', 'Surat Mitra', 'Surat Mahasiswa', 'Surat Pengabdian']),
          maxDocuments: 5,
          submitting: false,
+         get allParticipants() {
+             const map = new Map();
+             for (const m of this.allStudents) {
+                 map.set(Number(m.id_user), { ...m, tipe: m.tipe || 'Mahasiswa' });
+             }
+             for (const d of this.allDosen) {
+                 if (!map.has(Number(d.id_user))) {
+                     map.set(Number(d.id_user), { ...d, tipe: d.tipe || 'Dosen' });
+                 }
+             }
+             return Array.from(map.values());
+         },
          get filteredStudents() {
              const q = this.memberSearch.trim().toLowerCase();
-             return this.allStudents
+             return this.allParticipants
                  .filter(s => !this.selectedMemberIds.includes(Number(s.id_user)))
-                 .filter(s => !q || s.nama.toLowerCase().includes(q) || s.nim.toLowerCase().includes(q))
+                 .filter(s => !q || String(s.nama || '').toLowerCase().includes(q) || String(s.nim || '').toLowerCase().includes(q))
                  .slice(0, 8);
          },
          get selectedMembers() {
              return this.selectedMemberIds
-                 .map(id => this.allStudents.find(s => Number(s.id_user) === Number(id)))
+                 .map(id => this.allParticipants.find(s => Number(s.id_user) === Number(id)))
                  .filter(Boolean);
          },
          addMember(student) {
              const id = Number(student.id_user);
              if (!this.selectedMemberIds.includes(id)) {
                  this.selectedMemberIds.push(id);
+                 if (!this.memberRoles[String(id)]) {
+                     this.memberRoles[String(id)] = 'Anggota';
+                 }
              }
              this.memberSearch = '';
          },
          removeMember(idUser) {
-             this.selectedMemberIds = this.selectedMemberIds.filter(id => Number(id) !== Number(idUser));
+             const id = Number(idUser);
+             this.selectedMemberIds = this.selectedMemberIds.filter(item => Number(item) !== id);
+             delete this.memberRoles[String(id)];
          },
          addDocument() {
              if (this.documents.length >= this.maxDocuments) return;
@@ -135,9 +251,9 @@
              return { ...info, description: cat.deskripsi || info.description };
          },
          get nonFileFields() {
-            const fields = this.activeCategory?.form_isian ?? this.activeCategory?.isian;
-            return Array.isArray(fields) ? fields.filter(f => f.jenis_input !== 'berkas') : [];
-        },
+             const fields = this.activeCategory?.form_isian ?? this.activeCategory?.isian;
+             return Array.isArray(fields) ? fields.filter(f => f.jenis_input !== 'berkas') : [];
+         },
 
          get memberFields() {
              const fields = this.activeCategory?.form_isian ?? this.activeCategory?.isian;
@@ -220,6 +336,7 @@
          },
          initMultiValues() {
              for (const field of this.nonFileFields) {
+                 if (this.isTautanField(field) || this.isKepesertaanField(field)) continue;
                  if (Number(field.jumlah_isian) === 0) {
                      const key = String(field.id_isian_kategori);
                      if (!Array.isArray(this.multiValues[key])) {
@@ -229,18 +346,26 @@
                  }
              }
          },
-        initFieldValues() {
+         initFieldValues() {
              for (const field of this.nonFileFields) {
-                 if (Number(field.jumlah_isian) === 0) continue;
+                 if (this.isTautanField(field)) continue;
+                 if (!this.isKepesertaanField(field) && Number(field.jumlah_isian) === 0) continue;
                  const key = String(field.id_isian_kategori);
                  const ids = [field.id_isian_kategori, ...(field.alias_ids || [])];
                  const existing = ids
                      .map(id => this.savedDetails[String(id)])
                      .find(value => value !== undefined && value !== null && value !== '');
-                 const value = existing ?? '';
+                 let value = existing ?? '';
+                 if (this.isKepesertaanField(field) && !value && this.participation === 'Tim') {
+                     value = 'Tim';
+                 }
                  this.fieldValues[key] = field.jenis_input === 'tanggal' && value
                      ? String(value).slice(0, 10)
                      : value;
+
+                 if (this.isKepesertaanField(field)) {
+                     this.participation = this.isTeamKepesertaan(field) ? 'Tim' : 'Individu';
+                 }
 
                  if (Array.isArray(field.pilihan) && existing !== undefined && existing !== null && existing !== '') {
                      const matched = field.pilihan.find(opt => String(opt.nilai) === String(existing));
@@ -264,16 +389,23 @@
      x-init="
          initMultiValues();
          initFieldValues();
+         initLinkValues();
          syncEndDateFromDuration();
          $watch('selectedCategoryId', () => {
              multiValues = {};
              fieldValues = {};
+             linkValues = {};
              advisorOpen = {};
              choiceSearches = {};
              choiceOpen = {};
+             selectedMemberIds = [];
+             memberRoles = {};
+             memberSearch = '';
+             participation = 'Individu';
              autoEndDate = false;
              initMultiValues();
              initFieldValues();
+             initLinkValues();
              syncEndDateFromDuration();
          })
      ">
@@ -391,7 +523,7 @@
                 {{-- Isian Dinamis Non-Berkas dari Kategori Admin --}}
                 <template x-for="field in nonFileFields" :key="field.id_isian_kategori">
                     <div class="flex flex-col gap-2"
-                         :class="field.jenis_input === 'paragraf' || field.key === 'deskripsi' ? 'sm:col-span-2' : ''">
+                         :class="field.jenis_input === 'paragraf' || field.key === 'deskripsi' || isTautanField(field) || isKepesertaanField(field) ? 'sm:col-span-2' : ''">
                         <label class="text-sm font-medium text-gray-700">
                             <span x-text="field.key === 'level' ? (participation === 'Tim' ? 'Tingkat Kejuaraan' : 'Tingkat Lomba') : (field.label || field.input)"></span>
                             <span x-show="field.wajib" class="text-red-500">*</span>
@@ -403,11 +535,156 @@
                                    :value="fieldValues[String(field.id_isian_kategori)] ?? ''">
                         </template>
 
+                        {{-- TIPE KHUSUS A: TAUTAN (Dropdown Jenis Dokumen + Input URL) --}}
+                        <template x-if="isTautanField(field) && Number(field.jumlah_isian) !== 0">
+                            <div class="grid gap-2.5 sm:grid-cols-[220px_1fr]">
+                                <div class="relative">
+                                    <select :name="'detail_tautan[' + field.id_isian_kategori + '][id_jenis_dokumen]'"
+                                            x-model="linkValues[String(field.id_isian_kategori)].id_jenis_dokumen"
+                                            :required="field.wajib"
+                                            class="{{ $select }}">
+                                        <option value="">Pilih jenis dokumen...</option>
+                                        <template x-for="opt in docOptions(field)" :key="opt.nilai">
+                                            <option :value="opt.nilai"
+                                                    :selected="opt.nilai === String(linkValues[String(field.id_isian_kategori)]?.id_jenis_dokumen || '')"
+                                                    x-text="opt.label"></option>
+                                        </template>
+                                    </select>
+                                    <i class="ti ti-chevron-down pointer-events-none absolute right-3.5 top-3 text-base text-gray-400"></i>
+                                </div>
+                                <input type="url"
+                                       :name="'detail_tautan[' + field.id_isian_kategori + '][url]'"
+                                       x-model="linkValues[String(field.id_isian_kategori)].url"
+                                       :required="field.wajib"
+                                       placeholder="https://drive.google.com/..."
+                                       class="{{ $input }}">
+                            </div>
+                        </template>
+
+                        <template x-if="isTautanField(field) && Number(field.jumlah_isian) === 0">
+                            <div class="flex flex-col gap-2.5">
+                                <template x-for="(row, idx) in (linkValues[String(field.id_isian_kategori)] || [])" :key="idx">
+                                    <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+                                        <div class="relative sm:w-56 shrink-0">
+                                            <select :name="'detail_tautan[' + field.id_isian_kategori + '][' + idx + '][id_jenis_dokumen]'"
+                                                    x-model="row.id_jenis_dokumen"
+                                                    :required="field.wajib && idx === 0"
+                                                    class="{{ $select }}">
+                                                <option value="">Pilih jenis dokumen...</option>
+                                                <template x-for="opt in docOptions(field)" :key="opt.nilai">
+                                                    <option :value="opt.nilai"
+                                                            :selected="opt.nilai === String(row.id_jenis_dokumen || '')"
+                                                            x-text="opt.label"></option>
+                                                </template>
+                                            </select>
+                                            <i class="ti ti-chevron-down pointer-events-none absolute right-3.5 top-3 text-base text-gray-400"></i>
+                                        </div>
+                                        <input type="url"
+                                               :name="'detail_tautan[' + field.id_isian_kategori + '][' + idx + '][url]'"
+                                               x-model="row.url"
+                                               :required="field.wajib && idx === 0"
+                                               placeholder="https://drive.google.com/..."
+                                               class="{{ $input }} min-w-0 flex-1">
+                                        <button type="button"
+                                                x-show="(linkValues[String(field.id_isian_kategori)] || []).length > 1"
+                                                x-on:click="removeLinkRow(field.id_isian_kategori, idx)"
+                                                class="flex size-[42px] shrink-0 items-center justify-center rounded-lg border border-red-200 bg-white text-red-600 hover:bg-red-50">
+                                            <i class="ti ti-trash text-base"></i>
+                                        </button>
+                                    </div>
+                                </template>
+                                <button type="button"
+                                        x-on:click="addLinkRow(field)"
+                                        class="flex h-9 w-fit items-center gap-1.5 rounded-lg bg-blue-100 px-3.5 text-sm font-medium text-brand hover:bg-blue-200">
+                                    <i class="ti ti-plus text-sm"></i>
+                                    <span x-text="'Tambah ' + (field.input || 'Link Dokumentasi')"></span>
+                                </button>
+                            </div>
+                        </template>
+
+                        {{-- TIPE KHUSUS B: KEPESERTAAN (Individu / Tim + Anggota Kegiatan Kondisional) --}}
+                        <template x-if="isKepesertaanField(field)">
+                            <div class="flex flex-col gap-3">
+                                <input type="hidden" name="participation" :value="isTeamKepesertaan(field) ? 'Tim' : 'Individu'">
+                                <div class="relative">
+                                    <select :name="'detail[' + field.id_isian_kategori + ']'"
+                                            x-model="fieldValues[String(field.id_isian_kategori)]"
+                                            x-on:change="onKepesertaanChange(field)"
+                                            :required="field.wajib"
+                                            class="{{ $select }}">
+                                        <option value="">Pilih kepesertaan...</option>
+                                        <template x-for="opt in (field.pilihan || [])" :key="opt.nilai">
+                                            <option :value="String(opt.nilai)" x-text="opt.label"></option>
+                                        </template>
+                                    </select>
+                                    <i class="ti ti-chevron-down pointer-events-none absolute right-3.5 top-3 text-base text-gray-400"></i>
+                                </div>
+
+                                <div x-show="isTeamKepesertaan(field)" x-cloak
+                                     class="flex flex-col gap-3 rounded-lg border border-blue-200 bg-blue-50/40 p-3.5">
+                                    <div class="flex flex-col gap-0.5">
+                                        <label class="text-sm font-medium text-gray-800">
+                                            Anggota Kegiatan <span class="text-red-500">*</span>
+                                        </label>
+                                        <p class="text-xs text-gray-500">Anda otomatis tercatat sebagai Ketua. Tambahkan anggota tim (mahasiswa/dosen) beserta perannya.</p>
+                                    </div>
+
+                                    <input type="text"
+                                           x-model="memberSearch"
+                                           :disabled="!isTeamKepesertaan(field)"
+                                           x-on:keydown.enter.prevent="if (filteredStudents.length) addMember(filteredStudents[0])"
+                                           placeholder="Ketik nama atau NIM/NIDN anggota kegiatan..."
+                                           class="{{ $input }}">
+
+                                    <div x-show="memberSearch.trim().length > 0 && filteredStudents.length > 0"
+                                         class="max-h-48 overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-sm">
+                                        <template x-for="student in filteredStudents" :key="student.id_user">
+                                            <button type="button"
+                                                    x-on:click="addMember(student)"
+                                                    class="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left text-sm hover:bg-blue-50">
+                                                <span class="font-medium text-gray-900" x-text="student.nama"></span>
+                                                <span class="text-xs text-gray-500" x-text="student.tipe + (student.nim ? ' • ' + student.nim : '')"></span>
+                                            </button>
+                                        </template>
+                                    </div>
+
+                                    <div x-show="selectedMembers.length > 0" class="flex flex-col gap-2">
+                                        <template x-for="member in selectedMembers" :key="member.id_user">
+                                            <div class="flex flex-col gap-2 rounded-lg border border-blue-200 bg-white p-2.5 sm:flex-row sm:items-center sm:justify-between">
+                                                <div class="min-w-0 flex-1">
+                                                    <p class="truncate text-sm font-medium text-gray-900" x-text="member.nama"></p>
+                                                    <p class="text-xs text-gray-500" x-text="member.tipe + (member.nim ? ' • ' + member.nim : '')"></p>
+                                                </div>
+                                                <div class="flex items-center gap-2">
+                                                    <input type="hidden"
+                                                           name="member_ids[]"
+                                                           :value="member.id_user"
+                                                           :disabled="!isTeamKepesertaan(field)">
+                                                    <input type="text"
+                                                           :name="'member_roles[' + member.id_user + ']'"
+                                                           x-model="memberRoles[String(member.id_user)]"
+                                                           :disabled="!isTeamKepesertaan(field)"
+                                                           placeholder="Peran (mis. Anggota)"
+                                                           class="h-9 w-40 rounded-lg border border-gray-300 bg-white px-2.5 text-xs text-gray-900 outline-none focus:border-brand">
+                                                    <button type="button"
+                                                            x-on:click="removeMember(member.id_user)"
+                                                            title="Hapus anggota"
+                                                            class="flex size-9 shrink-0 items-center justify-center rounded-lg border border-red-200 text-red-600 hover:bg-red-50">
+                                                        <i class="ti ti-x text-sm"></i>
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </div>
+                            </div>
+                        </template>
+
                         {{-- MODE 1: SATU ISIAN (jumlah_isian === 1) --}}
-                        <template x-if="Number(field.jumlah_isian) === 1">
+                        <template x-if="!isTautanField(field) && !isKepesertaanField(field) && Number(field.jumlah_isian) === 1">
                             <div>
-                               {{-- Dosen pembimbing --}}
-                                    <template x-if="isAdvisorField(field) && !Array.isArray(field.pilihan)">
+                                {{-- Dosen pembimbing --}}
+                                <template x-if="isAdvisorField(field) && !Array.isArray(field.pilihan)">
                                     <div class="relative" x-on:click.outside="advisorOpen[String(field.id_isian_kategori)] = false">
                                         <input type="text"
                                                :name="'detail[' + field.id_isian_kategori + ']'"
@@ -549,7 +826,7 @@
                         </p>
 
                         {{-- MODE 2: LEBIH DARI SATU ISIAN / REPEATABLE (jumlah_isian === 0) --}}
-                        <template x-if="Number(field.jumlah_isian) === 0">
+                        <template x-if="!isTautanField(field) && !isKepesertaanField(field) && Number(field.jumlah_isian) === 0">
                             <div class="flex flex-col gap-2">
                                 <template x-for="(val, idx) in (multiValues[field.id_isian_kategori] || [''])" :key="idx">
                                     <div class="flex items-center gap-2">
@@ -597,7 +874,7 @@
             </div>
         </section>
 
-                {{-- 3. DOKUMEN / BERKAS DINAMIS DARI KATEGORI ADMIN --}}
+        {{-- 3. DOKUMEN / BERKAS DINAMIS DARI KATEGORI ADMIN --}}
         <section x-show="activeCategory !== null && ({{ ($formDosen ?? false) ? 'true' : 'false' }} || (activeCategory?.isian || []).some(f => f.jenis_input === 'berkas'))"
                  x-cloak
                  class="{{ $sectionClass }}"
