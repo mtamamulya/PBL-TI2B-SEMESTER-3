@@ -68,9 +68,14 @@
         <div x-show="!loading && !galatMuat" x-cloak class="flex flex-col gap-5">
 
             {{-- JIKA STATUS DIREVISI: TAMPILKAN CATATAN PENINJAU --}}
-            <template x-if="isDosen && !loading && ['Diterima', 'Selesai'].includes(statusSekarang)">
-                <a href="{{ route('pengajuan.dosen.surat', $pengajuanId) }}" target="_blank" rel="noopener"
-                   class="justify-self-start rounded-lg bg-brand px-4 py-2 text-white">Buka Surat</a>
+            <template x-if="isDosen && !loading && statusSekarang === 'Selesai'">
+                <div class="flex flex-col items-start gap-2">
+                    <button type="button" @click="bukaSuratHasil()" :disabled="memuatSurat"
+                            class="justify-self-start rounded-lg bg-brand px-4 py-2 text-white disabled:cursor-wait disabled:opacity-50">
+                        <span x-text="memuatSurat ? 'Memuat surat...' : 'Buka Surat'"></span>
+                    </button>
+                    <p x-show="galatSurat" x-cloak x-text="galatSurat" role="alert" class="text-sm text-red-600"></p>
+                </div>
             </template>
             <template x-if="statusSekarang === 'Direvisi'">
                 <section class="{{ $cardClass }}" aria-labelledby="h-keputusan-revisi">
@@ -147,6 +152,8 @@
             isDosen,
             loading: true,
             submitting: false,
+            memuatSurat: false,
+            galatSurat: '',
             statusSekarang: null,
             galatMuat: '',
             catatanRevisiTerakhir: '',
@@ -241,6 +248,40 @@
                         : err.status === 404 ? 'Pengajuan tidak ditemukan.' : 'Riwayat pengajuan gagal dimuat.';
                 })
                 .finally(() => { this.loading = false; });
+            },
+
+            bukaSuratHasil() {
+                if (this.memuatSurat || this.statusSekarang !== 'Selesai') return;
+
+                this.memuatSurat = true;
+                this.galatSurat = '';
+                fetch(`/api/v1/kegiatan/${pengajuanId}/dokumen-hasil`, {
+                    headers: {
+                        'Accept': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    credentials: 'same-origin'
+                })
+                .then(async response => {
+                    const result = await response.json();
+                    if (!response.ok) {
+                        throw new Error(result.message || 'Dokumen surat hasil gagal dimuat.');
+                    }
+                    return result;
+                })
+                .then(result => {
+                    const surat = result.data?.[0];
+                    if (result.status !== 'success' || !surat?.url) {
+                        throw new Error('Dokumen Surat hasil belum tersedia.');
+                    }
+                    window.open(surat.url, '_blank', 'noopener');
+                })
+                .catch(err => {
+                    this.galatSurat = err.message || 'Dokumen Surat hasil gagal dimuat.';
+                })
+                .finally(() => {
+                    this.memuatSurat = false;
+                });
             },
 
             kirimPengajuan() {
