@@ -11,7 +11,6 @@
     $label = 'text-sm font-medium text-gray-800';
     $hint  = 'text-xs text-gray-500';
     $wajib = '<span class="text-red-600">*</span>';
-    $chev  = '<svg class="pointer-events-none absolute right-3.5 top-1/2 size-4 -translate-y-1/2 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6l6-6"/></svg>';
     $cert  = '<svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 15m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0"/><path d="M13 17.5v4.5l2-1.5l2 1.5v-4.5"/><path d="M10 19h-5a2 2 0 0 1-2-2v-10a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-1 1.73"/><path d="M6 9l12 0"/><path d="M6 12l3 0"/><path d="M6 15l2 0"/></svg>';
 
     // Kontainer bagian bertingkat seperti form Pengajuan Kegiatan Baru
@@ -20,7 +19,6 @@
 
     // Pilihan jenis dokumen harus sama dengan validasi di MahasiswaController.
     $jenisDokList = $jenisDokList ?? ['Sertifikat', 'Dokumentasi kegiatan'];
-    $selDok = 'h-11 w-full appearance-none rounded-lg border border-gray-300 bg-white pl-3.5 pr-9 text-sm text-gray-900 outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/15';
 
     // Anggota tim. Kirim $daftarMahasiswa dan $peranList dari controller (cadangan di bawah ini hanya contoh).
     $daftarMahasiswa = $daftarMahasiswa ?? [];
@@ -210,19 +208,18 @@
                     ['jenis',   'Jenis prestasi',    'Pilih jenis',    $jenisList,   'Akademik atau nonakademik'],
                 ] as [$f, $judul, $placeholder, $opsi, $ket])
                     <div class="flex flex-col gap-1.5">
-                        <label for="{{ $f }}" class="{{ $label }}">{{ $judul }} {!! $wajib !!}</label>
+                        <label for="prestasi-form-{{ $f }}-trigger" class="{{ $label }}">{{ $judul }} {!! $wajib !!}</label>
                         @if ($f === 'capaian')
                             <input id="{{ $f }}" name="{{ $f }}" value="{{ $v($f) }}" placeholder="{{ $placeholder }}" maxlength="100" class="{{ $in($f) }}">
                         @else
-                            <div class="relative">
-                                <select id="{{ $f }}" name="{{ $f }}" class="{{ $in($f) }} appearance-none pr-9">
-                                    <option value="">{{ $placeholder }}</option>
-                                    @foreach ($opsi as $o)
-                                        <option value="{{ $o }}" @selected($v($f) === $o)>{{ $o }}</option>
-                                    @endforeach
-                                </select>
-                                {!! $chev !!}
-                            </div>
+                            <x-mahasiswa.filter-dropdown
+                                id="prestasi-form-{{ $f }}"
+                                :label="$judul"
+                                :placeholder="$placeholder"
+                                :options="$opsi"
+                                :name="$f"
+                                :value="$v($f)"
+                                :control-class="$errors->has($f) ? 'border-red-500 focus:border-red-500' : ''" />
                         @endif
                         {!! $galat($f) ?: '<span class="' . $hint . '">' . e($ket) . '</span>' !!}
                     </div>
@@ -288,15 +285,14 @@
                                 </ul>
                             </div>
 
-                            <div class="relative sm:w-40">
-                                <select x-model="peran" x-on:change="galatAnggota = ''" aria-label="Peran anggota" class="{{ $selDok }}">
-                                    <option value="">Pilih peran</option>
-                                    @foreach ($peranList as $p)
-                                        <option value="{{ $p }}">{{ $p }}</option>
-                                    @endforeach
-                                </select>
-                                {!! $chev !!}
-                            </div>
+                            <x-mahasiswa.filter-dropdown
+                                id="peran-anggota"
+                                label="Peran anggota"
+                                placeholder="Pilih peran"
+                                :options="$peranList"
+                                model="peran"
+                                change-expression="galatAnggota = ''"
+                                class="sm:w-40" />
 
                             <button type="button" x-on:click="tambahAnggota()"
                                     class="flex h-11 items-center justify-center gap-1.5 rounded-lg bg-brand px-4 text-sm font-medium text-white transition hover:bg-blue-700">
@@ -365,16 +361,14 @@
                                class="{{ $in('dokumen') }}">
                     </div>
                     <div class="flex flex-col gap-1.5">
-                        <label for="jenis-dokumen" class="{{ $label }}">Kategori Dokumen</label>
-                        <div class="relative">
-                            <select id="jenis-dokumen" x-model="jenisBaru" x-on:change="galatDok = ''" class="{{ $selDok }}">
-                            <option value="">Pilih jenis dokumen</option>
-                            @foreach ($jenisDokList as $jd)
-                                <option value="{{ $jd }}">{{ $jd }}</option>
-                            @endforeach
-                            </select>
-                            {!! $chev !!}
-                        </div>
+                        <label for="jenis-dokumen-trigger" class="{{ $label }}">Kategori Dokumen</label>
+                        <x-mahasiswa.filter-dropdown
+                            id="jenis-dokumen"
+                            label="Kategori Dokumen"
+                            placeholder="Pilih jenis dokumen"
+                            :options="$jenisDokList"
+                            model="jenisBaru"
+                            change-expression="galatDok = ''" />
                     </div>
                 </div>
 

@@ -924,12 +924,19 @@ class PengajuanFormTest extends TestCase
     {
         $id = $this->createKegiatanInDb('Kegiatan Uji Detail');
 
-        $this->get(route('pengajuan.show', $id))
+        $response = $this->get(route('pengajuan.show', $id))
             ->assertOk()
             ->assertViewIs('mahasiswa.pengajuan.show')
             ->assertSee('Hapus pengajuan')
             ->assertDontSee('Preview surat')
             ->assertDontSee('Preview surat pengajuan');
+
+        $html = $response->getContent();
+        $actionsPosition = strpos($html, 'data-pengajuan-actions');
+        $historyPosition = strpos($html, 'Riwayat proses');
+        $this->assertNotFalse($actionsPosition);
+        $this->assertNotFalse($historyPosition);
+        $this->assertLessThan($historyPosition, $actionsPosition);
     }
 
     public function test_pengajuan_can_be_deleted_for_every_status(): void
@@ -1032,6 +1039,10 @@ class PengajuanFormTest extends TestCase
         $this->get(route('pengajuan.berita.index'))
             ->assertOk()
             ->assertViewIs('mahasiswa.pengajuan.berita.index')
+            ->assertSee('aria-label="Filter status berita"', false)
+            ->assertSee('mahasiswa-berita-filters flex flex-wrap gap-5 overflow-x-auto', false)
+            ->assertSee('shrink-0 items-center gap-2 whitespace-nowrap', false)
+            ->assertSee('text-sm font-medium leading-5 tracking-[-0.15px]', false)
             ->assertSee('Ajukan Berita')
             ->assertSee('Kegiatan Mahasiswa');
         $this->get(route('pengajuan.berita.create'))
