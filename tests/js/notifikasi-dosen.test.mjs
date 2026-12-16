@@ -91,3 +91,16 @@ test('filter memakai jenis dari timeline dan mempertahankan kelompok waktu yang 
     app.filter = 'tim';
     assert.deepEqual(Array.from(app.grup, g => g.judul), ['Hari ini', 'Lebih lama']);
 });
+
+test('pesan kosong membedakan akun baru, filter kosong dan semua sudah dibaca', async () => {
+    const app = halaman(berhasil, []);
+    assert.match(app.pesanKosong, /akan muncul/);
+    app.daftar.push({ type: 'tim', unread: true });
+    app.filter = 'pengajuan';
+    assert.equal(app.tampil.length, 0);
+    assert.match(app.pesanKosong, /filter lain/);
+    app.filter = 'belum';
+    await app.tandaiSemua();
+    assert.equal(app.tampil.length, 0);
+    assert.match(app.pesanKosong, /sudah dibaca/);
+});

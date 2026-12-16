@@ -92,7 +92,7 @@
                     <svg class="size-[26px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5a2 2 0 0 0 4 0"/></svg>
                 </span>
                 <span class="text-[17px] font-semibold">Tidak ada notifikasi</span>
-                <span class="max-w-85 text-sm leading-normal text-gray-500">Tidak ada notifikasi yang cocok dengan filter ini. Coba pilih filter lain.</span>
+                <span class="max-w-85 text-sm leading-normal text-gray-500" role="status" x-text="pesanKosong"></span>
             </div>
         </div>
     </div>
@@ -131,6 +131,11 @@
                 ].map(([kunci, label]) => ({ kunci, label, jumlah: this.daftar.filter(n => this.cocok(n, kunci)).length }));
             },
             get tampil() { return this.daftar.filter(n => this.cocok(n, this.filter)); },
+            get pesanKosong() {
+                if (!this.daftar.length) return 'Pembaruan kegiatan Anda akan muncul di sini.';
+                if (this.filter === 'belum') return 'Semua notifikasi sudah dibaca.';
+                return 'Tidak ada notifikasi yang cocok dengan filter ini. Coba pilih filter lain.';
+            },
             get grup() {
                 return ['Hari ini', 'Kemarin', 'Lebih lama']
                     .map(judul => ({ judul, item: this.tampil.filter(n => n.g === judul) }))
