@@ -140,18 +140,14 @@ class RingkasanDosen
      * Penugasan mengajar = baris enrollment_kelas_mata_kuliah milik dosen pada tahun akademik terpilih.
      * Satu baris = satu kelas pada satu mata kuliah (definisi yang sama dengan daftar Pengajaran Naya).
      */
-    public function kelasDiampu(?Dosen $dosen, ?TahunAkademik $tahun): Collection
+    public function jumlahKelasDiampu(?Dosen $dosen, ?TahunAkademik $tahun): int
     {
-        if (! $dosen) {
-            return collect();
+        if (! $dosen || ! $tahun) {
+            return 0;
         }
 
-        return EnrollmentKelasMataKuliah::query()
-            ->untukDosen($dosen->id_dosen)
-            ->when($tahun, fn ($q) => $q->whereHas(
-                'enrollmentMataKuliah',
-                fn ($sub) => $sub->where('id_tahun_akademik', $tahun->id_tahun_akademik)
-            ))
-            ->get();
+        return EnrollmentKelasMataKuliah::untukDosen($dosen->id_dosen)
+            ->whereHas('enrollmentMataKuliah', fn ($q) => $q->where('id_tahun_akademik', $tahun->id_tahun_akademik))
+            ->count();
     }
 }

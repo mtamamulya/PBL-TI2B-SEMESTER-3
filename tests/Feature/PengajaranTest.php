@@ -408,4 +408,17 @@ class PengajaranTest extends TestCase
         $kelas->pengganti()->delete();
         $this->getJson('/api/v1/dosen/dashboard')->assertOk()->assertJsonPath('data.ringkasan.penugasan_mengajar', 0);
     }
+
+    public function test_kartu_pengajaran_hanya_menghitung_kelas_aktif_pada_semester_yang_dipilih(): void
+    {
+        $dosen = $this->dosen();
+        $lama = TahunAkademik::create(['tahun_akademik' => 'Genap 2024/2025', 'status' => false]);
+        $this->ampu($dosen, $this->rombel(1, 'B', $lama), $this->matkul('Basis Data', 'TI1101', $lama));
+        $this->ampu($dosen, $this->rombel(), $this->matkul())->delete();
+
+        $url = '/api/v1/dosen/dashboard';
+        $this->sebagai($dosen)->getJson($url)->assertOk()->assertJsonPath('data.ringkasan.penugasan_mengajar', 0);
+        $this->getJson($url.'?tahun_akademik='.$lama->getKey())->assertOk()
+            ->assertJsonPath('data.ringkasan.penugasan_mengajar', 1);
+    }
 }
