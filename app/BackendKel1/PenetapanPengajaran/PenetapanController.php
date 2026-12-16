@@ -68,14 +68,14 @@ class PenetapanController
         return DB::table('enrollment_tingkat_kelas as k')
             ->join('tingkat as t', 'k.id_tingkat', '=', 't.id_tingkat')
             ->join('kelas as c', 'c.id_kelas', '=', 'k.id_kelas')
-            ->join('prodi as pro', 'pro.id_prodi', '=', 'k.id_prodi')->where('pro.kode_prodi', 'TRK')
+            ->where('k.id_prodi', KurikulumAngkatan::prodiProfil())
             ->where('k.id_tahun_akademik', $periode)->where('t.tingkat', $tingkat)
             ->select('k.id_enrollment_tingkat_kelas', 'k.id_prodi', 'c.jenis_kelas as nama_kelas')->orderBy('c.jenis_kelas');
     }
 
     private function matkul(int $angkatan)
     {
-        return KurikulumAngkatan::saring(MataKuliah::query(), $angkatan, 'id_kurikulum', null, 'TRK');
+        return KurikulumAngkatan::saring(MataKuliah::query(), $angkatan, 'id_kurikulum', KurikulumAngkatan::prodiProfil());
     }
 
     public function opsi(Request $r)
@@ -84,7 +84,8 @@ class PenetapanController
 
         return ApiResponse::ok([
             'periode' => DB::table('tahun_akademik')->orderByDesc('id_tahun_akademik')->get(['id_tahun_akademik', 'tahun_akademik as label']),
-            'angkatan' => DB::table('mahasiswa')->whereNotNull('tahun_masuk')->distinct()->orderByDesc('tahun_masuk')->pluck('tahun_masuk')->map(fn ($tahun) => (int) $tahun),
+            'angkatan' => KurikulumAngkatan::tersedia(KurikulumAngkatan::prodiProfil() ?? 0),
+            'id_kurikulum' => isset($d['angkatan']) ? KurikulumAngkatan::idUntukAngkatan($d['angkatan']) : null,
             'mata_kuliah' => isset($d['angkatan']) ? $this->matkul($d['angkatan'])->orderBy('kode_mk')->get(['id_mk', 'kode_mk', 'nama_mk']) : [],
             'kelas' => isset($d['angkatan'], $d['id_tahun_akademik']) ? $this->kelas($d['id_tahun_akademik'], $d['angkatan'])->get() : [],
             'dosen' => Dosen::whereHas('user', fn ($q) => $q->where('status', true))->orderBy('nama')->get(['id_dosen', 'nama as nama_dosen']),

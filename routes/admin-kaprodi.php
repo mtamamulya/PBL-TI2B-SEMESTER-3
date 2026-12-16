@@ -109,6 +109,7 @@ Route::prefix('admin')->middleware(AdminOnly::class)->group(function () use ($ru
 
     // Kurikulum TRK
     Route::get('/kurikulum/trk', [AdminKurikulumController::class, 'index'])->name('admin.kurikulum.trk');
+    Route::get('/kurikulum/trk/opsi-angkatan', [AdminKurikulumController::class, 'opsiAngkatan'])->name('admin.kurikulum.opsi-angkatan');
     Route::post('/kurikulum/trk', [AdminKurikulumController::class, 'store'])->name('admin.kurikulum.store');
     Route::put('/kurikulum/trk/{id}', [AdminKurikulumController::class, 'update'])->name('admin.kurikulum.update');
     Route::patch('/kurikulum/trk/{id}/status', [AdminKurikulumController::class, 'status'])->name('admin.kurikulum.status');
@@ -316,6 +317,7 @@ Route::prefix('kaprodi')->middleware(KaprodiOnly::class)->group(function () use 
     Route::post('/keluar', [AdminAuthController::class, 'logout'])->name('kaprodi.logout');
 
     Route::get('/kurikulum/trk', [KaprodiKurikulumController::class, 'index'])->name('kaprodi.kurikulum.trk');
+    Route::get('/kurikulum/trk/opsi-angkatan', [KaprodiKurikulumController::class, 'opsiAngkatan'])->name('kaprodi.kurikulum.opsi-angkatan');
     Route::post('/kurikulum/trk', [KaprodiKurikulumController::class, 'store'])->name('kaprodi.kurikulum.store');
     Route::put('/kurikulum/trk/{id}', [KaprodiKurikulumController::class, 'update'])->name('kaprodi.kurikulum.update');
     Route::patch('/kurikulum/trk/{id}/status', [KaprodiKurikulumController::class, 'status'])->name('kaprodi.kurikulum.status');
