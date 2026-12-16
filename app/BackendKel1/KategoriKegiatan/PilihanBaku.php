@@ -14,6 +14,18 @@ final class PilihanBaku
 {
     /** Sumber pilihan dari kolom ENUM tabel di database. */
     public const DAFTAR = [
+        'skim' => [
+            'label' => 'Pilihan: Skim',
+            'tabel' => 'skim',
+            'kolom' => 'nama_skim',
+            'cadangan' => [],
+        ],
+        'kelompok_bidang' => [
+            'label' => 'Pilihan: Kelompok bidang',
+            'tabel' => 'kelompok_bidang',
+            'kolom' => 'nama_kelompok_bidang',
+            'cadangan' => [],
+        ],
         'tingkat_kejuaraan' => [
             'label' => 'Pilihan: Tingkat kejuaraan',
             'tabel' => 'prestasi',
@@ -63,23 +75,39 @@ final class PilihanBaku
         ],
     ];
 
+    /**
+     * Pilihan tetap yang ditentukan sistem (tidak diambil dari database).
+     * Nilainya sama dengan yang dipakai form pengajuan ("Individu" / "Tim").
+     */
+    public const TETAP = [
+        'kepesertaan' => [
+            'label' => 'Pilihan: Kepesertaan',
+            'pilihan' => ['Individu', 'Tim'],
+        ],
+    ];
+
     /** Tipe isian biasa yang diketik atau diunggah pengaju. */
     public const BIASA = [
         'teks' => 'Teks pendek',
         'paragraf' => 'Teks panjang',
         'angka' => 'Angka',
+        'rupiah' => 'Nominal rupiah',
         'tanggal' => 'Tanggal',
         'berkas' => 'Unggah berkas',
+        'tautan' => 'Tautan (Google Drive / URL)',
+        'ranah' => 'Ranah (otomatis dari skim)',
     ];
 
     /** Semua nilai jenis_input yang sah. */
     public static function semuaJenis(): array
     {
-        return array_merge(
+        return array_values(array_unique(array_merge(
             array_keys(self::BIASA),
             array_keys(self::DAFTAR),
-            array_keys(self::MASTER)
-        );
+            array_keys(self::TETAP),
+            array_keys(self::MASTER),
+            ['penelitian_sebelumnya']
+        )));
     }
 
     /** Daftar nilai mentah untuk tipe baku (ID string untuk master, nilai enum untuk daftar), atau null jika bukan tipe baku. */
@@ -97,6 +125,10 @@ final class PilihanBaku
             } catch (\Throwable) {
                 return [];
             }
+        }
+
+        if (isset(self::TETAP[$jenis])) {
+            return self::TETAP[$jenis]['pilihan'];
         }
 
         if (! isset(self::DAFTAR[$jenis])) {
@@ -165,6 +197,15 @@ final class PilihanBaku
             ];
         }
 
+        foreach (self::TETAP as $nilai => $info) {
+            $out[] = [
+                'nilai' => $nilai,
+                'label' => $info['label'],
+                'baku' => true,
+                'pilihan' => $info['pilihan'],
+            ];
+        }
+
         foreach (self::MASTER as $nilai => $info) {
             $out[] = [
                 'nilai' => $nilai,
@@ -173,6 +214,13 @@ final class PilihanBaku
                 'pilihan' => self::opsi($nilai),
             ];
         }
+
+        $out[] = [
+            'nilai' => 'penelitian_sebelumnya',
+            'label' => 'Pilihan: Penelitian sebelumnya',
+            'baku' => true,
+            'pilihan' => [],
+        ];
 
         return $out;
     }

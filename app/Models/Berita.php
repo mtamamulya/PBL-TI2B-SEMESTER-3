@@ -62,7 +62,7 @@ class Berita extends Model implements Workflowable
     public function getSampulUrlAttribute(): ?string
     {
         if ($this->getAttribute('sampul_data') !== null) {
-            return route('berita.sampul', ['berita' => $this->getKey()]);
+            return route('berita.sampul', ['berita' => $this->getKey()], false);
         }
 
         $path = $this->sampul;
@@ -76,7 +76,7 @@ class Berita extends Model implements Workflowable
 
         $path = preg_replace('#^/?storage/#', '', $path) ?? $path;
 
-        return asset('storage/'.ltrim($path, '/'));
+        return asset('storage/'.ltrim($path, '/'), false);
     }
 
     public function kegiatan(): BelongsTo

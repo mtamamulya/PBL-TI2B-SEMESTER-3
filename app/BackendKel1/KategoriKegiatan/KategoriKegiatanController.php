@@ -9,6 +9,7 @@ use App\Http\Controllers\Controller;
 use App\Models\IsianKategori;
 use App\Models\JenisKegiatan;
 use App\Models\Kategori;
+use App\Models\Kegiatan;
 use App\Support\ApiResponse;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Exceptions\HttpResponseException;
@@ -76,11 +77,39 @@ class KategoriKegiatanController extends Controller
         return ApiResponse::paginated($p, $p->getCollection()->map(fn ($k) => self::bentuk($k))->all());
     }
 
-    public function show(int $id): JsonResponse
+    public function show(Request $request, int $id): JsonResponse
     {
         $k = $this->cari($id);
 
-        return $k ? ApiResponse::ok(self::bentuk($k, true)) : ApiResponse::gagal('Kategori kegiatan tidak ditemukan');
+        if (! $k) {
+            return ApiResponse::gagal('Kategori kegiatan tidak ditemukan');
+        }
+
+        $data = self::bentuk($k, true);
+        $namaKategori = mb_strtolower($k->nama_kategori);
+        foreach ($data['isian'] as &$field) {
+            if ($field['jenis_input'] === 'skim') {
+                $field['pilihan'] = array_values(array_filter(
+                    $field['pilihan'] ?? [],
+                    fn (array $option) => str_starts_with(mb_strtolower($option['label']), str_starts_with($namaKategori, 'pengabdian') ? 'pengabdian' : 'penelitian')
+                ));
+            }
+
+            if ($field['jenis_input'] === 'penelitian_sebelumnya') {
+                $field['pilihan'] = Kegiatan::untukUser($request->user())
+                    ->whereHas('kategori', fn ($query) => $query->where('nama_kategori', 'like', 'Penelitian%'))
+                    ->orderByDesc('id_kegiatan')
+                    ->get(['id_kegiatan', 'nama_kegiatan'])
+                    ->map(fn (Kegiatan $kegiatan) => [
+                        'nilai' => (string) $kegiatan->id_kegiatan,
+                        'label' => $kegiatan->nama_kegiatan,
+                    ])
+                    ->all();
+            }
+        }
+        unset($field);
+
+        return ApiResponse::ok($data);
     }
 
     public function store(Request $request): JsonResponse
@@ -177,11 +206,18 @@ class KategoriKegiatanController extends Controller
         ];
 
         if ($denganIsian) {
-            $out['isian'] = $k->isianKategori->map(function ($i) {
+            $opsiJenisDokumen = null;
+
+            $out['isian'] = $k->isianKategori->map(function ($i) use (&$opsiJenisDokumen) {
                 $row = self::bentukIsian($i);
 
                 $row['pilihan'] = PilihanBaku::opsi($i->jenis_input)
                     ?? IsianKegiatanAdmin::pilihanLama($i->input, $i->jenis_input);
+
+                if ($i->jenis_input === 'tautan') {
+                    $opsiJenisDokumen ??= PilihanBaku::opsi('jenis_dokumen');
+                    $row['jenis_dokumen_pilihan'] = $opsiJenisDokumen;
+                }
 
                 return $row;
             })->all();
