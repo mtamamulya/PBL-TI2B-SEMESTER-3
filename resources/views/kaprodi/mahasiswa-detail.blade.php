@@ -121,7 +121,7 @@
                                     @endif
                                 </div>
                             </td>
-                            <td class="p-2">{{ $r['sem'] }}</td>
+                            <td class="p-2">{{ \App\Support\SemesterAkademik::label($r['sem']) }}</td>
                             <td class="p-2">{{ $r['prodi'] }}</td>
                             <td class="p-2">{{ $r['level'] }}</td>
                             <td class="p-2">{{ $r['cls'] }}</td>
