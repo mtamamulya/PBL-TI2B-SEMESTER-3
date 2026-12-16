@@ -266,9 +266,11 @@ class KategoriKegiatanApiTest extends TestCase
         $id = $this->buat();
 
         $this->sebagai('mahasiswa')->getJson(self::API.'/'.$id)
-            ->assertJsonCount(4, 'data.isian.1.pilihan')
+            ->assertJsonCount(6, 'data.isian.1.pilihan')
             ->assertJsonPath('data.isian.1.pilihan.0.nilai', 'kabupaten/kota')
-            ->assertJsonPath('data.isian.1.pilihan.3.nilai', 'internasional');
+            ->assertJsonPath('data.isian.1.pilihan.3.nilai', 'internasional')
+            ->assertJsonPath('data.isian.1.pilihan.4.nilai', 'internal')
+            ->assertJsonPath('data.isian.1.pilihan.5.nilai', 'tidak berlaku');
     }
 
     public function test_lecturer_choice_field_lists_lecturers_from_the_database(): void
@@ -297,6 +299,8 @@ class KategoriKegiatanApiTest extends TestCase
 
         $tipe = collect($this->sebagai('mahasiswa')->getJson('/api/v1/tipe-isian')->assertOk()->json('data'));
         $this->assertTrue($tipe->contains('nilai', 'teks'));
+        $this->assertTrue($tipe->contains('nilai', 'tautan'));
+        $this->assertTrue($tipe->contains('nilai', 'kepesertaan'));
         $this->assertTrue($tipe->contains('nilai', 'rupiah'));
         $this->assertTrue($tipe->contains('nilai', 'ranah'));
         $this->assertTrue($tipe->contains('nilai', 'skim'));
@@ -304,6 +308,36 @@ class KategoriKegiatanApiTest extends TestCase
         $this->assertTrue($tipe->contains('nilai', 'penelitian_sebelumnya'));
         $this->assertTrue($tipe->contains('nilai', 'tingkat_kejuaraan'));
         $this->assertTrue($tipe->contains('nilai', 'jenis_prestasi'));
+    }
+
+    public function test_tautan_and_kepesertaan_fields_include_their_options(): void
+    {
+        $idDokumen = DB::table('jenis_dokumen')->insertGetId([
+            'nama_jenis_dokumen' => 'Foto Dokumentasi',
+        ], 'id_jenis_dokumen');
+
+        $id = $this->buat([
+            'isian' => [
+                ['input' => 'Link Dokumentasi', 'jenis_input' => 'tautan', 'wajib' => false, 'jumlah_isian' => 0],
+                ['input' => 'Kepesertaan', 'jenis_input' => 'kepesertaan', 'wajib' => true, 'jumlah_isian' => 1],
+            ],
+        ]);
+
+        $this->sebagai('mahasiswa')->getJson(self::API.'/'.$id)
+            ->assertOk()
+            ->assertJsonPath('data.isian.0.jenis_input', 'tautan')
+            ->assertJsonPath('data.isian.0.jumlah_isian', 0)
+            ->assertJsonPath('data.isian.0.pilihan', null)
+            ->assertJsonFragment([
+                'nilai' => (string) $idDokumen,
+                'label' => 'Foto Dokumentasi',
+            ])
+            ->assertJsonPath('data.isian.1.jenis_input', 'kepesertaan')
+            ->assertJsonPath('data.isian.1.pilihan', [
+                ['nilai' => 'Individu', 'label' => 'Individu'],
+                ['nilai' => 'Tim', 'label' => 'Tim'],
+            ])
+            ->assertJsonMissingPath('data.isian.1.jenis_dokumen_pilihan');
     }
 
     public function test_tipe_anggota_tersedia_untuk_tiga_jenis_langsung_kegiatan(): void
