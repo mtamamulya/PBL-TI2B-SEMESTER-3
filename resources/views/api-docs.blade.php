@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Dokumentasi API SIKAP{{ $kel3 ? ' · Kelompok 3' : '' }}</title>
+    <title>Dokumentasi API SIKAP{{ $kel2 ? ' · Kelompok 2' : ($kel3 ? ' · Kelompok 3' : '') }}</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.18.2/swagger-ui.css">
 </head>
 <body>
@@ -11,7 +11,11 @@
     <script src="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.18.2/swagger-ui-bundle.js"></script>
     <script>
         window.ui = SwaggerUIBundle({
-            url: @json(route($kel3 ? 'api.docs.kel3.spec' : 'api.docs.spec', [], false)),
+            url: @json(route(
+                $kel2 ? 'api.docs.kel2.spec' : ($kel3 ? 'api.docs.kel3.spec' : 'api.docs.spec'),
+                [],
+                false
+            )),
             dom_id: '#swagger-ui',
             @if ($kel3)
             requestInterceptor(request) {
