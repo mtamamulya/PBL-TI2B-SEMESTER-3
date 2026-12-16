@@ -84,7 +84,7 @@
                         @foreach ([
                             'Capaian' => $record->capaian,
                             'Jenis prestasi' => ucfirst($record->jenis_prestasi),
-                            'Bidang lomba' => $record->bidang_lomba,
+                            'Bidang prestasi' => $record->bidang_lomba,
                             'Kegiatan' => $record->kegiatan?->nama_kegiatan,
                             'Lokasi' => $record->kegiatan?->nilaiIsian('lokasi'),
                             'Tanggal mulai' => $record->kegiatan?->tanggal_mulai?->format('d M Y'),

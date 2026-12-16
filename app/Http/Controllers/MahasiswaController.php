@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Support\ApiException;
 use App\Support\PanggilApiWeb;
 use App\Support\PrestasiPhotoStorage;
+use App\Support\TingkatPrestasi;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -459,7 +460,7 @@ class MahasiswaController extends Controller
                     'kategori' => $record->bidang_lomba ?: ($record->form_data['kategori'] ?? 'Lainnya'),
                     'bentuk' => ucfirst($record->bentuk_partisipasi),
                     'capaian' => $record->capaian,
-                    'tingkat' => ucwords($record->tingkat_kejuaraan),
+                    'tingkat' => TingkatPrestasi::label($record->tingkat_kejuaraan),
                     'jenis' => $record->jenis_prestasi === 'non-akademik' ? 'Nonakademik' : 'Akademik',
                     'penyelenggara' => $record->penyelenggara,
                     'tanggal' => $tanggal?->format('d/m/Y') ?? '—',
@@ -493,7 +494,7 @@ class MahasiswaController extends Controller
             'total' => $prestasi->count(),
             'akademik' => $prestasi->where('jenis', 'Akademik')->count(),
             'nonakademik' => $prestasi->where('jenis', 'Nonakademik')->count(),
-            'tingkatList' => ['Internal', 'Regional', 'Nasional', 'Internasional'],
+            'tingkatList' => TingkatPrestasi::pilihan(),
             'jenisList' => ['Akademik', 'Nonakademik'],
             'tahunList' => $prestasi->pluck('tahun')->filter()->unique()->sortDesc()->values()->all(),
         ]);
@@ -535,7 +536,7 @@ class MahasiswaController extends Controller
                 'nim' => $mahasiswa?->nim ?? '—',
                 'prodi' => $penempatan?->nama_prodi ?? '—',
             ],
-            'tingkatList' => ['Kabupaten/Kota', 'Provinsi', 'Nasional', 'Internasional'],
+            'tingkatList' => TingkatPrestasi::pilihan(),
             'jenisList' => ['Akademik', 'Nonakademik'],
             'jenisDokList' => ['Sertifikat', 'Dokumentasi kegiatan'],
             'daftarMahasiswa' => DB::table('mahasiswa')
@@ -584,7 +585,7 @@ class MahasiswaController extends Controller
             'penyelenggara' => $record->penyelenggara,
             'lokasi' => $record->lokasi,
             'dosen' => $record->dosen_pembimbing,
-            'tingkat' => ucwords($record->tingkat_kejuaraan),
+            'tingkat' => TingkatPrestasi::label($record->tingkat_kejuaraan),
             'capaian' => $record->capaian,
             'jenis' => $record->jenis_prestasi === 'non-akademik' ? 'Nonakademik' : 'Akademik',
             'kategori' => $record->bidang_lomba ?? '',
@@ -629,7 +630,7 @@ class MahasiswaController extends Controller
 
     private function validasiPrestasi(Request $request, ?Prestasi $record = null): array
     {
-        $tingkat = ['Kabupaten/Kota', 'Provinsi', 'Nasional', 'Internasional'];
+        $tingkat = TingkatPrestasi::pilihan();
         $jenisDok = ['Sertifikat', 'Dokumentasi kegiatan'];
 
         $validator = Validator::make($request->all(), [
@@ -692,8 +693,8 @@ class MahasiswaController extends Controller
             'anggota.required' => 'Tambahkan minimal satu anggota tim.',
             'anggota.min' => 'Tambahkan minimal satu anggota tim.',
         ], [
-            'nama_lomba' => 'Nama lomba', 'penyelenggara' => 'Penyelenggara', 'lokasi' => 'Lokasi',
-            'tingkat' => 'Tingkat kejuaraan', 'capaian' => 'Capaian peringkat', 'jenis' => 'Jenis prestasi',
+            'nama_lomba' => 'Nama prestasi', 'penyelenggara' => 'Penyelenggara', 'lokasi' => 'Lokasi',
+            'tingkat' => 'Tingkat prestasi', 'capaian' => 'Capaian / penghargaan', 'jenis' => 'Jenis prestasi',
             'tanggal_mulai' => 'Tanggal mulai', 'tanggal_selesai' => 'Tanggal selesai',
             'bentuk' => 'Bentuk partisipasi', 'kegiatan' => 'Kegiatan sebelumnya',
             'anggota.*.nama' => 'Nama anggota', 'anggota.*.peran' => 'Peran anggota',

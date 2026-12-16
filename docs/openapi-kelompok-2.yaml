@@ -2076,10 +2076,12 @@ components:
           maxLength: 150
         tingkat:
           type: string
-          enum: [Internal, Kabupaten/Kota, Provinsi, Nasional, Internasional]
+          enum: [Internal, Kabupaten/Kota, Provinsi, Nasional, Internasional, Tidak Berlaku]
+          description: Gunakan Internal untuk lingkup institusi atau Tidak Berlaku untuk prestasi tanpa tingkatan.
         capaian:
           type: string
           maxLength: 100
+          description: Isi capaian sesuai bukti, misalnya Juara 1, Best Paper, atau Penerima Hibah.
         jenis:
           type: string
           enum: [Akademik, Nonakademik]
@@ -2139,10 +2141,12 @@ components:
           maxLength: 150
         tingkat:
           type: string
-          enum: [Internal, Kabupaten/Kota, Provinsi, Nasional, Internasional]
+          enum: [Internal, Kabupaten/Kota, Provinsi, Nasional, Internasional, Tidak Berlaku]
+          description: Gunakan Internal untuk lingkup institusi atau Tidak Berlaku untuk prestasi tanpa tingkatan.
         capaian:
           type: string
           maxLength: 100
+          description: Isi capaian sesuai bukti, misalnya Juara 1, Best Paper, atau Penerima Hibah.
         jenis:
           type: string
           enum: [Akademik, Nonakademik]

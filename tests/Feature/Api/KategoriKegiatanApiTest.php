@@ -266,9 +266,11 @@ class KategoriKegiatanApiTest extends TestCase
         $id = $this->buat();
 
         $this->sebagai('mahasiswa')->getJson(self::API.'/'.$id)
-            ->assertJsonCount(4, 'data.isian.1.pilihan')
+            ->assertJsonCount(6, 'data.isian.1.pilihan')
             ->assertJsonPath('data.isian.1.pilihan.0.nilai', 'kabupaten/kota')
-            ->assertJsonPath('data.isian.1.pilihan.3.nilai', 'internasional');
+            ->assertJsonPath('data.isian.1.pilihan.3.nilai', 'internasional')
+            ->assertJsonPath('data.isian.1.pilihan.4.nilai', 'internal')
+            ->assertJsonPath('data.isian.1.pilihan.5.nilai', 'tidak berlaku');
     }
 
     public function test_lecturer_choice_field_lists_lecturers_from_the_database(): void

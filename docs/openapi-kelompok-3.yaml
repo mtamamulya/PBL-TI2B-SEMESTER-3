@@ -2698,18 +2698,21 @@ components:
           description: 'Wajib untuk sumber kegiatan.'
         nama_prestasi:
           type: string
-          example: 'Lomba Inovasi'
+          example: 'Anugerah Inovasi'
         penyelenggara:
           type: string
           example: Politeknik
         tingkat:
           type: string
           enum:
-            - nasional
+            - internal
             - kabupaten/kota
             - provinsi
+            - nasional
             - internasional
-          example: nasional
+            - tidak berlaku
+          description: Gunakan internal untuk lingkup institusi atau tidak berlaku untuk prestasi tanpa tingkatan.
+          example: 'tidak berlaku'
         jenis:
           type: string
           enum:
@@ -2726,7 +2729,9 @@ components:
           format: date
         capaian:
           type: string
-          example: 'Juara 1'
+          maxLength: 100
+          description: Isi capaian sesuai bukti, misalnya Juara 1, Best Paper, atau Penerima Hibah.
+          example: 'Inovator Terbaik'
         kategori:
           type: string
           example: Inovasi

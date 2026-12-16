@@ -49,6 +49,7 @@
                   'lokasi' => $v('lokasi'),
                   'dosen' => $v('dosen'),
                   'tingkat' => $v('tingkat'),
+                  'tingkatOptions' => $tingkatList,
                   'tanggalMulai' => $v('tanggal_mulai'),
                   'tanggalSelesai' => $v('tanggal_selesai'),
                   'idUser'          => $v('id_user'),
@@ -179,7 +180,7 @@
                         <div class="flex flex-col gap-1 {{ $hint }}">
                             <p>Aktif jika memilih 'Dari kegiatan sebelumnya'. Tidak wajib untuk prestasi mandiri.</p>
                             <p>Contoh pilihan: KMIPN VIII 2026 • Lomba</p>
-                            <p>Nama lomba dan penyelenggara dapat diambil dari kegiatan terpilih, lalu dilengkapi sesuai sertifikat.</p>
+                            <p>Nama prestasi dan penyelenggara dapat diambil dari kegiatan terpilih, lalu dilengkapi sesuai sertifikat.</p>
                         </div>
                     </div>
             </section>
@@ -190,7 +191,7 @@
                         <span class="{{ $numCls }}">2</span>
                         <div>
                             <h2 class="text-[16px] font-bold text-[#111827]">Informasi prestasi</h2>
-                            <p class="{{ $hint }}">Isikan nama lomba dan capaian sesuai dokumen bukti.</p>
+                            <p class="{{ $hint }}">Isikan nama prestasi dan capaian sesuai dokumen bukti.</p>
                         </div>
                     </div>
 
@@ -232,7 +233,7 @@
                     </div>
 
                     <div class="flex flex-col gap-1.5">
-                        <label for="nama_lomba" class="{{ $label }}">Nama lomba {!! $wajib !!}</label>
+                        <label for="nama_lomba" class="{{ $label }}">Nama prestasi {!! $wajib !!}</label>
                         <div class="relative" x-on:click.outside="tutupSaran('nama_lomba')">
                                 <input id="nama_lomba" name="nama_lomba" type="text" maxlength="150" autocomplete="off" role="combobox"
                                        aria-autocomplete="list" aria-controls="pilihan-nama_lomba"
@@ -256,7 +257,7 @@
                                                     x-bind:class="i === indeksSaran ? 'bg-[#F2F6FD]' : ''"
                                                     class="block w-full px-3 py-2 text-left text-sm hover:bg-[#F2F6FD]">
                                                 <span class="block font-medium" x-text="saran"></span>
-                                                <span class="block text-xs text-[#6B7280]">Nama lomba sebelumnya</span>
+                                                <span class="block text-xs text-[#6B7280]">Nama prestasi sebelumnya</span>
                                             </button>
                                         </li>
                                     </template>
@@ -370,7 +371,7 @@
                             {!! $galat('dosen') !!}
                         </div>
                         <div class="flex flex-col gap-1.5">
-                            <label for="kategori" class="{{ $label }}">Bidang Lomba/Prestasi</label>
+                            <label for="kategori" class="{{ $label }}">Bidang prestasi (opsional)</label>
                             <div class="relative" x-on:click.outside="tutupSaran('kategori')">
                                 <input id="kategori" name="kategori" type="text" maxlength="100" autocomplete="off" role="combobox"
                                        aria-autocomplete="list" aria-controls="pilihan-kategori"
@@ -407,7 +408,7 @@
                     {{-- Tingkat dan jenis tetap pilihan terbatas, sedangkan capaian menerima nominasi khusus. --}}
                     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                         @foreach ([
-                            ['tingkat', 'Tingkat kejuaraan', 'Pilih tingkat', $tingkatList, 'Dari kabupaten/kota hingga internasional'],
+                            ['tingkat', 'Tingkat prestasi', 'Pilih tingkat', $tingkatList, 'Pilih Tidak Berlaku jika prestasi tidak memiliki tingkatan.'],
                             ['jenis',   'Jenis prestasi',   'Pilih jenis',   $jenisList, 'Akademik atau nonakademik'],
                         ] as [$f, $judul, $placeholder, $opsi, $ket])
                             <div class="flex flex-col gap-1.5">
@@ -452,9 +453,9 @@
                             </div>
                         @endforeach
                         <div class="flex flex-col gap-1.5">
-                            <label for="capaian" class="{{ $label }}">Capaian / Juara {!! $wajib !!}</label>
+                            <label for="capaian" class="{{ $label }}">Capaian / Penghargaan {!! $wajib !!}</label>
 <div class="relative" x-on:click.outside="tutupSaran('capaian')">
-                                <input id="capaian" name="capaian" type="text" maxlength="255" autocomplete="off" role="combobox"
+                                <input id="capaian" name="capaian" type="text" maxlength="100" autocomplete="off" role="combobox"
                                        aria-autocomplete="list" aria-controls="pilihan-capaian"
                                        x-bind:aria-expanded="bukaSaran === 'capaian' && hasilSaran('capaian').length > 0"
                                        x-model="capaian"
@@ -483,7 +484,7 @@
                                 </ul>
                             </div>
                             <p x-show="galatCapaian" x-cloak x-text="galatCapaian" class="text-xs text-[#FF3F3F]"></p>
-                            {!! $galat('capaian') ?: '<span class="' . $hint . '">Pilihan muncul saat diklik; nominasi khusus boleh diketik manual.</span>' !!}
+                            {!! $galat('capaian') ?: '<span class="' . $hint . '">Pilih saran atau ketik sendiri, misalnya Best Paper atau Penerima Hibah.</span>' !!}
                         </div>
                     </div>
 
@@ -1176,10 +1177,7 @@
                 if (!nilai) return false;
 
                 if (field === 'tingkat') {
-                    return [
-                        'Kabupaten/Kota', 'Provinsi',
-                        'Nasional', 'Internasional'
-                    ].includes(nilai);
+                    return cfg.tingkatOptions.includes(nilai);
                 }
 
                 if (field === 'jenisPrestasi') {
@@ -1269,7 +1267,7 @@
                 event.preventDefault();
                 this.pilihKegiatan(kegiatan);
             },
-            // Jika kegiatan yang dipilih ada di daftar, isi nama lomba dan penyelenggara otomatis.
+            // Jika kegiatan yang dipilih ada di daftar, isi nama prestasi dan penyelenggara otomatis.
 
             pilihKegiatan(k) {
                 // Bersihkan data kegiatan lama terlebih dahulu.
@@ -1302,13 +1300,8 @@
                 this.tanggalSelesai = teks(k.tanggalSelesai);
                 this.bidangPrestasi = teks(k.bidangPrestasi);
 
-                // Tingkat kejuaraan.
-                const tingkatValid = [
-                    'Kabupaten/Kota',
-                    'Provinsi',
-                    'Nasional',
-                    'Internasional'
-                ];
+                // Tingkat prestasi.
+                const tingkatValid = cfg.tingkatOptions;
 
                 const tingkat = teks(k.tingkat);
 
@@ -1418,7 +1411,7 @@
                 }
 
                 if (!this.capaian.trim()) {
-                    this.galatCapaian = 'Capaian/Juara wajib diisi.';
+                    this.galatCapaian = 'Capaian atau penghargaan wajib diisi.';
                     valid = false;
                 } else {
                     this.galatCapaian = '';

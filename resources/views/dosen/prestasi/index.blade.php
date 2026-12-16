@@ -5,7 +5,7 @@
 @section('content')
 
 @php
-    $daftarTingkat = ['Kabupaten/kota', 'Provinsi', 'Nasional', 'Internasional'];
+    $daftarTingkat = \App\Support\TingkatPrestasi::pilihan();
     $selectClass = 'h-10 w-full appearance-none rounded-lg border border-gray-200 bg-white pr-9 pl-3.5 text-[15px] text-gray-900';
 @endphp
 
@@ -109,6 +109,8 @@
 @include('dosen.prestasi._api')
 <script>
     document.addEventListener('alpine:init', () => {
+        const tingkat = @js(\App\Support\TingkatPrestasi::OPSI);
+        const urutanTingkat = Object.keys(tingkat);
         Alpine.data('prestasi', () => tabelData({
             daftar: [],
             loading: true,
@@ -129,7 +131,8 @@
                     } while (page <= result.meta.last_page);
                     this.daftar = items.map(item => ({
                         id: item.id, nama: item.nama_prestasi, penghargaan: item.penghargaan,
-                        tingkat: item.tingkat_prestasi, penyelenggara: item.penyelenggara, bisaDiubah: item.bisa_diubah
+                        tingkat: tingkat[item.tingkat_prestasi] || item.tingkat_prestasi,
+                        penyelenggara: item.penyelenggara, bisaDiubah: item.bisa_diubah
                     }));
                 } catch (e) {
                     this.error = e.message;
@@ -159,7 +162,7 @@
         }, {
             perHalaman: 5,
             kunci: {
-                tingkat: (k) => ['kabupaten/kota', 'provinsi', 'nasional', 'internasional'].indexOf(k.tingkat?.toLowerCase())
+                tingkat: (k) => urutanTingkat.indexOf(k.tingkat?.toLowerCase())
             }
         }));
     });
