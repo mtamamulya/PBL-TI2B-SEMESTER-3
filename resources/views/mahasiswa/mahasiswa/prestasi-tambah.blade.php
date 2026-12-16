@@ -475,7 +475,7 @@
                 <div class="grid gap-3 sm:grid-cols-3">
                     @foreach ([
                         ['Kegiatan tidak wajib',      'Pilih Tanpa kegiatan sebelumnya untuk mengisi nama prestasi dan penyelenggara secara mandiri.'],
-                        ['Gunakan data sesuai bukti', 'Nama prestasi, peringkat, dan tanggal harus sesuai sertifikat atau dokumen pendukung.'],
+                        ['Gunakan data sesuai bukti', 'Nama prestasi, capaian, dan tanggal harus sesuai sertifikat atau dokumen pendukung.'],
                         ['Tentukan tingkat dan jenis', 'Pilih cakupan prestasi dan kategori akademik atau nonakademik.'],
                     ] as [$judul, $isi])
                         <div class="flex flex-col gap-1">
