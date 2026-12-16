@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Kelompok1\Landing;
 
 use App\BackendKel1\Berita\BeritaController;
 use App\Http\Controllers\Controller;
+use App\Models\Berita;
 use App\Models\Prestasi;
 use App\Support\BeritaPublik;
 use Carbon\Carbon;
@@ -110,7 +111,7 @@ class LandingKel1BeritaController extends Controller
 
     public function sampul(int $id)
     {
-        $berita = \App\Models\Berita::query()->where('status', 'publish')->findOrFail($id);
+        $berita = Berita::query()->where('status', 'publish')->findOrFail($id);
         $bytes = $berita->sampul_data;
         $mime = $berita->sampul_mime;
         abort_unless(is_string($bytes) && $bytes !== '' && in_array($mime, [

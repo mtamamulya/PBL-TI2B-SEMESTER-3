@@ -2,8 +2,8 @@
 
 namespace App\BackendKel2\MataKuliah;
 
-use App\BackendKel2\Akademik\PeriodeAkademik;
 use App\BackendKel1\MataKuliah\MataKuliahController as KatalogKelompok1;
+use App\BackendKel2\Akademik\PeriodeAkademik;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Request;

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Berita;
+use App\Support\ApiException;
 use App\Support\BeritaPublik;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -68,7 +69,7 @@ class KabarPublikTest extends TestCase
     {
         config(['api_client.base_url' => 'https://api.example.test/api/v1']);
         Http::fake(['*/berita*' => Http::response([], 403)]);
-        $this->expectException(\App\Support\ApiException::class);
+        $this->expectException(ApiException::class);
         BeritaPublik::detail(1);
     }
 
