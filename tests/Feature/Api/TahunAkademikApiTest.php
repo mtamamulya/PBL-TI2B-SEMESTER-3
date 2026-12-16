@@ -6,6 +6,7 @@ use App\Models\TahunAkademik;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class TahunAkademikApiTest extends TestCase
@@ -48,6 +49,43 @@ class TahunAkademikApiTest extends TestCase
         $this->getJson('/api/v1/tahun-akademik/aktif')
             ->assertOk()
             ->assertJsonPath('data.tahun_akademik', 'Genap 2025/2026');
+    }
+
+    public function test_riwayat_yang_diimpor_belakangan_tetap_urut_di_api_admin_dan_kaprodi(): void
+    {
+        foreach (['Ganjil 2026/2027', 'Genap 2026/2027', 'Genap 2023/2024', 'Ganjil 2023/2024',
+            'Ganjil 2024/2025', 'Genap 2024/2025', 'Ganjil 2025/2026', 'Genap 2025/2026'] as $label) {
+            TahunAkademik::create(['tahun_akademik' => $label, 'status' => $label === 'Genap 2026/2027']);
+        }
+
+        $expected = [
+            'Genap 2026/2027', 'Ganjil 2026/2027', 'Genap 2025/2026', 'Ganjil 2025/2026',
+            'Genap 2024/2025', 'Ganjil 2024/2025', 'Genap 2023/2024', 'Ganjil 2023/2024',
+        ];
+        $api = $this->getJson('/api/v1/tahun-akademik')->assertOk()->json();
+        $this->assertSame($expected, array_column($api['data'], 'tahun_akademik'));
+        Http::fake(['*/tahun-akademik' => Http::response($api)]);
+        foreach ([1 => 'admin', 2 => 'kaprodi'] as $id => $role) {
+            $this->actingAs($this->user($id), 'web')->get(route("$role.kurikulum.tahun-akademik"))
+                ->assertOk()->assertViewIs("$role.tahun-akademik")
+                ->assertViewHas('tahunAkademikList', fn ($list) => array_column($list, 'tahun_akademik') === $expected)
+                ->assertViewHas('tahunAkademikAktif', $api['data'][0])
+                ->assertViewHas('defaultSemester', 'Ganjil')
+                ->assertViewHas('defaultTahunAjaran', '2027/2028');
+        }
+    }
+
+    public function test_periode_aktif_lama_tetap_ditandai_tanpa_mendahului_periode_terbaru_di_tabel(): void
+    {
+        TahunAkademik::create(['tahun_akademik' => 'Ganjil 2026/2027', 'status' => false]);
+        TahunAkademik::create(['tahun_akademik' => 'Genap 2025/2026', 'status' => true]);
+        $api = $this->getJson('/api/v1/tahun-akademik')->assertOk()->assertJsonPath('data.0.status', true)->json();
+        Http::fake(['*/tahun-akademik' => Http::response($api)]);
+        $this->actingAs($this->user(1), 'web')->get(route('admin.kurikulum.tahun-akademik'))
+            ->assertOk()->assertViewHas('tahunAkademikList', array_reverse($api['data']))
+            ->assertViewHas('tahunAkademikAktif', $api['data'][0])
+            ->assertViewHas('defaultSemester', 'Genap')
+            ->assertViewHas('defaultTahunAjaran', '2026/2027');
     }
 
     public function test_tambah_ditolak_tanpa_token_atau_non_admin(): void
