@@ -48,3 +48,31 @@ test('klik ganda hanya mengirim satu permintaan dan kegagalan dapat dicoba lagi'
     await app.tandaiSemua();
     assert.equal(jumlah, 2);
 });
+
+test('tautan biasa tetap terbuka jika status gagal tersimpan dan klik tab baru tetap bawaan browser', async () => {
+    const item = { id: 17, href: '/dosen/kegiatan/9', unread: true };
+    const tujuan = [];
+    const panggilan = [];
+    const app = halaman((url, opsi) => {
+        panggilan.push([url, opsi]);
+        return panggilan.length === 1 ? new Response(null, { status: 500 }) : berhasil();
+    }, [item], href => tujuan.push(href));
+
+    let dicegah = 0;
+    const preventDefault = () => { dicegah++; };
+    await app.buka(item, { preventDefault });
+    assert.equal(item.unread, true);
+    assert.deepEqual(tujuan, [item.href]);
+    const [url, opsi] = panggilan[0];
+    assert.equal(url, '/notifikasi/17/baca');
+    assert.equal(opsi.method, 'POST');
+    assert.equal(opsi.headers['X-CSRF-TOKEN'], 'uji');
+    assert.equal(opsi.keepalive, true);
+
+    await app.buka(item, { ctrlKey: true, preventDefault });
+    assert.equal(item.unread, false);
+    assert.equal(dicegah, 1);
+    assert.deepEqual(tujuan, [item.href]);
+    await app.buka(item, { metaKey: true, preventDefault });
+    assert.equal(panggilan.length, 2);
+});
