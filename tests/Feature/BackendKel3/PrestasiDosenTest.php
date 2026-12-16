@@ -24,6 +24,35 @@ class PrestasiDosenTest extends TestCase
         $this->seed(DatabaseSeeder::class);
     }
 
+    public function test_form_dan_filter_prestasi_dosen_menawarkan_tingkat_nonlomba(): void
+    {
+        $this->actingAs(User::where('email', 'dosen@trk.ac.id')->firstOrFail());
+        foreach (['/prestasi/create', '/prestasi/1/edit', '/prestasi'] as $url) {
+            $this->get($url)->assertOk()->assertSeeText('Internal')->assertSeeText('Tidak Berlaku');
+        }
+    }
+
+    public function test_prestasi_nonlomba_bisa_disimpan_difilter_dan_diubah(): void
+    {
+        $this->actingAs(User::where('email', 'dosen@trk.ac.id')->firstOrFail(), 'sanctum');
+        $input = [
+            'sumber' => 'mandiri', 'bentuk' => 'Individu', 'nama_prestasi' => 'Anugerah Inovasi',
+            'jenis' => 'Akademik', 'tingkat' => 'Tidak Berlaku', 'penyelenggara' => 'Politeknik',
+            'tanggal_mulai' => '2026-11-10', 'tanggal_selesai' => '2026-11-11', 'capaian' => 'Inovator Terbaik',
+            'dokumen' => [['jenis' => 'Sertifikat', 'tautan' => 'https://example.test/bukti']],
+        ];
+        $id = $this->postJson(self::API, $input)->assertCreated()->json('data.id_prestasi');
+        $this->getJson(self::API.'?tingkat=tidak%20berlaku')->assertOk()
+            ->assertJsonPath('data.0.id', $id)->assertJsonPath('data.0.tingkat_prestasi', 'tidak berlaku');
+        $this->getJson(self::API.'/'.$id)->assertOk()->assertJsonPath('data.capaian', 'Inovator Terbaik');
+        $input['tingkat'] = 'internal';
+        $this->putJson(self::API.'/'.$id, $input)->assertOk();
+        $this->assertDatabaseHas('prestasi', ['id_prestasi' => $id, 'tingkat_kejuaraan' => 'internal']);
+        $input['tingkat'] = 'sembarang';
+        $input['capaian'] = '';
+        $this->postJson(self::API, $input)->assertUnprocessable()->assertJsonValidationErrors(['tingkat', 'capaian']);
+    }
+
     public function test_route_publik_dan_dosen_terpisah(): void
     {
         $this->getJson('/api/v1/prestasi')->assertOk();

@@ -99,6 +99,14 @@
                         <p class="text-base font-medium text-[#1C2024]">{{ $prestasi['pengunggah'] }}</p>
                     </div>
                     <div>
+                        <span class="text-xs font-semibold uppercase tracking-wider text-[#A8A8A8]">Capaian / Penghargaan</span>
+                        <p class="text-base font-medium text-[#1C2024]">{{ ($prestasi['capaian'] ?? '') ?: '-' }}</p>
+                    </div>
+                    <div>
+                        <span class="text-xs font-semibold uppercase tracking-wider text-[#A8A8A8]">Tingkat Prestasi</span>
+                        <p class="text-base font-medium text-[#1C2024]">{{ ($prestasi['tingkat'] ?? '') ?: '-' }}</p>
+                    </div>
+                    <div>
                         <span class="text-xs font-semibold uppercase tracking-wider text-[#A8A8A8]">Semester</span>
                         <p class="text-base font-medium text-[#1C2024]">{{ $prestasi['semester'] }}</p>
                     </div>
