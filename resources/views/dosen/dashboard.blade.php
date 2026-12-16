@@ -101,7 +101,7 @@
                     <tr class="bg-gray-100 text-left">
                         <th scope="col" class="border-b border-gray-300 px-2 py-2.5 font-medium">Nama Kegiatan</th>
                         <th scope="col" class="border-b border-gray-300 px-2 py-2.5 font-medium">Jenis</th>
-                        <th scope="col" class="border-b border-gray-300 px-2 py-2.5 font-medium">Tanggal Diajukan</th>
+                        <th scope="col" class="border-b border-gray-300 px-2 py-2.5 font-medium">Pembaruan Terakhir</th>
                         <th scope="col" class="border-b border-gray-300 px-2 py-2.5 font-medium">Aksi</th>
                     </tr>
                 </thead>

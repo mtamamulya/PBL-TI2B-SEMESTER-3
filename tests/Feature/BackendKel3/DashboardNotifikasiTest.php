@@ -471,4 +471,17 @@ class DashboardNotifikasiTest extends TestCase
             ->assertJsonPath('data.ringkasan.perlu_revisi', 0)
             ->assertJsonCount(0, 'data.daftar_menunggu');
     }
+
+    public function test_tabel_menunggu_menampilkan_tanggal_status_terakhir_dalam_waktu_lokal(): void
+    {
+        config(['app.display_timezone' => 'Asia/Jakarta']);
+        $dosen = $this->dosen('Dosen Waktu');
+        $kegiatan = $this->kegiatan($dosen, 'Penelitian', 'Riset malam');
+        $this->tambahStatus($kegiatan, 'diajukan', '2026-01-01 07:00:00');
+        $this->tambahStatus($kegiatan, 'direview', '2026-01-02 18:00:00');
+
+        $this->actingAs($dosen)->get('/dosen/dashboard')->assertOk()
+            ->assertSee('Pembaruan Terakhir')
+            ->assertViewHas('menunggu', fn ($rows) => $rows[0]['tanggal'] === '03 Jan 2026');
+    }
 }

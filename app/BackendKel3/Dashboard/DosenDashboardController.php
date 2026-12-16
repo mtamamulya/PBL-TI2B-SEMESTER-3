@@ -38,7 +38,7 @@ class DosenDashboardController extends Controller
                 'id' => $item->id_kegiatan,
                 'nama' => $this->ringkasan->judul($item),
                 'jenis' => $item->kategori?->nama_kategori ?? '-',
-                'tanggal' => $tanggal ? Carbon::parse($tanggal)->locale('id')->translatedFormat('d M Y') : '-',
+                'tanggal' => $tanggal ? Carbon::parse($tanggal)->timezone(config('app.display_timezone'))->locale('id')->translatedFormat('d M Y') : '-',
             ];
         })->all();
 
