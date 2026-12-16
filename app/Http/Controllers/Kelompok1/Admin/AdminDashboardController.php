@@ -39,9 +39,10 @@ class AdminDashboardController extends Controller
 
         $jumlahKegiatan = $kegiatanDisetujui->count();
 
-        // 4. Hitung Pengajuan (Menunggu Validasi = status terakhir Diajukan)
-        $pengajuanQuery = Kegiatan::with(['user.dosen', 'user.mahasiswa', 'statusTerkini']);
-        $filterStatusTerakhir($pengajuanQuery, 'diajukan');
+        // Antrean yang dapat dibuka melalui daftar pengajuan peran ini.
+        $pengajuanQuery = Kegiatan::with(['user.dosen', 'user.mahasiswa', 'statusTerkini'])
+            ->whereHas('kategori', fn (Builder $k) => $k->butuhSurat())
+            ->whereHas('statusTerkini', fn (Builder $t) => $t->whereIn('status', ['diajukan', 'direvisi']));
 
         $menungguValidasi = (clone $pengajuanQuery)->count();
 
@@ -66,9 +67,9 @@ class AdminDashboardController extends Controller
 
         $kegiatanPerTahun = empty($kegiatanRaw) ? [date('Y') => 0] : $kegiatanRaw;
 
-        // 6. Data Tabel 5 Pengajuan Terbaru (benar-benar berstatus terakhir Diajukan)
+        // Lima pengajuan teratas sesuai urutan daftar.
         $pengajuanTerbaru = $pengajuanQuery
-            ->latest('created_at')
+            ->orderByDesc('id_kegiatan')
             ->limit(5)
             ->get();
 

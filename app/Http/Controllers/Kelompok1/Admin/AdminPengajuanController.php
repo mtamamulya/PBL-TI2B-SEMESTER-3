@@ -5,22 +5,25 @@ namespace App\Http\Controllers\Kelompok1\Admin;
 use App\Http\Controllers\Controller;
 use App\Support\PanggilApiWeb;
 use Carbon\Carbon;
+use Illuminate\Http\Request;
 
 /** Daftar pengajuan sisi admin dari API (Diajukan / Direvisi). */
 class AdminPengajuanController extends Controller
 {
     use PanggilApiWeb;
 
-    public function index()
+    public function index(Request $request)
     {
+        $sorot = filter_var($request->query('sorot'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: null;
         $hasil = $this->apiGet('/admin/pengajuan', [
             'status' => 'antrean',
             'per_page' => 100,
+            ...($sorot ? ['sorot' => $sorot] : []),
         ]);
 
         $rows = array_map(fn (array $r) => $this->bentukBaris($r), $hasil['data'] ?? []);
 
-        return view('admin.pengajuan', ['rows' => $rows]);
+        return view('admin.pengajuan', compact('rows', 'sorot'));
     }
 
     private function bentukBaris(array $r): array
