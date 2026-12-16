@@ -7,7 +7,6 @@ use App\Repositories\MataKuliahDbStore;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 /** Filter ?angkatan= pada GET /kurikulum dan GET /mata-kuliah (kurikulum yang berlaku bagi satu angkatan). */
@@ -15,23 +14,11 @@ class AngkatanApiTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function perluKolomTahun(): void
-    {
-        if (! Schema::hasColumn('kurikulum', 'tahun_terbit') && ! Schema::hasColumn('kurikulum', 'angkatan_mulai')) {
-            $this->markTestSkipped('Tabel kurikulum belum punya kolom tahun_terbit/angkatan_mulai.');
-        }
-    }
-
-    private function kolomTahun(): string
-    {
-        return Schema::hasColumn('kurikulum', 'tahun_terbit') ? 'tahun_terbit' : 'angkatan_mulai';
-    }
-
     private function buatKurikulum(string $nama, int $tahun, bool $aktif = true): int
     {
         $k = app(KurikulumDbStore::class)->create(['name' => $nama]);
         $id = (int) $k['id'];
-        DB::table('kurikulum')->where('id_kurikulum', $id)->update([$this->kolomTahun() => $tahun, 'status' => $aktif]);
+        DB::table('kurikulum')->where('id_kurikulum', $id)->update(['tahun_terbit' => $tahun, 'status' => $aktif]);
 
         return $id;
     }
@@ -58,15 +45,21 @@ class AngkatanApiTest extends TestCase
         $this->buatMataKuliah($k2024, 2, 'TRK202');
         $this->buatMataKuliah($k2026, 1, 'TRK301');
 
+        foreach ([2022 => $k2020, 2024 => $k2024, 2025 => $k2024, 2026 => $k2026] as $tahun => $id) {
+            DB::table('kurikulum_angkatan')->insert([
+                'id_prodi' => DB::table('kurikulum')->where('id_kurikulum', $id)->value('id_prodi'),
+                'id_kurikulum' => $id, 'angkatan' => $tahun,
+            ]);
+        }
+
         return [$k2020, $k2024, $k2026];
     }
 
     public function test_mata_kuliah_mengikuti_kurikulum_angkatan(): void
     {
-        $this->perluKolomTahun();
         $this->isiData();
 
-        // 2025 belum ada kurikulum baru, jadi tetap memakai yang mulai 2024.
+        // Angkatan 2024 dan 2025 ditetapkan ke kurikulum yang sama.
         $this->getJson('/api/v1/mata-kuliah?angkatan=2025')
             ->assertOk()
             ->assertJsonPath('success', true)
@@ -80,7 +73,6 @@ class AngkatanApiTest extends TestCase
 
     public function test_angkatan_sebelum_kurikulum_pertama_menghasilkan_daftar_kosong(): void
     {
-        $this->perluKolomTahun();
         $this->isiData();
 
         $this->getJson('/api/v1/mata-kuliah?angkatan=2019')
@@ -91,7 +83,6 @@ class AngkatanApiTest extends TestCase
 
     public function test_angkatan_bisa_digabung_dengan_filter_semester(): void
     {
-        $this->perluKolomTahun();
         $this->isiData();
 
         $this->getJson('/api/v1/mata-kuliah?angkatan=2025&semester=2')
@@ -101,7 +92,6 @@ class AngkatanApiTest extends TestCase
 
     public function test_angkatan_dan_id_kurikulum_tidak_boleh_bersamaan(): void
     {
-        $this->perluKolomTahun();
         [$k2020] = $this->isiData();
 
         $this->getJson('/api/v1/mata-kuliah?angkatan=2025&id_kurikulum='.$k2020)->assertStatus(422);
@@ -114,39 +104,31 @@ class AngkatanApiTest extends TestCase
         $this->getJson('/api/v1/kurikulum?angkatan=2101')->assertStatus(422);
     }
 
-    public function test_kurikulum_untuk_angkatan_dan_status_nonaktif_tetap_dihitung(): void
+    public function test_dua_prodi_dapat_menetapkan_angkatan_yang_sama_secara_terpisah(): void
     {
-        $this->perluKolomTahun();
-        [, $k2024] = $this->isiData();
-        DB::table('kurikulum')->where('id_kurikulum', $k2024)->update(['status' => false]);
-
-        $this->getJson('/api/v1/kurikulum?angkatan=2025')
-            ->assertOk()
-            ->assertJsonCount(1, 'data')
-            ->assertJsonPath('data.0.id_kurikulum', $k2024)
-            ->assertJsonPath('data.0.status', false);
+        $this->isiData();
+        $prodi = DB::table('prodi')->insertGetId(['kode_prodi' => 'LAIN', 'nama_prodi' => 'Lain', 'jenjang' => 'D4']);
+        $kur = DB::table('kurikulum')->insertGetId(['nama_kurikulum' => 'Lain', 'id_prodi' => $prodi, 'status' => true]);
+        $this->buatMataKuliah($kur, 1, 'LAIN101');
+        $this->getJson('/api/v1/mata-kuliah?angkatan=2025&kode_prodi=LAIN')->assertOk()->assertJsonCount(0, 'data');
+        DB::table('kurikulum_angkatan')->insert(['id_prodi' => $prodi, 'id_kurikulum' => $kur, 'angkatan' => 2025]);
+        $this->getJson('/api/v1/mata-kuliah?angkatan=2025&kode_prodi=LAIN')->assertOk()
+            ->assertJsonPath('data.*.kode_mk', ['LAIN101']);
+        $this->getJson('/api/v1/mata-kuliah?angkatan=2025')->assertOk()->assertJsonPath('data.*.kode_mk', ['TRK201', 'TRK202']);
     }
 
-    public function test_tanpa_kolom_tahun_hasilnya_kosong_bukan_error(): void
+    public function test_tahun_terbit_tidak_mengubah_penetapan(): void
     {
-        if (Schema::hasColumn('kurikulum', 'tahun_terbit') || Schema::hasColumn('kurikulum', 'angkatan_mulai')) {
-            $this->markTestSkipped('Tabel kurikulum sudah punya kolom tahun.');
-        }
-
-        $this->getJson('/api/v1/mata-kuliah?angkatan=2025')->assertOk()->assertJsonCount(0, 'data');
-        $this->getJson('/api/v1/kurikulum?angkatan=2025')->assertOk()->assertJsonCount(0, 'data');
+        [, $id] = $this->isiData();
+        DB::table('kurikulum')->where('id_kurikulum', $id)->update(['tahun_terbit' => 2030]);
+        $this->getJson('/api/v1/kurikulum?angkatan=2025')->assertOk()
+            ->assertJsonPath('data.0.id_kurikulum', $id)->assertJsonPath('data.0.angkatan', [2024, 2025]);
     }
 
-    /** Bila kelak kolom angkatan_mulai ditambahkan (usulan B), nilainya didahulukan dari tahun_terbit. */
-    public function test_angkatan_mulai_didahulukan_bila_kolomnya_ada(): void
+    public function test_tahun_tanpa_penetapan_tidak_memakai_tahun_terbit(): void
     {
-        if (! Schema::hasColumn('kurikulum', 'angkatan_mulai') || ! Schema::hasColumn('kurikulum', 'tahun_terbit')) {
-            $this->markTestSkipped('Kolom angkatan_mulai belum ada.');
-        }
-
-        [, $k2024] = $this->isiData();
-        DB::table('kurikulum')->where('id_kurikulum', $k2024)->update(['angkatan_mulai' => 2022]);
-
-        $this->getJson('/api/v1/mata-kuliah?angkatan=2023')->assertOk()->assertJsonPath('data.*.kode_mk', ['TRK201', 'TRK202']);
+        $this->isiData();
+        $this->getJson('/api/v1/mata-kuliah?angkatan=2023')->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson('/api/v1/kurikulum?angkatan=2027')->assertOk()->assertJsonCount(0, 'data');
     }
 }
