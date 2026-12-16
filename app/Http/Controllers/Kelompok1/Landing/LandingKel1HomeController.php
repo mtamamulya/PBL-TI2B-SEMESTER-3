@@ -96,7 +96,7 @@ class LandingKel1HomeController extends Controller
                 'id' => $item['id_berita'] ?? null,
                 'title' => $item['judul_berita'] ?? 'Tanpa Judul',
                 'text' => Str::limit(strip_tags($item['isi_berita'] ?? ''), 120),
-                'img' => $item['sampul'] ?? null,
+                'img' => $item['sampul_url'] ?? (! empty($item['sampul']) ? asset('storage/'.$item['sampul']) : null),
             ])
             ->values()
             ->all();

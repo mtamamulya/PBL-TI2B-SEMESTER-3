@@ -45,6 +45,7 @@ class AlurRevisiPengajuanTest extends TestCase
         $kategori = Kategori::create([
             'id_jenis_kegiatan' => $jenisId,
             'nama_kategori' => 'Penelitian Terapan',
+            'kebutuhan' => 'surat',
             'isi_surat' => 'Surat untuk kegiatan',
             'lampiran_peserta' => false,
         ]);
@@ -85,8 +86,16 @@ class AlurRevisiPengajuanTest extends TestCase
             ->assertCreated()
             ->assertJsonPath('data.status', 'diajukan');
 
+        $kaprodi = User::create([
+            'id_role' => DB::table('roles')->insertGetId(['nama_role' => 'kaprodi'], 'id_role'),
+            'email' => 'kaprodi@test.local',
+            'password' => 'password',
+            'status' => 1,
+        ]);
+
         // 4. Reviewer mengembalikan dengan status 'direvisi'
-        Timeline::create([
+        Timeline::forceCreate([
+            'id_user' => $kaprodi->getKey(),
             'id_kegiatan' => $kegiatan->id_kegiatan,
             'status' => 'direvisi',
             'tanggal_status' => now()->addMinute(),
@@ -111,6 +120,9 @@ class AlurRevisiPengajuanTest extends TestCase
         $this->getJson("/api/v1/dosen/pengajuan/{$kegiatan->id_kegiatan}/timeline")
             ->assertOk()
             ->assertJsonCount(3, 'data.riwayat_tahapan')
+            ->assertJsonPath('data.riwayat_tahapan.0.peran_peninjau', null)
+            ->assertJsonPath('data.riwayat_tahapan.1.peran_peninjau', 'Kaprodi')
+            ->assertJsonMissing(['email' => $kaprodi->email])
             ->assertJsonPath('data.status_terkini', 'diajukan');
     }
 }

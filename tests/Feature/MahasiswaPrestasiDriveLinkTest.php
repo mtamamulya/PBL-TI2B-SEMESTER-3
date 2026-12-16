@@ -79,6 +79,33 @@ class MahasiswaPrestasiDriveLinkTest extends TestCase
         $this->assertDatabaseHas('bukti_prestasi', ['nama_file' => 'Sertifikat Juara']);
     }
 
+    public function test_submitted_prestasi_appears_in_student_notifications(): void
+    {
+        $this->withoutVite();
+        $this->post(route('mahasiswa.prestasi.simpan'), $this->dataPrestasi([
+            ['url' => 'https://drive.google.com/file/d/example/view', 'jenis' => 'Sertifikat'],
+        ]))->assertRedirect(route('mahasiswa.prestasi'));
+
+        $prestasi = Prestasi::query()->sole();
+        $this->get(route('mahasiswa.notifikasi'))
+            ->assertOk()
+            ->assertSee('Prestasi berhasil diajukan')
+            ->assertSee('Kompetisi Inovasi')
+            ->assertViewHas('notifikasi', function (array $notifikasi) use ($prestasi): bool {
+                $item = collect($notifikasi)->firstWhere('id', 'p-'.$prestasi->getKey());
+
+                return $item !== null
+                    && $item['type'] === 'prestasi'
+                    && $item['unread']
+                    && $item['href'] === route('mahasiswa.prestasi', ['detail' => $prestasi->getKey()], false);
+            });
+
+        $this->get(route('mahasiswa.prestasi', ['detail' => $prestasi->getKey()]))
+            ->assertOk()
+            ->assertViewHas('prestasiDetailId', $prestasi->getKey())
+            ->assertViewMissing('notifikasiTerbaru');
+    }
+
     public function test_prestasi_form_only_lists_eligible_activities(): void
     {
         $jenis = DB::table('jenis_kegiatan')->where('nama_jenis_kegiatan', 'Kegiatan Mahasiswa')->value('id_jenis_kegiatan')

@@ -462,6 +462,7 @@
 <script>
     // Dideklarasikan global supaya bisa dipakai x-data (Alpine dimuat setelah script ini).
     const DATA_PRESTASI = @js($prestasi);
+    const DETAIL_PRESTASI_ID = @js($prestasiDetailId);
     const URL_EDIT = @js($urlEdit);
     const URL_HAPUS = @js($urlHapus);
 
@@ -481,6 +482,13 @@
 
             init() {
                 this.semua = DATA_PRESTASI;
+
+                if (DETAIL_PRESTASI_ID) {
+                    const prestasiTerpilih = this.semua.find(p => p.id === Number(DETAIL_PRESTASI_ID));
+                    if (prestasiTerpilih) {
+                        this.$nextTick(() => this.lihatBukti(prestasiTerpilih));
+                    }
+                }
 
                 // Setiap filter berubah, kembali ke halaman 1.
                 ['q', 'tingkat', 'jenis', 'tahun'].forEach(k => this.$watch(k, () => this.halaman = 1));
