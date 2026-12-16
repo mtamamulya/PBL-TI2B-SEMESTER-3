@@ -727,7 +727,7 @@ class PengajuanController extends Controller
             'tingkat lomba', 'tingkat kejuaraan', 'competition level' => 'level',
             'advisor', 'advisors', 'advisor(s)', 'advisor name', 'advisors name',
             'dosen pendamping', 'supervisor', 'supervisors' => 'dosen pembimbing',
-            'member', 'members', 'member(s)', 'team member', 'team members', 'anggota' => 'anggota tim',
+            'member', 'members', 'member(s)', 'team member', 'team members', 'anggota', 'nama anggota' => 'anggota tim',
             default => $identity,
         };
     }
