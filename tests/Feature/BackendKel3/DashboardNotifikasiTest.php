@@ -452,4 +452,23 @@ class DashboardNotifikasiTest extends TestCase
                 ->assertViewHas('stats', fn ($stats) => $stats[0]['keterangan'] === $label);
         }
     }
+
+    public function test_status_terkini_mengikuti_tanggal_lalu_id_saat_riwayat_bersamaan(): void
+    {
+        $dosen = $this->dosen('Dosen Revisi');
+        $kegiatan = $this->kegiatan($dosen, 'Penelitian', 'Uji urutan');
+        $waktu = now();
+        $this->tambahStatus($kegiatan, 'diajukan', $waktu);
+        $this->tambahStatus($kegiatan, 'direvisi', $waktu);
+        $this->tambahStatus($kegiatan, 'direview', $waktu->copy()->subDay());
+        $this->sebagai($dosen);
+        $this->getJson(self::DASHBOARD)->assertOk()
+            ->assertJsonPath('data.ringkasan.perlu_revisi', 1)
+            ->assertJsonPath('data.daftar_menunggu.0.status', 'direvisi');
+
+        $this->tambahStatus($kegiatan, 'diterima', $waktu->copy()->addSecond());
+        $this->getJson(self::DASHBOARD)->assertOk()
+            ->assertJsonPath('data.ringkasan.perlu_revisi', 0)
+            ->assertJsonCount(0, 'data.daftar_menunggu');
+    }
 }

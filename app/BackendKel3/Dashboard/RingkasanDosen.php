@@ -39,12 +39,12 @@ class RingkasanDosen
             ->with([
                 'kategori',
                 'detail.isianKategori', // untuk accessor tanggal_mulai, hindari N+1
-                'timeline' => fn ($q) => $q->reorder()->orderByDesc('tanggal_status')->orderByDesc('id_timeline'),
+                'statusTerkini',
             ])
             ->latest('id_kegiatan')
             ->get()
             ->map(function (Kegiatan $item) {
-                $terakhir = $item->timeline->first();
+                $terakhir = $item->statusTerkini;
 
                 $item->status_terakhir = $terakhir ? strtolower((string) $terakhir->status) : self::STATUS_DRAF;
                 $item->tanggal_status_terakhir = $terakhir?->tanggal_status ?? $item->created_at;
