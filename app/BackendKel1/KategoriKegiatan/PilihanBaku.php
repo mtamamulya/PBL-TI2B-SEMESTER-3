@@ -101,13 +101,13 @@ final class PilihanBaku
     /** Semua nilai jenis_input yang sah. */
     public static function semuaJenis(): array
     {
-        return array_merge(
+        return array_values(array_unique(array_merge(
             array_keys(self::BIASA),
             array_keys(self::DAFTAR),
             array_keys(self::TETAP),
-            array_keys(self::MASTER)
+            array_keys(self::MASTER),
             ['penelitian_sebelumnya']
-        );
+        )));
     }
 
     /** Daftar nilai mentah untuk tipe baku (ID string untuk master, nilai enum untuk daftar), atau null jika bukan tipe baku. */
