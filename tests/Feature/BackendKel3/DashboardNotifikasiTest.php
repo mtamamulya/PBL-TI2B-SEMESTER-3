@@ -435,4 +435,21 @@ class DashboardNotifikasiTest extends TestCase
         $this->getJson(self::DASHBOARD)->assertOk()
             ->assertJsonPath('data.tahun_akademik', 'Genap 2025/2026');
     }
+
+    public function test_pilihan_semester_web_dan_api_mendahului_semester_aktif(): void
+    {
+        $dosen = $this->dosen('Dosen Semester');
+        DB::table('tahun_akademik')->insert(['tahun_akademik' => 'Genap 2025/2026', 'status' => 1]);
+        $id = DB::table('tahun_akademik')->insertGetId([
+            'tahun_akademik' => 'Ganjil 2026/2027', 'status' => 0,
+        ], 'id_tahun_akademik');
+
+        $this->actingAs($dosen);
+        foreach ([$id => 'Ganjil 2026/2027', $id + 1 => 'Genap 2025/2026'] as $pilihan => $label) {
+            $query = '?tahun_akademik='.$pilihan;
+            $this->getJson(self::DASHBOARD.$query)->assertOk()->assertJsonPath('data.tahun_akademik', $label);
+            $this->get('/dosen/dashboard'.$query)->assertOk()
+                ->assertViewHas('stats', fn ($stats) => $stats[0]['keterangan'] === $label);
+        }
+    }
 }
