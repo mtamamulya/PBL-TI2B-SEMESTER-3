@@ -196,7 +196,7 @@ class Kegiatan extends Model implements Workflowable
         $identitas = trim(preg_replace('/\s*\((?:optional|opsional)\)\s*$/u', '', $identitas) ?? $identitas);
         $kata = trim(preg_replace('/[^\pL\pN]+/u', ' ', $identitas) ?? $identitas);
 
-        if (preg_match('/\b(penyelenggara|organizer|organiser|perusahaan|instansi|organisasi)\b/u', $kata) === 1) {
+        if (preg_match('/\b(penyelenggara|organizer|organiser|perusahaan|instansi|organisasi|tempat magang)\b/u', $kata) === 1) {
             return 'penyelenggara';
         }
 
