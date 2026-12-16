@@ -152,13 +152,17 @@ class DosenRoutesTest extends TestCase
         $form = ['nama_kegiatan' => 'Riset baru', 'asal' => 'pengajuan'];
         $this->actingAs(User::factory()->create(['id_role' => 3, 'status' => true]))->get($edit)->assertForbidden();
         $this->put($update, $form)->assertForbidden();
-        $this->actingAs($owner)->get($edit)->assertOk()->assertSee('Penelitian Dasar');
+        $link = DB::table('isian_kategori')->insertGetId(['id_kategori' => $kategori, 'input' => 'Dokumen Proposal', 'jenis_input' => 'tautan'], 'id_isian_kategori');
+        $peserta = DB::table('isian_kategori')->insertGetId(['id_kategori' => $kategori, 'input' => 'Kepesertaan', 'jenis_input' => 'kepesertaan'], 'id_isian_kategori');
+        $this->actingAs($owner)->get($edit)->assertOk()->assertSee('Penelitian Dasar')->assertSee('Dokumen Proposal')->assertSee('Individu');
+        $this->put($update, $form + ['detail' => [$link => 'invalid', $peserta => 'Lainnya']])
+            ->assertSessionHasErrors(["detail.$link", "detail.$peserta"]);
         $this->put($update, $form + ['detail' => [$field => '99999']])->assertSessionHasErrors("detail.$field");
         $this->put($update, $form + [
-            'detail' => [$field => (string) $skim, $judul => 'Ringkasan baru'],
+            'detail' => [$field => (string) $skim, $judul => 'Ringkasan baru', $link => 'https://example.test/proposal', $peserta => 'Tim'],
             'lampiran' => UploadedFile::fake()->create('pendukung.pdf', 20, 'application/pdf'),
         ])->assertRedirect(route('pengajuan.dosen.show', $id));
-        $this->get($edit)->assertOk()->assertSee('Ringkasan baru')->assertSee('pendukung.pdf');
+        $this->get($edit)->assertOk()->assertSee('Ringkasan baru')->assertSee('pendukung.pdf')->assertSee('https://example.test/proposal');
         $this->assertDatabaseHas('kegiatan', ['id_kegiatan' => $id, 'id_skim' => $skim]);
         $this->assertDatabaseHas('detail_kegiatan', ['id_kegiatan' => $id, 'id_isian_kategori' => $field, 'isian' => $skim]);
     }

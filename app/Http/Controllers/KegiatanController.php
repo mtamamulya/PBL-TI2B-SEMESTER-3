@@ -168,7 +168,7 @@ class KegiatanController extends Controller
     {
         $types = ['teks', 'angka', 'rupiah', 'tanggal'];
         if ($draft) {
-            $types = [...$types, 'paragraf', ...array_keys(PilihanBaku::MASTER), ...array_keys(PilihanBaku::DAFTAR)];
+            $types = [...$types, 'paragraf', 'tautan', ...array_keys(PilihanBaku::TETAP), ...array_keys(PilihanBaku::MASTER), ...array_keys(PilihanBaku::DAFTAR)];
         }
 
         return $kegiatan->kategori->isianKategori->filter(fn ($field) => in_array($field->jenis_input, $types, true)
@@ -244,6 +244,7 @@ class KegiatanController extends Controller
                     $rules['detail.'.$field->getKey()] = ['sometimes', ! $draft && $field->aturan === 'NOT NULL' ? 'required' : 'nullable', match ($field->jenis_input) {
                         'angka', 'rupiah' => 'numeric',
                         'tanggal' => 'date_format:Y-m-d',
+                        'tautan' => 'url:http,https',
                         default => isset($pilihan[$field->jenis_input])
                             ? Rule::in(array_column($pilihan[$field->jenis_input], 'nilai'))
                             : 'string',

@@ -49,7 +49,7 @@
                     <textarea name="detail[{{ $field->getKey() }}]" rows="4" class="rounded-lg border p-3">{{ $value }}</textarea>
                 @else
                     <input name="detail[{{ $field->getKey() }}]" @required(!$draft && $field->aturan === 'NOT NULL') class="rounded-lg border p-3"
-                           type="{{ match ($field->jenis_input) { 'tanggal' => 'date', 'angka', 'rupiah' => 'number', default => 'text' } }}"
+                           type="{{ match ($field->jenis_input) { 'tanggal' => 'date', 'tautan' => 'url', 'angka', 'rupiah' => 'number', default => 'text' } }}"
                            @if (in_array($field->jenis_input, ['angka', 'rupiah'])) step="any" @endif
                            value="{{ $value }}">
                 @endif
