@@ -28,7 +28,8 @@ class PrestasiDosenTest extends TestCase
     {
         $this->actingAs(User::where('email', 'dosen@trk.ac.id')->firstOrFail());
         foreach (['/prestasi/create', '/prestasi/1/edit', '/prestasi'] as $url) {
-            $this->get($url)->assertOk()->assertSeeText('Internal')->assertSeeText('Tidak Berlaku');
+            $this->get($url)->assertOk()->assertSeeText('Internal')->assertSeeText('Tidak Berlaku')
+                ->assertDontSee('name="foto[]"', false);
         }
     }
 
@@ -112,7 +113,7 @@ class PrestasiDosenTest extends TestCase
         $this->assertDatabaseMissing('bukti_prestasi', ['id_prestasi' => $id]);
     }
 
-    public function test_dosen_can_upload_and_retain_photo_proof(): void
+    public function test_dosen_rejects_new_uploads_and_retains_legacy_photos(): void
     {
         Storage::fake('public');
         $dosen = User::where('email', 'dosen@trk.ac.id')->firstOrFail();
@@ -130,21 +131,27 @@ class PrestasiDosenTest extends TestCase
             'foto' => [UploadedFile::fake()->image('dokumentasi.png')],
         ];
 
-        $id = $this->withHeader('Accept', 'application/json')
+        $this->withHeader('Accept', 'application/json')
             ->post(self::API, $input)
-            ->assertCreated()
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('foto');
+        $this->assertSame([], Storage::disk('public')->allFiles());
+
+        unset($input['foto']);
+        $this->postJson(self::API, $input)->assertUnprocessable()->assertJsonValidationErrors('dokumen');
+        $input['dokumen'] = [['jenis' => 'Dokumentasi kegiatan', 'tautan' => 'https://1drv.ms/example']];
+        $id = $this->postJson(self::API, $input)->assertCreated()
             ->json('data.id_prestasi');
         $bukti = Prestasi::findOrFail($id)->buktiPrestasi()->sole();
-        Storage::disk('public')->assertExists($bukti->link);
+        $bukti->update(['link' => UploadedFile::fake()->image('dokumentasi.png')->store('bukti-prestasi', 'public')]);
 
         $this->getJson(self::API.'/'.$id)
             ->assertOk()
             ->assertJsonPath('data.bukti_prestasi.0.foto_url', Storage::disk('public')->url($bukti->link));
 
-        $input['foto'] = [];
+        $input['dokumen'] = [];
         $input['foto_pertahankan'] = [$bukti->getKey()];
-        $this->withHeader('Accept', 'application/json')
-            ->post(self::API.'/'.$id, $input + ['_method' => 'PUT'])
+        $this->putJson(self::API.'/'.$id, $input)
             ->assertOk();
         Storage::disk('public')->assertExists($bukti->link);
 

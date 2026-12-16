@@ -3,6 +3,7 @@
 namespace Tests\Feature\BackendKel2;
 
 use App\BackendKel2\Dokumen\JenisDokumenBaku;
+use App\Http\Controllers\PengajuanController;
 use App\Models\AnggotaKegiatan;
 use App\Models\Dokumen;
 use App\Models\JenisDokumen;
@@ -12,7 +13,9 @@ use App\Models\Kegiatan;
 use App\Models\Role;
 use App\Models\Timeline;
 use App\Models\User;
+use App\Support\ApiClient;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class DokumenHasilTest extends TestCase
@@ -43,6 +46,22 @@ class DokumenHasilTest extends TestCase
             'nama_file' => $jenis, 'tipe_dokumen' => 'tautan',
             'link_dokumen' => 'https://drive.google.com/file/d/hasil/view', 'is_lampiran' => $lampiran,
         ]);
+    }
+
+    public function test_detail_web_memuat_surat_hasil_terbaru_milik_mahasiswa(): void
+    {
+        config(['api_client.internal' => true, 'api_client.base_url' => 'http://localhost:8001/api/v1']);
+        Http::preventStrayRequests();
+        $user = $this->user();
+        $kegiatan = $this->kegiatan($user);
+        $this->dokumen($kegiatan, JenisDokumenBaku::SURAT_HASIL);
+        $this->dokumen($kegiatan, JenisDokumenBaku::SURAT_HASIL);
+        $this->actingAs($user);
+        $view = app(PengajuanController::class)->show($kegiatan->getKey());
+        $this->assertCount(1, $view->getData()['resultDocuments']);
+        $this->assertAuthenticatedAs($user);
+        $this->actingAs($this->user());
+        $this->assertSame(403, ApiClient::pengguna()->berkas('/kegiatan/'.$kegiatan->getKey().'/dokumen-hasil')->status());
     }
 
     public function test_pemilik_mendapat_dokumen_hasil_setelah_selesai(): void

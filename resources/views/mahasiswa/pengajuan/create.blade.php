@@ -521,10 +521,17 @@
             <div class="grid gap-4 sm:grid-cols-2">
 
                 {{-- Isian Dinamis Non-Berkas dari Kategori Admin --}}
-                <template x-for="field in nonFileFields" :key="field.id_isian_kategori">
+               <template x-for="field in nonFileFields" :key="field.id_isian_kategori">
                     <div x-show="!isMemberField(field)"
                         class="flex flex-col gap-2"
-                        :class="field.jenis_input === 'paragraf' || field.key === 'deskripsi' || isTautanField(field) || isKepesertaanField(field) ? 'sm:col-span-2' : ''">
+                        :class="(() => {
+                            const v = nonFileFields.filter(f => !isMemberField(f));
+                            const lebar = f => f.jenis_input === 'paragraf' || f.key === 'deskripsi' || isTautanField(f) || isKepesertaanField(f);
+                            if (lebar(field)) return 'sm:col-span-2';
+                            let c = 0;
+                            for (const f of v) { if (f === field) break; c = lebar(f) ? 0 : (c + 1) % 2; }
+                            return (v[v.length - 1] === field && c === 0) ? 'sm:col-span-2' : '';
+                        })()">
                         <label class="text-sm font-medium text-gray-700">
                             <span x-text="field.key === 'level' ? (participation === 'Tim' ? 'Tingkat Kejuaraan' : 'Tingkat Lomba') : (field.label || field.input)"></span>
                             <span x-show="field.wajib" class="text-red-500">*</span>

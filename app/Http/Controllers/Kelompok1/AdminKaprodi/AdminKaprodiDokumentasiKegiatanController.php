@@ -3,9 +3,7 @@
 namespace App\Http\Controllers\Kelompok1\AdminKaprodi;
 
 use App\Support\ApiClient;
-use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Http;
 
 class AdminKaprodiDokumentasiKegiatanController
 {
@@ -38,14 +36,7 @@ class AdminKaprodiDokumentasiKegiatanController
     public function show(Request $request, int $id, int $file)
     {
         // Teruskan respons biner tanpa mengekspos token sesi atau lokasi file ke browser.
-        try {
-            $res = Http::baseUrl(config('api_client.base_url') ?: url('/api/v1'))
-                ->withToken((string) session('api_token'))->acceptJson()->withoutRedirecting()
-                ->timeout((int) config('api_client.timeout', 10))
-                ->get($this->path($id).'/'.$file, ['unduh' => (int) $request->boolean('unduh')]);
-        } catch (ConnectionException) {
-            abort(503);
-        }
+        $res = ApiClient::pengguna()->berkas($this->path($id).'/'.$file, ['unduh' => (int) $request->boolean('unduh')]);
         abort_unless($res->ok(), $res->failed() ? $res->status() : 502);
         $mime = $res->header('Content-Type');
         abort_unless(in_array($mime, ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'], true), 502);
