@@ -117,6 +117,11 @@ class MahasiswaBeritaApiIntegrationTest extends TestCase
         $this->assertSame('Seminar teknologi', $article->nama_kegiatan_terkait);
         $this->assertNull($article->sampul);
         $this->assertSame($png, $article->sampul_data);
+        $coverUrl = route('berita.sampul', ['berita' => $article->id_berita], false);
+        $this->actingAs($student)
+            ->get(route('pengajuan.berita.show', $article->id_berita))
+            ->assertOk()
+            ->assertSee('src="'.$coverUrl.'"', false);
         $this->get(route('berita.sampul', ['berita' => $article->id_berita]))
             ->assertOk()
             ->assertHeader('Content-Type', 'image/png')
