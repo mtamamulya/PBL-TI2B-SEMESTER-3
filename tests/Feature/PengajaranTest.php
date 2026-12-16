@@ -407,4 +407,34 @@ class PengajaranTest extends TestCase
             'dokumen' => [],
         ])->assertNotFound();
     }
+
+    public function test_dashboard_menghitung_satu_kelas_pengganti_untuk_beberapa_pertemuan(): void
+    {
+        $utama = $this->dosen();
+        $pengganti = $this->dosen('Pengganti');
+        $kelas = $this->ampu($utama, $this->rombel(), $this->matkul());
+        foreach ([2, 6] as $nomor) {
+            $kelas->pengganti()->create([
+                'id_dosen' => $pengganti->getKey(), 'pertemuan_mulai' => $nomor, 'pertemuan_sampai' => $nomor,
+            ]);
+        }
+
+        $this->sebagai($pengganti)->getJson(self::API)->assertOk()->assertJsonCount(1, 'data.pengajaran');
+        $this->getJson('/api/v1/dosen/dashboard')->assertOk()->assertJsonPath('data.ringkasan.penugasan_mengajar', 1);
+        $kelas->pengganti()->delete();
+        $this->getJson('/api/v1/dosen/dashboard')->assertOk()->assertJsonPath('data.ringkasan.penugasan_mengajar', 0);
+    }
+
+    public function test_kartu_pengajaran_hanya_menghitung_kelas_aktif_pada_semester_yang_dipilih(): void
+    {
+        $dosen = $this->dosen();
+        $lama = TahunAkademik::create(['tahun_akademik' => 'Genap 2024/2025', 'status' => false]);
+        $this->ampu($dosen, $this->rombel(1, 'B', $lama), $this->matkul('Basis Data', 'TI1101', $lama));
+        $this->ampu($dosen, $this->rombel(), $this->matkul())->delete();
+
+        $url = '/api/v1/dosen/dashboard';
+        $this->sebagai($dosen)->getJson($url)->assertOk()->assertJsonPath('data.ringkasan.penugasan_mengajar', 0);
+        $this->getJson($url.'?tahun_akademik='.$lama->getKey())->assertOk()
+            ->assertJsonPath('data.ringkasan.penugasan_mengajar', 1);
+    }
 }
