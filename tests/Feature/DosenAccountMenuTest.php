@@ -46,6 +46,25 @@ class DosenAccountMenuTest extends TestCase
             ->assertOk()->assertSee('yanto@example.test')->assertDontSee('Pratinjau dosen');
     }
 
+    public function test_logout_requires_confirmation_from_the_lecturer_menu(): void
+    {
+        $response = $this->actingAs($this->lecturer())->get('/dosen/kegiatan/create');
+
+        $response->assertOk()->assertSeeInOrder([
+            'type="button" role="menuitem" aria-haspopup="dialog"',
+            'akun = false; openLogoutModal = true',
+            'x-show="openLogoutModal"',
+            'role="alertdialog"',
+            'Keluar dari aplikasi?',
+            'mengakses halaman dosen.',
+            'Batal',
+            '<form method="POST" action="'.route('logout').'"',
+            'name="_token"',
+            'Ya, Keluar',
+        ], false);
+        $this->assertSame(1, substr_count($response->getContent(), 'action="'.route('logout').'"'));
+    }
+
     public function test_logout_ends_authentication_and_clears_legacy_role_sessions(): void
     {
         $this->actingAs($this->lecturer())
