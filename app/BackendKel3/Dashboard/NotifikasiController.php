@@ -188,6 +188,7 @@ class NotifikasiController extends Controller
 
         $sekarang = now();
         $baris = Timeline::whereHas('kegiatan', fn ($q) => $q->untukUser($user))
+            ->where('tanggal_status', '>', Timeline::batasWaktuBelumDibaca())
             ->pluck('id_timeline')
             ->map(fn ($id) => [
                 'id_user' => $user->getKey(),

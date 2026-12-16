@@ -544,4 +544,20 @@ class DashboardNotifikasiTest extends TestCase
         $this->postJson(self::NOTIFIKASI.'/baca-semua')->assertOk()->assertJsonPath('data.jumlah_ditandai', 3);
         $this->assertDatabaseHas('notifikasi_dibaca', ['id_timeline' => $id, 'dibaca_pada' => $waktu]);
     }
+
+    public function test_baca_semua_mengikuti_batas_usia_tiga_puluh_hari_pada_lonceng(): void
+    {
+        $this->travelTo(Carbon::parse('2026-09-15 12:00:00'));
+        $dosen = $this->dosen('Dosen Batas');
+        $kegiatan = $this->kegiatan($dosen, 'Penelitian', 'Batas baca');
+        $this->tambahStatus($kegiatan, 'diajukan', now()->subDays(30));
+        $baru = $this->tambahStatus($kegiatan, 'direview', now()->subDays(30)->addSecond());
+        $this->sebagai($dosen);
+
+        $this->assertSame(1, Timeline::jumlahBelumDibaca($dosen));
+        $this->postJson(self::NOTIFIKASI.'/baca-semua')->assertOk()->assertJsonPath('data.jumlah_ditandai', 1);
+        $this->assertDatabaseCount('notifikasi_dibaca', 1);
+        $this->assertDatabaseHas('notifikasi_dibaca', ['id_timeline' => $baru->getKey()]);
+        $this->assertSame(0, Timeline::jumlahBelumDibaca($dosen));
+    }
 }
