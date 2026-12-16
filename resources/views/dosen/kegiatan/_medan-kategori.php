@@ -1,5 +1,8 @@
 <?php
 
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
 /*
  * Isian tambahan form Kegiatan menurut kategori. Dipakai create.blade.php dan edit.blade.php.
  * Mau mengubah / menambah isian? Cukup edit file ini, tanpa menyentuh halaman form.
@@ -43,7 +46,7 @@ $isianRisetPengabdian = fn (array $skim, array $sebelumnya, string $sebutan) => 
     ],
 ];
 
-return [
+$bawaan = [
     'Lomba' => [
         'penyelenggara' => ['label' => 'Penyelenggara lomba', 'placeholder' => 'Nama penyelenggara lomba'],
         'medan' => [
@@ -109,3 +112,94 @@ return [
         'Pengabdian',
     ),
 ];
+
+/*
+ * Isian yang mengikuti definisi admin (tabel isian_kategori, diatur di menu Kategori Kegiatan).
+ * Hanya kategori berawalan di bawah ini yang memakainya. Kategori lain (Lomba, Penelitian, dst)
+ * tetap memakai daftar tetap di atas. Kalau database tidak terbaca atau kategorinya belum punya
+ * isian, daftar tetap yang dipakai, jadi halaman tidak pernah kosong.
+ */
+$awalanDariAdmin = ['Pengabdian'];
+
+// Isian admin yang sudah punya kolom sendiri di form, jadi tidak dirender dua kali.
+$sudahAdaDiForm = ['judul_pengabdian', 'judul_kegiatan', 'nama_kegiatan', 'afiliasi', 'tanggal_mulai', 'tanggal_selesai'];
+
+$namaRujukan = function (string $tabel, string $kolom): array {
+    try {
+        return DB::table($tabel)->orderBy($kolom)->pluck($kolom)->all();
+    } catch (Throwable) {
+        return [];
+    }
+};
+
+$dariAdmin = function () use ($awalanDariAdmin, $sudahAdaDiForm, $namaRujukan): array {
+    try {
+        $baris = DB::table('isian_kategori as i')
+            ->join('kategori as k', 'k.id_kategori', '=', 'i.id_kategori')
+            ->orderBy('k.id_kategori')
+            ->orderBy('i.id_isian_kategori')
+            ->get(['k.nama_kategori', 'i.input', 'i.jenis_input', 'i.aturan']);
+    } catch (Throwable) {
+        return [];
+    }
+
+    $hasil = [];
+
+    foreach ($baris->groupBy('nama_kategori') as $kategori => $isian) {
+        $dipakai = false;
+        foreach ($awalanDariAdmin as $awalan) {
+            if (str_starts_with((string) $kategori, $awalan)) {
+                $dipakai = true;
+            }
+        }
+        if (! $dipakai) {
+            continue;
+        }
+
+        $medan = [];
+
+        foreach ($isian as $i) {
+            $jenis = (string) $i->jenis_input;
+            $slug = Str::slug((string) $i->input, '_');
+
+            // berkas ditangani bagian Dokumen Pendukung
+            if ($jenis === 'berkas' || in_array($slug, $sudahAdaDiForm, true)) {
+                continue;
+            }
+
+            $butir = [
+                'nama' => (string) $i->input,
+                'label' => (string) $i->input,
+                'tipe' => in_array($jenis, ['angka', 'tanggal', 'rupiah'], true) ? $jenis : 'teks',
+                // kolom aturan berisi teks "NOT NULL" atau "NULL", bukan NULL sungguhan
+                'wajib' => strtoupper(trim((string) $i->aturan)) === 'NOT NULL',
+            ];
+
+            // pilihan baku: nilai yang dikirim berupa nama, backend yang mengubahnya ke id
+            if ($jenis === 'skim' || $jenis === 'kelompok_bidang') {
+                $opsi = $jenis === 'skim'
+                    ? $namaRujukan('skim', 'nama_skim')
+                    : $namaRujukan('kelompok_bidang', 'nama_kelompok_bidang');
+
+                $butir['nama'] = $jenis;
+                if ($opsi !== []) {
+                    $butir['tipe'] = 'pilihan';
+                    $butir['opsi'] = $opsi;
+                }
+            }
+
+            $medan[] = $butir;
+        }
+
+        if ($medan !== []) {
+            $hasil[(string) $kategori] = [
+                'penyelenggara' => ['label' => 'Afiliasi', 'placeholder' => 'Program Studi / Jurusan / Perguruan Tinggi'],
+                'medan' => $medan,
+            ];
+        }
+    }
+
+    return $hasil;
+};
+
+return array_merge($bawaan, $dariAdmin());

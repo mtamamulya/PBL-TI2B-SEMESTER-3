@@ -3,20 +3,22 @@
 namespace App\Http\Controllers\Kelompok1\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Support\ApiClient;
 use App\Support\ApiException;
+use App\Support\PanggilApiWeb;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 
 class AdminKategoriKegiatanController extends Controller
 {
+    use PanggilApiWeb;
+
     private const JENIS_FORM = ['Kegiatan Mahasiswa', 'Kegiatan Dosen', 'Kegiatan Prodi'];
 
     public function index()
     {
         try {
-            $hasil = ApiClient::pengguna()->get('/kategori-kegiatan', ['per_page' => 100]);
+            $hasil = $this->apiGet('/kategori-kegiatan', ['per_page' => 100]);
             $daftar = $hasil['data'] ?? [];
             // Respons paginasi bisa berbentuk data.data; ambil daftar barisnya
             if (isset($daftar['data']) && is_array($daftar['data'])) {
@@ -46,6 +48,7 @@ class AdminKategoriKegiatanController extends Controller
     public function create()
     {
         return view('admin.kategori-kegiatan-form', [
+            'ketua' => $this->apiGet('/prodi/profil/ketua')['data'] ?? [],
             'row' => null,
             'jenis' => self::JENIS_FORM,
             'tipeIsian' => $this->daftarTipeIsian(),
@@ -56,7 +59,7 @@ class AdminKategoriKegiatanController extends Controller
     public function edit(int $id)
     {
         try {
-            $res = ApiClient::pengguna()->get('/kategori-kegiatan/'.$id);
+            $res = $this->apiGet('/kategori-kegiatan/'.$id);
             $item = $this->bentukBaris($res['data'] ?? []);
             $apiError = null;
         } catch (ApiException $e) {
@@ -72,6 +75,7 @@ class AdminKategoriKegiatanController extends Controller
         }
 
         return view('admin.kategori-kegiatan-form', [
+            'ketua' => $this->apiGet('/prodi/profil/ketua')['data'] ?? [],
             'row' => $item,
             'jenis' => self::JENIS_FORM,
             'tipeIsian' => $this->daftarTipeIsian(),
@@ -82,7 +86,7 @@ class AdminKategoriKegiatanController extends Controller
     public function store(Request $request): JsonResponse
     {
         try {
-            $hasil = ApiClient::pengguna()->post('/kategori-kegiatan', $this->payloadApi($request));
+            $hasil = $this->apiPost('/kategori-kegiatan', $this->payloadApi($request));
             $row = $this->bentukBaris($hasil['data'] ?? []);
             $this->clearCategoryCache(isset($row['id']) ? (int) $row['id'] : null);
 
@@ -102,7 +106,7 @@ class AdminKategoriKegiatanController extends Controller
     public function update(Request $request, string $id): JsonResponse
     {
         try {
-            $hasil = ApiClient::pengguna()->put('/kategori-kegiatan/'.$id, $this->payloadApi($request));
+            $hasil = $this->apiPut('/kategori-kegiatan/'.$id, $this->payloadApi($request));
             $row = $this->bentukBaris($hasil['data'] ?? []);
             $this->clearCategoryCache((int) $id);
 
@@ -122,7 +126,7 @@ class AdminKategoriKegiatanController extends Controller
     public function destroy(string $id): JsonResponse
     {
         try {
-            ApiClient::pengguna()->delete('/kategori-kegiatan/'.$id);
+            $this->apiDelete('/kategori-kegiatan/'.$id);
             $this->clearCategoryCache((int) $id);
 
             return response()->json(['ok' => true]);
@@ -214,7 +218,7 @@ class AdminKategoriKegiatanController extends Controller
 
     private function daftarJenis(): array
     {
-        $hasil = ApiClient::pengguna()->get('/jenis-kegiatan');
+        $hasil = $this->apiGet('/jenis-kegiatan');
 
         return array_column($hasil['data'] ?? [], 'nama_jenis_kegiatan');
     }
@@ -222,7 +226,7 @@ class AdminKategoriKegiatanController extends Controller
     private function daftarTipeIsian(): array
     {
         try {
-            $hasil = ApiClient::pengguna()->get('/tipe-isian');
+            $hasil = $this->apiGet('/tipe-isian');
 
             return $hasil['data'] ?? [];
         } catch (\Throwable $e) {

@@ -115,7 +115,139 @@ class MahasiswaBeritaApiIntegrationTest extends TestCase
         $this->assertSame('diajukan', $article->status);
         $this->assertSame('new', $article->sumber_kegiatan);
         $this->assertSame('Seminar teknologi', $article->nama_kegiatan_terkait);
-        Storage::disk('public')->assertExists($article->sampul);
+        $this->assertNull($article->sampul);
+        $this->assertSame($png, $article->sampul_data);
+        $this->get(route('berita.sampul', ['berita' => $article->id_berita]))
+            ->assertOk()
+            ->assertHeader('Content-Type', 'image/png')
+            ->assertContent($png);
+        $this->actingAs($this->student('another-student@test.local'))
+            ->get(route('berita.sampul', ['berita' => $article->id_berita]))
+            ->assertNotFound();
+
+        DB::table('berita')->where('id_berita', $article->id_berita)->update(['status' => 'publish']);
+        $this->get(route('berita.sampul', ['berita' => $article->id_berita]))
+            ->assertOk()
+            ->assertContent($png);
+    }
+
+    public function test_legacy_local_cover_can_be_migrated_to_the_shared_database(): void
+    {
+        Storage::fake('public');
+        $student = $this->student('news-legacy-cover@test.local');
+        $this->category();
+        $this->actingAs($student)->post(route('pengajuan.berita.store'), [
+            'intent' => 'draft',
+            'source_type' => 'new',
+            'activity_name' => 'Pameran teknologi',
+            'category' => 'Info Akademik',
+            'title' => 'Berita dengan sampul lama',
+            'content' => '<p>Isi berita.</p>',
+        ])->assertRedirect();
+
+        $article = DB::table('berita')->where('id_user', $student->getKey())->first();
+        $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=');
+        Storage::disk('public')->put('berita/sampul-lama.png', $png);
+        DB::table('berita')->where('id_berita', $article->id_berita)->update([
+            'sampul' => 'berita/sampul-lama.png',
+        ]);
+
+        $this->artisan('berita:sinkronkan-sampul')->assertExitCode(0);
+
+        $synced = DB::table('berita')->where('id_berita', $article->id_berita)->first();
+        $this->assertNull($synced->sampul);
+        $this->assertSame($png, $synced->sampul_data);
+    }
+
+    public function test_student_can_save_or_resubmit_news_with_legacy_direvisi_status(): void
+    {
+        $this->withoutVite();
+        $student = $this->student('news-revision@test.local');
+        $category = $this->category();
+        $baseArticle = [
+            'id_user' => $student->getKey(),
+            'id_kategori' => $category->getKey(),
+            'sumber_kegiatan' => 'new',
+            'nama_kegiatan_terkait' => 'Pameran teknologi',
+            'kategori_berita' => 'Info Akademik',
+            'isi_berita' => '<p>Isi awal berita.</p>',
+            'sampul' => 'berita/sampul-tersimpan.png',
+            'status' => 'direvisi',
+            'tanggal_publish' => now()->subDay(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ];
+        $draftId = DB::table('berita')->insertGetId($baseArticle + [
+            'judul_berita' => 'Berita revisi untuk draft',
+        ], 'id_berita');
+        $submitId = DB::table('berita')->insertGetId($baseArticle + [
+            'judul_berita' => 'Berita revisi untuk diajukan',
+        ], 'id_berita');
+        $form = [
+            'source_type' => 'new',
+            'activity_name' => 'Pameran teknologi',
+            'category' => 'Info Akademik',
+            'content' => '<p>Isi berita setelah revisi.</p>',
+        ];
+
+        $this->actingAs($student)
+            ->put(route('pengajuan.berita.update', $draftId), $form + [
+                'intent' => 'draft',
+                'title' => 'Draft hasil revisi',
+            ])
+            ->assertRedirect(route('pengajuan.berita.show', $draftId));
+
+        $this->assertDatabaseHas('berita', [
+            'id_berita' => $draftId,
+            'status' => 'draft',
+            'judul_berita' => 'Draft hasil revisi',
+        ]);
+
+        $this->put(route('pengajuan.berita.update', $submitId), $form + [
+            'intent' => 'submit',
+            'title' => 'Berita revisi diajukan ulang',
+        ])->assertRedirect(route('pengajuan.berita.show', $submitId));
+
+        $this->assertDatabaseHas('berita', [
+            'id_berita' => $submitId,
+            'status' => 'diajukan',
+            'judul_berita' => 'Berita revisi diajukan ulang',
+            'tanggal_publish' => null,
+            'catatan_revisi' => null,
+        ]);
+
+        $this->getJson('/api/v1/berita?per_page=100')
+            ->assertOk()
+            ->assertJsonMissing(['id_berita' => $submitId]);
+        $this->getJson('/api/v1/berita/'.$submitId)->assertNotFound();
+
+        auth()->logout();
+        $this->getJson('/api/v1/berita?per_page=100')
+            ->assertOk()
+            ->assertJsonMissing(['id_berita' => $submitId]);
+        $this->getJson('/api/v1/berita/'.$submitId)->assertNotFound();
+
+        DB::table('roles')->updateOrInsert(
+            ['id_role' => 1],
+            ['nama_role' => 'admin']
+        );
+        $admin = User::create([
+            'id_role' => 1,
+            'email' => 'news-reviewer@test.local',
+            'password' => 'password',
+            'status' => true,
+        ]);
+
+        $this->actingAs($admin, 'sanctum')
+            ->getJson('/api/v1/berita?per_page=100')
+            ->assertOk()
+            ->assertJsonFragment([
+                'id_berita' => $submitId,
+                'status' => 'diajukan',
+            ]);
+        $this->getJson('/api/v1/berita/'.$submitId)
+            ->assertOk()
+            ->assertJsonPath('data.status', 'diajukan');
     }
 
     public function test_news_api_hides_another_students_article(): void
@@ -158,8 +290,8 @@ class MahasiswaBeritaApiIntegrationTest extends TestCase
 
         $article = DB::table('berita')->where('id_user', $student->getKey())->first();
         $this->assertSame('diajukan', $article->status);
-        $this->assertNotEmpty($article->sampul);
-        Storage::disk('public')->assertExists($article->sampul);
+        $this->assertNull($article->sampul);
+        $this->assertSame($png, $article->sampul_data);
     }
 
     public function test_student_can_replace_a_news_cover_through_the_api(): void
@@ -183,15 +315,18 @@ class MahasiswaBeritaApiIntegrationTest extends TestCase
             ])
             ->assertRedirect();
         $article = DB::table('berita')->where('id_user', $student->getKey())->first();
-        $oldCover = $article->sampul;
+        $oldCover = $article->sampul_data;
+        $newPng = $png."\0";
 
         $this->put(route('pengajuan.berita.update', $article->id_berita), $form + [
-            'cover' => UploadedFile::fake()->createWithContent('pengganti.png', $png),
+            'cover' => UploadedFile::fake()->createWithContent('pengganti.png', $newPng),
         ])->assertRedirect();
 
-        $newCover = DB::table('berita')->where('id_berita', $article->id_berita)->value('sampul');
+        $updated = DB::table('berita')->where('id_berita', $article->id_berita)->first();
+        $this->assertNull($updated->sampul);
+        $newCover = $updated->sampul_data;
         $this->assertNotSame($oldCover, $newCover);
-        Storage::disk('public')->assertMissing($oldCover);
-        Storage::disk('public')->assertExists($newCover);
+        $this->assertSame($newPng, $newCover);
+        $this->assertSame([], Storage::disk('public')->allFiles());
     }
 }

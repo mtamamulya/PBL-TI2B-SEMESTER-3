@@ -118,7 +118,9 @@ class ProfilProdiLandingTest extends TestCase
 
     public function test_logo_memakai_rantai_cadangan(): void
     {
-        $this->assertStringEndsWith('images/logo_trk.jpeg', ProfilProdiLanding::logoNavbar(['logo_url' => null]));
+        $this->assertFileExists(public_path('images/logo_trk_baru.png'));
+        $this->assertStringEndsWith('images/logo_trk_baru.png', ProfilProdiLanding::logoNavbar(['logo_url' => null]));
+        $this->assertSame('/storage/prodi/u.png', ProfilProdiLanding::logoNavbar(['logo_url' => '/storage/prodi/u.png']));
         $this->assertSame('/storage/prodi/u.png', ProfilProdiLanding::logoFooter(['logo_url' => '/storage/prodi/u.png', 'logo_footer_url' => null]));
         $this->assertSame('/storage/prodi/f.png', ProfilProdiLanding::logoFooter(['logo_url' => '/storage/prodi/u.png', 'logo_footer_url' => '/storage/prodi/f.png']));
     }

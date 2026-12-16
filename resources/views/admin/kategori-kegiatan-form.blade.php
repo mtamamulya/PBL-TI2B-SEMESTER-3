@@ -209,8 +209,8 @@
                         <div class="w-fit" style="text-align:left">
                             <div>Ketua Program Studi,</div>
                             <div class="h-14"></div>
-                            <div><span class="font-bold underline">Nama Kaprodi</span></div>
-                            <div>NIP. 198001012010101001</div>
+                            <div><span class="font-bold underline">{{ $ketua['nama'] ?? 'Belum tersedia' }}</span></div>
+                            <div>NIP. {{ $ketua['nip'] ?? '-' }}</div>
                         </div>
                     </div>
                 </article>
@@ -583,7 +583,8 @@
         $('kk-template').value = ROW.template_surat ?? '';
     }
     // Default "Butuh surat" (perilaku sekarang); data lama tanpa kebutuhan ikut default
-    const kebAwal = ROW?.kebutuhan === 'kegiatan' ? 'kegiatan' : 'surat';
+    const kebAwal = ROW ? (ROW.kebutuhan === 'kegiatan' ? 'kegiatan' : 'surat')
+        : @json(request()->query('kebutuhan') === 'kegiatan' ? 'kegiatan' : 'surat');
     document.querySelector(`input[name="kk-kebutuhan"][value="${kebAwal}"]`).checked = true;
     renderDaftar();   // sudah memanggil renderChips() dan renderPratinjau()
     bukaTab('data');

@@ -45,6 +45,14 @@ class User extends Authenticatable
 
     public function urlFotoProfil(): ?string
     {
+        $fotoTersimpan = $this->relationLoaded('fotoProfilTersimpan')
+            ? $this->getRelation('fotoProfilTersimpan')
+            : $this->fotoProfilTersimpan()->first(['id_user']);
+
+        if ($fotoTersimpan) {
+            return route('profile-photos.show', ['user' => $this->getKey()]);
+        }
+
         $foto = $this->foto_profil;
         if (! $foto || str_starts_with($foto, 'http://') || str_starts_with($foto, 'https://')) {
             return $foto ?: null;
@@ -79,6 +87,11 @@ class User extends Authenticatable
         return $this->hasOne(Mahasiswa::class, 'id_user', 'id_user');
     }
 
+    public function fotoProfilTersimpan(): HasOne
+    {
+        return $this->hasOne(UserProfilePhoto::class, 'id_user', 'id_user');
+    }
+
     public function kegiatan(): HasMany
     {
         return $this->hasMany(Kegiatan::class, 'id_user', 'id_user');
@@ -101,6 +114,15 @@ class User extends Authenticatable
             ->where('successful', true)
             ->max('created_at');
 
-        return $createdAt ? Carbon::parse($createdAt)->timezone(config('app.timezone')) : null;
+        $lastLoginAt = $this->last_login;
+        $latestSuccessfulLoginAt = $createdAt
+            ? Carbon::parse($createdAt)->timezone(config('app.timezone'))
+            : null;
+
+        if ($lastLoginAt && (! $latestSuccessfulLoginAt || $lastLoginAt->greaterThan($latestSuccessfulLoginAt))) {
+            return $lastLoginAt;
+        }
+
+        return $latestSuccessfulLoginAt;
     }
 }

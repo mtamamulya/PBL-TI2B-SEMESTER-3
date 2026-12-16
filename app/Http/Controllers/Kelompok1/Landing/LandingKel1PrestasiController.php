@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Kelompok1\Landing;
 
 use App\Http\Controllers\Controller;
 use App\Models\Prestasi;
+use App\Support\PrestasiPhotoStorage;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -12,7 +13,7 @@ use Illuminate\Support\Str;
 
 class LandingKel1PrestasiController extends Controller
 {
-    public const CACHE_DAFTAR_KEY = 'publik_prestasi_daftar_v1';
+    public const CACHE_DAFTAR_KEY = 'publik_prestasi_daftar_v2';
 
     public function index(Request $request)
     {
@@ -94,7 +95,7 @@ class LandingKel1PrestasiController extends Controller
         }
 
         $hasil = Prestasi::query()
-            ->with('kegiatan:id_kegiatan,nama_kegiatan')
+            ->with(['kegiatan:id_kegiatan,nama_kegiatan', 'buktiPrestasi'])
             ->latest('id_prestasi')
             ->get()
             ->map(function (Prestasi $item): array {
@@ -117,6 +118,7 @@ class LandingKel1PrestasiController extends Controller
                     'timestamp' => $carbon ? $carbon->timestamp : (int) $item->getKey(),
                     'ringkasan' => Str::limit($deskripsi, 260) ?: 'Lihat detail capaian dan bukti prestasi.',
                     'url' => route('publik.prestasi.show', $item->getKey()),
+                    'img' => PrestasiPhotoStorage::firstPhotoUrl($item->buktiPrestasi),
                 ];
             })
             ->values();

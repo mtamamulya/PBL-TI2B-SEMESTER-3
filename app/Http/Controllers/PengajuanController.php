@@ -35,6 +35,8 @@ class PengajuanController extends Controller
 
     private const EDITABLE = ['Diajukan', 'Direview', 'Perlu revisi', 'Direvisi'];
 
+    private const LOMBA_LEVELS = ['Kabupaten', 'Provinsi', 'Nasional', 'Internasional'];
+
     private function canUseExternalApi(): bool
     {
         return ! app()->runningUnitTests() && filled(session('api_token'));
@@ -73,6 +75,7 @@ class PengajuanController extends Controller
             'nim' => $mhs?->nim ?? ($user ? '—' : config('mahasiswa.nim')),
             'prodi' => $penempatan ?? ($user ? '—' : config('mahasiswa.prodi')),
             'angkatan' => $mhs?->tahun_masuk ?? ($user ? '—' : config('mahasiswa.angkatan')),
+            'status' => $mhs?->status_mahasiswa ?? ($user ? 'Belum terhubung' : config('mahasiswa.status')),
         ];
     }
 
@@ -321,9 +324,8 @@ class PengajuanController extends Controller
                 'nim' => $profile['nim'],
                 'prodi' => $profile['prodi'],
                 'angkatan' => $profile['angkatan'],
-                'foto_profil' => Auth::user()?->foto_profil
-                    ? Storage::disk('public')->url(Auth::user()->foto_profil)
-                    : null,
+                'status' => $profile['status'],
+                'foto_profil' => Auth::user()?->urlFotoProfil(),
             ]),
             'totalPengajuan' => $submissions->count(),
             'totalKegiatan' => $submissions->count(),
@@ -376,7 +378,7 @@ class PengajuanController extends Controller
     private function filterCategoriesByRole(Collection $categories, ?string $targetRole, bool $onlySurat = false): Collection
     {
         $filtered = $categories->filter(function (array $kat) use ($targetRole, $onlySurat) {
-            if ($onlySurat && $targetRole !== 'dosen' && ! request()->routeIs('pengajuan.dosen.*') && ! $this->isKategoriButuhSurat($kat['kebutuhan'] ?? null)) {
+            if ($onlySurat && ! $this->isKategoriButuhSurat($kat['kebutuhan'] ?? null)) {
                 return false;
             }
 
@@ -528,14 +530,27 @@ class PengajuanController extends Controller
         return $categories->map(function (array $category) {
             $fields = [];
             $fieldIndexes = [];
+            $isLomba = mb_strtolower(trim((string) ($category['nama_kategori'] ?? ''))) === 'lomba';
 
             foreach ($category['isian'] ?? [] as $field) {
                 if (! is_array($field)) {
                     continue;
                 }
 
-                $field['wajib'] = $this->fieldRequired($field);
                 $identity = $this->formFieldIdentity((string) ($field['input'] ?? 'Isian'));
+                if ($this->isFormFieldManagedSeparately($identity)) {
+                    continue;
+                }
+
+                $field['wajib'] = $this->fieldRequired($field)
+                    || ($isLomba && $identity === 'level');
+                if ($isLomba && $identity === 'level' && empty($field['pilihan'])) {
+                    $field['pilihan'] = array_map(
+                        fn (string $level) => ['nilai' => $level, 'label' => $level],
+                        self::LOMBA_LEVELS
+                    );
+                }
+
                 $isRepeatable = (int) ($field['jumlah_isian'] ?? 1) === 0;
                 $isFile = ($field['jenis_input'] ?? null) === 'berkas';
                 $key = $isRepeatable || $isFile
@@ -573,14 +588,24 @@ class PengajuanController extends Controller
             || in_array($aturan, ['NOT NULL', 'WAJIB', 'REQUIRED'], true);
     }
 
+    private function isFormFieldManagedSeparately(string $identity): bool
+    {
+        return false;
+    }
+
     private function formFieldIdentity(string $input): string
     {
         $identity = mb_strtolower(trim(preg_replace('/[\s_-]+/', ' ', $input) ?? $input));
+        $identity = trim(preg_replace('/\s*\((?:optional|opsional)\)\s*$/u', '', $identity) ?? $identity);
 
         return match ($identity) {
-            'organizer', 'nama penyelenggara', 'nama perusahaan' => 'penyelenggara',
+            'organizer', 'nama penyelenggara', 'nama perusahaan', 'perusahaan / penyelenggara', 'company / organizer' => 'penyelenggara',
             'start date' => 'tanggal mulai',
             'end date' => 'tanggal selesai',
+            'tingkat lomba', 'tingkat kejuaraan', 'competition level' => 'level',
+            'advisor', 'advisors', 'advisor(s)', 'advisor name', 'advisors name',
+            'dosen pendamping', 'supervisor', 'supervisors' => 'dosen pembimbing',
+            'member', 'members', 'member(s)', 'team member', 'team members', 'anggota' => 'anggota tim',
             default => $identity,
         };
     }
@@ -590,9 +615,13 @@ class PengajuanController extends Controller
         return match ($identity) {
             'role' => 'Peran / Posisi',
             'penyelenggara' => 'Perusahaan / Penyelenggara',
+            'level' => 'Tingkat Lomba / Kejuaraan',
             'duration months' => 'Durasi Magang (bulan)',
+            'info url' => 'Tautan Informasi Lomba',
             'tanggal mulai' => 'Tanggal Mulai',
             'tanggal selesai' => 'Tanggal Selesai',
+            'dosen pembimbing' => 'Dosen Pembimbing',
+            'anggota tim' => 'Anggota Tim',
             'deskripsi' => 'Deskripsi Kegiatan',
             'kelompok bidang' => 'Kelompok Bidang',
             default => mb_convert_case($identity, MB_CASE_TITLE, 'UTF-8'),
@@ -1018,7 +1047,7 @@ class PengajuanController extends Controller
 
     private function documentTypeOptions(): array
     {
-        $fallback = ['Dokumentasi', 'Surat Mitra', 'Surat Mahasiswa', 'Surat Pengabdian'];
+        $fallback = ['Dokumen Pendukung', 'Dokumentasi', 'Surat Mitra', 'Surat Mahasiswa', 'Surat Pengabdian'];
         $useApi = $this->canUseExternalApi();
 
         return Cache::remember('pengajuan.document_types.'.((int) $useApi), now()->addMinutes(10), function () use ($fallback, $useApi) {
@@ -1039,7 +1068,11 @@ class PengajuanController extends Controller
                         ->all();
 
                     if ($list !== []) {
-                        return $list;
+                        return collect(['Dokumen Pendukung'])
+                            ->concat($list)
+                            ->unique()
+                            ->values()
+                            ->all();
                     }
                 } catch (ApiException $e) {
                     if ($e->getStatusCode() === 401) {
@@ -1065,7 +1098,11 @@ class PengajuanController extends Controller
                 ->values()
                 ->all();
 
-            return $list !== [] ? $list : $fallback;
+            return collect(['Dokumen Pendukung'])
+                ->concat($list !== [] ? $list : $fallback)
+                ->unique()
+                ->values()
+                ->all();
         });
     }
 
@@ -1360,9 +1397,9 @@ class PengajuanController extends Controller
             'location' => ['required', 'string', 'max:255'],
             'start_date' => ['required', 'date'],
             'end_date' => ['required', 'date', 'after_or_equal:start_date'],
-            'documents' => ['nullable', 'array'],
+            'documents' => ['nullable', 'array', 'max:5'],
             'documents.*' => ['required', 'array:name,type,url'],
-            'documents.*.name' => ['required', 'string', 'max:255'],
+            'documents.*.name' => ['required', 'string', 'max:255', 'regex:/\S/'],
             'documents.*.type' => ['required', Rule::in($this->documentTypeOptions())],
             'documents.*.url' => ['required', 'url', 'max:500'],
         ];
@@ -1411,6 +1448,8 @@ class PengajuanController extends Controller
         if (isset($data['members'])) {
             $data['members'] = json_decode($data['members'], true);
         }
+
+        $data['documents'] = $this->normalizeDocumentNames($data['documents'] ?? []);
 
         return $data;
     }
@@ -1472,6 +1511,7 @@ class PengajuanController extends Controller
             ]);
 
             $this->syncDetailKegiatan((int) $kegiatan->id_kegiatan, $validated['detail']);
+            $this->syncDokumenKegiatan((int) $kegiatan->id_kegiatan, $validated['documents'] ?? []);
             $this->syncAnggotaKegiatan((int) $kegiatan->id_kegiatan, $validated['participation'], $validated['member_ids']);
 
             return redirect()->route('kegiatan.index')
@@ -1584,7 +1624,7 @@ class PengajuanController extends Controller
                     return;
                 }
 
-                if (! $request->routeIs('kegiatan.*', 'pengajuan.dosen.*') && ! $this->isKategoriButuhSurat($kategoriApi['kebutuhan'] ?? null)) {
+                if (! $request->routeIs('kegiatan.*') && ! $this->isKategoriButuhSurat($kategoriApi['kebutuhan'] ?? null)) {
                     $fail('Kategori ini tidak memerlukan surat. Silakan daftarkan langsung melalui menu Kegiatan.');
 
                     return;
@@ -1612,7 +1652,7 @@ class PengajuanController extends Controller
                     }
                 }
             }],
-            'title' => ['required', 'string', 'max:255'],
+            'title' => ['nullable', 'string', 'max:255'],
             'participation' => ['nullable', Rule::in(['Individu', 'Tim'])],
             'member_ids' => ['exclude_unless:participation,Tim', 'required', 'array', 'min:1'],
             'member_ids.*' => ['required', 'integer', 'distinct', 'exists:users,id_user', Rule::notIn([(int) (Auth::id() ?? 0)])],
@@ -1641,9 +1681,9 @@ class PengajuanController extends Controller
                     }
                 },
             ],
-            'documents' => ['nullable', 'array'],
+            'documents' => ['nullable', 'array', 'max:5'],
             'documents.*' => ['required', 'array:name,type,url'],
-            'documents.*.name' => ['required', 'string', 'max:255'],
+            'documents.*.name' => ['required', 'string', 'max:255', 'regex:/\S/'],
             'documents.*.type' => ['required', Rule::in($this->documentTypeOptions())],
             'documents.*.url' => ['required', 'url', 'max:500'],
         ];
@@ -1656,28 +1696,24 @@ class PengajuanController extends Controller
             'member_ids.*.distinct' => 'Anggota tim yang dipilih tidak boleh duplikat.',
             'member_ids.*.not_in' => 'Anda otomatis tercatat sebagai Ketua Tim, tidak perlu memilih diri sendiri.',
         ];
+        $isLombaCategory = mb_strtolower(trim((string) ($kategoriApi['nama_kategori'] ?? ''))) === 'lomba';
 
         foreach ($kategoriApi['isian'] ?? [] as $isian) {
             $idIsian = $isian['id_isian_kategori'];
             $label = $isian['input'] ?? 'Isian';
+            $identity = $this->formFieldIdentity((string) $label);
+            if ($this->isFormFieldManagedSeparately($identity)) {
+                continue;
+            }
+
             $jenisInput = $isian['jenis_input'] ?? 'teks';
-            $wajib = $this->fieldRequired($isian);
+            $wajib = $this->fieldRequired($isian) || ($isLombaCategory && $identity === 'level');
+            if ($identity === 'anggota tim' && $request->input('participation') !== 'Tim') {
+                $wajib = false;
+            }
             $isMultiple = empty($isian['jumlah_isian']);
 
             if ($jenisInput === 'berkas') {
-                if ($isMultiple) {
-                    $rules["detail_files.{$idIsian}"] = [$wajib && ! $isUpdate ? 'required' : 'nullable', 'array', $wajib && ! $isUpdate ? 'min:1' : 'min:0'];
-                    $rules["detail_files.{$idIsian}.*"] = ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:2048'];
-                    $messages["detail_files.{$idIsian}.required"] = "{$label} wajib diunggah minimal satu.";
-                    $messages["detail_files.{$idIsian}.*.mimes"] = "Format {$label} harus berupa PDF, JPG, JPEG, atau PNG.";
-                    $messages["detail_files.{$idIsian}.*.max"] = "Ukuran {$label} maksimal 2 MB.";
-                } else {
-                    $rules["detail_files.{$idIsian}"] = [$wajib && ! $isUpdate ? 'required' : 'nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:2048'];
-                    $messages["detail_files.{$idIsian}.required"] = "{$label} wajib diunggah.";
-                    $messages["detail_files.{$idIsian}.mimes"] = "Format {$label} harus berupa PDF, JPG, JPEG, atau PNG.";
-                    $messages["detail_files.{$idIsian}.max"] = "Ukuran {$label} maksimal 2 MB.";
-                }
-
                 continue;
             }
 
@@ -1687,14 +1723,27 @@ class PengajuanController extends Controller
                 $messages["detail.{$idIsian}.required"] = "{$label} wajib diisi minimal satu.";
                 $messages["detail.{$idIsian}.*.required"] = "Semua baris {$label} wajib diisi.";
             } else {
-                $typeRule = match ($jenisInput) {
-                    'pilihan' => $isDosenRoute && in_array($label, ['skim', 'kelompok_bidang'], true) && isset($isian['pilihan']) ? ['string', Rule::in(array_column($isian['pilihan'], 'nilai'))] : ['string', 'max:2000'],
-                    'angka' => ['numeric'],
-                    'tanggal' => ['date'],
-                    default => ['string', 'max:2000'],
-                };
+                if ($identity === 'info url') {
+                    $typeRule = ['url', 'max:500'];
+                } elseif ($isLombaCategory && $identity === 'level') {
+                    $levelOptions = collect($isian['pilihan'] ?? [])
+                        ->pluck('nilai')
+                        ->filter(fn ($value) => is_string($value) && $value !== '')
+                        ->all();
+                    $typeRule = ['string', Rule::in($levelOptions ?: self::LOMBA_LEVELS)];
+                } else {
+                    $typeRule = match ($jenisInput) {
+                        'pilihan' => $isDosenRoute && in_array($label, ['skim', 'kelompok_bidang'], true) && isset($isian['pilihan']) ? ['string', Rule::in(array_column($isian['pilihan'], 'nilai'))] : ['string', 'max:2000'],
+                        'angka' => ['numeric'],
+                        'tanggal' => ['date'],
+                        default => ['string', 'max:2000'],
+                    };
+                }
                 $rules["detail.{$idIsian}"] = array_merge([$wajib ? 'required' : 'nullable'], $typeRule);
                 $messages["detail.{$idIsian}.required"] = "{$label} wajib diisi.";
+                if ($isLombaCategory && $identity === 'level') {
+                    $messages["detail.{$idIsian}.in"] = 'Pilih tingkat lomba yang tersedia.';
+                }
             }
         }
 
@@ -1726,9 +1775,40 @@ class PengajuanController extends Controller
             ? array_values(array_unique(array_map('intval', $request->input('member_ids', []))))
             : [];
         $validated['detail'] = $detail;
+        $validated['documents'] = $this->normalizeDocumentNames($validated['documents'] ?? []);
         $validated['kategori_api'] = $kategoriApi;
 
+        $resolvedTitle = trim((string) ($validated['title'] ?? ''));
+        if ($resolvedTitle === '') {
+            foreach ($kategoriApi['isian'] ?? [] as $isian) {
+                $idIsian = $isian['id_isian_kategori'] ?? null;
+                $identity = $this->formFieldIdentity((string) ($isian['input'] ?? ''));
+                if ($idIsian !== null && in_array($identity, ['judul', 'judul kegiatan', 'nama kegiatan', 'nama lomba', 'topik', 'tema'], true)) {
+                    $rawVal = $detail[$idIsian] ?? null;
+                    $candidate = is_array($rawVal) ? implode(', ', array_filter($rawVal)) : trim((string) $rawVal);
+                    if ($candidate !== '') {
+                        $resolvedTitle = $candidate;
+                        break;
+                    }
+                }
+            }
+        }
+
+        $validated['title'] = $resolvedTitle !== ''
+            ? $resolvedTitle
+            : (trim((string) ($kategoriApi['nama_kategori'] ?? '')) ?: 'Pengajuan Kegiatan');
+
         return $validated;
+    }
+
+    private function normalizeDocumentNames(array $documents): array
+    {
+        return array_values(array_map(static function (array $document): array {
+            $document['name'] = trim((string) ($document['name'] ?? ''))
+                ?: (trim((string) ($document['type'] ?? '')) ?: 'Dokumen');
+
+            return $document;
+        }, $documents));
     }
 
     private function storeDetailFiles(Request $request, array $detail, array &$uploadedPaths): array
@@ -2170,7 +2250,8 @@ class PengajuanController extends Controller
                         ? Carbon::parse($apiData['tanggal_sk'])->locale('id')->translatedFormat('j F Y')
                         : Carbon::now()->locale('id')->translatedFormat('j F Y');
 
-                    $template = $apiData['kategori']['template_surat']
+                    $template = ($apiData['kategori']['isi_surat'] ?? null)
+                        ?: ($apiData['kategori']['template_surat'] ?? null)
                         ?: "Dengan hormat,\n\nBerdasarkan pengajuan kegiatan mahasiswa Program Studi Teknologi Rekayasa Komputer, dengan ini Ketua Program Studi menerangkan dan menyetujui pelaksanaan kegiatan berikut:\n\nNama : [NAMA_PENGAJU]\nNIM / Identitas : [IDENTITAS]\nNama Kegiatan : [NAMA_KEGIATAN]\nTanggal : [TANGGAL]\nLokasi : [LOKASI]\n\nDemikian surat ini diterbitkan agar dapat dipergunakan sebagaimana mestinya. Atas perhatian dan kerja samanya, kami ucapkan terima kasih.";
 
                     $pemetaan = [
@@ -2272,7 +2353,8 @@ class PengajuanController extends Controller
             ? Carbon::parse($kegiatan->tanggal_sk)->locale('id')->translatedFormat('j F Y')
             : Carbon::now()->locale('id')->translatedFormat('j F Y');
 
-        $template = $kegiatan->kategori?->template_surat
+        $template = $kegiatan->kategori?->isi_surat
+            ?: $kegiatan->kategori?->template_surat
             ?: "Dengan hormat,\n\nBerdasarkan pengajuan kegiatan mahasiswa Program Studi Teknologi Rekayasa Komputer, dengan ini Ketua Program Studi menerangkan dan menyetujui pelaksanaan kegiatan berikut:\n\nNama : [NAMA_PENGAJU]\nNIM / Identitas : [IDENTITAS]\nNama Kegiatan : [NAMA_KEGIATAN]\nTanggal : [TANGGAL]\nLokasi : [LOKASI]\n\nDemikian surat ini diterbitkan agar dapat dipergunakan sebagaimana mestinya. Atas perhatian dan kerja samanya, kami ucapkan terima kasih.";
 
         $pemetaan = [

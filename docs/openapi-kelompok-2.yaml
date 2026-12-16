@@ -1,0 +1,2569 @@
+openapi: 3.0.3
+info:
+  title: 'SIKAP | Kelompok 2 - API Mahasiswa'
+  version: 1.0.0
+  description: |-
+    Dokumentasi API yang digunakan mahasiswa: autentikasi, dashboard, mata kuliah, profil, prestasi, kegiatan/pengajuan, notifikasi, berita, serta dokumen.
+
+    Endpoint admin dan dosen tidak termasuk. Halaman web yang dirender langsung oleh Laravel bukan endpoint API. Daftar/detail dan pengajuan kegiatan tersedia melalui `/pengajuan-mahasiswa`; riwayat status tersedia melalui `/mahasiswa/timeline`.
+
+    Base API: `/api/v1`. Endpoint foto profil dan penggantian sandi berbasis sesi web menggunakan URL root aplikasi, bukan `/api/v1`. Endpoint mata kuliah merupakan wrapper Kelompok 2 yang meneruskan permintaan katalog ke layanan Kelompok 1.
+servers:
+  - url: /api/v1
+    description: API Laravel v1
+tags:
+  - name: Autentikasi
+  - name: Dashboard mahasiswa
+  - name: Mata kuliah mahasiswa
+  - name: Profil mahasiswa
+  - name: Prestasi mahasiswa
+  - name: Pengajuan kegiatan
+  - name: Timeline kegiatan
+  - name: Notifikasi mahasiswa
+  - name: Berita mahasiswa
+  - name: Dokumen kegiatan
+paths:
+  /login:
+    post:
+      tags: [Autentikasi]
+      summary: Login dan dapatkan token
+      description: Token Bearer berlaku 7 hari. Maksimal 5 percobaan per menit.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Login berhasil.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '401':
+          description: Email atau sandi salah.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GalatResponse'
+        '403':
+          description: Akun tidak aktif.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GalatResponse'
+        '422':
+          $ref: '#/components/responses/ValidasiGagal'
+        '429':
+          $ref: '#/components/responses/TerlaluBanyakPermintaan'
+
+  /logout:
+    post:
+      tags: [Autentikasi]
+      summary: Logout dan cabut token saat ini
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Token berhasil dicabut.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthLogoutResponse'
+        '401':
+          $ref: '#/components/responses/TidakTerautentikasi'
+
+  /me:
+    get:
+      tags: [Autentikasi]
+      summary: Profil akun dari token aktif
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Profil akun tanpa data sandi.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthMeResponse'
+        '401':
+          $ref: '#/components/responses/TidakTerautentikasi'
+
+  /lupa-sandi/kirim-otp:
+    post:
+      tags: [Autentikasi]
+      summary: Minta OTP pemulihan sandi
+      description: Respons tidak mengungkap apakah email terdaftar. OTP berlaku 5 menit; pengiriman dibatasi 60 detik.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email:
+                  type: string
+                  format: email
+                  maxLength: 150
+      responses:
+        '200':
+          description: Permintaan diterima.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PesanResponse'
+        '422':
+          $ref: '#/components/responses/ValidasiGagal'
+        '429':
+          $ref: '#/components/responses/TerlaluBanyakPermintaan'
+        '500':
+          description: Pengiriman email gagal.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GalatResponse'
+        '503':
+          description: Layanan email belum dikonfigurasi.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GalatResponse'
+
+  /lupa-sandi/verifikasi:
+    post:
+      tags: [Autentikasi]
+      summary: Verifikasi OTP pemulihan sandi
+      description: Maksimal tiga percobaan OTP salah. Sesi penyimpanan sandi berlaku 7 menit.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, otp]
+              properties:
+                email:
+                  type: string
+                  format: email
+                  maxLength: 150
+                otp:
+                  type: string
+                  pattern: '^[0-9]{6}$'
+      responses:
+        '200':
+          description: OTP valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OtpVerifikasiResponse'
+        '422':
+          $ref: '#/components/responses/ValidasiGagal'
+        '429':
+          $ref: '#/components/responses/TerlaluBanyakPermintaan'
+
+  /lupa-sandi/simpan:
+    post:
+      tags: [Autentikasi]
+      summary: Simpan sandi baru setelah OTP
+      description: Sesi OTP hanya dapat digunakan sekali. Semua token API lama dicabut setelah sandi diperbarui.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, otp_id, password, password_confirmation]
+              properties:
+                email:
+                  type: string
+                  format: email
+                  maxLength: 150
+                otp_id:
+                  type: integer
+                  minimum: 1
+                password:
+                  type: string
+                  format: password
+                  minLength: 8
+                  writeOnly: true
+                password_confirmation:
+                  type: string
+                  format: password
+                  writeOnly: true
+      responses:
+        '200':
+          description: Sandi berhasil diperbarui.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PesanResponse'
+        '422':
+          $ref: '#/components/responses/ValidasiGagal'
+        '429':
+          $ref: '#/components/responses/TerlaluBanyakPermintaan'
+
+  /mahasiswa/dashboard:
+    get:
+      tags: [Dashboard mahasiswa]
+      summary: Ringkasan dashboard mahasiswa
+      description: Data kegiatan milik atau yang diikuti mahasiswa beserta jumlah per kategori, per semester, status aktif, dan dokumen siap.
+      operationId: getDashboardMahasiswaKelompok2
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Ringkasan dashboard berhasil diambil.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardMahasiswaResponse'
+        '401':
+          $ref: '#/components/responses/TidakTerautentikasi'
+        '403':
+          $ref: '#/components/responses/AksesDitolak'
+
+  /mahasiswa/dashboard/data:
+    servers:
+      - url: /
+        description: Root aplikasi Laravel (sesi web)
+    get:
+      tags: [Dashboard mahasiswa]
+      summary: Data dashboard mahasiswa untuk halaman web
+      description: Endpoint sesi web yang memuat ringkasan kegiatan khusus mahasiswa; halaman dashboard menggunakannya untuk data dari Backend Kelompok 2.
+      operationId: getDataDashboardWebMahasiswaKelompok2
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Ringkasan dashboard berhasil diambil.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardMahasiswaResponse'
+        '401':
+          $ref: '#/components/responses/TidakTerautentikasi'
+        '403':
+          $ref: '#/components/responses/AksesDitolak'
+
+  /mahasiswa/timeline:
+    get:
+      tags: [Timeline kegiatan]
+      summary: Riwayat status kegiatan mahasiswa
+      description: Daftar kegiatan milik atau yang diikuti mahasiswa beserta riwayat status. ID kegiatan di luar cakupan akun tidak mengembalikan data.
+      operationId: getTimelineKegiatanMahasiswaKelompok2
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id_kegiatan
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [diajukan, direvisi, direview, ditolak, diterima, selesai]
+        - $ref: '#/components/parameters/PerHalaman'
+        - $ref: '#/components/parameters/Halaman'
+      responses:
+        '200':
+          description: Riwayat kegiatan berhasil dimuat.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimelineKegiatanListResponse'
+        '401':
+          $ref: '#/components/responses/TidakTerautentikasi'
+        '403':
+          $ref: '#/components/responses/AksesDitolak'
+        '422':
+          $ref: '#/components/responses/ValidasiGagal'
+
+  /mahasiswa/notifikasi:
+    get:
+      tags: [Notifikasi mahasiswa]
+      summary: Daftar notifikasi mahasiswa
+      description: Mengambil maksimal 50 notifikasi terbaru untuk akun mahasiswa yang sedang login.
+      operationId: getNotifikasiMahasiswaKelompok2
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Daftar notifikasi.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotifikasiMahasiswaListResponse'
+        '401':
+          $ref: '#/components/responses/TidakTerautentikasi'
+        '403':
+          $ref: '#/components/responses/AksesDitolak'
+
+  /mahasiswa/notifikasi/ringkasan:
+    get:
+      tags: [Notifikasi mahasiswa]
+      summary: Ringkasan notifikasi mahasiswa
+      description: Mengembalikan jumlah belum dibaca dan notifikasi terbaru.
+      operationId: getRingkasanNotifikasiMahasiswaKelompok2
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Ringkasan notifikasi.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotifikasiMahasiswaSummaryResponse'
+        '401':
+          $ref: '#/components/responses/TidakTerautentikasi'
+        '403':
+          $ref: '#/components/responses/AksesDitolak'
+
+  /mahasiswa/notifikasi/baca-semua:
+    post:
+      tags: [Notifikasi mahasiswa]
+      summary: Tandai semua notifikasi dibaca
+      operationId: postTandaiSemuaNotifikasiMahasiswaKelompok2
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Semua notifikasi ditandai dibaca.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotifikasiMahasiswaReadAllResponse'
+        '401':
+          $ref: '#/components/responses/TidakTerautentikasi'
+        '403':
+          $ref: '#/components/responses/AksesDitolak'
+
+  /mahasiswa/notifikasi/{kunci}/baca:
+    post:
+      tags: [Notifikasi mahasiswa]
+      summary: Tandai satu notifikasi dibaca
+      operationId: postTandaiNotifikasiMahasiswaKelompok2
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: kunci
+          in: path
+          required: true
+          description: ID notifikasi berbentuk k-{id}, p-{id}, atau b-{id}.
+          schema:
+            type: string
+            pattern: '^[kpb]-[0-9]+$'
+      responses:
+        '200':
+          description: Notifikasi ditandai dibaca.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotifikasiMahasiswaReadResponse'
+        '401':
+          $ref: '#/components/responses/TidakTerautentikasi'
+        '403':
+          $ref: '#/components/responses/AksesDitolak'
+        '404':
+          $ref: '#/components/responses/TidakDitemukan'
+
+  /mahasiswa/katalog-mk:
+    get:
+      tags: [Mata kuliah mahasiswa]
+      summary: Katalog semua mata kuliah
+      description: Mengambil katalog melalui wrapper Kelompok 2. Angkatan diambil dari profil pengguna jika tidak dikirim.
+      operationId: getKatalogMataKuliahMahasiswa
+      parameters:
+        - $ref: '#/components/parameters/Angkatan'
+        - $ref: '#/components/parameters/KodeProdi'
+        - $ref: '#/components/parameters/Semester'
+        - $ref: '#/components/parameters/Pencarian'
+        - $ref: '#/components/parameters/Halaman'
+        - $ref: '#/components/parameters/PerHalaman'
+      responses:
+        '200':
+          description: Katalog mata kuliah berhasil diambil.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KatalogMataKuliahResponse'
+        '500':
+          $ref: '#/components/responses/KesalahanServer'
+
+  /mahasiswa/semester-berjalan:
+    get:
+      tags: [Mata kuliah mahasiswa]
+      summary: Mata kuliah semester berjalan
+      description: Mengambil daftar semester aktif, ringkasan beban SKS, dan metadata paginasi.
+      operationId: getSemesterBerjalanMahasiswa
+      parameters:
+        - $ref: '#/components/parameters/Angkatan'
+        - $ref: '#/components/parameters/KodeProdi'
+        - $ref: '#/components/parameters/Semester'
+        - name: tahun_akademik
+          in: query
+          required: false
+          description: Label tahun akademik. Jika tidak dikirim, digunakan periode akademik saat ini.
+          schema:
+            type: string
+            example: 2026/2027
+        - $ref: '#/components/parameters/Halaman'
+        - $ref: '#/components/parameters/PerHalaman'
+      responses:
+        '200':
+          description: Data semester berjalan berhasil diambil.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SemesterBerjalanResponse'
+        '500':
+          $ref: '#/components/responses/KesalahanServer'
+
+  /mahasiswa/riwayat:
+    get:
+      tags: [Mata kuliah mahasiswa]
+      summary: Riwayat mata kuliah
+      description: Mengambil mata kuliah sebelum semester aktif mahasiswa.
+      operationId: getRiwayatMataKuliahMahasiswa
+      parameters:
+        - $ref: '#/components/parameters/Angkatan'
+        - $ref: '#/components/parameters/KodeProdi'
+        - $ref: '#/components/parameters/Semester'
+        - $ref: '#/components/parameters/Pencarian'
+        - $ref: '#/components/parameters/Halaman'
+        - $ref: '#/components/parameters/PerHalaman'
+      responses:
+        '200':
+          description: Riwayat akademik berhasil diambil.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RiwayatMataKuliahResponse'
+        '500':
+          $ref: '#/components/responses/KesalahanServer'
+
+  /mahasiswa/prestasi:
+    get:
+      tags: [Prestasi mahasiswa]
+      summary: Daftar prestasi mahasiswa
+      description: Mengembalikan prestasi milik akun mahasiswa yang sedang masuk, termasuk tautan bukti.
+      operationId: getPrestasiMahasiswaKelompok2
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Daftar prestasi berhasil diambil.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrestasiListResponse'
+        '401':
+          $ref: '#/components/responses/TidakTerautentikasi'
+        '403':
+          $ref: '#/components/responses/AksesDitolak'
+    post:
+      tags: [Prestasi mahasiswa]
+      summary: Tambah prestasi mahasiswa
+      description: Untuk sumber sebelumnya, kegiatan harus milik/diikuti mahasiswa dan sudah diterima atau selesai. Bukti wajib berjumlah 1-5 tautan HTTPS Google Drive atau OneDrive.
+      operationId: postPrestasiMahasiswaKelompok2
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PrestasiRequest'
+      responses:
+        '201':
+          description: Prestasi berhasil disimpan.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrestasiCreatedResponse'
+        '401':
+          $ref: '#/components/responses/TidakTerautentikasi'
+        '403':
+          $ref: '#/components/responses/AksesDitolak'
+        '422':
+          $ref: '#/components/responses/ValidasiGagal'
+        '500':
+          $ref: '#/components/responses/KesalahanServer'
+
+  /mahasiswa/prestasi/{prestasi}:
+    parameters:
+      - name: prestasi
+        in: path
+        required: true
+        description: ID prestasi yang dimiliki oleh mahasiswa.
+        schema:
+          type: integer
+          minimum: 1
+    put:
+      tags: [Prestasi mahasiswa]
+      summary: Perbarui prestasi mahasiswa
+      description: Data hanya dapat diperbarui oleh pembuat prestasi. `dokumen_pertahankan` berisi ID bukti yang tetap dipakai; `dokumen` opsional untuk menambahkan/mengganti bukti.
+      operationId: putPrestasiMahasiswaKelompok2
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PrestasiUpdateRequest'
+      responses:
+        '200':
+          description: Prestasi berhasil diperbarui.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PesanResponse'
+        '401':
+          $ref: '#/components/responses/TidakTerautentikasi'
+        '403':
+          $ref: '#/components/responses/AksesDitolak'
+        '404':
+          $ref: '#/components/responses/TidakDitemukan'
+        '422':
+          $ref: '#/components/responses/ValidasiGagal'
+    delete:
+      tags: [Prestasi mahasiswa]
+      summary: Hapus prestasi mahasiswa
+      description: Menghapus prestasi dan tautan bukti milik mahasiswa yang sedang masuk.
+      operationId: deletePrestasiMahasiswaKelompok2
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Prestasi berhasil dihapus.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PesanResponse'
+        '401':
+          $ref: '#/components/responses/TidakTerautentikasi'
+        '403':
+          $ref: '#/components/responses/AksesDitolak'
+        '404':
+          $ref: '#/components/responses/TidakDitemukan'
+
+  /jenis-kegiatan:
+    get:
+      tags: [Pengajuan kegiatan]
+      summary: Daftar jenis kegiatan untuk form pengajuan
+      operationId: getJenisKegiatanKelompok2
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Daftar jenis kegiatan.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JenisKegiatanListResponse'
+        '401':
+          $ref: '#/components/responses/TidakTerautentikasi'
+
+  /kategori-kegiatan:
+    get:
+      tags: [Pengajuan kegiatan]
+      summary: Daftar kategori kegiatan dan pengajuan
+      operationId: getKategoriKegiatanKelompok2
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id_jenis_kegiatan
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+        - name: jenis
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 100
+        - name: kebutuhan
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [kegiatan, surat]
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 100
+        - name: per_page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 15
+        - $ref: '#/components/parameters/Halaman'
+      responses:
+        '200':
+          description: Daftar kategori kegiatan.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KategoriKegiatanListResponse'
+        '401':
+          $ref: '#/components/responses/TidakTerautentikasi'
+        '422':
+          $ref: '#/components/responses/ValidasiGagal'
+
+  /kategori-kegiatan/{id}:
+    get:
+      tags: [Pengajuan kegiatan]
+      summary: Detail kategori beserta field formulir
+      operationId: getDetailKategoriKegiatanKelompok2
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '200':
+          description: Detail kategori dan konfigurasi isian.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KategoriKegiatanDetailResponse'
+        '401':
+          $ref: '#/components/responses/TidakTerautentikasi'
+        '404':
+          $ref: '#/components/responses/TidakDitemukan'
+
+  /jenis-dokumen:
+    get:
+      tags: [Dokumen kegiatan]
+      summary: Daftar jenis dokumen
+      description: Data referensi jenis dokumen untuk memilih bukti kegiatan atau prestasi.
+      operationId: getJenisDokumenKelompok2
+      security: []
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 100
+        - name: per_page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 15
+        - $ref: '#/components/parameters/Halaman'
+      responses:
+        '200':
+          description: Daftar jenis dokumen.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JenisDokumenListResponse'
+        '422':
+          $ref: '#/components/responses/ValidasiGagal'
+
+  /pengajuan-mahasiswa:
+    get:
+      tags: [Pengajuan kegiatan]
+      summary: Daftar kegiatan dan pengajuan
+      description: Daftar kegiatan milik/diikuti pengguna. Gunakan `only_pengajuan=true` untuk membatasi hasil ke kegiatan dengan timeline pengajuan.
+      operationId: getPengajuanMahasiswaKelompok2
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: only_pengajuan
+          in: query
+          required: false
+          description: Jika true, hanya mengembalikan kegiatan yang sudah memiliki timeline pengajuan.
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: Daftar kegiatan berhasil diambil.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KegiatanListResponse'
+        '401':
+          $ref: '#/components/responses/TidakTerautentikasi'
+        '403':
+          $ref: '#/components/responses/AksesDitolak'
+    post:
+      tags: [Pengajuan kegiatan]
+      summary: Buat pengajuan kegiatan
+      description: Membuat kegiatan mahasiswa beserta detail, tautan dokumen, anggota tim, dan timeline pengajuan (kecuali `tanpa_timeline=true`).
+      operationId: postPengajuanMahasiswaKelompok2
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PengajuanCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PengajuanCreateMultipartRequest'
+      responses:
+        '201':
+          description: Pengajuan kegiatan berhasil disimpan.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KegiatanResponse'
+        '401':
+          $ref: '#/components/responses/TidakTerautentikasi'
+        '403':
+          $ref: '#/components/responses/AksesDitolak'
+        '422':
+          $ref: '#/components/responses/ValidasiGagal'
+
+  /pengajuan-mahasiswa/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: ID kegiatan/pengajuan.
+        schema:
+          type: integer
+          minimum: 1
+    get:
+      tags: [Pengajuan kegiatan]
+      summary: Detail pengajuan kegiatan
+      description: Detail hanya dapat dilihat oleh pemilik/anggota yang berwenang atau peran administrator.
+      operationId: getDetailPengajuanMahasiswaKelompok2
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Detail pengajuan berhasil diambil.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KegiatanResponse'
+        '401':
+          $ref: '#/components/responses/TidakTerautentikasi'
+        '403':
+          $ref: '#/components/responses/AksesDitolak'
+        '404':
+          $ref: '#/components/responses/TidakDitemukan'
+    put:
+      tags: [Pengajuan kegiatan]
+      summary: Perbarui pengajuan kegiatan
+      description: Memperbarui data kegiatan milik mahasiswa. Kirim `multipart/form-data` bila menyertakan berkas; POST ke URL yang sama juga didukung untuk klien unggah berkas.
+      operationId: putPengajuanMahasiswaKelompok2
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PengajuanUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PengajuanUpdateMultipartRequest'
+      responses:
+        '200':
+          description: Pengajuan kegiatan berhasil diperbarui.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KegiatanResponse'
+        '401':
+          $ref: '#/components/responses/TidakTerautentikasi'
+        '403':
+          $ref: '#/components/responses/AksesDitolak'
+        '404':
+          $ref: '#/components/responses/TidakDitemukan'
+        '422':
+          $ref: '#/components/responses/ValidasiGagal'
+    post:
+      tags: [Pengajuan kegiatan]
+      summary: Perbarui pengajuan dengan unggahan berkas
+      description: Alias POST yang disediakan untuk memperbarui pengajuan dari klien yang mengirimkan berkas.
+      operationId: postPengajuanMahasiswaUploadKelompok2
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PengajuanUpdateMultipartRequest'
+      responses:
+        '200':
+          description: Pengajuan kegiatan berhasil diperbarui.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KegiatanResponse'
+        '401':
+          $ref: '#/components/responses/TidakTerautentikasi'
+        '403':
+          $ref: '#/components/responses/AksesDitolak'
+        '404':
+          $ref: '#/components/responses/TidakDitemukan'
+        '422':
+          $ref: '#/components/responses/ValidasiGagal'
+    delete:
+      tags: [Pengajuan kegiatan]
+      summary: Hapus pengajuan kegiatan
+      description: Menghapus kegiatan yang dimiliki mahasiswa beserta berkas lokal terkait.
+      operationId: deletePengajuanMahasiswaKelompok2
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Pengajuan kegiatan berhasil dihapus.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PesanResponse'
+        '401':
+          $ref: '#/components/responses/TidakTerautentikasi'
+        '403':
+          $ref: '#/components/responses/AksesDitolak'
+        '404':
+          $ref: '#/components/responses/TidakDitemukan'
+
+  /mahasiswa/berita:
+    get:
+      tags: [Berita mahasiswa]
+      summary: Daftar berita mahasiswa
+      description: Hanya mengembalikan berita milik akun yang masuk. Mendukung filter status, pencarian judul, dan paginasi.
+      operationId: getBeritaMahasiswaKelompok2
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [draft, diajukan, direvisi, revisi, ditolak, publish]
+        - $ref: '#/components/parameters/Pencarian'
+        - name: per_page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 15
+      responses:
+        '200':
+          description: Daftar berita berhasil diambil.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BeritaListResponse'
+        '401':
+          $ref: '#/components/responses/TidakTerautentikasi'
+        '403':
+          $ref: '#/components/responses/AksesDitolak'
+
+    post:
+      tags: [Berita mahasiswa]
+      summary: Buat berita mahasiswa
+      description: Kirim sebagai JSON atau multipart. `intent=draft` menyimpan draf; `intent=submit` mengajukan berita. Berita yang diajukan memerlukan judul, isi, kategori, dan sampul jika belum ada.
+      operationId: postBeritaMahasiswaKelompok2
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BeritaRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BeritaMultipartRequest'
+      responses:
+        '201':
+          description: Berita berhasil dibuat.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BeritaResponse'
+        '401':
+          $ref: '#/components/responses/TidakTerautentikasi'
+        '403':
+          $ref: '#/components/responses/AksesDitolak'
+        '422':
+          $ref: '#/components/responses/ValidasiGagal'
+
+  /mahasiswa/berita/{berita}:
+    parameters:
+      - name: berita
+        in: path
+        required: true
+        description: ID berita milik mahasiswa.
+        schema:
+          type: integer
+          minimum: 1
+    get:
+      tags: [Berita mahasiswa]
+      summary: Detail berita mahasiswa
+      operationId: getDetailBeritaMahasiswaKelompok2
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Detail berita berhasil diambil.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BeritaResponse'
+        '401':
+          $ref: '#/components/responses/TidakTerautentikasi'
+        '403':
+          $ref: '#/components/responses/AksesDitolak'
+        '404':
+          $ref: '#/components/responses/TidakDitemukan'
+    put:
+      tags: [Berita mahasiswa]
+      summary: Perbarui berita mahasiswa
+      description: Hanya pemilik yang dapat memperbarui berita berstatus draft, revisi, atau direvisi. Multipart juga dapat dikirim menggunakan POST ke URL detail.
+      operationId: putBeritaMahasiswaKelompok2
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BeritaRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BeritaMultipartRequest'
+      responses:
+        '200':
+          description: Berita berhasil diperbarui.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BeritaResponse'
+        '401':
+          $ref: '#/components/responses/TidakTerautentikasi'
+        '403':
+          $ref: '#/components/responses/AksesDitolak'
+        '404':
+          $ref: '#/components/responses/TidakDitemukan'
+        '422':
+          $ref: '#/components/responses/ValidasiGagal'
+    post:
+      tags: [Berita mahasiswa]
+      summary: Perbarui berita dengan unggahan sampul
+      description: Alias POST untuk update multipart; payload dan aturan validasi sama dengan PUT.
+      operationId: postBeritaMahasiswaUploadKelompok2
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BeritaMultipartRequest'
+      responses:
+        '200':
+          description: Berita berhasil diperbarui.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BeritaResponse'
+        '401':
+          $ref: '#/components/responses/TidakTerautentikasi'
+        '403':
+          $ref: '#/components/responses/AksesDitolak'
+        '404':
+          $ref: '#/components/responses/TidakDitemukan'
+        '422':
+          $ref: '#/components/responses/ValidasiGagal'
+    delete:
+      tags: [Berita mahasiswa]
+      summary: Hapus berita mahasiswa
+      description: Hanya pemilik berita berstatus draft atau revisi yang dapat menghapusnya.
+      operationId: deleteBeritaMahasiswaKelompok2
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Berita berhasil dihapus.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PesanResponse'
+        '401':
+          $ref: '#/components/responses/TidakTerautentikasi'
+        '403':
+          $ref: '#/components/responses/AksesDitolak'
+        '404':
+          $ref: '#/components/responses/TidakDitemukan'
+
+  /media/berita/{berita}/sampul:
+    servers:
+      - url: /
+        description: Root aplikasi Laravel (endpoint gambar)
+    get:
+      tags: [Berita mahasiswa]
+      summary: Menampilkan sampul berita dari database bersama
+      description: Sampul berita yang sudah dipublikasikan dapat diakses publik. Sampul berita selain itu hanya dapat diakses pemilik berita, admin, atau kaprodi.
+      operationId: getSampulBerita
+      parameters:
+        - name: berita
+          in: path
+          required: true
+          description: ID berita.
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Berkas sampul berita.
+          content:
+            image/*:
+              schema:
+                type: string
+                format: binary
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '404':
+          $ref: '#/components/responses/TidakDitemukan'
+
+  /berita/kategori:
+    get:
+      tags: [Berita mahasiswa]
+      summary: Daftar kategori berita
+      description: Master kategori berita untuk formulir mahasiswa.
+      operationId: getKategoriBeritaMahasiswaKelompok2
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Kategori berhasil diambil.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KategoriListResponse'
+        '401':
+          $ref: '#/components/responses/TidakTerautentikasi'
+
+  /kegiatan/{kegiatan}/dokumen:
+    parameters:
+      - name: kegiatan
+        in: path
+        required: true
+        description: ID kegiatan yang dokumennya dikelola.
+        schema:
+          type: integer
+          minimum: 1
+    get:
+      tags: [Dokumen kegiatan]
+      summary: Daftar dokumen kegiatan
+      description: Daftar dokumen yang dapat dilihat oleh pengguna sesuai kebijakan akses kegiatan.
+      operationId: getDokumenKegiatanMahasiswaKelompok2
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Daftar dokumen berhasil diambil.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DokumenListResponse'
+        '401':
+          $ref: '#/components/responses/TidakTerautentikasi'
+        '403':
+          $ref: '#/components/responses/AksesDitolak'
+    post:
+      tags: [Dokumen kegiatan]
+      summary: Tambah tautan dokumen kegiatan
+      description: Menyimpan tautan dokumen pada kegiatan yang dapat dikelola pengguna. `id_jenis_dokumen` harus mengacu ke jenis dokumen yang tersedia.
+      operationId: postDokumenKegiatanMahasiswaKelompok2
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DokumenRequest'
+      responses:
+        '201':
+          description: Tautan dokumen berhasil disimpan.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DokumenResponse'
+        '401':
+          $ref: '#/components/responses/TidakTerautentikasi'
+        '403':
+          $ref: '#/components/responses/AksesDitolak'
+        '422':
+          $ref: '#/components/responses/ValidasiGagal'
+
+  /kegiatan/{kegiatan}/dokumen-hasil:
+    parameters:
+      - name: kegiatan
+        in: path
+        required: true
+        description: ID kegiatan yang sudah selesai.
+        schema:
+          type: integer
+          minimum: 1
+    get:
+      tags: [Dokumen kegiatan]
+      summary: Dokumen hasil kegiatan
+      description: Hanya tersedia setelah kegiatan berstatus selesai; respons dapat berisi daftar kosong jika dokumen belum diterbitkan.
+      operationId: getDokumenHasilKegiatanMahasiswaKelompok2
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Daftar dokumen hasil atau daftar kosong.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DokumenListResponse'
+        '401':
+          $ref: '#/components/responses/TidakTerautentikasi'
+        '403':
+          $ref: '#/components/responses/AksesDitolak'
+
+  /kegiatan/{kegiatan}/dokumen/{dokumen}:
+    parameters:
+      - name: kegiatan
+        in: path
+        required: true
+        description: ID kegiatan pemilik dokumen.
+        schema:
+          type: integer
+          minimum: 1
+      - name: dokumen
+        in: path
+        required: true
+        description: ID dokumen.
+        schema:
+          type: integer
+          minimum: 1
+    get:
+      tags: [Dokumen kegiatan]
+      summary: Detail dokumen kegiatan
+      operationId: getDetailDokumenKegiatanMahasiswaKelompok2
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Detail dokumen berhasil diambil.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DokumenResponse'
+        '401':
+          $ref: '#/components/responses/TidakTerautentikasi'
+        '403':
+          $ref: '#/components/responses/AksesDitolak'
+        '404':
+          $ref: '#/components/responses/TidakDitemukan'
+    delete:
+      tags: [Dokumen kegiatan]
+      summary: Hapus dokumen kegiatan
+      description: Dokumen mahasiswa hanya dapat dihapus pada status diajukan/direvisi dan tidak boleh menjadi lampiran, surat hasil, atau bukti yang masih digunakan.
+      operationId: deleteDokumenKegiatanMahasiswaKelompok2
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Dokumen berhasil dihapus.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PesanResponse'
+        '401':
+          $ref: '#/components/responses/TidakTerautentikasi'
+        '403':
+          $ref: '#/components/responses/AksesDitolak'
+        '404':
+          $ref: '#/components/responses/TidakDitemukan'
+        '409':
+          $ref: '#/components/responses/Konflik'
+
+  /mahasiswa/profil:
+    get:
+      tags: [Profil mahasiswa]
+      summary: Baca profil mahasiswa
+      description: Mengambil profil mahasiswa yang sedang login, termasuk status kelengkapan profil.
+      operationId: getProfilMahasiswaKelompok2
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Profil mahasiswa berhasil dimuat.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfilMahasiswaResponse'
+        '401':
+          $ref: '#/components/responses/TidakTerautentikasi'
+        '403':
+          $ref: '#/components/responses/AksesDitolak'
+
+  /mahasiswa/profil/foto:
+    servers:
+      - url: /
+        description: Root aplikasi Laravel (sesi web)
+    get:
+      tags: [Profil mahasiswa]
+      summary: Tampilkan foto profil mahasiswa saat ini
+      operationId: getFotoProfilMahasiswaKelompok2
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Berkas foto profil.
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/TidakTerautentikasi'
+        '404':
+          $ref: '#/components/responses/TidakDitemukan'
+    post:
+      tags: [Profil mahasiswa]
+      summary: Unggah foto profil mahasiswa
+      description: Foto JPG, JPEG, PNG, atau WebP maksimal 2 MiB. Memerlukan sesi mahasiswa yang aktif.
+      operationId: postFotoProfilMahasiswaKelompok2
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [foto]
+              properties:
+                foto:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: Foto profil berhasil diperbarui.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FotoProfilResponse'
+        '401':
+          $ref: '#/components/responses/TidakTerautentikasi'
+        '422':
+          $ref: '#/components/responses/ValidasiGagal'
+
+  /profile-photos/{user}:
+    servers:
+      - url: /
+        description: Root aplikasi Laravel
+    get:
+      tags: [Profil mahasiswa]
+      summary: Ambil foto profil berdasarkan ID pengguna
+      description: Endpoint gambar yang digunakan sebagai URL foto profil. Respons berupa berkas gambar.
+      operationId: getFotoProfilPenggunaKelompok2
+      parameters:
+        - name: user
+          in: path
+          required: true
+          description: ID pengguna.
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '200':
+          description: Berkas foto profil.
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        '404':
+          $ref: '#/components/responses/TidakDitemukan'
+
+  /mahasiswa/profil/sandi/kirim-otp:
+    servers:
+      - url: /
+        description: Root aplikasi Laravel (sesi web)
+    post:
+      tags: [Profil mahasiswa]
+      summary: Minta OTP untuk mengganti sandi
+      description: Meminta OTP melalui layanan akun. Maksimal 5 permintaan per menit.
+      operationId: postKirimOtpSandiMahasiswaKelompok2
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Hasil permintaan OTP dari layanan akun.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObjekApi'
+        '401':
+          $ref: '#/components/responses/TidakTerautentikasi'
+        '429':
+          $ref: '#/components/responses/TerlaluBanyakPermintaan'
+
+  /mahasiswa/profil/sandi/verifikasi:
+    servers:
+      - url: /
+        description: Root aplikasi Laravel (sesi web)
+    post:
+      tags: [Profil mahasiswa]
+      summary: Verifikasi OTP penggantian sandi
+      operationId: postVerifikasiOtpSandiMahasiswaKelompok2
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [otp]
+              properties:
+                otp:
+                  type: string
+                  pattern: '^[0-9]{6}$'
+                  example: '123456'
+      responses:
+        '200':
+          description: Hasil verifikasi OTP dari layanan akun.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObjekApi'
+        '401':
+          $ref: '#/components/responses/TidakTerautentikasi'
+        '422':
+          $ref: '#/components/responses/ValidasiGagal'
+        '429':
+          $ref: '#/components/responses/TerlaluBanyakPermintaan'
+
+  /mahasiswa/profil/sandi/simpan:
+    servers:
+      - url: /
+        description: Root aplikasi Laravel (sesi web)
+    post:
+      tags: [Profil mahasiswa]
+      summary: Simpan sandi baru
+      description: Sandi minimal 8 karakter dan harus cocok dengan konfirmasi. Sesi diperbarui dengan token baru dari layanan akun.
+      operationId: postSimpanSandiMahasiswaKelompok2
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [otp_id, password, password_confirmation]
+              properties:
+                otp_id:
+                  type: integer
+                  minimum: 1
+                password:
+                  type: string
+                  minLength: 8
+                  format: password
+                password_confirmation:
+                  type: string
+                  format: password
+      responses:
+        '200':
+          description: Sandi berhasil disimpan.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObjekApi'
+        '401':
+          $ref: '#/components/responses/TidakTerautentikasi'
+        '422':
+          $ref: '#/components/responses/ValidasiGagal'
+        '429':
+          $ref: '#/components/responses/TerlaluBanyakPermintaan'
+        '502':
+          $ref: '#/components/responses/KesalahanLayananUpstream'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: Sanctum token
+      description: Token Sanctum untuk endpoint yang dilindungi auth:sanctum.
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: laravel_session
+      description: Sesi web Laravel mahasiswa; permintaan yang mengubah data juga mengikuti proteksi CSRF Laravel.
+  parameters:
+    Angkatan:
+      name: angkatan
+      in: query
+      required: false
+      description: Tahun angkatan. Default berasal dari profil mahasiswa, kemudian konfigurasi aplikasi.
+      schema:
+        type: integer
+        example: 2024
+    KodeProdi:
+      name: kode_prodi
+      in: query
+      required: false
+      schema:
+        type: string
+        example: TRK
+    Semester:
+      name: semester
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        example: 3
+    Pencarian:
+      name: q
+      in: query
+      required: false
+      schema:
+        type: string
+        maxLength: 255
+    Halaman:
+      name: page
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    PerHalaman:
+      name: per_page
+      in: query
+      required: false
+      description: Jumlah item per halaman, dibatasi maksimal 100 oleh wrapper Kelompok 2.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 100
+  schemas:
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+          writeOnly: true
+        device_name:
+          type: string
+          maxLength: 100
+          nullable: true
+    LoginResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+        data:
+          type: object
+          properties:
+            token:
+              type: string
+            token_type:
+              type: string
+              example: Bearer
+            expires_at:
+              type: string
+              format: date-time
+            user:
+              $ref: '#/components/schemas/AuthUser'
+    AuthLogoutResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+        data:
+          type: object
+          nullable: true
+          example: null
+    AuthMeResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/AuthUser'
+    AuthUser:
+      type: object
+      properties:
+        id_user:
+          type: integer
+        email:
+          type: string
+          format: email
+        id_role:
+          type: integer
+        role:
+          type: string
+          nullable: true
+        status:
+          type: boolean
+        foto_profil:
+          type: string
+          nullable: true
+    OtpVerifikasiResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+        data:
+          type: object
+          properties:
+            otp_id:
+              type: integer
+            batas_menit:
+              type: integer
+    PesanResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          example: success
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+        data:
+          description: Payload operasi, dapat berupa objek atau daftar kosong.
+    ObjekApi:
+      type: object
+      additionalProperties: true
+      description: Bentuk payload layanan akun mengikuti respons layanan upstream.
+    GalatResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        status:
+          type: string
+          example: error
+        message:
+          type: string
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+    ProfilMahasiswaResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+        data:
+          type: object
+          properties:
+            profile_incomplete:
+              type: boolean
+            profil:
+              type: object
+              properties:
+                id_user:
+                  type: integer
+                nama:
+                  type: string
+                nim:
+                  type: string
+                angkatan:
+                  oneOf:
+                    - type: string
+                    - type: integer
+                email:
+                  type: string
+                  format: email
+                foto_profil:
+                  type: string
+                  nullable: true
+                prodi:
+                  type: string
+                jenjang:
+                  type: string
+                  nullable: true
+                status:
+                  type: string
+    JenisKegiatanListResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            type: object
+            properties:
+              id_jenis_kegiatan:
+                type: integer
+              nama_jenis_kegiatan:
+                type: string
+    KategoriKegiatanListResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/KategoriKegiatan'
+        meta:
+          $ref: '#/components/schemas/PaginationMeta'
+    KategoriKegiatanDetailResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+        data:
+          allOf:
+            - $ref: '#/components/schemas/KategoriKegiatan'
+            - type: object
+              properties:
+                isian:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/IsianKategori'
+    KategoriKegiatan:
+      type: object
+      properties:
+        id_kategori:
+          type: integer
+        id_jenis_kegiatan:
+          type: integer
+        jenis:
+          type: string
+          nullable: true
+        nama_kategori:
+          type: string
+        deskripsi:
+          type: string
+          nullable: true
+        kebutuhan:
+          type: string
+          nullable: true
+          enum: [kegiatan, surat]
+        isi_surat:
+          type: string
+          nullable: true
+        lampiran_peserta:
+          type: boolean
+        total_isian:
+          type: integer
+          description: Jumlah field formulir, tersedia pada daftar kategori.
+    IsianKategori:
+      type: object
+      properties:
+        id_isian_kategori:
+          type: integer
+        input:
+          type: string
+        jenis_input:
+          type: string
+        wajib:
+          type: boolean
+        jumlah_isian:
+          type: integer
+          enum: [0, 1]
+        pilihan:
+          type: array
+          nullable: true
+          items:
+            type: object
+            properties:
+              nilai:
+                type: string
+              label:
+                type: string
+    JenisDokumenListResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            type: object
+            properties:
+              id_jenis_dokumen:
+                type: integer
+              nama_jenis_dokumen:
+                type: string
+              keterangan:
+                type: string
+                nullable: true
+        meta:
+          $ref: '#/components/schemas/PaginationMeta'
+    PaginationMeta:
+      type: object
+      properties:
+        current_page:
+          type: integer
+        per_page:
+          type: integer
+        total:
+          type: integer
+        last_page:
+          type: integer
+    TimelineKegiatanListResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/TimelineKegiatan'
+        meta:
+          $ref: '#/components/schemas/PaginationMeta'
+    TimelineKegiatan:
+      type: object
+      properties:
+        id_kegiatan:
+          type: integer
+        nama_kegiatan:
+          type: string
+        kategori:
+          type: string
+          nullable: true
+        jenis:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum: [diajukan, direvisi, direview, ditolak, diterima, selesai]
+        label_status:
+          type: string
+        nomor_sk:
+          type: string
+          nullable: true
+        tanggal_sk:
+          type: string
+          format: date
+          nullable: true
+        timeline:
+          type: array
+          items:
+            type: object
+            properties:
+              id_timeline:
+                type: integer
+              status:
+                type: string
+              label_status:
+                type: string
+              tanggal_status:
+                type: string
+                format: date-time
+                nullable: true
+              catatan_revisi:
+                type: string
+                nullable: true
+    NotifikasiMahasiswaListResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotifikasiMahasiswa'
+    NotifikasiMahasiswaSummaryResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+        data:
+          type: object
+          properties:
+            jumlah_belum_dibaca:
+              type: integer
+            terbaru:
+              type: object
+              nullable: true
+              allOf:
+                - $ref: '#/components/schemas/NotifikasiMahasiswa'
+    NotifikasiMahasiswa:
+      type: object
+      properties:
+        id:
+          type: string
+          pattern: '^[kpb]-[0-9]+$'
+        g:
+          type: string
+          description: Label tanggal terlokalisasi, misalnya Hari ini.
+        type:
+          type: string
+          enum: [kegiatan, pengajuan, prestasi, tim, sistem]
+        title:
+          type: string
+        body:
+          type: string
+        time:
+          type: string
+        unread:
+          type: boolean
+        href:
+          type: string
+        waktu_iso:
+          type: string
+          format: date-time
+    NotifikasiMahasiswaReadResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+        data:
+          type: object
+          properties:
+            kunci:
+              type: string
+            belum_dibaca:
+              type: boolean
+              example: false
+    NotifikasiMahasiswaReadAllResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+        data:
+          type: object
+          properties:
+            jumlah_ditandai:
+              type: integer
+    DashboardMahasiswaResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+        data:
+          type: object
+          properties:
+            total_kegiatan:
+              type: integer
+            selesai:
+              type: integer
+            pengajuan_aktif:
+              type: integer
+            dokumen_siap:
+              type: integer
+            per_kategori:
+              type: array
+              items:
+                type: object
+                properties:
+                  kategori:
+                    type: string
+                  jumlah:
+                    type: integer
+            per_semester:
+              type: array
+              items:
+                type: object
+                properties:
+                  semester:
+                    type: integer
+                  label:
+                    type: string
+                  jumlah:
+                    type: integer
+            kegiatan_selesai:
+              type: array
+              items:
+                $ref: '#/components/schemas/ObjekApi'
+    KatalogMataKuliahResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          example: success
+        message:
+          type: string
+        angkatan:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ObjekApi'
+        meta:
+          $ref: '#/components/schemas/ObjekApi'
+    SemesterBerjalanResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          example: success
+        message:
+          type: string
+        angkatan:
+          type: string
+        semester:
+          type: string
+        periode_akademik:
+          type: string
+        summary:
+          type: object
+          properties:
+            jumlah_mata_kuliah:
+              type: integer
+            total_beban_studi:
+              type: string
+              example: 20 SKS
+            status_paket:
+              type: string
+        data_mata_kuliah:
+          type: array
+          items:
+            $ref: '#/components/schemas/ObjekApi'
+        meta:
+          $ref: '#/components/schemas/ObjekApi'
+    RiwayatMataKuliahResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          example: success
+        message:
+          type: string
+        angkatan:
+          type: string
+        periode_aktif:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ObjekApi'
+        meta:
+          $ref: '#/components/schemas/ObjekApi'
+    PrestasiRequest:
+      type: object
+      required:
+        - sumber
+        - nama_lomba
+        - penyelenggara
+        - lokasi
+        - tingkat
+        - capaian
+        - jenis
+        - tanggal_mulai
+        - tanggal_selesai
+        - bentuk
+        - dokumen
+      properties:
+        sumber:
+          type: string
+          enum: [sebelumnya, mandiri]
+        id_kegiatan:
+          type: integer
+          description: Wajib jika sumber=sebelumnya.
+        kegiatan:
+          type: string
+          description: Wajib jika sumber=sebelumnya.
+        nama_lomba:
+          type: string
+          maxLength: 255
+        penyelenggara:
+          type: string
+          maxLength: 150
+        lokasi:
+          type: string
+          maxLength: 150
+        tingkat:
+          type: string
+          enum: [Internal, Kabupaten/Kota, Provinsi, Nasional, Internasional]
+        capaian:
+          type: string
+          maxLength: 100
+        jenis:
+          type: string
+          enum: [Akademik, Nonakademik]
+        tanggal_mulai:
+          type: string
+          format: date
+        tanggal_selesai:
+          type: string
+          format: date
+          description: Tanggal harus sama dengan atau sesudah tanggal_mulai.
+        bentuk:
+          type: string
+          enum: [Individu, Tim]
+        dokumen:
+          type: array
+          minItems: 1
+          maxItems: 5
+          items:
+            $ref: '#/components/schemas/BuktiPrestasiRequest'
+        dokumen_pertahankan:
+          type: array
+          maxItems: 5
+          items:
+            type: integer
+          description: Untuk update, ID bukti lama yang dipertahankan.
+    PrestasiUpdateRequest:
+      type: object
+      required:
+        - sumber
+        - nama_lomba
+        - penyelenggara
+        - lokasi
+        - tingkat
+        - capaian
+        - jenis
+        - tanggal_mulai
+        - tanggal_selesai
+        - bentuk
+      properties:
+        sumber:
+          type: string
+          enum: [sebelumnya, mandiri]
+        id_kegiatan:
+          type: integer
+          description: Wajib jika sumber=sebelumnya.
+        kegiatan:
+          type: string
+          description: Wajib jika sumber=sebelumnya.
+        nama_lomba:
+          type: string
+          maxLength: 255
+        penyelenggara:
+          type: string
+          maxLength: 150
+        lokasi:
+          type: string
+          maxLength: 150
+        tingkat:
+          type: string
+          enum: [Internal, Kabupaten/Kota, Provinsi, Nasional, Internasional]
+        capaian:
+          type: string
+          maxLength: 100
+        jenis:
+          type: string
+          enum: [Akademik, Nonakademik]
+        tanggal_mulai:
+          type: string
+          format: date
+        tanggal_selesai:
+          type: string
+          format: date
+        bentuk:
+          type: string
+          enum: [Individu, Tim]
+        dokumen:
+          type: array
+          maxItems: 5
+          items:
+            $ref: '#/components/schemas/BuktiPrestasiRequest'
+        dokumen_pertahankan:
+          type: array
+          maxItems: 5
+          items:
+            type: integer
+    BuktiPrestasiRequest:
+      type: object
+      required: [jenis, url]
+      properties:
+        jenis:
+          type: string
+        url:
+          type: string
+          format: uri
+          description: Harus HTTPS dan berasal dari Google Drive atau OneDrive.
+          example: https://drive.google.com/file/d/example/view
+    PrestasiListResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          example: success
+        data:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: integer
+              nama:
+                type: string
+              bidang:
+                type: string
+              bentuk:
+                type: string
+              capaian:
+                type: string
+              tingkat:
+                type: string
+              jenis:
+                type: string
+              penyelenggara:
+                type: string
+              tanggal:
+                type: string
+              tahun:
+                type: string
+              kegiatan:
+                type: string
+                nullable: true
+              bukti:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ObjekApi'
+    PrestasiCreatedResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          example: success
+        message:
+          type: string
+        id_prestasi:
+          type: integer
+    PengajuanCreateRequest:
+      allOf:
+        - $ref: '#/components/schemas/PengajuanRequest'
+        - type: object
+          required: [id_kategori, nama_kegiatan]
+    PengajuanCreateMultipartRequest:
+      allOf:
+        - $ref: '#/components/schemas/PengajuanCreateRequest'
+        - $ref: '#/components/schemas/PengajuanMultipartFields'
+    PengajuanRequest:
+      type: object
+      properties:
+        id_kategori:
+          type: integer
+        nama_kegiatan:
+          type: string
+          maxLength: 255
+        dosen_pendamping:
+          type: string
+          nullable: true
+          maxLength: 255
+        participation:
+          type: string
+          enum: [Individu, Tim]
+        member_ids:
+          type: array
+          items:
+            type: integer
+        detail:
+          type: object
+          additionalProperties: true
+          description: Pemetaan ID isian kategori ke nilai isian.
+        documents:
+          type: array
+          items:
+            $ref: '#/components/schemas/TautanKegiatanRequest'
+        tanpa_timeline:
+          type: boolean
+          default: false
+    PengajuanUpdateRequest:
+      allOf:
+        - $ref: '#/components/schemas/PengajuanRequest'
+      description: Seluruh field dapat dikirim sebagian saat update. Field tidak dikirim dibiarkan tanpa perubahan.
+    PengajuanUpdateMultipartRequest:
+      allOf:
+        - $ref: '#/components/schemas/PengajuanUpdateRequest'
+        - $ref: '#/components/schemas/PengajuanMultipartFields'
+    PengajuanMultipartFields:
+      type: object
+      properties:
+        detail_files:
+          type: object
+          additionalProperties:
+            oneOf:
+              - type: string
+                format: binary
+              - type: array
+                items:
+                  type: string
+                  format: binary
+          description: File PDF/JPG/PNG maksimal 10 MiB untuk tiap isian; nama field berupa ID isian kategori.
+        lampiran:
+          type: string
+          format: binary
+          description: File PDF/JPG/PNG maksimal 10 MiB.
+    TautanKegiatanRequest:
+      type: object
+      required: [name, type, url]
+      properties:
+        name:
+          type: string
+          maxLength: 255
+        type:
+          type: string
+          maxLength: 100
+        url:
+          type: string
+          format: uri
+          maxLength: 500
+    KegiatanListResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ObjekApi'
+    KegiatanResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/ObjekApi'
+    BeritaRequest:
+      type: object
+      properties:
+        intent:
+          type: string
+          enum: [draft, submit]
+          default: draft
+        source_type:
+          type: string
+          enum: [previous, new]
+        previous_activity:
+          type: string
+          maxLength: 255
+          description: Nama kegiatan yang dimiliki/diikuti, wajib ketika submit dengan source_type=previous.
+        activity_name:
+          type: string
+          maxLength: 255
+          description: Nama kegiatan baru, wajib ketika submit dengan source_type=new.
+        id_kegiatan:
+          type: integer
+          description: ID kegiatan opsional; dapat juga dikirim sebagai kegiatan_id.
+        kegiatan_id:
+          type: integer
+        category:
+          type: string
+          maxLength: 100
+          description: Kategori; dapat berupa nama kategori atau ID. Wajib saat submit.
+        id_kategori:
+          type: integer
+        title:
+          type: string
+          maxLength: 255
+          description: Dapat juga dikirim sebagai judul. Wajib saat submit.
+        content:
+          type: string
+          maxLength: 100000
+          description: Maksimal 5.000 karakter teks setelah tag HTML dibuang. Dapat juga dikirim sebagai isi.
+        status:
+          type: string
+          enum: [draft, Draft, diajukan, Diajukan, publish, Publish]
+          description: Alias legacy untuk menentukan apakah berita diajukan atau disimpan sebagai draf.
+    BeritaMultipartRequest:
+      allOf:
+        - $ref: '#/components/schemas/BeritaRequest'
+        - type: object
+          properties:
+            cover:
+              type: string
+              format: binary
+              description: Sampul JPG/JPEG/PNG/WebP maksimal 5 MiB.
+            foto:
+              type: string
+              format: binary
+              description: Alias legacy untuk unggahan cover.
+    BeritaListResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ObjekApi'
+        meta:
+          type: object
+          properties:
+            current_page:
+              type: integer
+            per_page:
+              type: integer
+            total:
+              type: integer
+            last_page:
+              type: integer
+            counts:
+              type: object
+              additionalProperties:
+                type: integer
+    BeritaResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/ObjekApi'
+    KategoriListResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            type: object
+            properties:
+              id_kategori:
+                type: integer
+              nama_kategori:
+                type: string
+    DokumenRequest:
+      type: object
+      required: [id_jenis_dokumen, nama_file, tautan]
+      properties:
+        id_jenis_dokumen:
+          type: integer
+        nama_file:
+          type: string
+          maxLength: 255
+        tautan:
+          type: string
+          maxLength: 2000
+          description: Tautan dokumen yang diterima oleh layanan dokumen.
+        id_detail_kegiatan:
+          type: integer
+          nullable: true
+    DokumenListResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Dokumen'
+    DokumenResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/Dokumen'
+    Dokumen:
+      type: object
+      properties:
+        id_dokumen:
+          type: integer
+        id_kegiatan:
+          type: integer
+        id_detail_kegiatan:
+          type: integer
+          nullable: true
+        id_jenis_dokumen:
+          type: integer
+        jenis_dokumen:
+          type: string
+          nullable: true
+        nama_file:
+          type: string
+        tipe_dokumen:
+          type: string
+          nullable: true
+        link_dokumen:
+          type: string
+          nullable: true
+        link_preview:
+          type: string
+          nullable: true
+        url:
+          type: string
+          nullable: true
+        is_lampiran:
+          type: boolean
+    FotoProfilResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+        data:
+          type: object
+          properties:
+            foto_profil:
+              type: string
+              format: uri
+    GalatUmum:
+      $ref: '#/components/schemas/GalatResponse'
+  responses:
+    TidakTerautentikasi:
+      description: Belum login atau kredensial tidak valid.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/GalatResponse'
+    AksesDitolak:
+      description: Pengguna tidak memiliki peran atau izin untuk operasi ini.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/GalatResponse'
+    TidakDitemukan:
+      description: Data tidak ditemukan atau tidak dapat diakses.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/GalatResponse'
+    ValidasiGagal:
+      description: Data permintaan tidak lolos validasi.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/GalatResponse'
+    KesalahanServer:
+      description: Terjadi kesalahan server atau layanan katalog tidak dapat dihubungi.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/GalatResponse'
+    TerlaluBanyakPermintaan:
+      description: Batas permintaan terlampaui.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/GalatResponse'
+    KesalahanLayananUpstream:
+      description: Layanan akun tidak mengembalikan token sesi baru.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/GalatResponse'
+    Konflik:
+      description: Dokumen masih digunakan dan tidak dapat dihapus.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/GalatResponse'

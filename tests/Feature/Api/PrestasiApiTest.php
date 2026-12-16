@@ -2,10 +2,13 @@
 
 namespace Tests\Feature\Api;
 
+use App\Models\JenisDokumen;
 use App\Models\Prestasi;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 /** API baca publik: daftar prestasi dan detail prestasi. */
@@ -82,6 +85,26 @@ class PrestasiApiTest extends TestCase
                     'bukti_prestasi',
                 ],
             ]);
+    }
+
+    public function test_detail_prestasi_returns_public_url_for_uploaded_photo(): void
+    {
+        [$prestasi] = $this->isiData();
+        Storage::fake('public');
+        $jenis = JenisDokumen::firstOrCreate([
+            'nama_jenis_dokumen' => 'Dokumentasi kegiatan',
+        ]);
+        $photo = UploadedFile::fake()->image('foto-prestasi.jpg');
+        $path = $photo->store('bukti-prestasi', 'public');
+        $prestasi->buktiPrestasi()->create([
+            'id_jenis_dokumen' => $jenis->getKey(),
+            'link' => $path,
+            'nama_file' => 'foto-prestasi.jpg',
+        ]);
+
+        $this->getJson('/api/v1/prestasi/'.$prestasi->getKey())
+            ->assertOk()
+            ->assertJsonPath('data.bukti_prestasi.0.link', Storage::disk('public')->url($path));
     }
 
     public function test_prestasi_id_tidak_ada_mengembalikan_404_berformat_gagal(): void

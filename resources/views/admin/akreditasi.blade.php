@@ -25,13 +25,13 @@
 
     #tabel { width: 100%; min-width: 1000px; table-layout: fixed; border-collapse: collapse; margin: 0 !important; font-size: 14px; color: #1C2024; }
 
-    /* Lebar kolom (total harus 100%): Lembaga 25, Tahun 12, Berlaku 17, Status 12, Aksi 16, Sertifikat 18 */
-    #tabel.dataTable > thead > tr > th:nth-child(1) { width: 25%; }
-    #tabel.dataTable > thead > tr > th:nth-child(2) { width: 12%; }
-    #tabel.dataTable > thead > tr > th:nth-child(3) { width: 17%; }
-    #tabel.dataTable > thead > tr > th:nth-child(4) { width: 12%; }
-    #tabel.dataTable > thead > tr > th:nth-child(5) { width: 16%; }
-    #tabel.dataTable > thead > tr > th:nth-child(6) { width: 18%; }
+    #tabel.dataTable > thead > tr > th:nth-child(1) { width: {{ $hanyaBaca ? 27 : 19 }}%; }
+    #tabel.dataTable > thead > tr > th:nth-child(2) { width: {{ $hanyaBaca ? 21 : 14 }}%; }
+    #tabel.dataTable > thead > tr > th:nth-child(3) { width: 13%; }
+    #tabel.dataTable > thead > tr > th:nth-child(4) { width: 17%; }
+    #tabel.dataTable > thead > tr > th:nth-child(5) { width: 10%; }
+    #tabel.dataTable > thead > tr > th:nth-child(6) { width: 15%; }
+    #tabel.dataTable > thead > tr > th:last-child { width: 12%; }
 
     /* Header: latar abu penuh, semua kolom rata kiri */
     #tabel.dataTable > thead > tr > th {
@@ -149,7 +149,7 @@
         <div class="mt-5 flex flex-wrap gap-4">
             <div class="relative min-w-[220px] flex-1">
                 <svg class="absolute left-3.5 top-2.5 text-[#8A8A90]" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0" /><path d="M21 21l-6 -6" /></svg>
-                <input id="q" placeholder="Cari lembaga atau nomor SK..." class="h-10 w-full rounded-md border border-[#E4E4E7] bg-white pl-[45px] pr-3 text-base outline-none placeholder:text-[#B3B3B8] focus:border-[#1F73FF]">
+                <input id="q" placeholder="Cari lembaga, peringkat, atau nomor SK..." class="h-10 w-full rounded-md border border-[#E4E4E7] bg-white pl-[45px] pr-3 text-base outline-none placeholder:text-[#B3B3B8] focus:border-[#1F73FF]">
             </div>
             <div class="relative w-full sm:w-[190px]">
                 <select id="statusFilter" class="h-10 w-full cursor-pointer appearance-none rounded-md border border-[#E4E4E7] bg-white px-4 pr-9 text-sm outline-none focus:border-[#1F73FF]">
@@ -167,6 +167,7 @@
                 <thead>
                     <tr>
                         <th>Lembaga</th>
+                        <th>Peringkat</th>
                         <th>Tahun Terbit</th>
                         <th>Berlaku Sampai</th>
                         <th>Status</th>
@@ -182,13 +183,17 @@
 @unless ($hanyaBaca)
 {{-- ===================== POP-UP TAMBAH / EDIT ===================== --}}
 <div id="modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
-    <div class="w-full max-w-[425px] rounded-lg bg-white p-6 shadow-lg">
+    <div class="max-h-full w-full max-w-[425px] overflow-y-auto rounded-lg bg-white p-6 shadow-lg">
         <h3 id="modalTitle" class="text-lg font-semibold">Tambah Akreditasi</h3>
         <div class="mt-4 flex flex-col gap-3">
             <input id="fLembaga" list="listLembaga" placeholder="Lembaga akreditasi (mis. BAN-PT)" maxlength="80" class="h-9 w-full rounded-md border border-[#E4E4E7] bg-white px-3 text-sm outline-none focus:border-[#1F73FF]">
             <datalist id="listLembaga">
                 @foreach ($lembagaList as $l) <option value="{{ $l }}"></option> @endforeach
             </datalist>
+            <label for="fPeringkat" class="flex flex-col gap-1">
+                <span class="text-xs font-medium text-[#55555C]">Peringkat Akreditasi</span>
+                <input id="fPeringkat" placeholder="Mis. Baik Sekali atau Unggul" maxlength="50" required class="h-9 w-full rounded-md border border-[#E4E4E7] bg-white px-3 text-sm outline-none focus:border-[#1F73FF]">
+            </label>
             <input id="fSk" placeholder="Nomor SK (opsional)" maxlength="120" class="h-9 w-full rounded-md border border-[#E4E4E7] bg-white px-3 text-sm outline-none focus:border-[#1F73FF]">
             <input id="fYear" placeholder="Tahun terbit" inputmode="numeric" maxlength="4" class="h-9 w-full rounded-md border border-[#E4E4E7] bg-white px-3 text-sm outline-none focus:border-[#1F73FF]">
             <label class="flex flex-col gap-1">
@@ -292,7 +297,7 @@
     /* ---------- Filter cari + status ---------- */
     DataTable.ext.search.push(function (settings, searchData, dataIndex, r) {
         if (settings.nTable.id !== 'tabel') return true;
-        return (r.lembaga + ' ' + (r.nomor_sk || '')).toLowerCase().indexOf(filter.q) !== -1 &&
+        return [r.lembaga, r.peringkat, r.nomor_sk].join(' ').toLowerCase().includes(filter.q) &&
                (filter.status === 'all' || r.status === filter.status);
     });
 
@@ -310,6 +315,9 @@
                            (r.nomor_sk ? '<div class="truncate text-xs text-[#8A8A90]">' + esc(r.nomor_sk) + '</div>' : '');
                 }
             },
+            { data: 'peringkat', className: 'truncate', render: function (d, type) {
+                return type === 'display' ? esc(d || '—') : (d || '');
+            } },
             { data: 'year', render: TXT, className: 'truncate' },
             {
                 data: 'berlaku_sampai', className: 'truncate',
@@ -351,8 +359,9 @@
         createdRow: function (tr, r) {
             var td = tr.children;
             td[0].title = r.lembaga + (r.nomor_sk ? '\n' + r.nomor_sk : '');
-            td[1].title = r.year || '';
-            td[2].title = fmtTanggal(r.berlaku_sampai);
+            td[1].title = r.peringkat || 'Belum diisi';
+            td[2].title = r.year || '';
+            td[3].title = fmtTanggal(r.berlaku_sampai);
         },
         // Hanya paginasi (tengah bawah). Kotak cari, "show entries", dan info bawaan dimatikan
         layout: { topStart: null, topEnd: null, bottomStart: null, bottomEnd: null, bottom: 'paging' },
@@ -398,7 +407,8 @@
         editId = row ? row.id : null;
         $('modalTitle').textContent = row ? 'Edit Akreditasi' : 'Tambah Akreditasi';
         $('fLembaga').value = row ? row.lembaga : '';
-            $('fSk').value = row ? row.nomor_sk : '';
+        $('fPeringkat').value = row ? row.peringkat : '';
+        $('fSk').value = row ? row.nomor_sk : '';
         $('fYear').value = row ? row.year : '';
         $('fBerlaku').value = row ? row.berlaku_sampai : '';
         $('fPdf').value = '';
@@ -418,10 +428,13 @@
         if (busyForm) return;
         var lembaga = $('fLembaga').value.trim(), year = $('fYear').value.trim();
         if (!lembaga || !year) { showError('Lembaga dan tahun terbit wajib diisi.'); return; }
+        var peringkat = $('fPeringkat').value.trim();
+        if (!peringkat) { showError('Peringkat akreditasi wajib diisi.'); $('fPeringkat').focus(); return; }
         if (!/^\d{4}$/.test(year)) { showError('Tahun terbit harus 4 angka, mis. 2026.'); return; }
 
         var fd = new FormData();
         fd.append('lembaga', lembaga); fd.append('year', year);
+        fd.append('peringkat', peringkat);
         fd.append('nomor_sk', $('fSk').value.trim()); fd.append('berlaku_sampai', $('fBerlaku').value);
         var file = $('fPdf').files[0];
         if (file) fd.append('pdf', file);

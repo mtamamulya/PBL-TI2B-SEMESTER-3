@@ -2,12 +2,14 @@
 
 namespace Tests\Feature\Api;
 
+use App\BackendKel1\PengajuanKaprodi\SuratHasilService;
 use App\Models\JenisKegiatan;
 use App\Models\Kategori;
 use App\Models\Kegiatan;
 use App\Models\Mahasiswa;
 use App\Models\Timeline;
 use App\Models\User;
+use App\Repositories\KetuaProdi;
 use App\Repositories\SuratPersetujuanStore;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -45,7 +47,7 @@ class PengajuanKaprodiApiTest extends TestCase
         $nomor = str_pad((string) self::$urut, 4, '0', STR_PAD_LEFT);
 
         $jenis = JenisKegiatan::firstOrCreate(['nama_jenis_kegiatan' => 'Kegiatan Mahasiswa']);
-        $kategori = Kategori::firstOrCreate(
+        $kategori = Kategori::updateOrCreate(
             ['id_jenis_kegiatan' => $jenis->id_jenis_kegiatan, 'nama_kategori' => 'Lomba'],
             ['kebutuhan' => 'surat', 'isi_surat' => 'Surat tugas [NOMOR_SURAT]', 'lampiran_peserta' => false]
         );
@@ -117,9 +119,21 @@ class PengajuanKaprodiApiTest extends TestCase
         ])->assertUnprocessable()->assertJsonValidationErrors('tanda_tangan');
         $this->assertSame('direview', $k->fresh()->statusTerkini->status);
 
+        $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGAAAAAEAAH2FzhVAAAAAElFTkSuQmCC');
         $path = 'kaprodi/tanda-tangan/uji.png';
-        Storage::disk('local')->put($path, 'gambar uji');
+        Storage::disk('local')->put($path, $png);
         $kaprodi->update(['tanda_tangan_path' => $path]);
+        $this->postJson(self::API.'/'.$k->id_kegiatan.'/keputusan', [
+            'aksi' => 'setujui',
+        ])->assertUnprocessable()->assertJsonValidationErrors('nama_kaprodi');
+        $this->assertSame('direview', $k->fresh()->statusTerkini->status);
+
+        DB::table('prodi')->insert([
+            'kode_prodi' => 'TRK', 'nama_prodi' => 'Prodi Uji', 'jenjang' => 'D4',
+            'nama_kaprodi' => 'Dr. Ketua Uji', 'nip_kaprodi' => '001 222',
+        ]);
+        $this->getJson(self::API.'/'.$k->id_kegiatan)->assertOk()
+            ->assertJsonPath('data.penandatangan.nama', 'Dr. Ketua Uji');
         $this->postJson(self::API.'/'.$k->id_kegiatan.'/keputusan', [
             'aksi' => 'setujui',
         ])->assertOk()
@@ -130,9 +144,28 @@ class PengajuanKaprodiApiTest extends TestCase
             'status' => 'diterima',
         ]);
 
+        // Pastikan link_dokumen tersimpan sebagai path relatif (bukan hardcoded domain lokal)
+        $dokumenSurat = $k->fresh()->dokumen()->first();
+        $this->assertNotNull($dokumenSurat);
+        $this->assertSame('/surat-hasil/'.$dokumenSurat->getKey(), $dokumenSurat->link_dokumen);
+
         $snap = app(SuratPersetujuanStore::class)->find((string) $k->getKey());
+        $this->assertCount(2, $snap['kaprodi']);
+        $this->assertSame('Dr. Ketua Uji', $snap['kaprodi']['nama']);
+        $this->assertSame('001 222', $snap['kaprodi']['nip']);
+        KetuaProdi::simpan(['nama_kaprodi' => 'Ketua Baru', 'nip_kaprodi' => '003']);
+        $this->assertNull($kaprodi->fresh()->tanda_tangan_path);
+        $this->getJson(self::API.'/'.$k->id_kegiatan)->assertOk()
+            ->assertJsonPath('data.penandatangan.nama', 'Dr. Ketua Uji')
+            ->assertJsonPath('data.penandatangan.nip', '001 222');
         Storage::disk('local')->delete($path);
-        $this->assertSame('gambar uji', app(SuratPersetujuanStore::class)->gambar((string) $k->getKey(), $snap));
+        $this->assertSame($png, app(SuratPersetujuanStore::class)->gambar((string) $k->getKey(), $snap));
+
+        // Pastikan PDF tetap bisa dirender ulang dari database meski file lokal di laptop lain tidak ada
+        Storage::fake('local');
+        $pdfUlang = app(SuratHasilService::class)->ambilAtauBuatPdf((int) $k->getKey());
+        $this->assertNotNull($pdfUlang);
+        $this->assertStringStartsWith('%PDF-', $pdfUlang);
 
         // Tidak bisa disetujui ulang jika sudah diterima
         $this->sebagai()->postJson(self::API.'/'.$k->id_kegiatan.'/keputusan', [
@@ -179,5 +212,25 @@ class PengajuanKaprodiApiTest extends TestCase
             'id_kegiatan' => $k->id_kegiatan,
             'nomor_sk' => null,
         ]);
+    }
+
+    public function test_surat_tanpa_template_dapat_disorot_sebelum_paginasi_dan_dibuka(): void
+    {
+        $k = $this->buatPengajuan('direview', 'Tanpa template');
+        $this->buatPengajuan('direview', 'Pengajuan terbaru');
+        Kategori::where('id_kategori', $k->id_kategori)->update(['isi_surat' => '']);
+
+        $this->sebagai()->getJson(self::API.'?per_page=1&sorot='.$k->getKey())
+            ->assertOk()->assertJsonPath('data.0.id_kegiatan', $k->getKey());
+        $this->sebagai()->getJson(self::API.'/'.$k->getKey())->assertOk();
+    }
+
+    public function test_kegiatan_langsung_tidak_masuk_pengajuan_kaprodi(): void
+    {
+        $k = $this->buatPengajuan('direview', 'Magang Tanpa Surat');
+        Kategori::where('id_kategori', $k->id_kategori)->update(['kebutuhan' => 'kegiatan']);
+
+        $this->sebagai()->getJson(self::API)->assertOk()->assertJsonPath('meta.total', 0);
+        $this->sebagai()->getJson(self::API.'/'.$k->id_kegiatan)->assertNotFound();
     }
 }

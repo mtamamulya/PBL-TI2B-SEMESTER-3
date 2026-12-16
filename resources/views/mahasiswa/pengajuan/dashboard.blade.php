@@ -42,13 +42,10 @@
                         NIM: <span class="font-semibold text-[#374151] group-hover:text-white">{{ $mahasiswa['nim'] }}</span> • {{ $mahasiswa['prodi'] }} (Angkatan {{ $mahasiswa['angkatan'] }})
                     </p>
                     <div class="flex flex-wrap items-center gap-4 pt-1 text-xs text-[#6B7280] transition-colors duration-500 group-hover:text-blue-100">
-                        <span class="flex items-center gap-1.5">
-                            <span class="size-2 rounded-full bg-[#10B981] group-hover:bg-[#34D399]"></span>
-                            Status Akun: <strong class="text-[#047857] group-hover:text-white">{{ $mahasiswa['status'] }}</strong>
-                        </span>
+                        <x-mahasiswa.status-akademik :status="$mahasiswa['status']" />
                         <span>•</span>
                         @php
-                            $loginFormatted = $lastLoginAt?->timezone(config('app.timezone'))?->locale('id')->translatedFormat('d F Y, H:i');
+                            $loginFormatted = $lastLoginAt?->timezone(config('app.display_timezone'))?->locale('id')->translatedFormat('d F Y, H:i');
                         @endphp
                         <span>Terakhir login: <strong class="text-[#374151] group-hover:text-white">{{ $loginFormatted ?? 'Belum tersedia' }}</strong></span>
                     </div>

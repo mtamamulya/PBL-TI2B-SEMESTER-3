@@ -45,7 +45,7 @@
     <section class="flex flex-col gap-[42px] rounded-lg bg-white px-4 pb-6 pt-4">
         <div class="flex items-center gap-6">
             @if(!empty($mahasiswa['foto']))
-                <img src="{{ Storage::disk('public')->url($mahasiswa['foto']) }}" alt="Foto {{ $mahasiswa['nama'] }}" class="size-16 shrink-0 rounded-full object-cover border border-gray-200">
+                <img src="{{ $mahasiswa['foto'] }}" alt="Foto {{ $mahasiswa['nama'] }}" class="size-16 shrink-0 rounded-full object-cover border border-gray-200">
             @else
                 <div class="flex size-16 shrink-0 items-center justify-center rounded-full bg-[#D9D9D9] text-2xl font-semibold text-[#6B6B6B]" aria-hidden="true">{{ mb_strtoupper(mb_substr($mahasiswa['nama'], 0, 1)) }}</div>
             @endif

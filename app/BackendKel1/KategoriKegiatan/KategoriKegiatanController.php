@@ -282,7 +282,28 @@ class KategoriKegiatanController extends Controller
             'isian.*.jumlah_isian.boolean' => 'Jumlah isian harus 1 (satu isian) atau 0 (lebih dari satu).',
         ]);
 
+        $this->pastikanTemplateSurat($data, $id);
+
         return $data;
+    }
+
+    /**
+     * Kategori yang butuh surat wajib punya template surat (tanpa template, surat persetujuan tidak bisa dibuat).
+     * Nilai akhir = kiriman bila dikirim, selain itu nilai yang tersimpan (pada update). Template berisi spasi saja dianggap kosong.
+     * Pada pembuatan tanpa `kebutuhan`, aturan tidak diperiksa (nilai bawaan database yang berlaku).
+     */
+    private function pastikanTemplateSurat(array $data, ?int $id): void
+    {
+        $tersimpan = $id !== null ? Kategori::query()->find($id, ['kebutuhan', 'isi_surat']) : null;
+
+        $kebutuhan = ($data['kebutuhan'] ?? null) ?? $tersimpan?->kebutuhan;
+        $template = array_key_exists('isi_surat', $data) ? $data['isi_surat'] : $tersimpan?->isi_surat;
+
+        if ($kebutuhan === 'surat' && trim((string) $template) === '') {
+            throw ValidationException::withMessages([
+                'isi_surat' => 'Template surat wajib diisi untuk kategori yang butuh surat.',
+            ]);
+        }
     }
 
     /**

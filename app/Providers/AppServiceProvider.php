@@ -9,8 +9,10 @@ use App\Repositories\JsonKurikulumRepository;
 use App\Repositories\JsonMataKuliahRepository;
 use App\Repositories\KurikulumRepository;
 use App\Repositories\MataKuliahRepository;
+use App\Support\LostConnectionDetector;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Events\CommandStarting;
+use Illuminate\Contracts\Database\LostConnectionDetector as LostConnectionDetectorContract;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
@@ -24,6 +26,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->app->bind(LostConnectionDetectorContract::class, LostConnectionDetector::class);
+
         // TODO-DB: ganti ke EloquentKurikulumRepository / EloquentMataKuliahRepository saat database dipakai
         $this->app->bind(
             KurikulumRepository::class,

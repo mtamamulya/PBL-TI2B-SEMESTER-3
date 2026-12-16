@@ -23,7 +23,7 @@
                 <div><h3 class="font-medium">Penerima prestasi</h3><p x-text="penerima.join(', ')"></p></div>
                 <h3 class="font-medium">Dokumen bukti</h3>
                 <ul><template x-for="b in item.bukti_prestasi" :key="b.id_bukti_prestasi">
-                    <li><a class="text-brand underline" :href="/^https?:\\/\\//i.test(b.link) ? b.link : null" target="_blank" rel="noopener noreferrer" x-text="b.nama_file"></a></li>
+                    <li><a class="text-brand underline" :href="b.foto_url || (/^https?:\\/\\//i.test(b.link) ? b.link : null)" target="_blank" rel="noopener noreferrer" x-text="b.nama_file"></a></li>
                 </template></ul>
             </div>
         </template>

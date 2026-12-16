@@ -2,6 +2,7 @@
 
 namespace App\Repositories;
 
+use App\BackendKel1\Kurikulum\KurikulumAngkatan;
 use App\Models\Kurikulum;
 use App\Models\Prodi;
 use App\Support\KolomOpsional;
@@ -75,6 +76,7 @@ class KurikulumDbStore extends KurikulumStore
             return null;
         }
 
+        abort_if($k->status && KurikulumAngkatan::milik((int) $id), 409, 'Kurikulum masih digunakan angkatan.');
         $k->status = ! $k->status;
         $k->save();
 
@@ -89,8 +91,9 @@ class KurikulumDbStore extends KurikulumStore
             return false;
         }
 
-        LinkFile::hapus($k->link);
+        abort_if(KurikulumAngkatan::milik((int) $id) !== [], 409, 'Kurikulum masih digunakan angkatan.');
         $k->delete();
+        LinkFile::hapus($k->link);
 
         return true;
     }

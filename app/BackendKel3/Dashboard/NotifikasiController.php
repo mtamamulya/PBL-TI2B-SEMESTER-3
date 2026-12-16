@@ -50,6 +50,21 @@ class NotifikasiController extends Controller
     /** GET /notifikasi (halaman web) */
     public function web(Request $request): View
     {
+        if ($request->routeIs('mahasiswa.notifikasi')) {
+            $user = $request->user();
+            abort_unless($user instanceof User, 401);
+
+            $notifikasi = $this->notifikasiMahasiswa()->daftar($user);
+
+            return view('admin.notifikasi', [
+                'notifikasi' => $notifikasi,
+                'prefix' => 'mahasiswa',
+                'layout' => 'layouts.mahasiswa-tim',
+                'apiError' => null,
+                'jumlahLonceng' => count(array_filter($notifikasi, static fn (array $item): bool => $item['unread'])),
+            ]);
+        }
+
         $notifikasi = $this->susun($request->user(), Timeline::BATAS_NOTIFIKASI_WEB)->map(fn (array $n) => [
             'id' => $n['id'],
             'g' => $n['g'],
@@ -62,6 +77,39 @@ class NotifikasiController extends Controller
         ])->values()->all();
 
         return view('dosen.notifikasi.index', compact('notifikasi'));
+    }
+
+    public function ringkasanMahasiswa(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless($user instanceof User, 401);
+
+        return response()->json([
+            'ok' => true,
+            'data' => $this->notifikasiMahasiswa()->ringkasan($user),
+        ]);
+    }
+
+    public function tandaiMahasiswaDibaca(Request $request, string $kunci): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless($user instanceof User, 401);
+        if (! $this->notifikasiMahasiswa()->tandaiDibaca($user, $kunci)) {
+            return response()->json(['ok' => false, 'message' => 'Notifikasi tidak ditemukan.'], 404);
+        }
+
+        return response()->json(['ok' => true, 'data' => ['kunci' => $kunci, 'belum_dibaca' => false]]);
+    }
+
+    public function tandaiSemuaMahasiswaDibaca(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless($user instanceof User, 401);
+
+        return response()->json([
+            'ok' => true,
+            'data' => ['jumlah_ditandai' => $this->notifikasiMahasiswa()->tandaiSemuaDibaca($user)],
+        ]);
     }
 
     /** Satu sumber data untuk web dan API, supaya keduanya tidak berbeda isi. */
@@ -227,5 +275,10 @@ class NotifikasiController extends Controller
         return Route::has('dosen.kegiatan.show')
             ? route('dosen.kegiatan.show', $idKegiatan)
             : url("/dosen/kegiatan/{$idKegiatan}");
+    }
+
+    private function notifikasiMahasiswa(): NotifikasiMahasiswa
+    {
+        return app(NotifikasiMahasiswa::class);
     }
 }

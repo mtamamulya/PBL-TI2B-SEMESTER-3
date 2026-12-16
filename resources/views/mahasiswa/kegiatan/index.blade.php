@@ -200,7 +200,7 @@
                 <thead>
                     <tr class="bg-gray-100 text-left">
                         <th scope="col" class="border-b border-gray-300 px-3 py-2.5 font-medium text-gray-900">Nama Kegiatan / Jenis Kegiatan</th>
-                        <th scope="col" class="w-32 border-b border-gray-300 px-3 py-2.5 font-medium text-gray-900">Tanggal</th>
+                        <th scope="col" class="w-32 border-b border-gray-300 px-3 py-2.5 font-medium text-gray-900">Tanggal Diajukan</th>
                         <th scope="col" class="w-60 border-b border-gray-300 px-3 py-2.5 font-medium text-gray-900">Status Kegiatan</th>
                         <th scope="col" class="w-44 border-b border-gray-300 px-3 py-2.5 text-right font-medium text-gray-900">Dokumentasi / Sertifikat</th>
                     </tr>
@@ -223,7 +223,7 @@
                                     </div>
                                 </div>
                             </td>
-                            <td class="px-3 py-2.5 text-gray-700" x-text="a.date"></td>
+                            <td class="px-3 py-2.5 text-gray-700" x-text="a.submitted_date"></td>
                             <td class="px-3 py-2.5">
                                 <div class="flex flex-col items-start gap-1">
                                     <span class="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700" x-text="a.status === 'done' ? 'Selesai' : a.status"></span>
@@ -262,7 +262,7 @@
                     </div>
                     <div class="flex flex-wrap items-center justify-between gap-2 border-t border-gray-300 pt-2">
                         <div class="flex min-w-0 flex-col gap-1">
-                            <span class="text-xs text-gray-500" x-text="a.date"></span>
+                            <span class="text-xs text-gray-500" x-text="a.submitted_date"></span>
                             <span class="w-fit rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700" x-text="a.status === 'done' ? 'Selesai' : a.status"></span>
                             <span x-show="a.note" class="break-words text-xs text-gray-500" x-text="a.note"></span>
                         </div>
@@ -383,6 +383,10 @@
             </div>
 
             <div class="mt-6 flex justify-end gap-2 border-t border-gray-200 pt-4">
+                <a x-show="activeItem?.detail_url" :href="activeItem?.detail_url"
+                   class="flex h-10 items-center rounded-lg border border-gray-300 bg-white px-5 text-sm font-medium text-gray-700 transition hover:bg-gray-50">
+                    Lihat riwayat kegiatan
+                </a>
                 <a x-show="activeItem?.editable && activeItem?.edit_url" :href="activeItem?.edit_url"
                    class="flex h-10 items-center rounded-lg bg-brand px-5 text-sm font-medium text-white transition hover:bg-blue-700">
                     Edit kegiatan
@@ -460,11 +464,11 @@ document.addEventListener('alpine:init', () => {
 
                 let matchDate = true;
                 if (this.appliedStartDate && this.appliedEndDate) {
-                    matchDate = item.raw_date >= this.appliedStartDate && item.raw_date <= this.appliedEndDate;
+                    matchDate = item.submitted_raw_date >= this.appliedStartDate && item.submitted_raw_date <= this.appliedEndDate;
                 } else if (this.appliedStartDate) {
-                    matchDate = item.raw_date >= this.appliedStartDate;
+                    matchDate = item.submitted_raw_date >= this.appliedStartDate;
                 } else if (this.appliedEndDate) {
-                    matchDate = item.raw_date <= this.appliedEndDate;
+                    matchDate = item.submitted_raw_date <= this.appliedEndDate;
                 }
 
                 return matchSearch && matchCategory && matchDate;

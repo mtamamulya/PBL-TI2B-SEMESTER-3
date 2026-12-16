@@ -172,7 +172,7 @@
                 {{-- Sidebar: Berita Terbaru & Prestasi --}}
                 {{-- Sidebar menempel (sticky) di layar besar: tidak ikut bergulir --}}
                 <aside class="flex w-full shrink-0 flex-col gap-6 lg:self-start lg:sticky lg:top-[90px] lg:w-[310px] xl:w-[360px]">
-                    @foreach (['Berita Terbaru' => $terbaru, 'Prestasi' => $prestasi] as $judulBlok => $daftarBlok)
+                    @foreach (['Berita Terbaru' => $terbaru] as $judulBlok => $daftarBlok)
                         <section class="w-full">
                             <h3 class="text-xl font-bold leading-[28px] tracking-[-0.15px] text-[#071E38] lg:text-2xl">{{ $judulBlok }}
                             </h3>
@@ -207,6 +207,40 @@
                             </div>
                         </section>
                     @endforeach
+
+                    <section class="w-full">
+                        <h3 class="text-xl font-bold leading-[28px] tracking-[-0.15px] text-[#071E38] lg:text-2xl">Prestasi
+                        </h3>
+                        <div class="h-1 w-full bg-gradient-to-r from-[#3979BA] to-[#9CB7D5]"></div>
+
+                        <div class="flex flex-col gap-3 pt-[14px]">
+                            @forelse ($prestasi as $s)
+                                <a href="{{ $s['url'] }}"
+                                    class="group flex items-center gap-[11px] rounded-lg p-1 transition-colors hover:bg-[#F8FAFC]">
+                                    <div
+                                        class="flex h-[64px] w-[96px] shrink-0 items-center justify-center rounded-lg bg-[#E4EDFB] text-[#2277FF]">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24"
+                                            fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"
+                                            stroke-linejoin="round" aria-hidden="true">
+                                            <path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z" />
+                                            <path d="M7 6H4v2a4 4 0 0 0 4 4M17 6h3v2a4 4 0 0 1-4 4" />
+                                        </svg>
+                                    </div>
+                                    <div class="flex min-w-0 flex-col gap-[5px]">
+                                        <p
+                                            class="line-clamp-2 text-[14px] font-bold leading-[19px] tracking-[-0.18px] text-[#071E38] group-hover:text-[#27F]">
+                                            {{ $s['judul'] }}</p>
+                                        <p class="text-xs leading-4 text-[#7D8999]">
+                                            {{ $s['capaian'] }}{{ !empty($s['bidang']) ? ' · ' . $s['bidang'] : '' }}
+                                        </p>
+                                    </div>
+                                </a>
+                            @empty
+                                <p class="text-sm text-[#7D8999]">Belum ada data.</p>
+                            @endforelse
+                            <div class="h-px w-full bg-[#E6E9EE]"></div>
+                        </div>
+                    </section>
                 </aside>
             </div>
         </main>

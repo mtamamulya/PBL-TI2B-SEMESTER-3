@@ -31,6 +31,19 @@ class ProfilProdiTest extends TestCase
         return ['admin' => ['admin', 1], 'kaprodi' => ['kaprodi', 2]];
     }
 
+    public function test_form_ketua_hanya_bisa_disimpan_admin(): void
+    {
+        Http::fake(['*/prodi/profil' => $this->respon($this->profil())]);
+        DB::table('prodi')->insert(['kode_prodi' => 'TRK', 'nama_prodi' => 'Prodi Uji', 'jenjang' => 'D4']);
+        $this->masuk('admin', 1)->get(route('admin.prodi.profil'))->assertOk()
+            ->assertSeeInOrder(['Identitas Program Studi', 'Ketua Program Studi', 'Simpan Data Ketua Prodi']);
+        $this->putJson(route('admin.prodi.profil.ketua.update'), [
+            'nama_kaprodi' => 'Ketua Uji', 'nip_kaprodi' => '0123',
+        ])->assertOk();
+        $this->masuk('kaprodi', 2)->get(route('kaprodi.prodi.profil'))->assertOk()
+            ->assertSee('Ketua Uji')->assertSee('0123')->assertDontSee('Simpan Data Ketua Prodi');
+    }
+
     private function masuk(string $prefix, int $idRole): static
     {
         DB::table('roles')->insertOrIgnore(['id_role' => $idRole, 'nama_role' => $prefix]);

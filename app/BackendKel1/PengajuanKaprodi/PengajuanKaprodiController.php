@@ -31,6 +31,7 @@ class PengajuanKaprodiController extends Controller
         $request->validate([
             'status' => ['nullable', 'string', 'in:semua,menunggu,'.implode(',', self::STATUS_VALID)],
             'q' => ['nullable', 'string', 'max:100'],
+            'sorot' => ['nullable', 'integer', 'min:1'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
 
@@ -47,6 +48,7 @@ class PengajuanKaprodiController extends Controller
             ])
             // Hanya pengajuan yang pernah dikirim admin ke kaprodi (pernah berstatus direview)
             ->whereHas('timeline', fn (Builder $t) => $t->where('status', 'direview'))
+            ->whereHas('kategori', fn (Builder $k) => $k->butuhSurat())
             ->when($statusFilter === 'menunggu', function (Builder $q) {
                 $q->whereHas('statusTerkini', fn (Builder $t) => $t->where('status', 'direview'));
             })
@@ -62,6 +64,9 @@ class PengajuanKaprodiController extends Controller
                         ->orWhereHas('user.dosen', fn (Builder $d) => $d->where('nama', 'like', $kata)->orWhere('nip', 'like', $kata));
                 });
             })
+            ->when($request->filled('sorot'), fn (Builder $q) => $q->orderByRaw(
+                'CASE WHEN id_kegiatan = ? THEN 0 ELSE 1 END', [$request->integer('sorot')]
+            ))
             ->orderByDesc('id_kegiatan');
 
         $paginator = $query->paginate((int) $request->query('per_page', 15));
@@ -80,7 +85,7 @@ class PengajuanKaprodiController extends Controller
 
         $k = $this->cariUntukKaprodi($id);
         if (! $k) {
-            return ApiResponse::gagal('Pengajuan kegiatan tidak ditemukan.');
+            return ApiResponse::gagal('Pengajuan kegiatan tidak ditemukan.', 404);
         }
 
         return ApiResponse::ok(PengajuanAdminController::bentuk($k, true));
@@ -94,7 +99,7 @@ class PengajuanKaprodiController extends Controller
 
         $k = $this->cariUntukKaprodi($id);
         if (! $k) {
-            return ApiResponse::gagal('Pengajuan kegiatan tidak ditemukan.');
+            return ApiResponse::gagal('Pengajuan kegiatan tidak ditemukan.', 404);
         }
 
         if ($k->statusTerkini?->status !== 'direview') {
@@ -124,7 +129,8 @@ class PengajuanKaprodiController extends Controller
                 : now();
 
             if ($data['aksi'] === 'setujui') {
-                (new Timeline)->forceFill([
+                $timeline = new Timeline;
+                $timeline->forceFill([
                     'id_kegiatan' => $k->id_kegiatan,
                     'status' => 'diterima',
                     'tanggal_status' => $waktuStatus,
@@ -132,6 +138,12 @@ class PengajuanKaprodiController extends Controller
                     'id_user' => $request->user()->getKey(),
                 ])->save();
                 app(SuratPersetujuanStore::class)->tandatangani((string) $k->getKey(), $request->user());
+
+                // Surat final (PDF) dicatat sebagai dokumen berjenis "Surat Hasil". Gagal membuat PDF = persetujuan dibatalkan.
+                app(SuratHasilService::class)->buat(
+                    PengajuanAdminController::bentuk($this->cariUntukKaprodi((int) $k->getKey()), true),
+                    $timeline
+                );
 
                 return;
             }
@@ -168,6 +180,7 @@ class PengajuanKaprodiController extends Controller
     {
         return Kegiatan::query()
             ->whereHas('timeline', fn (Builder $t) => $t->where('status', 'direview'))
+            ->whereHas('kategori', fn (Builder $k) => $k->butuhSurat())
             ->with([
                 'kategori.jenisKegiatan',
                 'user.mahasiswa',

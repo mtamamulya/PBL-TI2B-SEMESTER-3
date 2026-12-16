@@ -20,7 +20,7 @@ class KegiatanController extends Controller
         $isDosen = $request->routeIs('dosen.*');
         $kegiatan = Kegiatan::untukUser($request->user())
             ->with(['kategori.jenisKegiatan', 'statusTerkini', 'detail.isianKategori', 'prestasi', 'dokumen', 'anggota.user.mahasiswa', 'anggota.user.dosen'])
-            ->withCount('anggota')->denganTanggal()->orderByDesc('tanggal_mulai')->orderByDesc('id_kegiatan')->get();
+            ->withCount('anggota')->denganTanggal()->orderByDesc('id_kegiatan')->get();
         $allActivities = $kegiatan->map(function ($k) use ($isDosen) {
             $members = $k->anggota->map(fn ($member) => [
                 'name' => $member->user?->mahasiswa?->nama ?? $member->user?->dosen?->nama ?? $member->user?->email ?? '—',
@@ -42,6 +42,8 @@ class KegiatanController extends Controller
                 'type' => $k->kategori?->nama_kategori ?? '—',
                 'date' => $k->tanggal_mulai?->locale('id')->translatedFormat('d M Y') ?? '—',
                 'raw_date' => $k->tanggal_mulai?->toDateString() ?? '',
+                'submitted_date' => $k->created_at?->locale('id')->translatedFormat('d M Y') ?? '—',
+                'submitted_raw_date' => $k->created_at?->toDateString() ?? '',
                 'status' => match ($k->statusTerkini?->status) {
                     'diajukan' => 'Diajukan',
                     'direview' => 'Direview',
@@ -57,7 +59,7 @@ class KegiatanController extends Controller
                 'penyelenggara' => $k->nilaiIsian('penyelenggara') ?? '—',
                 'jenis' => $k->prestasi->first()?->jenis_prestasi ?? '—',
                 'bentuk' => $k->nilaiIsian('bentuk_partisipasi') ?? ($k->anggota_count > 1 ? 'Tim' : 'Individu'),
-                'detail_url' => $isDosen ? route('dosen.kegiatan.show', $k->getKey()) : null,
+                'detail_url' => $isDosen ? route('dosen.kegiatan.show', $k->getKey()) : route('kegiatan.show', $k->getKey()),
                 'edit_url' => $isDosen
                     ? ($this->canEdit($k) ? route('dosen.kegiatan.edit', $k->getKey()) : null)
                     : ($this->canStudentEdit($k) ? route('kegiatan.edit', $k->getKey()) : null),
@@ -69,7 +71,7 @@ class KegiatanController extends Controller
                     'url' => $this->documentUrl($document->link_dokumen),
                 ]),
             ];
-        })->sortByDesc('raw_date')->values();
+        })->values();
         $studentCategories = $isDosen ? collect() : $this->studentCategories();
         $activityCounts = $allActivities->countBy('category_id');
         $summaryCards = $studentCategories->map(fn (array $category) => [
@@ -260,7 +262,7 @@ class KegiatanController extends Controller
     {
         $kegiatan = Kegiatan::untukUser($request->user())->with([
             'kategori.jenisKegiatan', 'detail.isianKategori', 'statusTerkini', 'dokumen.jenisDokumen',
-            'anggota.user.mahasiswa', 'anggota.user.dosen', 'anggota.user.role',
+            'timeline', 'user.mahasiswa', 'anggota.user.mahasiswa', 'anggota.user.dosen', 'anggota.user.role',
         ])->findOrFail($id);
 
         return view($request->routeIs('dosen.*') ? 'dosen.kegiatan.show' : 'kegiatan.show', [
@@ -277,6 +279,12 @@ class KegiatanController extends Controller
                 'selesai' => $kegiatan->tanggal_selesai?->locale('id')->translatedFormat('j F Y') ?? '—',
                 'status' => ucfirst($kegiatan->statusTerkini?->status ?? 'Belum diajukan'),
             ],
+            'pengaju' => $kegiatan->user?->mahasiswa?->nama ?? $kegiatan->user?->email ?? '—',
+            'riwayat' => $kegiatan->timeline->map(fn ($item) => [
+                'status' => ucfirst((string) $item->status),
+                'tanggal' => ($item->tanggal_status ?? $item->created_at)?->locale('id')->translatedFormat('j F Y, H.i') ?? '—',
+                'catatan' => $item->catatan_revisi,
+            ]),
             'anggota' => $kegiatan->anggota->map(fn ($a) => [
                 'nama' => $a->user?->mahasiswa?->nama ?? $a->user?->dosen?->nama ?? $a->user?->email ?? '—',
                 'status' => $a->user?->role?->nama_role ?? '—',

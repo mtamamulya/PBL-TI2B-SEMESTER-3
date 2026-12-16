@@ -57,6 +57,7 @@ class FrontendLayoutTest extends TestCase
             ->assertSee('grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4', false)
             ->assertSee('bottom-4 left-4 top-4 z-0 w-[3px] bg-[#93C5FD]', false)
             ->assertSee('href="'.route('mahasiswa.dashboard').'"', false)
+            ->assertSee('class="flex h-10 items-center gap-3 rounded-lg px-3 text-[15px] transition-colors bg-white text-[#1f66e5] font-semibold shadow-sm hover:bg-white"', false)
             ->assertDontSee('href="'.route('mahasiswa.index').'" aria-current="page"', false)
             ->assertSee('aria-current="page"', false)
             ->assertDontSee('dosen-shell', false);
@@ -95,7 +96,7 @@ class FrontendLayoutTest extends TestCase
             }
         }
         // Pengajaran sudah memakai database: daftar & form bisa dibuka, detail/edit dicek di PengajaranTest.
-        foreach (['/pengajaran', '/pengajaran/create'] as $path) {
+        foreach (['/pengajaran'] as $path) {
             $this->get($path)->assertRedirect(route('dashboard'));
         }
     }

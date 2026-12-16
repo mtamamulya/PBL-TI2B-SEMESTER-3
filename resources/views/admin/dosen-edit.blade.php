@@ -99,18 +99,6 @@
                         </div>
                         @error('role') <p class="{{ $error }}">{{ $message }}</p> @enderror
                     </div>
-                    <div class="flex min-w-0 flex-1 flex-col gap-2">
-                        <label for="status_akun" class="{{ $label }}">Status akun</label>
-                        <div class="relative">
-                            <select id="status_akun" name="status_akun" class="{{ $field }} h-10 appearance-none pr-10">
-                                @foreach (['aktif' => 'Aktif', 'nonaktif' => 'Nonaktif'] as $v => $t)
-                                    <option value="{{ $v }}" @selected(old('status_akun', $dosen['status_akun']) === $v)>{{ $t }}</option>
-                                @endforeach
-                            </select>
-                            {!! $chev !!}
-                        </div>
-                        @error('status_akun') <p class="{{ $error }}">{{ $message }}</p> @enderror
-                    </div>
                 </div>
 
                 <div class="flex flex-col gap-4 md:flex-row md:items-start">

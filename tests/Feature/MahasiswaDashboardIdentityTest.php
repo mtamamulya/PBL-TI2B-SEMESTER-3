@@ -51,6 +51,7 @@ class MahasiswaDashboardIdentityTest extends TestCase
             'nim' => '4.33.25.1.11',
             'nama' => 'Dashboard Identity DB',
             'tahun_masuk' => 2025,
+            'status_mahasiswa' => 'Cuti',
         ]);
 
         $this->actingAs($student)->get(route('mahasiswa.dashboard'))
@@ -59,6 +60,9 @@ class MahasiswaDashboardIdentityTest extends TestCase
             ->assertSee('NIM:')
             ->assertSee('4.33.25.1.11')
             ->assertSee('Angkatan 2025')
+            ->assertSee('Status Akademik:')
+            ->assertSee('Cuti')
+            ->assertDontSee('Status Akun:')
             ->assertDontSee('NIP:');
     }
 
@@ -244,9 +248,9 @@ class MahasiswaDashboardIdentityTest extends TestCase
             ->assertOk()
             ->assertSee('Kode OTP akan dikirim ke i*************@example.test.')
             ->assertSee('x-text="pesanError"', false)
-            ->assertSee('Ubah email')
-            ->assertSee('/api/v1/profil/ganti-email/kirim-otp', false)
-            ->assertSee('/api/v1/profil/ganti-email/verifikasi', false)
+            ->assertDontSee('Ubah email')
+            ->assertDontSee('/api/v1/profil/ganti-email/kirim-otp', false)
+            ->assertDontSee('/api/v1/profil/ganti-email/verifikasi', false)
             ->assertSee(str_replace('/', '\\/', route('mahasiswa.profil.sandi.kirim-otp')), false)
             ->assertSee(str_replace('/', '\\/', route('mahasiswa.profil.sandi.verifikasi')), false)
             ->assertSee(str_replace('/', '\\/', route('mahasiswa.profil.sandi.simpan')), false)

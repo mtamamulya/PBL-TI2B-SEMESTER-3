@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Kelompok1\Kaprodi;
 use App\Http\Controllers\Controller;
 use App\Models\Mahasiswa;
 use App\Repositories\MahasiswaStore;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 /** Data mahasiswa untuk kaprodi: HANYA BACA (tanpa tambah / ubah / hapus). Data sama dengan admin. */
@@ -42,8 +43,17 @@ class KaprodiMahasiswaController extends Controller
         abort_unless($row, 404);
 
         // 1. Ambil data foto dari tabel users secara langsung menggunakan relasi Eloquent
-        $mhsModel = Mahasiswa::with('user')->find($id);
-        $fotoProfil = $mhsModel && $mhsModel->user ? $mhsModel->user->foto_profil : null;
+        $mhsModel = Mahasiswa::with('user.fotoProfilTersimpan:id_user')->find($id);
+        $fotoProfil = $mhsModel && $mhsModel->user
+            ? $mhsModel->user->urlFotoProfil()
+            : ($row['foto'] ?? null);
+        if (is_string($fotoProfil)
+            && $fotoProfil !== ''
+            && ! str_starts_with($fotoProfil, 'http://')
+            && ! str_starts_with($fotoProfil, 'https://')
+            && ! str_starts_with($fotoProfil, '/')) {
+            $fotoProfil = Storage::disk('public')->url($fotoProfil);
+        }
 
         // 2. Sisipkan key 'foto' ke dalam array mahasiswa
         $mahasiswa = [
