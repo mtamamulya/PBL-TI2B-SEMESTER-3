@@ -7,6 +7,7 @@ use App\Models\EnrollmentKelasMataKuliah;
 use App\Models\Kegiatan;
 use App\Models\TahunAkademik;
 use App\Models\User;
+use App\Support\SemesterAkademik;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -130,7 +131,9 @@ class RingkasanDosen
         }
 
         return TahunAkademik::where('status', true)->orderByDesc('id_tahun_akademik')->first()
-            ?? TahunAkademik::orderByDesc('id_tahun_akademik')->first();
+            ?? TahunAkademik::orderByDesc('id_tahun_akademik')->get()
+                ->sortByDesc(fn (TahunAkademik $tahun) => SemesterAkademik::urutan($tahun->tahun_akademik))
+                ->first();
     }
 
     /**

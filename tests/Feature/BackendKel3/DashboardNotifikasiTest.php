@@ -424,4 +424,15 @@ class DashboardNotifikasiTest extends TestCase
         $this->actingAs($a)->get('/notifikasi')->assertOk()
             ->assertViewHas('notifikasi', fn ($n) => $n[0]['time'] === '01.00' && $n[0]['g'] === 'Hari ini');
     }
+
+    public function test_periode_terbaru_dipilih_tanpa_tahun_aktif_meski_urutan_input_terbalik(): void
+    {
+        foreach (['Genap 2025/2026', 'Ganjil 2025/2026', 'Genap 2024/2025'] as $label) {
+            DB::table('tahun_akademik')->insert(['tahun_akademik' => $label, 'status' => 0]);
+        }
+
+        $this->sebagai($this->dosen('Dosen Arsip'));
+        $this->getJson(self::DASHBOARD)->assertOk()
+            ->assertJsonPath('data.tahun_akademik', 'Genap 2025/2026');
+    }
 }
