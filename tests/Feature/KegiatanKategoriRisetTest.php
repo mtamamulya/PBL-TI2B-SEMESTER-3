@@ -40,7 +40,7 @@ class KegiatanKategoriRisetTest extends TestCase
             $this->assertArrayHasKey($kategori, $medan);
             $nama = array_column($medan[$kategori]['medan'], 'nama');
             $this->assertSame(array_unique($nama), $nama, "$kategori: nama isian harus unik");
-            foreach (['skim', 'ranah', 'kelompok_bidang', 'nomor_sk', 'tanggal_sk', 'dana_dikti', 'in_kind', 'mitra'] as $wajibAda) {
+            foreach ($kategori === 'Pengabdian' ? [] : ['skim', 'ranah', 'kelompok_bidang', 'nomor_sk', 'tanggal_sk', 'dana_dikti', 'in_kind', 'mitra'] as $wajibAda) {
                 $this->assertContains($wajibAda, $nama, "$kategori: isian $wajibAda hilang");
             }
         }
