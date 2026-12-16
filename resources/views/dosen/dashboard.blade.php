@@ -30,7 +30,7 @@
                 <div class="flex flex-col gap-1.5">
                     <div class="text-5xl leading-none font-bold {{ $s['alert'] ? 'text-red-600' : '' }}">{{ $s['value'] }}</div>
                     @isset($s['keterangan'])
-                        <p class="text-xs text-gray-500">{{ $s['keterangan'] }}</p>
+                        <p class="text-xs text-gray-500">{{ \App\Support\SemesterAkademik::label($s['keterangan']) }}</p>
                     @endisset
                 </div>
             </div>

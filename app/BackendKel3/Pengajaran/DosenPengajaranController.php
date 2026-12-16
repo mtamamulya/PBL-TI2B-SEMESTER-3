@@ -8,6 +8,7 @@ use App\Models\EnrollmentKelasMataKuliah;
 use App\Models\JenisDokumen;
 use App\Models\Kurikulum;
 use App\Models\Pengajaran;
+use App\Support\SemesterAkademik;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -52,7 +53,7 @@ class DosenPengajaranController extends Controller
                 'pengajaran' => $pengajaran,
                 'daftarKelas' => $kolom->pluck('kelas')->unique()->sort()->values()->all(),
                 'daftarTahun' => $kolom->pluck('tahun')->unique()->sortDesc()->values()->all(),
-                'daftarSemester' => ['Ganjil', 'Genap'],
+                'daftarSemester' => ['Gasal', 'Genap'],
             ],
         ]);
     }
@@ -266,7 +267,7 @@ class DosenPengajaranController extends Controller
     private function pecahTahun(string $tahunAkademik): array
     {
         preg_match('~\d{4}\s*/\s*\d{4}~', $tahunAkademik, $tahun);
-        preg_match('~ganjil|genap~i', $tahunAkademik, $semester);
+        preg_match('~gasal|genap~i', SemesterAkademik::label($tahunAkademik), $semester);
 
         return [
             'tahun' => isset($tahun[0]) ? preg_replace('~\s+~', '', $tahun[0]) : $tahunAkademik,

@@ -108,9 +108,14 @@ class PengajaranTest extends TestCase
         ]);
         $kelas = $this->rombel();
         $periode = $this->ta->getKey();
+        TahunAkademik::create(['tahun_akademik' => 'Genap 2025/2026', 'status' => false]);
+        TahunAkademik::create(['tahun_akademik' => 'Ganjil 2023/2024', 'status' => false]);
         $data = ['id_tahun_akademik' => $periode, 'angkatan' => 2024, 'id_mk' => $mk->id_mk, 'jumlah_pertemuan' => 16];
         $this->actingAs($admin, 'sanctum')->getJson("$base/opsi?id_tahun_akademik=$periode&angkatan=2024")
-            ->assertOk()->assertJsonPath('data.kelas.0.id_enrollment_tingkat_kelas', $kelas->getKey());
+            ->assertOk()->assertJsonPath('data.kelas.0.id_enrollment_tingkat_kelas', $kelas->getKey())
+            ->assertJsonPath('data.periode.0.id_tahun_akademik', $periode)
+            ->assertJsonPath('data.periode.0.label', 'Gasal 2025/2026')
+            ->assertJsonPath('data.periode.1.label', 'Genap 2025/2026');
         $paket = $this->postJson("$base/paket", $data)->assertCreated()->json('data.id');
         $this->postJson("$base/paket", $data)->assertConflict();
         $payload = ['id_paket' => $paket, 'id_enrollment_tingkat_kelas' => $kelas->getKey(), 'id_dosen' => $dosen->getKey()];
@@ -229,7 +234,7 @@ class PengajaranTest extends TestCase
             ->assertJsonPath('data.pengajaran.0.matkul', 'Jaringan Komputer')
             ->assertJsonPath('data.pengajaran.0.kelas', '2A')
             ->assertJsonPath('data.pengajaran.0.tahun', '2025/2026')
-            ->assertJsonPath('data.pengajaran.0.semester', 'Ganjil')
+            ->assertJsonPath('data.pengajaran.0.semester', 'Gasal')
             ->assertJsonPath('data.daftarKelas', ['2A']);
     }
 
