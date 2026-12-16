@@ -14,11 +14,10 @@
     $initialDocuments = old('documents', $item['documents'] ?? []);
     $initialDocuments = is_array($initialDocuments) ? array_values($initialDocuments) : [];
 
-    $sectionClass = 'flex flex-col gap-4.5 rounded-lg border border-gray-300 bg-white p-4.5';
+    $sectionClass = 'mahasiswa-form-section flex flex-col gap-4.5 rounded-lg border border-gray-300 bg-white p-4.5';
     $numClass     = 'flex size-[26px] shrink-0 items-center justify-center rounded-full bg-brand text-[13px] font-semibold text-white';
     $input        = 'h-[42px] w-full rounded-lg border border-gray-300 bg-white px-3.5 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-brand';
     $textarea     = 'min-h-[104px] w-full rounded-lg border border-gray-300 bg-white p-3.5 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-brand';
-    $select       = $input.' appearance-none pr-10';
 
     $cancelUrl = $item
         ? ($isActivityHistory ? route('kegiatan.index') : route('pengajuan.show', $item['id']))
@@ -527,18 +526,42 @@
 
                                 {{-- Pilihan Baku: Dropdown Standar (Selain Dosen) --}}
                                 <template x-if="Array.isArray(field.pilihan) && !isDosenField(field)">
-                                    <div class="relative">
+                                    <div x-data="{ open: false }" @click.outside="open = false" @keydown.escape.stop="open = false; $refs.trigger.focus()"
+                                         class="mahasiswa-filter-dropdown relative">
                                         <select :name="'detail[' + field.id_isian_kategori + ']'"
                                                 x-model="fieldValues[String(field.id_isian_kategori)]"
                                                 :required="field.wajib"
-                                                class="{{ $select }}">
+                                                x-on:invalid.prevent="$refs.trigger.focus()"
+                                                tabindex="-1" aria-hidden="true" class="sr-only">
                                             <option value="">Pilih...</option>
                                             <template x-for="opt in field.pilihan" :key="opt.nilai">
-                                                <option :value="opt.nilai"
+                                                <option :value="String(opt.nilai)"
                                                         x-text="opt.label"></option>
                                             </template>
                                         </select>
-                                        <i class="ti ti-chevron-down pointer-events-none absolute right-3.5 top-3 text-base text-gray-400"></i>
+                                        <button type="button" x-ref="trigger"
+                                                @click="open = !open"
+                                                :aria-label="'Pilih ' + (field.label || field.input)"
+                                                :aria-controls="'standard-select-' + field.id_isian_kategori"
+                                                :aria-expanded="open"
+                                                :aria-required="field.wajib"
+                                                class="mahasiswa-filter-trigger flex h-[42px] w-full items-center justify-between gap-2 rounded-lg border border-gray-300 bg-white px-3.5 text-left text-sm text-gray-900 outline-none focus:border-brand">
+                                            <span class="min-w-0 flex-1 truncate"
+                                                  x-text="(field.pilihan || []).find(opt => String(opt.nilai) === String(fieldValues[String(field.id_isian_kategori)]))?.label || 'Pilih...'"></span>
+                                            <i class="ti ti-chevron-down shrink-0 text-base text-gray-400" :class="open ? 'rotate-180' : ''"></i>
+                                        </button>
+                                        <div x-show="open" x-cloak
+                                             :id="'standard-select-' + field.id_isian_kategori"
+                                             role="group" :aria-label="'Pilihan ' + (field.label || field.input)"
+                                             class="mahasiswa-filter-menu absolute left-0 right-0 top-full z-40 mt-1 max-h-40 overflow-y-auto rounded-lg border border-gray-300 bg-white p-1 shadow-lg">
+                                            <template x-for="opt in field.pilihan" :key="opt.nilai">
+                                                <button type="button"
+                                                        @click="fieldValues[String(field.id_isian_kategori)] = String(opt.nilai); open = false"
+                                                        :class="String(fieldValues[String(field.id_isian_kategori)]) === String(opt.nilai) ? 'bg-blue-50 font-medium text-brand' : 'text-gray-700 hover:bg-blue-50'"
+                                                        class="flex min-h-9 w-full items-center rounded-md px-2.5 py-2 text-left text-sm"
+                                                        x-text="opt.label"></button>
+                                            </template>
+                                        </div>
                                     </div>
                                 </template>
 
@@ -554,17 +577,41 @@
                                 <template x-for="(val, idx) in (multiValues[field.id_isian_kategori] || [''])" :key="idx">
                                     <div class="flex items-center gap-2">
                                         <template x-if="Array.isArray(field.pilihan)">
-                                            <div class="relative flex-1">
+                                            <div x-data="{ open: false }" @click.outside="open = false" @keydown.escape.stop="open = false; $refs.trigger.focus()"
+                                                 class="mahasiswa-filter-dropdown relative flex-1">
                                                 <select :name="'detail[' + field.id_isian_kategori + '][]'"
                                                         x-model="multiValues[field.id_isian_kategori][idx]"
                                                         :required="field.wajib && idx === 0"
-                                                        class="{{ $select }}">
+                                                        x-on:invalid.prevent="$refs.trigger.focus()"
+                                                        tabindex="-1" aria-hidden="true" class="sr-only">
                                                     <option value="">Pilih...</option>
                                                     <template x-for="opt in field.pilihan" :key="opt.nilai">
-                                                        <option :value="opt.nilai" x-text="opt.label"></option>
+                                                        <option :value="String(opt.nilai)" x-text="opt.label"></option>
                                                     </template>
                                                 </select>
-                                                <i class="ti ti-chevron-down pointer-events-none absolute right-3.5 top-3 text-base text-gray-400"></i>
+                                                <button type="button" x-ref="trigger"
+                                                        @click="open = !open"
+                                                        :aria-label="'Pilih ' + (field.label || field.input)"
+                                                        :aria-controls="'repeat-select-' + field.id_isian_kategori + '-' + idx"
+                                                        :aria-expanded="open"
+                                                        :aria-required="field.wajib && idx === 0"
+                                                        class="mahasiswa-filter-trigger flex h-[42px] w-full items-center justify-between gap-2 rounded-lg border border-gray-300 bg-white px-3.5 text-left text-sm text-gray-900 outline-none focus:border-brand">
+                                                    <span class="min-w-0 flex-1 truncate"
+                                                          x-text="(field.pilihan || []).find(opt => String(opt.nilai) === String(multiValues[field.id_isian_kategori][idx]))?.label || 'Pilih...'"></span>
+                                                    <i class="ti ti-chevron-down shrink-0 text-base text-gray-400" :class="open ? 'rotate-180' : ''"></i>
+                                                </button>
+                                                <div x-show="open" x-cloak
+                                                     :id="'repeat-select-' + field.id_isian_kategori + '-' + idx"
+                                                     role="group" :aria-label="'Pilihan ' + (field.label || field.input)"
+                                                     class="mahasiswa-filter-menu absolute left-0 right-0 top-full z-40 mt-1 max-h-40 overflow-y-auto rounded-lg border border-gray-300 bg-white p-1 shadow-lg">
+                                                    <template x-for="opt in field.pilihan" :key="opt.nilai">
+                                                        <button type="button"
+                                                                @click="multiValues[field.id_isian_kategori][idx] = String(opt.nilai); open = false"
+                                                                :class="String(multiValues[field.id_isian_kategori][idx]) === String(opt.nilai) ? 'bg-blue-50 font-medium text-brand' : 'text-gray-700 hover:bg-blue-50'"
+                                                                class="flex min-h-9 w-full items-center rounded-md px-2.5 py-2 text-left text-sm"
+                                                                x-text="opt.label"></button>
+                                                    </template>
+                                                </div>
                                             </div>
                                         </template>
 
