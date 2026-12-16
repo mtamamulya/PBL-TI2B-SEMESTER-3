@@ -27,10 +27,32 @@ final class BeritaPublik
         return $data;
     }
 
+    // Respons kosong dari API tetap sah. Hanya gangguan layanan 503 yang
+    // mengalihkan pembacaan berita publik ke database aplikasi.
+    private static function dariApi(string $path, array $query = []): ?array
+    {
+        if (ApiClient::satuAplikasi()) {
+            return null;
+        }
+
+        try {
+            return ApiClient::publik()->get($path, $query);
+        } catch (ApiException $e) {
+            if ($e->getStatusCode() !== 503) {
+                throw $e;
+            }
+
+            logger()->warning('API berita tidak tersedia, membaca berita terbit dari database.', ['path' => $path]);
+
+            return null;
+        }
+    }
+
     public static function daftar(int $jumlah): array
     {
-        if (! ApiClient::satuAplikasi()) {
-            return ApiClient::publik()->get('/berita', ['per_page' => $jumlah]);
+        $hasil = self::dariApi('/berita', ['per_page' => $jumlah]);
+        if ($hasil !== null) {
+            return $hasil;
         }
 
         $items = self::terbit()->latest()->latest('id_berita')->limit($jumlah)->get();
@@ -40,8 +62,9 @@ final class BeritaPublik
 
     public static function detail(int $id): array
     {
-        if (! ApiClient::satuAplikasi()) {
-            return ApiClient::publik()->get('/berita/'.$id);
+        $hasil = self::dariApi('/berita/'.$id);
+        if ($hasil !== null) {
+            return $hasil;
         }
 
         $berita = self::terbit()->find($id);

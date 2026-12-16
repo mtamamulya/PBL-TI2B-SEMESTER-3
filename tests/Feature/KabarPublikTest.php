@@ -37,6 +37,41 @@ class KabarPublikTest extends TestCase
         $this->get("/kabar/$draft/sampul")->assertNotFound();
     }
 
+    public function test_api_503_memakai_dua_berita_terbit_dari_database(): void
+    {
+        config(['api_client.base_url' => 'https://api.example.test/api/v1']);
+        Http::fake([
+            '*/berita*' => Http::response(['message' => 'Unavailable'], 503),
+            '*' => Http::response(['success' => true, 'data' => []]),
+        ]);
+        DB::table('roles')->updateOrInsert(['id_role' => 4], ['nama_role' => 'mahasiswa']);
+        $user = DB::table('users')->insertGetId(['id_role' => 4, 'email' => 'uji@example.test', 'password' => 'test', 'status' => true]);
+        $data = ['id_user' => $user, 'isi_berita' => 'Isi berita lokal'];
+        $id = Berita::create($data + ['judul_berita' => 'Kabar satu', 'status' => 'publish'])->getKey();
+        Berita::create($data + ['judul_berita' => 'Kabar dua', 'status' => 'publish']);
+        $draft = Berita::create($data + ['judul_berita' => 'Kabar rahasia', 'status' => 'draft'])->getKey();
+
+        $this->assertCount(2, BeritaPublik::daftar(6)['data']);
+        $this->assertNull(BeritaPublik::detail($draft)['data']);
+        $this->get('/')->assertOk()->assertSee('Kabar satu')->assertSee('Kabar dua')->assertDontSee('Kabar rahasia');
+        $this->get("/kabar/$id")->assertOk()->assertSee('Isi berita lokal');
+    }
+
+    public function test_koneksi_putus_memakai_database(): void
+    {
+        config(['api_client.base_url' => 'https://api.example.test/api/v1']);
+        Http::fake(['*/berita*' => Http::failedConnection()]);
+        $this->assertSame([], BeritaPublik::daftar(6)['data']);
+    }
+
+    public function test_api_403_tidak_diganti_dengan_data_lokal(): void
+    {
+        config(['api_client.base_url' => 'https://api.example.test/api/v1']);
+        Http::fake(['*/berita*' => Http::response([], 403)]);
+        $this->expectException(\App\Support\ApiException::class);
+        BeritaPublik::detail(1);
+    }
+
     public function test_server_terpisah_menggunakan_api_dan_url_sampul(): void
     {
         config(['api_client.base_url' => 'https://api.example.test/api/v1']);
