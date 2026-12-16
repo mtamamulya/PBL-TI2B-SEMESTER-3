@@ -150,7 +150,9 @@ class PengajuanKaprodiApiTest extends TestCase
         $this->assertSame('/surat-hasil/'.$dokumenSurat->getKey(), $dokumenSurat->link_dokumen);
 
         $snap = app(SuratPersetujuanStore::class)->find((string) $k->getKey());
-        $this->assertSame(['nama' => 'Dr. Ketua Uji', 'nip' => '001 222'], $snap['kaprodi']);
+        $this->assertCount(2, $snap['kaprodi']);
+        $this->assertSame('Dr. Ketua Uji', $snap['kaprodi']['nama']);
+        $this->assertSame('001 222', $snap['kaprodi']['nip']);
         KetuaProdi::simpan(['nama_kaprodi' => 'Ketua Baru', 'nip_kaprodi' => '003']);
         $this->assertNull($kaprodi->fresh()->tanda_tangan_path);
         $this->getJson(self::API.'/'.$k->id_kegiatan)->assertOk()

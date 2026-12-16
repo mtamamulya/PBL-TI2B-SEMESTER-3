@@ -62,6 +62,13 @@ return new class extends Migration
     public function down(): void
     {
         Schema::dropIfExists('kurikulum_angkatan');
+
+        // InnoDB dapat mengganti indeks otomatis FK prodi dengan indeks gabungan.
+        if (in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)
+            && ! Schema::hasIndex('kurikulum', ['id_prodi'])) {
+            Schema::table('kurikulum', fn (Blueprint $table) => $table->index('id_prodi'));
+        }
+
         Schema::table('kurikulum', fn (Blueprint $table) => $table->dropUnique('kurikulum_prodi_pair'));
     }
 };
