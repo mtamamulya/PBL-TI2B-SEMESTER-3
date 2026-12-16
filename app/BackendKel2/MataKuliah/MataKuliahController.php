@@ -5,6 +5,7 @@ namespace App\BackendKel2\MataKuliah;
 use App\BackendKel1\MataKuliah\MataKuliahController as KatalogKelompok1;
 use App\BackendKel2\Akademik\PeriodeAkademik;
 use App\Http\Controllers\Controller;
+use App\Support\ApiLokal;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -43,6 +44,10 @@ class MataKuliahController extends Controller
 
     private function ambilDataMataKuliah(array $query): array
     {
+        if (ApiLokal::aktif($this->baseApiUrl())) {
+            return $this->katalogLokal($query);
+        }
+
         $url = $this->baseApiUrl().'/mata-kuliah';
         $lokal = in_array(parse_url($url, PHP_URL_HOST), ['localhost', '127.0.0.1', '[::1]'], true);
 

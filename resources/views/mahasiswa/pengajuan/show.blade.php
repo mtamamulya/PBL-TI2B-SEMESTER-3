@@ -326,7 +326,9 @@
                         </a>
                     @endif
                 @empty
-                    @if (!in_array($status, ['Disetujui', 'Selesai'], true))
+                    @if (!empty($resultError))
+                        <p role="alert" class="text-sm text-red-700">{{ $resultError }}</p>
+                    @elseif ($status !== 'Disetujui')
                         <p class="text-[13px] text-[#6B7280]">Dokumen hasil belum tersedia.</p>
                     @endif
                 @endforelse
