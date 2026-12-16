@@ -12,11 +12,11 @@ use App\Http\Controllers\KegiatanController;
 use App\Http\Controllers\Kelompok1\Landing\LandingKel1HomeController;
 use App\Http\Controllers\MahasiswaController;
 use App\Http\Controllers\PengajuanController;
+use App\Http\Controllers\SuratHasilController;
 use App\Http\Middleware\MahasiswaOnly;
 use App\Support\ApiClient;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\SuratHasilController;
 
 // Landing Page TRK
 Route::get('/', [LandingKel1HomeController::class, 'index'])->name('home');

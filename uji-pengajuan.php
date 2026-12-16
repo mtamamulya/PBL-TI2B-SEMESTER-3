@@ -26,7 +26,7 @@ $cocok = Kategori::with('isianKategori')->whereRaw('LOWER(nama_kategori) = ?', [
 if ($cocok->isEmpty()) {
     echo "Kategori bernama \"{$NAMA_KATEGORI}\" tidak ditemukan. Kategori yang ada:\n";
     Kategori::orderBy('id_kategori')->get(['id_kategori', 'nama_kategori'])
-        ->each(fn ($k) => print("  [{$k->id_kategori}] {$k->nama_kategori}\n"));
+        ->each(fn ($k) => print ("  [{$k->id_kategori}] {$k->nama_kategori}\n"));
 
     return;
 }
