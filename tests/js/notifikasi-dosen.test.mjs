@@ -76,3 +76,18 @@ test('tautan biasa tetap terbuka jika status gagal tersimpan dan klik tab baru t
     await app.buka(item, { metaKey: true, preventDefault });
     assert.equal(panggilan.length, 2);
 });
+
+test('filter memakai jenis dari timeline dan mempertahankan kelompok waktu yang cocok', () => {
+    const app = halaman(berhasil, [
+        { type: 'tim', g: 'Hari ini', unread: false },
+        { type: 'pengajuan', g: 'Kemarin', unread: true },
+        { type: 'tim', g: 'Lebih lama', unread: true },
+    ]);
+    assert.deepEqual(Object.fromEntries(app.chip.map(c => [c.kunci, c.jumlah])), {
+        semua: 3, belum: 2, pengajuan: 1, tim: 2,
+    });
+    app.filter = 'belum';
+    assert.deepEqual(Array.from(app.grup, g => g.judul), ['Kemarin', 'Lebih lama']);
+    app.filter = 'tim';
+    assert.deepEqual(Array.from(app.grup, g => g.judul), ['Hari ini', 'Lebih lama']);
+});
