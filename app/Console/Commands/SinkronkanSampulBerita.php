@@ -27,6 +27,7 @@ class SinkronkanSampulBerita extends Command
                     $path = $this->pathLokal($berita->sampul);
                     if ($path === null || ! $disk->exists($path)) {
                         $tidakDitemukan[] = $berita->id_berita;
+
                         continue;
                     }
 
