@@ -329,11 +329,7 @@
             var thn = document.getElementById('tahun_ajaran').value.trim();
             labelModal.textContent = '"' + sem + ' ' + thn + '"';
 
-            if (typeof modal.showModal === 'function') {
-                modal.showModal();
-            } else if (confirm('Aktifkan periode "' + sem + ' ' + thn + '"? Tahun akademik sebelumnya akan otomatis dinonaktifkan.')) {
-                form.submit();
-            }
+            modal.showModal();
         });
 
         btnBatal.addEventListener('click', function () { modal.close(); });
