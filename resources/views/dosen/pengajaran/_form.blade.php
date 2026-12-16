@@ -91,6 +91,7 @@
                 <span class="{{ $numClass }}">3</span>
                 <h2 id="h-dokumen" class="text-[15px] font-semibold">Dokumen Pendukung</h2>
             </div>
+            <p class="text-sm text-gray-600">Dosen utama dan dosen pengganti mengelola daftar dokumen yang sama. Perubahan yang Anda simpan berlaku untuk seluruh kelas ini.</p>
 
             <template x-for="(d, i) in dokumen" :key="d.id">
                 <div class="overflow-hidden rounded-lg border border-gray-200">

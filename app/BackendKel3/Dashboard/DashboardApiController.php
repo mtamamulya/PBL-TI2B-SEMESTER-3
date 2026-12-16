@@ -37,7 +37,7 @@ class DashboardApiController extends Controller
             'tahun_akademik' => $tahun?->tahun_akademik,
             'id_tahun_akademik' => $tahun?->id_tahun_akademik,
             'ringkasan' => [
-                'penugasan_mengajar' => $this->ringkasan->kelasDiampu($dosen, $tahun)->count(),
+                'penugasan_mengajar' => $this->ringkasan->jumlahKelasDiampu($dosen, $tahun),
                 'penelitian' => $this->ringkasan->hitungJenis($semua, 'penelitian'),
                 'pengabdian' => $this->ringkasan->hitungJenis($semua, 'pengabdian'),
                 'pengajuan_menunggu' => $menunggu->count(),

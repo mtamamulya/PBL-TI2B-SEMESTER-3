@@ -100,6 +100,7 @@ final class IsianKegiatanAdmin
             'angka' => ['numeric'],
             'rupiah' => ['numeric', 'min:0'],
             'tanggal' => ['date_format:Y-m-d'],
+            'tautan' => ['url', 'max:2048'],
             'berkas' => ['file', 'mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx,txt', 'max:5120'],
             default => ['string', 'max:10000'],
         };

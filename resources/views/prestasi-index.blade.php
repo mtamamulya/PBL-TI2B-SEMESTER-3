@@ -33,7 +33,7 @@
                         <path d="m21 21-4.3-4.3" />
                     </svg>
                     <input type="text" name="q" value="{{ $q ?? '' }}" x-model="q"
-                        placeholder="Cari prestasi, bidang lomba, atau capaian..." aria-label="Cari prestasi"
+                        placeholder="Cari prestasi, bidang prestasi, atau capaian..." aria-label="Cari prestasi"
                         class="h-10 w-full rounded-lg border border-[#DCE3EC] bg-white pl-10 pr-8 text-sm text-[#071E38] placeholder-[#7D8999] outline-none transition focus:border-[#2277FF] focus:ring-2 focus:ring-[#2277FF]/15">
                     <button type="button" x-cloak x-show="q.trim() !== ''" @click="q = ''" aria-label="Hapus pencarian"
                         class="absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer rounded p-0.5 text-[#7D8999] hover:text-[#071E38]">

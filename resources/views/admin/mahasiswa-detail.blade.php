@@ -7,12 +7,12 @@
 @section('title', 'Detail Mahasiswa')
 
 @php
-    $mhsId      = $mahasiswa['id'] ?? request()->route('id');
-    $mahasiswa  = $mahasiswa ?? [];
-    $academic   = $academic ?? [];
-    $history    = $history ?? [];
-    $kegiatan   = $kegiatan ?? [];
-    $sudahLulus = ($mahasiswa['status'] ?? '') === 'Lulus';
+    $mhsId       = $mahasiswa['id'] ?? request()->route('id');
+    $mahasiswa   = $mahasiswa ?? [];
+    $academic    = $academic ?? [];
+    $history     = $history ?? [];
+    $kegiatan    = $kegiatan ?? [];
+    $statusFinal = in_array($mahasiswa['status'] ?? '', ['Lulus', 'Drop Out', 'Meninggal Dunia'], true);
 
     $tag        = 'inline-flex items-center rounded-lg border border-[#AAC8F8] bg-[#CDDEF9] px-2 py-0.5 text-xs font-medium leading-4 tracking-[-0.12px] text-[#2277FF]';
     $cardShadow = 'shadow-[1px_0_3px_rgba(0,0,0,0.02),5px_2px_6px_rgba(0,0,0,0.02)]';
@@ -43,7 +43,7 @@
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6l6 6" /></svg>
             Kembali
         </a>
-        @unless ($sudahLulus)
+        @unless ($statusFinal)
             <a href="{{ route('admin.mahasiswa.edit', ['id' => $mhsId], false) }}" class="flex items-center justify-center gap-1 rounded-md bg-[#2277FF] px-4 py-2 text-lg font-medium tracking-[-0.18px] text-[#FEFEFE] shadow-[0_1px_2px_rgba(0,0,0,0.12)]">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" /><path d="M13.5 6.5l4 4" /></svg>
                 Edit Mahasiswa
