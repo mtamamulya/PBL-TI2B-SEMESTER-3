@@ -163,7 +163,7 @@ class KategoriKegiatanController extends Controller
     }
 
     /** Bentuk respons. Nama kunci mengikuti kolom database; `wajib` adalah kolom `aturan` (NOT NULL = true). */
-    public static function bentuk(Kategori $k, bool $denganIsian = false): array
+        public static function bentuk(Kategori $k, bool $denganIsian = false): array
     {
         $out = [
             'id_kategori' => $k->id_kategori,
@@ -177,11 +177,18 @@ class KategoriKegiatanController extends Controller
         ];
 
         if ($denganIsian) {
-            $out['isian'] = $k->isianKategori->map(function ($i) {
+            $opsiJenisDokumen = null;
+
+            $out['isian'] = $k->isianKategori->map(function ($i) use (&$opsiJenisDokumen) {
                 $row = self::bentukIsian($i);
 
                 $row['pilihan'] = PilihanBaku::opsi($i->jenis_input)
                     ?? IsianKegiatanAdmin::pilihanLama($i->input, $i->jenis_input);
+
+                if ($i->jenis_input === 'tautan') {
+                    $opsiJenisDokumen ??= PilihanBaku::opsi('jenis_dokumen');
+                    $row['jenis_dokumen_pilihan'] = $opsiJenisDokumen;
+                }
 
                 return $row;
             })->all();
@@ -191,6 +198,7 @@ class KategoriKegiatanController extends Controller
 
         return $out;
     }
+
 
     public static function bentukIsian(IsianKategori $i): array
     {

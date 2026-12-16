@@ -63,6 +63,17 @@ final class PilihanBaku
         ],
     ];
 
+    /**
+     * Pilihan tetap yang ditentukan sistem (tidak diambil dari database).
+     * Nilainya sama dengan yang dipakai form pengajuan ("Individu" / "Tim").
+     */
+    public const TETAP = [
+        'kepesertaan' => [
+            'label' => 'Pilihan: Kepesertaan',
+            'pilihan' => ['Individu', 'Tim'],
+        ],
+    ];
+
     /** Tipe isian biasa yang diketik atau diunggah pengaju. */
     public const BIASA = [
         'teks' => 'Teks pendek',
@@ -70,6 +81,7 @@ final class PilihanBaku
         'angka' => 'Angka',
         'tanggal' => 'Tanggal',
         'berkas' => 'Unggah berkas',
+        'tautan' => 'Tautan (Google Drive / URL)',
     ];
 
     /** Semua nilai jenis_input yang sah. */
@@ -78,6 +90,7 @@ final class PilihanBaku
         return array_merge(
             array_keys(self::BIASA),
             array_keys(self::DAFTAR),
+            array_keys(self::TETAP),
             array_keys(self::MASTER)
         );
     }
@@ -97,6 +110,10 @@ final class PilihanBaku
             } catch (\Throwable) {
                 return [];
             }
+        }
+
+        if (isset(self::TETAP[$jenis])) {
+            return self::TETAP[$jenis]['pilihan'];
         }
 
         if (! isset(self::DAFTAR[$jenis])) {
@@ -162,6 +179,15 @@ final class PilihanBaku
                 'label' => $info['label'],
                 'baku' => true,
                 'pilihan' => self::nilai($nilai),
+            ];
+        }
+
+        foreach (self::TETAP as $nilai => $info) {
+            $out[] = [
+                'nilai' => $nilai,
+                'label' => $info['label'],
+                'baku' => true,
+                'pilihan' => $info['pilihan'],
             ];
         }
 
