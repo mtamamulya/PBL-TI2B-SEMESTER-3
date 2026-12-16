@@ -594,4 +594,20 @@ class DashboardNotifikasiTest extends TestCase
         $this->postJson(self::NOTIFIKASI.'/baca-semua')->assertOk()->assertJsonPath('data.jumlah_ditandai', 0);
         $this->assertSame(1, Timeline::jumlahBelumDibaca($pemilik));
     }
+
+    public function test_pengelompokan_hari_di_web_dan_waktu_api_mengikuti_zona_tampilan(): void
+    {
+        config(['app.display_timezone' => 'Asia/Makassar']);
+        $this->travelTo(Carbon::parse('2026-12-01 16:30:00', 'UTC'));
+        $dosen = $this->dosen('Dosen Wita');
+        $kegiatan = $this->kegiatan($dosen, 'Pengabdian', 'Pelatihan');
+        $this->tambahStatus($kegiatan, 'diajukan', now()->subHour());
+        $this->tambahStatus($kegiatan, 'direview', now());
+        $this->actingAs($dosen);
+        $this->getJson(self::NOTIFIKASI)->assertOk()
+            ->assertJsonPath('data.0.waktu', '2026-12-02T00:30:00+08:00');
+        $data = $this->get('/notifikasi')->assertOk()->viewData('notifikasi');
+        $this->assertSame(['Hari ini', 'Kemarin'], array_column($data, 'g'));
+        $this->assertSame(['00.30', '23.30'], array_column($data, 'time'));
+    }
 }
