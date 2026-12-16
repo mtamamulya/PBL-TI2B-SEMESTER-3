@@ -17,6 +17,8 @@
 .skip-link:focus{transform:translateY(0)}
 .mahasiswa-shell [data-frontend-shell]{height:100%;min-height:0}
 .mahasiswa-shell .frontend-main{min-height:0;overscroll-behavior:contain}
+.mahasiswa-shell .student-notification-filters{scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.mahasiswa-shell .student-notification-filters::-webkit-scrollbar{display:none}
 .student-sidebar{background:linear-gradient(180deg,#1f66e5 0%,#1550bd 50%,#0b2f7a 100%);color:#fff}
 .student-nav-link{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:40px;border-radius:8px;padding:9px 12px;font-size:15px;line-height:22px;color:#fff;text-decoration:none}
 .student-sidebar a.student-nav-link:hover,.student-sidebar .student-nav-link.is-active{background:#fff;color:#1f66e5}
