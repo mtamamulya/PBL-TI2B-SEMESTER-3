@@ -195,11 +195,12 @@ class NotifikasiController extends Controller
                 'dibaca_pada' => $sekarang,
             ]);
 
+        $jumlah = 0;
         foreach ($baris->chunk(500) as $paket) {
-            NotifikasiDibaca::query()->insertOrIgnore($paket->values()->all());
+            $jumlah += NotifikasiDibaca::query()->insertOrIgnore($paket->values()->all());
         }
 
-        return ApiResponse::ok(['jumlah_ditandai' => $baris->count()], 'Semua notifikasi ditandai sudah dibaca.');
+        return ApiResponse::ok(['jumlah_ditandai' => $jumlah], 'Semua notifikasi ditandai sudah dibaca.');
     }
 
     private function kelompokWaktu(?Carbon $waktu): string

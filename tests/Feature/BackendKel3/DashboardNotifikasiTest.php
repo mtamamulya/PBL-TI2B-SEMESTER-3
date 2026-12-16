@@ -347,7 +347,7 @@ class DashboardNotifikasiTest extends TestCase
         $this->sebagai($a);
 
         $this->postJson(self::NOTIFIKASI.'/baca-semua')->assertOk()->assertJsonPath('data.jumlah_ditandai', 4);
-        $this->postJson(self::NOTIFIKASI.'/baca-semua')->assertOk(); // idempoten
+        $this->postJson(self::NOTIFIKASI.'/baca-semua')->assertOk()->assertJsonPath('data.jumlah_ditandai', 0);
         $this->assertDatabaseCount('notifikasi_dibaca', 4);
 
         $data = collect($this->getJson(self::NOTIFIKASI)->json('data'));
@@ -530,5 +530,18 @@ class DashboardNotifikasiTest extends TestCase
         $this->kegiatan($dosen, 'Penelitian', 'Riset');
         $this->actingAs($dosen)->get('/dosen/dashboard')->assertOk()
             ->assertSeeInOrder(['2020 — 0 kegiatan', '2025 — 0 kegiatan', '2026 — 1 kegiatan']);
+    }
+
+    public function test_baca_semua_mempertahankan_waktu_baca_pertama_dan_hanya_menghitung_sisanya(): void
+    {
+        ['a' => $a, 'k' => $k] = $this->skenario();
+        $this->sebagai($a);
+        $id = $this->idTimeline($k['p_diajukan']);
+        $this->postJson(self::NOTIFIKASI."/$id/baca")->assertOk();
+        $waktu = DB::table('notifikasi_dibaca')->value('dibaca_pada');
+        $this->travel(5)->minutes();
+
+        $this->postJson(self::NOTIFIKASI.'/baca-semua')->assertOk()->assertJsonPath('data.jumlah_ditandai', 3);
+        $this->assertDatabaseHas('notifikasi_dibaca', ['id_timeline' => $id, 'dibaca_pada' => $waktu]);
     }
 }
