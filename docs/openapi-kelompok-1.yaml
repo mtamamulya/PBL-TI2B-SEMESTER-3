@@ -3386,6 +3386,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/GalatValidasi'
+        '503':
+          description: |
+            GD pada PHP tidak tersedia atau pembuatan maupun penyimpanan PDF gagal.
+            Persetujuan dibatalkan. Tampilkan pesan dari `errors.aksi[0]` pada halaman tinjau.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GalatUmum'
 
   /prestasi:
     get:

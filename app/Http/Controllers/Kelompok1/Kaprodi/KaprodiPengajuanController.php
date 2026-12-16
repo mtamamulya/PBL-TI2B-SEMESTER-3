@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Kelompok1\Kaprodi;
 use App\Http\Controllers\Controller;
 use App\Repositories\SuratPersetujuanStore;
 use App\Repositories\TandaTanganStore;
+use App\Support\ApiException;
 use App\Support\PanggilApiWeb;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -116,9 +117,19 @@ class KaprodiPengajuanController extends Controller
         ]);
 
         if ($data['aksi'] === 'setujui') {
-            $respons = $this->apiPost("/kaprodi/pengajuan/{$id}/keputusan", [
-                'aksi' => 'setujui',
-            ]);
+            try {
+                $respons = $this->apiPost("/kaprodi/pengajuan/{$id}/keputusan", [
+                    'aksi' => 'setujui',
+                ]);
+            } catch (ApiException $e) {
+                if ($e->getStatusCode() < 500) {
+                    throw $e;
+                }
+
+                return redirect()->route('kaprodi.pengajuan.show', $id)->withErrors([
+                    'aksi' => $e->errors['aksi'][0] ?? 'Status persetujuan belum dapat dipastikan. Periksa status pengajuan sebelum mencoba lagi.',
+                ]);
+            }
 
             return redirect()
                 ->route('kaprodi.pengajuan.show', $id)
