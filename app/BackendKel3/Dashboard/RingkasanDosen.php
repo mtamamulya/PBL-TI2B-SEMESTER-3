@@ -147,7 +147,7 @@ class RingkasanDosen
         }
 
         return EnrollmentKelasMataKuliah::query()
-            ->where('id_dosen', $dosen->id_dosen)
+            ->untukDosen($dosen->id_dosen)
             ->when($tahun, fn ($q) => $q->whereHas(
                 'enrollmentMataKuliah',
                 fn ($sub) => $sub->where('id_tahun_akademik', $tahun->id_tahun_akademik)

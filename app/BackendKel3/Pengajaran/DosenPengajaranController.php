@@ -149,8 +149,7 @@ class DosenPengajaranController extends Controller
     {
         return EnrollmentKelasMataKuliah::with(self::RELASI)
             ->with(['pengganti' => fn ($q) => $q->where('id_dosen', $idDosen)->orderBy('pertemuan_mulai')])
-            ->where(fn ($q) => $q->where('id_dosen', $idDosen)
-                ->orWhereHas('pengganti', fn ($g) => $g->where('id_dosen', $idDosen)));
+            ->untukDosen($idDosen);
     }
 
     private function milikDosen(Request $request, int $id): EnrollmentKelasMataKuliah

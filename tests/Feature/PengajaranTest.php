@@ -391,4 +391,21 @@ class PengajaranTest extends TestCase
             'dokumen' => [],
         ])->assertNotFound();
     }
+
+    public function test_dashboard_menghitung_satu_kelas_pengganti_untuk_beberapa_pertemuan(): void
+    {
+        $utama = $this->dosen();
+        $pengganti = $this->dosen('Pengganti');
+        $kelas = $this->ampu($utama, $this->rombel(), $this->matkul());
+        foreach ([2, 6] as $nomor) {
+            $kelas->pengganti()->create([
+                'id_dosen' => $pengganti->getKey(), 'pertemuan_mulai' => $nomor, 'pertemuan_sampai' => $nomor,
+            ]);
+        }
+
+        $this->sebagai($pengganti)->getJson(self::API)->assertOk()->assertJsonCount(1, 'data.pengajaran');
+        $this->getJson('/api/v1/dosen/dashboard')->assertOk()->assertJsonPath('data.ringkasan.penugasan_mengajar', 1);
+        $kelas->pengganti()->delete();
+        $this->getJson('/api/v1/dosen/dashboard')->assertOk()->assertJsonPath('data.ringkasan.penugasan_mengajar', 0);
+    }
 }
