@@ -924,12 +924,19 @@ class PengajuanFormTest extends TestCase
     {
         $id = $this->createKegiatanInDb('Kegiatan Uji Detail');
 
-        $this->get(route('pengajuan.show', $id))
+        $response = $this->get(route('pengajuan.show', $id))
             ->assertOk()
             ->assertViewIs('mahasiswa.pengajuan.show')
             ->assertSee('Hapus pengajuan')
             ->assertDontSee('Preview surat')
             ->assertDontSee('Preview surat pengajuan');
+
+        $html = $response->getContent();
+        $actionsPosition = strpos($html, 'data-pengajuan-actions');
+        $historyPosition = strpos($html, 'Riwayat proses');
+        $this->assertNotFalse($actionsPosition);
+        $this->assertNotFalse($historyPosition);
+        $this->assertLessThan($historyPosition, $actionsPosition);
     }
 
     public function test_pengajuan_can_be_deleted_for_every_status(): void
