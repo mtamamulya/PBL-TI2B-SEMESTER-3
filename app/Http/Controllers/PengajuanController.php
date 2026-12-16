@@ -590,7 +590,7 @@ class PengajuanController extends Controller
 
     private function isFormFieldManagedSeparately(string $identity): bool
     {
-        return in_array($identity, ['participation', 'documents'], true);
+        return false;
     }
 
     private function formFieldIdentity(string $input): string
@@ -1652,7 +1652,7 @@ class PengajuanController extends Controller
                     }
                 }
             }],
-            'title' => ['required', 'string', 'max:255'],
+            'title' => ['nullable', 'string', 'max:255'],
             'participation' => ['nullable', Rule::in(['Individu', 'Tim'])],
             'member_ids' => ['exclude_unless:participation,Tim', 'required', 'array', 'min:1'],
             'member_ids.*' => ['required', 'integer', 'distinct', 'exists:users,id_user', Rule::notIn([(int) (Auth::id() ?? 0)])],
@@ -1777,6 +1777,26 @@ class PengajuanController extends Controller
         $validated['detail'] = $detail;
         $validated['documents'] = $this->normalizeDocumentNames($validated['documents'] ?? []);
         $validated['kategori_api'] = $kategoriApi;
+
+        $resolvedTitle = trim((string) ($validated['title'] ?? ''));
+        if ($resolvedTitle === '') {
+            foreach ($kategoriApi['isian'] ?? [] as $isian) {
+                $idIsian = $isian['id_isian_kategori'] ?? null;
+                $identity = $this->formFieldIdentity((string) ($isian['input'] ?? ''));
+                if ($idIsian !== null && in_array($identity, ['judul', 'judul kegiatan', 'nama kegiatan', 'nama lomba', 'topik', 'tema'], true)) {
+                    $rawVal = $detail[$idIsian] ?? null;
+                    $candidate = is_array($rawVal) ? implode(', ', array_filter($rawVal)) : trim((string) $rawVal);
+                    if ($candidate !== '') {
+                        $resolvedTitle = $candidate;
+                        break;
+                    }
+                }
+            }
+        }
+
+        $validated['title'] = $resolvedTitle !== ''
+            ? $resolvedTitle
+            : (trim((string) ($kategoriApi['nama_kategori'] ?? '')) ?: 'Pengajuan Kegiatan');
 
         return $validated;
     }
