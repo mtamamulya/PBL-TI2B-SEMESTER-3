@@ -5,13 +5,9 @@
     $kodeProdi = $profil['kode_prodi'];
     $logoFooter = \App\Support\ProfilProdiLanding::logoFooter($profil);
 
-    $email = is_string($profil['email'] ?? null) && trim($profil['email']) !== ''
-        ? trim($profil['email'])
-        : 'sekretariat@polines.ac.id';
+    $email = is_string($profil['email'] ?? null) ? trim($profil['email']) : '';
     $waDigits = preg_replace('/\D+/', '', (string) ($profil['no_wa'] ?? '')) ?? '';
-    $alamat = is_string($profil['alamat'] ?? null) && trim($profil['alamat']) !== ''
-        ? trim($profil['alamat'])
-        : 'Jl. Prof. H. Soedarto, S.H., Tembalang, Semarang 50275, Jawa Tengah';
+    $alamat = is_string($profil['alamat'] ?? null) ? trim($profil['alamat']) : '';
 
     $maps = "https://maps.app.goo.gl/8FZzXixPKbiW5kqp6";
 
@@ -25,7 +21,7 @@
     # Quick Links > Tentang TRK, Dosen, Kurikulum, Kabar TRK, Prestasi, Fasilitas, dan Layanan
     # Layanan > Daftar, Masuk, WhatsApp, Lihat di Peta, Hubungi Email
     $footerCols = [
-        'Tautan Cepat' => [
+        'Link Cepat' => [
             ['label' => 'Tentang '.$kodeProdi, 'url' => "#tentang"],
             ['label' => 'Dosen', 'url' => "#dosen"],
             ['label' => 'Kurikulum', 'url' => "#kurikulum"],
@@ -35,7 +31,8 @@
         ],
         'Lebih Lanjut' => [
             ['label' => 'Daftar', 'url' => "https://pmb.polines.ac.id"],
-            ['label' => 'Masuk', 'url' => route('login')]
+            ['label' => 'Masuk', 'url' => route('login')],
+            ['label' => 'Lihat di Peta', 'url' => $maps]
         ]
     ];
 @endphp
@@ -97,27 +94,17 @@
                         <div class="text-sm font-bold text-white sm:text-base">{{ $heading }}</div>
                         <div class="flex flex-col gap-1.5 sm:gap-2">
                             @foreach ($items as $item)
-                                <a href="{{ $item['url'] }}" class="text-xs text-[#CBD5E1] transition-colors hover:text-white sm:text-sm">{{ $item['label'] }}</a>
+                                <a href={{ $item['url'] }} class="text-xs text-[#CBD5E1] transition-colors hover:text-white sm:text-sm">{{ $item['label'] }}</a>
                             @endforeach
                         </div>
                     </div>
                 @endforeach
             </div>
 
-            {{-- Kolom 5: Hubungi Kami --}}
-            <div id="hubungi-kami" class="flex flex-col gap-2 sm:col-span-2 sm:gap-2.5 lg:col-span-1">
-                <div class="text-sm font-bold text-white sm:text-base">Hubungi Kami</div>
-                <div class="flex flex-col gap-2.5 text-xs text-[#CBD5E1] sm:text-sm">
-                    @if ($alamat !== '')
-                        <a href="{{ $maps }}"
-                           target="_blank"
-                           rel="noopener noreferrer"
-                           class="flex items-start gap-2.5 transition-colors hover:text-white">
-                            <x-icon name="map-pin" :size="15" class="mt-0.5 shrink-0 text-white/70" />
-                            <span class="leading-relaxed">{{ $alamat }}</span>
-                        </a>
-                    @endif
-
+            {{-- Kolom 5: Reach Us (baris kosong disembunyikan) --}}
+            <div class="flex flex-col gap-2 sm:col-span-2 sm:gap-2.5 lg:col-span-1">
+                <div class="text-sm font-bold text-white sm:text-base">Reach us</div>
+                <div class="flex flex-col gap-2 text-xs text-[#CBD5E1] sm:text-sm">
                     @if ($email !== '')
                         <a href="mailto:{{ $email }}" class="flex items-center gap-2.5 transition-colors hover:text-white">
                             <x-icon name="mail" :size="15" class="shrink-0 text-white/70" />
@@ -134,16 +121,32 @@
                             <span>+{{ $waDigits }}</span>
                         </a>
                     @endif
+
+                    @if ($alamat !== '')
+                        <div class="flex items-start gap-2.5">
+                            <x-icon name="map-pin" :size="15" class="mt-0.5 shrink-0 text-white/70" />
+                            <span>{{ $alamat }}</span>
+                        </div>
+                    @endif
                 </div>
             </div>
 
         </div>
 
-        {{-- Divider & Bottom Copyright --}}
+        {{-- Divider & Bottom Copyright (statis) --}}
         <div class="mt-6 border-t border-white/15 pt-4 sm:mt-7">
-            <p class="text-center text-[11px] text-[#A0AEC0] sm:text-xs">
-                &copy; 2026 {{ $profil['nama_prodi'] }} POLINES. All rights reserved.
-            </p>
+            <div class="flex flex-col items-center justify-between gap-2.5 text-[11px] text-[#A0AEC0] sm:text-xs md:flex-row">
+                <span>&copy; 2026 {{ $profil['nama_prodi'] }} POLINES. All rights reserved</span>
+                <span class="flex flex-wrap items-center justify-center gap-2 md:gap-3">
+                    <a href="#" class="hover:text-white transition-colors">Terms &amp; Conditions</a>
+                    <span>|</span>
+                    <a href="#" class="hover:text-white transition-colors">Privacy Policy</a>
+                    <span>|</span>
+                    <a href="#" class="hover:text-white transition-colors">Sitemap</a>
+                    <span>|</span>
+                    <a href="#" class="hover:text-white transition-colors">Disclaimer</a>
+                </span>
+            </div>
         </div>
 
     </div>
