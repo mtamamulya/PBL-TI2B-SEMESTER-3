@@ -181,7 +181,7 @@ class AdminTinjauPengajuanController extends Controller
             $link = $d['link_dokumen'] ?? '';
             if ($link === '') {
                 $url = '#';
-            } elseif (str_starts_with($link, 'http://') || str_starts_with($link, 'https://')) {
+            } elseif (str_starts_with($link, 'http://') || str_starts_with($link, 'https://') || str_starts_with($link, '/')) {
                 $url = $link;
             } else {
                 $url = Storage::disk('public')->url($link);
