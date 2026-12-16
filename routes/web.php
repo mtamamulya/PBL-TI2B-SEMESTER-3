@@ -15,6 +15,7 @@ use App\Http\Middleware\MahasiswaOnly;
 use App\Support\ApiClient;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\SuratHasilController;
 
 // Landing Page TRK
 Route::get('/', [LandingKel1HomeController::class, 'index'])->name('home');
@@ -209,6 +210,11 @@ Route::get('/pengajuan/{id}/edit', $redirectByRole('pengajuan.dosen.show', 'peng
 Route::get('/pengajuan/{id}', $redirectByRole('pengajuan.dosen.show', 'pengajuan.show'))->whereNumber('id');
 Route::get('/kegiatan/{id}/edit', $redirectByRole('dosen.kegiatan.edit', 'kegiatan.edit'))->whereNumber('id');
 Route::get('/kegiatan/{id}', $redirectByRole('dosen.kegiatan.show', 'kegiatan.show'))->whereNumber('id');
+
+Route::get('/surat-hasil/{dokumen}', [SuratHasilController::class, 'unduh'])
+    ->whereNumber('dokumen')
+    ->middleware('auth')
+    ->name('surat-hasil.unduh');
 
 require __DIR__.'/admin-kaprodi.php';
 require __DIR__.'/api-docs.php';
