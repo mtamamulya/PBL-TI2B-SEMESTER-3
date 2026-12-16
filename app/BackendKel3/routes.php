@@ -1,6 +1,7 @@
 <?php
 
 use App\BackendKel3\Autentikasi\PastikanDosenAktif;
+use App\BackendKel1\Autentikasi\PeranApi;
 use Illuminate\Support\Facades\Route;
 use Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful;
 
@@ -17,3 +18,10 @@ Route::middleware([EnsureFrontendRequestsAreStateful::class, 'auth:sanctum', Pas
         require __DIR__.'/Dashboard/routes.php';
     });
 });
+
+Route::middleware(['auth:sanctum', PeranApi::class.':4'])
+    ->prefix('mahasiswa')
+    ->name('api.mahasiswa.')
+    ->group(function () {
+        require __DIR__.'/Dashboard/mahasiswa-routes.php';
+    });

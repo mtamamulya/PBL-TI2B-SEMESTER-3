@@ -228,6 +228,56 @@ class MahasiswaNotifikasiTest extends TestCase
             ->assertJsonPath('ok', true);
     }
 
+    public function test_student_notification_api_lists_and_marks_notifications_read(): void
+    {
+        $mahasiswa = $this->user(4, 'notification-api@example.test');
+        $kegiatan = $this->kegiatan($mahasiswa, 'Kegiatan API');
+        $pertama = $this->tambahStatus($kegiatan, 'diajukan');
+        $kedua = $this->tambahStatus($kegiatan, 'direvisi', 'Perbaiki lampiran.');
+        $token = $mahasiswa->createToken('notification-test')->plainTextToken;
+
+        $this->getJson('/api/v1/mahasiswa/notifikasi')
+            ->assertUnauthorized();
+
+        $this->withToken($token)
+            ->getJson('/api/v1/mahasiswa/notifikasi')
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.0.id', 'k-'.$kedua->getKey())
+            ->assertJsonPath('data.0.unread', true)
+            ->assertJsonPath('data.0.body', 'Pengajuan "Kegiatan API" dikembalikan untuk diperbaiki. Catatan: Perbaiki lampiran.');
+
+        $this->withToken($token)
+            ->getJson('/api/v1/mahasiswa/notifikasi/ringkasan')
+            ->assertOk()
+            ->assertJsonPath('data.jumlah_belum_dibaca', 2)
+            ->assertJsonPath('data.terbaru.id', 'k-'.$kedua->getKey());
+
+        $this->withToken($token)
+            ->postJson('/api/v1/mahasiswa/notifikasi/k-'.$kedua->getKey().'/baca')
+            ->assertOk()
+            ->assertJsonPath('data.belum_dibaca', false);
+
+        $this->withToken($token)
+            ->postJson('/api/v1/mahasiswa/notifikasi/baca-semua')
+            ->assertOk()
+            ->assertJsonPath('data.jumlah_ditandai', 2);
+
+        $this->assertDatabaseHas('notifikasi_staf_dibaca', [
+            'id_user' => $mahasiswa->getKey(),
+            'kunci' => 'k-'.$pertama->getKey(),
+        ]);
+        $this->assertDatabaseHas('notifikasi_staf_dibaca', [
+            'id_user' => $mahasiswa->getKey(),
+            'kunci' => 'k-'.$kedua->getKey(),
+        ]);
+
+        $dosen = $this->user(3, 'notification-api-dosen@example.test');
+        $this->actingAs($dosen, 'sanctum')
+            ->getJson('/api/v1/mahasiswa/notifikasi')
+            ->assertForbidden();
+    }
+
     public function test_student_notification_summary_returns_latest_item_and_unread_count(): void
     {
         $mahasiswa = $this->user(4, 'summary-student@example.test');

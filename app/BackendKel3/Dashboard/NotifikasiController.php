@@ -90,6 +90,50 @@ class NotifikasiController extends Controller
         ]);
     }
 
+    public function daftarMahasiswaApi(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless($user instanceof User, 401);
+
+        return ApiResponse::ok(
+            $this->notifikasiMahasiswa()->daftar($user),
+            'Daftar notifikasi mahasiswa berhasil dimuat.'
+        );
+    }
+
+    public function ringkasanMahasiswaApi(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless($user instanceof User, 401);
+
+        return ApiResponse::ok(
+            $this->notifikasiMahasiswa()->ringkasan($user),
+            'Ringkasan notifikasi mahasiswa berhasil dimuat.'
+        );
+    }
+
+    public function tandaiMahasiswaDibacaApi(Request $request, string $kunci): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless($user instanceof User, 401);
+        if (! $this->notifikasiMahasiswa()->tandaiDibaca($user, $kunci)) {
+            return ApiResponse::gagal('Notifikasi tidak ditemukan.', 404);
+        }
+
+        return ApiResponse::ok(['kunci' => $kunci, 'belum_dibaca' => false], 'Notifikasi ditandai sudah dibaca.');
+    }
+
+    public function tandaiSemuaMahasiswaDibacaApi(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless($user instanceof User, 401);
+
+        return ApiResponse::ok(
+            ['jumlah_ditandai' => $this->notifikasiMahasiswa()->tandaiSemuaDibaca($user)],
+            'Semua notifikasi ditandai sudah dibaca.'
+        );
+    }
+
     public function tandaiMahasiswaDibaca(Request $request, string $kunci): JsonResponse
     {
         $user = $request->user();
