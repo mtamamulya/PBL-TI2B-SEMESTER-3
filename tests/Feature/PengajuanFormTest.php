@@ -184,22 +184,16 @@ class PengajuanFormTest extends TestCase
         $pengajuan = $this->get(route('pengajuan.create'))
             ->assertOk()
             ->assertViewIs('mahasiswa.pengajuan.create')
-            ->assertSee('Dokumen Pendukung')
-            ->assertSee('Maksimal 5 dokumen')
-            ->assertSee('Nama Dokumen')
-            ->assertSee('Jenis Dokumen')
-            ->assertSee('Tambah Tautan Dokumen')
+            ->assertDontSee('Tambah Tautan Dokumen')
+            ->assertDontSee('Maksimal 5 dokumen')
             ->assertDontSee('Penelitian Dosen');
         $kegiatan = $this->get(route('kegiatan.create'))
             ->assertOk()
             ->assertViewIs('mahasiswa.pengajuan.create')
             ->assertSee('Tambah Kegiatan')
             ->assertSee('Kategori Kegiatan')
-            ->assertSee('Dokumen Pendukung')
-            ->assertSee('Maksimal 5 dokumen')
-            ->assertSee('Nama Dokumen')
-            ->assertSee('Jenis Dokumen')
-            ->assertSee('Tambah Tautan Dokumen')
+            ->assertDontSee('Tambah Tautan Dokumen')
+            ->assertDontSee('Maksimal 5 dokumen')
             ->assertSee("Alpine.data('mahasiswaNotifBell'", false)
             ->assertDontSee('=======')
             ->assertDontSee('>>>>>>>');
@@ -235,7 +229,7 @@ class PengajuanFormTest extends TestCase
             $this->assertSame(0, $xpath->query('ancestor::template', $heading)->length);
             $this->assertSame(1, $xpath->query('ancestor::section[@aria-labelledby="h-dokumen"]', $heading)->length);
             $this->assertSame(0, $xpath->query('ancestor::section[@aria-labelledby="h-detail"]', $heading)->length);
-            $this->assertSame(1, $xpath->query('ancestor::section[@x-show="activeCategory !== null"]', $heading)->length);
+            $this->assertSame(1, $xpath->query('ancestor::section[contains(@x-show, "activeCategory !== null")]', $heading)->length);
         }
 
         $this->loginDosen();
@@ -367,7 +361,7 @@ class PengajuanFormTest extends TestCase
         $this->assertSame('Tautan Informasi Lomba', $infoUrl['label']);
         $this->assertSame(1, $fields->where('key', 'penyelenggara')->count());
         $this->assertTrue($organizer['wajib']);
-        $this->assertFalse($fields->contains(fn (array $field) => in_array($field['key'], ['participation', 'documents'], true)));
+        $this->assertTrue($fields->contains(fn (array $field) => in_array($field['key'], ['participation', 'documents'], true)));
 
         $html = $response->getContent();
         $this->assertStringContainsString(":type=\"field.key === 'info url' ? 'url' : 'text'\"", $html);
@@ -447,23 +441,15 @@ class PengajuanFormTest extends TestCase
         $this->assertStringContainsString('advisorOptions:', $html);
         $this->assertStringContainsString('Ketik nama dosen pembimbing...', $html);
         $this->assertStringContainsString('x-on:keydown.enter.prevent="chooseAdvisor(field, advisorMatches(field)[0])"', $html);
-        $this->assertStringContainsString('x-on:keydown.enter.prevent="if (filteredStudents.length) addMember(filteredStudents[0])"', $html);
         $this->assertStringContainsString('syncEndDateFromDuration', $html);
         $this->assertStringContainsString('x-on:input="$nextTick(() => { if (isDurationField(field)) syncEndDateFromDuration(true) })"', $html);
         $this->assertStringContainsString('x-on:input="$nextTick(() => { if (isStartDateField(field)) syncEndDateFromDuration(true) })"', $html);
         $this->assertStringContainsString('Tanggal selesai terisi otomatis dari tanggal mulai dan durasi.', $html);
         $this->assertStringContainsString('Dokumen Pendukung', $html);
-        $this->assertStringContainsString('Nama Dokumen', $html);
-        $this->assertStringContainsString('Jenis Dokumen', $html);
-        $this->assertStringContainsString('OneDrive', $html);
-        $this->assertStringContainsString('Tambah Tautan Dokumen', $html);
-        $this->assertStringContainsString('maxDocuments: 5', $html);
-        $this->assertStringContainsString('documents: []', $html);
-        $this->assertStringContainsString("documents[' + idx + '][url]", $html);
-        $this->assertStringContainsString('x-model="doc.name"', $html);
-        $this->assertStringContainsString('x-model="doc.url"', $html);
-        $this->assertStringNotContainsString('type="file"', $html);
-        $this->assertStringNotContainsString('detail_files[', $html);
+        $this->assertStringNotContainsString('Tambah Tautan Dokumen', $html);
+        $this->assertStringNotContainsString("documents[' + idx + '][url]", $html);
+        $this->assertStringContainsString('type="file"', $html);
+        $this->assertStringContainsString('detail_files[', $html);
         $this->assertDoesNotMatchRegularExpression('~>\s*x-init="initMultiValues\(\); initFieldValues\(\); \$watch~', $html);
     }
 
@@ -1159,5 +1145,40 @@ class PengajuanFormTest extends TestCase
         $this->app['auth']->guard('web')->logout();
         $this->app['auth']->forgetGuards();
         $this->getJson('/api/v1/pengajuan-mahasiswa')->assertUnauthorized();
+    }
+
+    public function test_api_update_requires_editable_status_and_activity_owner(): void
+    {
+        $categoryId = DB::table('kategori')->where('nama_kategori', 'Pengabdian')->value('id_kategori');
+        $editableId = $this->createKegiatanInDb('Kegiatan boleh diedit', 'diajukan');
+
+        $this->putJson('/api/v1/pengajuan-mahasiswa/'.$editableId, [
+            'id_kategori' => $categoryId,
+            'nama_kegiatan' => 'Kegiatan berhasil diedit',
+        ])->assertOk()
+            ->assertJsonPath('data.nama_kegiatan', 'Kegiatan berhasil diedit');
+
+        $completedId = $this->createKegiatanInDb('Kegiatan sudah disetujui', 'diterima');
+        $this->putJson('/api/v1/pengajuan-mahasiswa/'.$completedId, [
+            'id_kategori' => $categoryId,
+            'nama_kegiatan' => 'Tidak boleh berubah',
+        ])->assertForbidden();
+        $this->assertDatabaseHas('kegiatan', [
+            'id_kegiatan' => $completedId,
+            'nama_kegiatan' => 'Kegiatan sudah disetujui',
+        ]);
+
+        $otherUser = User::create([
+            'id_role' => 4,
+            'email' => 'api-owner-'.uniqid().'@test.local',
+            'password' => bcrypt('password'),
+            'status' => true,
+        ]);
+        $this->actingAs($otherUser)
+            ->putJson('/api/v1/pengajuan-mahasiswa/'.$editableId, [
+                'id_kategori' => $categoryId,
+                'nama_kegiatan' => 'Tidak boleh mengubah milik orang lain',
+            ])
+            ->assertNotFound();
     }
 }

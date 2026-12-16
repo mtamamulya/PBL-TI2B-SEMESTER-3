@@ -9,6 +9,7 @@ use App\Repositories\DosenStore;
 use App\Support\ApiClient;
 use App\Support\ApiException;
 use App\Support\FasilitasPublik;
+use App\Support\PrestasiPhotoStorage;
 use Illuminate\Support\Str;
 
 class LandingKel1HomeController extends Controller
@@ -18,7 +19,7 @@ class LandingKel1HomeController extends Controller
     public function index()
     {
         $prestasi = Prestasi::query()
-            ->with('kegiatan:id_kegiatan,nama_kegiatan')
+            ->with(['kegiatan:id_kegiatan,nama_kegiatan', 'buktiPrestasi'])
             ->latest('id_prestasi')
             ->take(8)
             ->get()
@@ -39,6 +40,7 @@ class LandingKel1HomeController extends Controller
                     'title' => $event ?: $record->nama_lomba,
                     'sub' => $record->bidang_lomba,
                     'catatan' => $record->catatan,
+                    'img' => PrestasiPhotoStorage::firstPhotoUrl($record->buktiPrestasi),
                 ];
             });
 
@@ -96,7 +98,7 @@ class LandingKel1HomeController extends Controller
                 'id' => $item['id_berita'] ?? null,
                 'title' => $item['judul_berita'] ?? 'Tanpa Judul',
                 'text' => Str::limit(strip_tags($item['isi_berita'] ?? ''), 120),
-                'img' => $item['sampul'] ?? null,
+                'img' => $item['sampul_url'] ?? (! empty($item['sampul']) ? asset('storage/'.$item['sampul']) : null),
             ])
             ->values()
             ->all();

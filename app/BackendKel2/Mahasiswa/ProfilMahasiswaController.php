@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Support\ApiClient;
 use App\Support\ApiException;
+use App\Support\ApiResponse;
 use App\Support\NimMahasiswa;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
@@ -103,6 +104,24 @@ class ProfilMahasiswaController extends Controller
         $user = $request->user();
         abort_unless($user instanceof User, 401);
 
+        return view('mahasiswa.mahasiswa.profil', $this->dataProfil($user));
+    }
+
+    public function apiShow(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless($user instanceof User, 401);
+
+        $viewData = $this->dataProfil($user);
+
+        return ApiResponse::ok([
+            'profile_incomplete' => $viewData['profileIncomplete'],
+            'profil' => $viewData['mahasiswa'],
+        ], 'Profil mahasiswa berhasil dimuat.');
+    }
+
+    private function dataProfil(User $user): array
+    {
         $user->loadMissing('mahasiswa');
         $mahasiswa = $user->mahasiswa;
 
@@ -125,7 +144,7 @@ class ProfilMahasiswaController extends Controller
                 ];
         }
 
-        return view('mahasiswa.mahasiswa.profil', [
+        return [
             'profileIncomplete' => $mahasiswa === null,
             'mahasiswa' => (object) [
                 'id_user' => $user->getKey(),
@@ -138,7 +157,7 @@ class ProfilMahasiswaController extends Controller
                 'jenjang' => $programStudi?->jenjang,
                 'status' => $mahasiswa?->status_mahasiswa ?? ($mahasiswa ? 'Belum diatur' : 'Belum terhubung'),
             ],
-        ]);
+        ];
     }
 
     public function kirimOtp(): JsonResponse

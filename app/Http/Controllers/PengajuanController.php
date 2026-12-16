@@ -378,7 +378,7 @@ class PengajuanController extends Controller
     private function filterCategoriesByRole(Collection $categories, ?string $targetRole, bool $onlySurat = false): Collection
     {
         $filtered = $categories->filter(function (array $kat) use ($targetRole, $onlySurat) {
-            if ($onlySurat && $targetRole !== 'dosen' && ! request()->routeIs('pengajuan.dosen.*') && ! $this->isKategoriButuhSurat($kat['kebutuhan'] ?? null)) {
+            if ($onlySurat && ! $this->isKategoriButuhSurat($kat['kebutuhan'] ?? null)) {
                 return false;
             }
 
@@ -590,7 +590,7 @@ class PengajuanController extends Controller
 
     private function isFormFieldManagedSeparately(string $identity): bool
     {
-        return in_array($identity, ['participation', 'documents'], true);
+        return false;
     }
 
     private function formFieldIdentity(string $input): string
@@ -1624,7 +1624,7 @@ class PengajuanController extends Controller
                     return;
                 }
 
-                if (! $request->routeIs('kegiatan.*', 'pengajuan.dosen.*') && ! $this->isKategoriButuhSurat($kategoriApi['kebutuhan'] ?? null)) {
+                if (! $request->routeIs('kegiatan.*') && ! $this->isKategoriButuhSurat($kategoriApi['kebutuhan'] ?? null)) {
                     $fail('Kategori ini tidak memerlukan surat. Silakan daftarkan langsung melalui menu Kegiatan.');
 
                     return;
@@ -1652,7 +1652,7 @@ class PengajuanController extends Controller
                     }
                 }
             }],
-            'title' => ['required', 'string', 'max:255'],
+            'title' => ['nullable', 'string', 'max:255'],
             'participation' => ['nullable', Rule::in(['Individu', 'Tim'])],
             'member_ids' => ['exclude_unless:participation,Tim', 'required', 'array', 'min:1'],
             'member_ids.*' => ['required', 'integer', 'distinct', 'exists:users,id_user', Rule::notIn([(int) (Auth::id() ?? 0)])],
@@ -1777,6 +1777,26 @@ class PengajuanController extends Controller
         $validated['detail'] = $detail;
         $validated['documents'] = $this->normalizeDocumentNames($validated['documents'] ?? []);
         $validated['kategori_api'] = $kategoriApi;
+
+        $resolvedTitle = trim((string) ($validated['title'] ?? ''));
+        if ($resolvedTitle === '') {
+            foreach ($kategoriApi['isian'] ?? [] as $isian) {
+                $idIsian = $isian['id_isian_kategori'] ?? null;
+                $identity = $this->formFieldIdentity((string) ($isian['input'] ?? ''));
+                if ($idIsian !== null && in_array($identity, ['judul', 'judul kegiatan', 'nama kegiatan', 'nama lomba', 'topik', 'tema'], true)) {
+                    $rawVal = $detail[$idIsian] ?? null;
+                    $candidate = is_array($rawVal) ? implode(', ', array_filter($rawVal)) : trim((string) $rawVal);
+                    if ($candidate !== '') {
+                        $resolvedTitle = $candidate;
+                        break;
+                    }
+                }
+            }
+        }
+
+        $validated['title'] = $resolvedTitle !== ''
+            ? $resolvedTitle
+            : (trim((string) ($kategoriApi['nama_kategori'] ?? '')) ?: 'Pengajuan Kegiatan');
 
         return $validated;
     }
@@ -2230,7 +2250,8 @@ class PengajuanController extends Controller
                         ? Carbon::parse($apiData['tanggal_sk'])->locale('id')->translatedFormat('j F Y')
                         : Carbon::now()->locale('id')->translatedFormat('j F Y');
 
-                    $template = $apiData['kategori']['template_surat']
+                    $template = ($apiData['kategori']['isi_surat'] ?? null)
+                        ?: ($apiData['kategori']['template_surat'] ?? null)
                         ?: "Dengan hormat,\n\nBerdasarkan pengajuan kegiatan mahasiswa Program Studi Teknologi Rekayasa Komputer, dengan ini Ketua Program Studi menerangkan dan menyetujui pelaksanaan kegiatan berikut:\n\nNama : [NAMA_PENGAJU]\nNIM / Identitas : [IDENTITAS]\nNama Kegiatan : [NAMA_KEGIATAN]\nTanggal : [TANGGAL]\nLokasi : [LOKASI]\n\nDemikian surat ini diterbitkan agar dapat dipergunakan sebagaimana mestinya. Atas perhatian dan kerja samanya, kami ucapkan terima kasih.";
 
                     $pemetaan = [
@@ -2332,7 +2353,8 @@ class PengajuanController extends Controller
             ? Carbon::parse($kegiatan->tanggal_sk)->locale('id')->translatedFormat('j F Y')
             : Carbon::now()->locale('id')->translatedFormat('j F Y');
 
-        $template = $kegiatan->kategori?->template_surat
+        $template = $kegiatan->kategori?->isi_surat
+            ?: $kegiatan->kategori?->template_surat
             ?: "Dengan hormat,\n\nBerdasarkan pengajuan kegiatan mahasiswa Program Studi Teknologi Rekayasa Komputer, dengan ini Ketua Program Studi menerangkan dan menyetujui pelaksanaan kegiatan berikut:\n\nNama : [NAMA_PENGAJU]\nNIM / Identitas : [IDENTITAS]\nNama Kegiatan : [NAMA_KEGIATAN]\nTanggal : [TANGGAL]\nLokasi : [LOKASI]\n\nDemikian surat ini diterbitkan agar dapat dipergunakan sebagaimana mestinya. Atas perhatian dan kerja samanya, kami ucapkan terima kasih.";
 
         $pemetaan = [

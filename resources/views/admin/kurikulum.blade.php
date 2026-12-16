@@ -22,10 +22,14 @@
     }
     #tabel-wrap .dt-layout-table .dt-layout-cell { width: 100%; padding: 0; overflow-x: auto; }
 
-    #tabel { width: 100%; min-width: 900px; table-layout: fixed; border-collapse: collapse; margin: 0 !important; font-size: 14px; color: #1C2024; }
-
-    /* Lebar kolom: dibagi rata (5 kolom x 20%) */
-    #tabel.dataTable > thead > tr > th { width: 20%; }
+    #tabel.dataTable > thead > tr > th:nth-child(1) { width: 21%; }
+    #tabel.dataTable > thead > tr > th:nth-child(2) { width: 14%; }
+    #tabel.dataTable > thead > tr > th:nth-child(3) { width: 19%; }
+    #tabel.dataTable > thead > tr > th:nth-child(4) { width: 13%; }
+    #tabel.dataTable > thead > tr > th:nth-child(5) { width: 17%; }
+    #tabel.dataTable > thead > tr > th:nth-child(6) { width: 16%; }
+    #tabel button:disabled { opacity: .45; cursor: not-allowed; }
+    #tabel { width: 100%; min-width: 1040px; table-layout: fixed; border-collapse: collapse; margin: 0 !important; font-size: 14px; color: #1C2024; }
 
     /* Header: latar abu penuh, semua kolom rata kiri */
     #tabel.dataTable > thead > tr > th {
@@ -160,6 +164,7 @@
                     <tr>
                         <th>Nama Kurikulum</th>
                         <th>Tahun Terbit</th>
+                        <th>Angkatan</th>
                         <th>Status</th>
                         <th>Aksi</th>
                         <th>Dokumen</th>
@@ -172,13 +177,17 @@
 
 {{-- ===================== POP-UP TAMBAH / EDIT ===================== --}}
 <div id="modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
-    <div class="w-full max-w-[425px] rounded-lg bg-white p-6 shadow-lg">
+    <div class="w-full max-w-[510px] max-h-[90vh] overflow-y-auto rounded-lg bg-white p-6 shadow-lg">
         <h3 id="modalTitle" class="text-lg font-semibold">Tambah Kurikulum</h3>
         <div class="mt-4 flex flex-col gap-3">
             <input id="fName" placeholder="Nama kurikulum" maxlength="120" class="h-9 w-full rounded-md border border-[#E4E4E7] bg-white px-3 text-sm outline-none focus:border-[#1F73FF]">
             <input id="fDesc" placeholder="Keterangan" maxlength="255" class="h-9 w-full rounded-md border border-[#E4E4E7] bg-white px-3 text-sm outline-none focus:border-[#1F73FF]">
             <input id="fYear" placeholder="Tahun terbit" inputmode="numeric" maxlength="4" class="h-9 w-full rounded-md border border-[#E4E4E7] bg-white px-3 text-sm outline-none focus:border-[#1F73FF]">
 
+            <fieldset>
+                <legend class="mb-2 text-sm font-medium">Berlaku untuk Angkatan <span class="font-normal text-gray-500">(opsional)</span></legend>
+                <div id="pilihanAngkatan" class="max-h-48 divide-y overflow-y-auto rounded-md border border-gray-200 text-sm" aria-live="polite"></div>
+            </fieldset>
             <label class="flex flex-col gap-1">
                 <span id="fPdfLabel" class="text-xs font-medium text-[#55555C]">Dokumen PDF (opsional, maks. 20 MB)</span>
                 <input id="fPdf" type="file" accept="application/pdf"
@@ -245,7 +254,10 @@
         return fetch(url, opts).then(function (res) {
             return res.json().catch(function () { return {}; }).then(function (json) {
                 if (!res.ok) {
-                    var msg = json.errors ? Object.values(json.errors)[0][0] : (json.message || 'Terjadi kesalahan, coba lagi.');
+                    var pesanValidasi = Object.values(json.errors || {}).reduce(function (pesan, daftar) {
+                        return pesan || (Array.isArray(daftar) ? daftar[0] : '');
+                    }, '');
+                    var msg = pesanValidasi || json.message || 'Terjadi kesalahan, coba lagi.';
                     throw new Error(msg);
                 }
                 return json;
@@ -278,6 +290,15 @@
             },
             { data: 'year', render: function (d, type) { return type === 'display' ? esc(d) : (parseInt(d, 10) || 0); } },
             {
+                data: 'angkatan',
+                render: function (years, type) {
+                    if (type !== 'display') return years.join(', ');
+                    return years.length ? '<div class="flex flex-wrap gap-1">' + years.map(y =>
+                        '<span class="rounded-md bg-blue-50 px-2 py-1 text-xs font-medium text-blue-700">' + esc(y) + '</span>'
+                    ).join('') + '</div>' : '<span class="text-xs text-gray-500">Belum ditetapkan</span>';
+                }
+            },
+            {
                 data: 'status',
                 render: function (d, type) {
                     if (type !== 'display') return d;
@@ -292,10 +313,11 @@
                 data: null, orderable: false, searchable: false,
                 render: function (d, type, r) {
                     var id = esc(r.id);
+                    var kunci = r.angkatan.length ? 'disabled title="Pindahkan atau lepaskan semua angkatan terlebih dahulu"' : '';
                     return '<div class="flex gap-2">' +
-                        '<button type="button" title="Ubah status" aria-label="Ubah status" data-act="toggle" data-id="' + id + '" class="flex size-8 cursor-pointer items-center justify-center rounded-md bg-[#FFF1D6] text-[#C77700]">' + I_REFRESH + '</button>' +
-                        '<button type="button" title="Edit keterangan" aria-label="Edit" data-act="edit" data-id="' + id + '" class="flex size-8 cursor-pointer items-center justify-center rounded-md bg-[#E3EDFF] text-[#1F73FF]">' + I_EDIT + '</button>' +
-                        '<button type="button" title="Hapus" aria-label="Hapus" data-act="delete" data-id="' + id + '" class="flex size-8 cursor-pointer items-center justify-center rounded-md bg-[#FFD9D9] text-[#E5484D]">' + I_TRASH + '</button>' +
+                        '<button type="button" ' + (kunci || 'title="Ubah status"') + ' aria-label="Ubah status" data-act="toggle" data-id="' + id + '" class="flex size-8 cursor-pointer items-center justify-center rounded-md bg-[#FFF1D6] text-[#C77700]">' + I_REFRESH + '</button>' +
+                        '<button type="button" title="Edit kurikulum" aria-label="Edit" data-act="edit" data-id="' + id + '" class="flex size-8 cursor-pointer items-center justify-center rounded-md bg-[#E3EDFF] text-[#1F73FF]">' + I_EDIT + '</button>' +
+                        '<button type="button" ' + (kunci || 'title="Hapus"') + ' aria-label="Hapus" data-act="delete" data-id="' + id + '" class="flex size-8 cursor-pointer items-center justify-center rounded-md bg-[#FFD9D9] text-[#E5484D]">' + I_TRASH + '</button>' +
                     '</div>';
                 }
             },
@@ -339,7 +361,10 @@
     /* ---------- pop-up tambah / edit ---------- */
     function showError(msg) { var e = $('fError'); e.textContent = msg; e.classList.remove('hidden'); }
 
+    @include('admin-kaprodi.kurikulum-angkatan-script')
+
     function openForm(row) {
+        muatAngkatan(row);
         editId = row ? row.id : null;
         $('modalTitle').textContent = row ? 'Edit Kurikulum' : 'Tambah Kurikulum';
         $('fName').value = row ? row.name : '';
@@ -362,6 +387,7 @@
         if (!/^\d{4}$/.test(year)) { showError('Tahun terbit harus 4 angka, mis. 2026.'); return; }
 
         var fd = new FormData();
+        if (!siapkanAngkatan(fd, name)) return;
         fd.append('name', name); fd.append('description', desc); fd.append('year', year);
         var file = $('fPdf').files[0];
         if (file) fd.append('pdf', file);
@@ -370,6 +396,7 @@
         busy = true; $('btnSave').disabled = true;
         request('POST', editId ? URL_BASE + '/' + encodeURIComponent(editId) : URL_BASE, fd)
             .then(function (json) {
+                if (fd.has('pindah_dari')) { window.location.reload(); return; }
                 if (editId) {
                     cariBaris(editId).data(json.data).draw(false);            // tetap di halaman yang sama
                 } else {
@@ -430,7 +457,7 @@
     modal.addEventListener('click', function (e) { if (e.target === modal) closeForm(); });
     document.addEventListener('keydown', function (e) {
         if (e.key === 'Escape') closeForm();
-        if (e.key === 'Enter' && !modal.classList.contains('hidden') && e.target.tagName === 'INPUT' && e.target.type !== 'file') save();
+        if (e.key === 'Enter' && !modal.classList.contains('hidden') && e.target.tagName === 'INPUT' && e.target.type !== 'file' && e.target.type !== 'checkbox') save();
     });
     // Cari di nama kurikulum
     $('q').addEventListener('input', function (e) { table.column(0).search(e.target.value.trim()).draw(); });

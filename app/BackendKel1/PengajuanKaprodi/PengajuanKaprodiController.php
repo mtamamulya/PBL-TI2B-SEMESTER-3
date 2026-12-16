@@ -85,7 +85,7 @@ class PengajuanKaprodiController extends Controller
 
         $k = $this->cariUntukKaprodi($id);
         if (! $k) {
-            return ApiResponse::gagal('Pengajuan kegiatan tidak ditemukan.');
+            return ApiResponse::gagal('Pengajuan kegiatan tidak ditemukan.', 404);
         }
 
         return ApiResponse::ok(PengajuanAdminController::bentuk($k, true));
@@ -99,7 +99,7 @@ class PengajuanKaprodiController extends Controller
 
         $k = $this->cariUntukKaprodi($id);
         if (! $k) {
-            return ApiResponse::gagal('Pengajuan kegiatan tidak ditemukan.');
+            return ApiResponse::gagal('Pengajuan kegiatan tidak ditemukan.', 404);
         }
 
         if ($k->statusTerkini?->status !== 'direview') {
@@ -129,7 +129,8 @@ class PengajuanKaprodiController extends Controller
                 : now();
 
             if ($data['aksi'] === 'setujui') {
-                (new Timeline)->forceFill([
+                $timeline = new Timeline;
+                $timeline->forceFill([
                     'id_kegiatan' => $k->id_kegiatan,
                     'status' => 'diterima',
                     'tanggal_status' => $waktuStatus,
@@ -137,6 +138,12 @@ class PengajuanKaprodiController extends Controller
                     'id_user' => $request->user()->getKey(),
                 ])->save();
                 app(SuratPersetujuanStore::class)->tandatangani((string) $k->getKey(), $request->user());
+
+                // Surat final (PDF) dicatat sebagai dokumen berjenis "Surat Hasil". Gagal membuat PDF = persetujuan dibatalkan.
+                app(SuratHasilService::class)->buat(
+                    PengajuanAdminController::bentuk($this->cariUntukKaprodi((int) $k->getKey()), true),
+                    $timeline
+                );
 
                 return;
             }

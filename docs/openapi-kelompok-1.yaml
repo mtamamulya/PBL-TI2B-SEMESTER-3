@@ -879,12 +879,75 @@ paths:
         '401':
           $ref: '#/components/responses/TidakLogin'
 
+  /kurikulum/opsi-angkatan:
+    get:
+      tags: [Kurikulum]
+      summary: Pilihan tahun masuk mahasiswa beserta kurikulum yang ditetapkan
+      description: Admin dan Kaprodi. Semua status mahasiswa disertakan. Tahun lama tanpa mahasiswa hanya bisa dilepas.
+      security:
+        - bearerAuth: []
+      parameters:
+        - {name: id_prodi, in: query, schema: {type: integer}}
+      responses:
+        '200':
+          description: Daftar tahun masuk dan pemilik penetapan.
+          content:
+            application/json:
+              example:
+                success: true
+                data: [{angkatan: 2025, terdaftar: true, id_kurikulum: 1, nama_kurikulum: Kurikulum 2024}]
+        '401':
+          $ref: '#/components/responses/TidakLogin'
+        '403':
+          $ref: '#/components/responses/DilarangPeran'
+        '422':
+          $ref: '#/components/responses/ValidasiGagal'
+
+  /kurikulum/{id}/pindah-angkatan:
+    post:
+      tags: [Kurikulum]
+      summary: Pindahkan satu angkatan ke kurikulum tujuan yang aktif
+      description: Admin dan Kaprodi. ID asal harus sesuai. Paket pengajaran dan penugasan lama dipertahankan.
+      security:
+        - bearerAuth: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [angkatan, id_kurikulum_asal, konfirmasi]
+              properties:
+                angkatan: {type: integer, minimum: 2000, maximum: 2100}
+                id_kurikulum_asal: {type: integer}
+                konfirmasi: {type: boolean, enum: [true]}
+      responses:
+        '200':
+          description: Penetapan dipindahkan.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KurikulumResponse'
+        '401':
+          $ref: '#/components/responses/TidakLogin'
+        '403':
+          $ref: '#/components/responses/DilarangPeran'
+        '404':
+          description: Kurikulum tujuan tidak ditemukan.
+        '409':
+          description: Penetapan asal sudah berubah.
+        '422':
+          $ref: '#/components/responses/ValidasiGagal'
+
   /kurikulum:
     get:
       tags: [Kurikulum]
       summary: Daftar kurikulum (berhalaman)
       description: Urut dari yang terbaru. Tanpa token.
       parameters:
+        - {name: kode_prodi, in: query, schema: {type: string}}
         - name: status
           in: query
           description: Saring berdasarkan status.
@@ -953,7 +1016,7 @@ paths:
     put:
       tags: [Kurikulum]
       summary: Ubah kurikulum
-      description: Peran **admin** atau **kaprodi**. Field diganti seluruhnya. Untuk mengirim PDF, pakai POST dengan `_method=PUT`.
+      description: Peran **admin** atau **kaprodi**. Angkatan yang tidak dikirim tetap dipertahankan. Untuk mengirim PDF, pakai POST dengan `_method=PUT`.
       security:
         - bearerAuth: []
       parameters:
@@ -1011,7 +1074,7 @@ paths:
     patch:
       tags: [Kurikulum]
       summary: Balik status aktif/nonaktif kurikulum
-      description: Peran **admin** atau **kaprodi**. Tidak butuh body; status dibalik dari nilai sekarang.
+      description: Peran **admin** atau **kaprodi**. Penonaktifan ditolak jika masih ada angkatan pengguna (409).
       security:
         - bearerAuth: []
       parameters:
@@ -2149,6 +2212,63 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ProfilProdiResponse'
+        '401':
+          $ref: '#/components/responses/TidakLogin'
+        '403':
+          $ref: '#/components/responses/DilarangPeran'
+        '422':
+          $ref: '#/components/responses/ValidasiGagal'
+
+  /prodi/profil/ketua:
+    get:
+      tags: [Profil Prodi]
+      summary: Lihat identitas Ketua Program Studi
+      description: Khusus Admin dan Kaprodi. Identitas ini tidak disertakan dalam profil publik.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Data berisi nama dan NIP, atau daftar kosong jika identitas belum lengkap.
+          content:
+            application/json:
+              example:
+                success: true
+                message: Data berhasil diambil.
+                data: {nama: Dr. Ketua Uji, nip: '001 234'}
+        '401':
+          $ref: '#/components/responses/TidakLogin'
+        '403':
+          $ref: '#/components/responses/DilarangPeran'
+    put:
+      tags: [Profil Prodi]
+      summary: Simpan identitas Ketua Program Studi
+      description: Khusus Admin. Perubahan angka NIP yang sudah tersimpan menonaktifkan tanda tangan aktif. Surat yang sudah ditandatangani tetap sama.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nama_kaprodi, nip_kaprodi]
+              properties:
+                nama_kaprodi:
+                  type: string
+                  maxLength: 150
+                nip_kaprodi:
+                  type: string
+                  maxLength: 25
+                  pattern: '^[0-9]+( +[0-9]+)*$'
+      responses:
+        '200':
+          description: Identitas tersimpan.
+          content:
+            application/json:
+              example:
+                success: true
+                message: Data Ketua Prodi berhasil disimpan.
+                data: {nip_berubah: false}
         '401':
           $ref: '#/components/responses/TidakLogin'
         '403':
@@ -3752,7 +3872,7 @@ paths:
     get:
       tags: [Penetapan Pengajaran]
       summary: Pilihan periode, angkatan, mata kuliah, kelas dan dosen
-      description: Admin dan Kaprodi. Kirim angkatan untuk mata kuliah. Tambahkan periode untuk daftar kelas.
+      description: Admin dan Kaprodi. Kirim angkatan untuk mata kuliah. Jika id_kurikulum null, angkatan belum ditetapkan. Tambahkan periode untuk daftar kelas.
       security:
         - bearerAuth: []
       parameters:
@@ -4335,8 +4455,8 @@ components:
       name: angkatan
       in: query
       description: |
-        Angkatan (tahun masuk mahasiswa, 4 digit). Memilih kurikulum yang berlaku bagi angkatan itu:
-        kurikulum dengan tahun mulai terbesar yang masih kurang dari atau sama dengan angkatan.
+        Tahun masuk mahasiswa. Kurikulum dipilih dari penetapan eksplisit per prodi dan angkatan.
+        Perubahan tahun terbit tidak mengubah penetapan.
         Angkatan yang belum punya kurikulum menghasilkan daftar kosong (200, bukan galat).
         Pada `/mata-kuliah` tidak boleh dikirim bersama `id_kurikulum` (422).
       schema:
@@ -6056,6 +6176,10 @@ components:
     Kurikulum:
       type: object
       properties:
+        angkatan:
+          type: array
+          items: {type: integer}
+          example: [2024, 2025]
         id_kurikulum:
           type: integer
           example: 3
@@ -6086,6 +6210,23 @@ components:
       type: object
       required: [nama_kurikulum, tahun_terbit]
       properties:
+        angkatan:
+          type: array
+          description: Daftar tahun masuk. Kirim daftar kosong untuk melepas semua. Multipart menerima teks JSON.
+          items: {type: integer, minimum: 2000, maximum: 2100}
+          uniqueItems: true
+        angkatan_awal:
+          type: array
+          description: Daftar awal terurut naik untuk mendeteksi perubahan bersamaan saat edit.
+          items: {type: integer}
+        pindah_dari:
+          type: object
+          additionalProperties: {type: integer}
+          description: Saat edit, petakan tahun yang dipindahkan ke ID kurikulum asal. Multipart menerima teks JSON.
+        konfirmasi:
+          type: integer
+          enum: [1]
+          description: Wajib untuk pemindahan.
         nama_kurikulum:
           type: string
           example: Kurikulum KBK 2026

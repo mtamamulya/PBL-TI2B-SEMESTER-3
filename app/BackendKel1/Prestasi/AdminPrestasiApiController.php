@@ -10,13 +10,14 @@ use App\Models\Kegiatan;
 use App\Models\Prestasi;
 use App\Models\User;
 use App\Support\ApiResponse;
+use App\Support\PrestasiPhotoStorage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
+use Throwable;
 
 class AdminPrestasiApiController extends Controller
 {
@@ -427,6 +428,8 @@ class AdminPrestasiApiController extends Controller
             'dokumen_pertahankan.*' => ['integer'],
             'dokumen_hapus' => ['nullable', 'array'],
             'dokumen_hapus.*' => ['integer'],
+            'foto' => ['nullable', 'array', 'max:5'],
+            'foto.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
         ];
 
         $validator = Validator::make($request->all(), $rules, [
@@ -543,7 +546,9 @@ class AdminPrestasiApiController extends Controller
             }
 
             $dokumenDipertahankan = $request->input('dokumen_pertahankan', []);
-            $dokumenDipertahankan = is_array($dokumenDipertahankan) ? $dokumenDipertahankan : [];
+            $dokumenDipertahankan = is_array($dokumenDipertahankan)
+                ? array_values(array_unique($dokumenDipertahankan))
+                : [];
             if ($item && $dokumenDipertahankan !== []) {
                 $buktiDipertahankan = $item->buktiPrestasi()
                     ->whereIn('id_bukti_prestasi', $dokumenDipertahankan)
@@ -563,17 +568,20 @@ class AdminPrestasiApiController extends Controller
             }
 
             $jumlahDipertahankan = count($dokumenDipertahankan);
-            if ($jumlahDokumenBaru + $jumlahDipertahankan === 0) {
-                $validator->errors()->add('dokumen', 'Tambahkan minimal satu tautan bukti prestasi.');
-            } elseif ($jumlahDokumenBaru + $jumlahDipertahankan > 5) {
-                $validator->errors()->add('dokumen', 'Maksimal 5 dokumen.');
+            $fotoBaru = $request->file('foto', []);
+            $jumlahFotoBaru = is_array($fotoBaru) ? count($fotoBaru) : 1;
+            $jumlahBukti = $jumlahDokumenBaru + $jumlahDipertahankan + $jumlahFotoBaru;
+            if ($jumlahBukti === 0) {
+                $validator->errors()->add('dokumen', 'Tambahkan minimal satu bukti prestasi berupa tautan atau foto.');
+            } elseif ($jumlahBukti > 5) {
+                $validator->errors()->add('foto', 'Maksimal 5 bukti prestasi.');
             }
         });
 
         return $validator->validate();
     }
 
-    /** Simpan data formulir dan tautan bukti prestasi. */
+    /** Simpan data formulir dan bukti prestasi. */
     private function simpan(array $data, ?Prestasi $item = null): void
     {
         $formData = Arr::only($data, [
@@ -605,46 +613,54 @@ class AdminPrestasiApiController extends Controller
         ];
         $dokumenDipertahankan = $data['dokumen_pertahankan'] ?? [];
 
-        DB::transaction(function () use ($data, $attributes, $item, $dokumenDipertahankan) {
+        $photoPaths = [];
+        try {
+            DB::transaction(function () use ($data, $attributes, $item, $dokumenDipertahankan, &$photoPaths) {
 
-            if ($item) {
-                $item->update($attributes);
+                if ($item) {
+                    $item->update($attributes);
 
-                $item->buktiPrestasi()
-                    ->whereNotIn('id_bukti_prestasi', $dokumenDipertahankan)
-                    ->delete();
-            } else {
-                $item = Prestasi::create($attributes);
-            }
-
-            if ($data['sumber'] === 'mandiri' && $data['bentuk'] === 'Tim') {
-                $daftarAnggota = collect($data['anggota'])
-                    ->map(fn ($anggota) => [
-                        'id_user' => (int) $anggota['id_user'],
-                        'peran' => strtolower($anggota['peran']),
-                    ])
-                    ->all();
-
-                AnggotaKegiatan::simpanDaftar($item, $daftarAnggota);
-            } else {
-                $item->anggota()->delete();
-            }
-
-            foreach ($data['dokumen'] ?? [] as $dokumen) {
-                if (blank($dokumen['url'] ?? null) || blank($dokumen['jenis'] ?? null)) {
-                    continue;
+                    $item->buktiPrestasi()
+                        ->whereNotIn('id_bukti_prestasi', $dokumenDipertahankan)
+                        ->delete();
+                } else {
+                    $item = Prestasi::create($attributes);
                 }
 
-                $jenis = JenisDokumen::firstOrCreate([
-                    'nama_jenis_dokumen' => $dokumen['jenis'],
-                ]);
-                $item->buktiPrestasi()->create([
-                    'id_jenis_dokumen' => $jenis->id_jenis_dokumen,
-                    'link' => $dokumen['url'],
-                    'nama_file' => mb_substr(basename(parse_url($dokumen['url'], PHP_URL_PATH) ?? '') ?: $dokumen['jenis'], 0, 255),
-                ]);
-            }
-        });
+                if ($data['sumber'] === 'mandiri' && $data['bentuk'] === 'Tim') {
+                    $daftarAnggota = collect($data['anggota'])
+                        ->map(fn ($anggota) => [
+                            'id_user' => (int) $anggota['id_user'],
+                            'peran' => strtolower($anggota['peran']),
+                        ])
+                        ->all();
+
+                    AnggotaKegiatan::simpanDaftar($item, $daftarAnggota);
+                } else {
+                    $item->anggota()->delete();
+                }
+
+                foreach ($data['dokumen'] ?? [] as $dokumen) {
+                    if (blank($dokumen['url'] ?? null) || blank($dokumen['jenis'] ?? null)) {
+                        continue;
+                    }
+
+                    $jenis = JenisDokumen::firstOrCreate([
+                        'nama_jenis_dokumen' => $dokumen['jenis'],
+                    ]);
+                    $item->buktiPrestasi()->create([
+                        'id_jenis_dokumen' => $jenis->id_jenis_dokumen,
+                        'link' => $dokumen['url'],
+                        'nama_file' => mb_substr(basename(parse_url($dokumen['url'], PHP_URL_PATH) ?? '') ?: $dokumen['jenis'], 0, 255),
+                    ]);
+                }
+
+                $photoPaths = PrestasiPhotoStorage::store($item, $data['foto'] ?? []);
+            });
+        } catch (Throwable $exception) {
+            PrestasiPhotoStorage::deleteUnreferenced($photoPaths);
+            throw $exception;
+        }
     }
 
     public function update(Request $request, int $id): JsonResponse
@@ -658,7 +674,9 @@ class AdminPrestasiApiController extends Controller
         $item = Prestasi::findOrFail($id);
 
         $data = $this->validasi($request, $item);
+        $oldPhotoPaths = PrestasiPhotoStorage::localPaths($item);
         $this->simpan($data, $item);
+        PrestasiPhotoStorage::deleteUnreferenced($oldPhotoPaths);
 
         return ApiResponse::ok(
             ['id_prestasi' => $item->id_prestasi],
@@ -688,9 +706,7 @@ class AdminPrestasiApiController extends Controller
             $item->delete();
         });
 
-        if ($berkasLokal !== []) {
-            Storage::disk('public')->delete($berkasLokal);
-        }
+        PrestasiPhotoStorage::deleteUnreferenced($berkasLokal);
 
         return ApiResponse::ok(
             null,
@@ -800,7 +816,7 @@ class AdminPrestasiApiController extends Controller
                 : 'Dokumentasi kegiatan',
             'nama' => $b->nama_file ?? basename($b->link),
             'ukuran' => '',
-            'url' => $b->link,
+            'url' => PrestasiPhotoStorage::url($b->link),
         ])->all();
 
         return [

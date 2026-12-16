@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Http\Controllers\Kelompok1\Admin\AdminPrestasiController;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -83,6 +84,24 @@ class AdminPrestasiApiClientTest extends TestCase
             && $sent->hasHeader('Authorization', 'Bearer token-pengujian')
             && $sent['nama_lomba'] === 'Contoh Prestasi'
             && ! isset($sent['_token']));
+    }
+
+    public function test_store_meneruskan_foto_sebagai_berkas_multipart(): void
+    {
+        Http::fake([
+            '*' => Http::response(['success' => true, 'message' => 'Prestasi berhasil ditambahkan.'], 201),
+        ]);
+        $photo = UploadedFile::fake()->image('dokumentasi.jpg');
+        $request = Request::create('/admin/prestasi', 'POST', [
+            '_token' => 'csrf-web',
+            'nama_lomba' => 'Prestasi dengan foto',
+        ], [], ['foto' => [$photo]]);
+
+        (new AdminPrestasiController)->store($request);
+
+        Http::assertSent(fn ($sent) => $sent->method() === 'POST'
+            && str_contains($sent->body(), 'name="foto[0]"')
+            && str_contains($sent->body(), 'filename="dokumentasi.jpg"'));
     }
 
     public function test_update_mengirim_put_tanpa_method_spoofing(): void

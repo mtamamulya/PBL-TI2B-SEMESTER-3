@@ -1654,7 +1654,7 @@
                   "key": "status",
                   "value": "",
                   "disabled": true,
-                  "description": "status"
+                  "description": "Gunakan draft untuk kegiatan yang belum pernah diajukan, atau isi status terakhir."
                 },
                 {
                   "key": "search",
@@ -1664,7 +1664,7 @@
                 }
               ]
             },
-            "description": "Daftar pengajuan"
+            "description": "Daftar pengajuan dengan tanggal_pengajuan pertama dan status_terkini. Gunakan endpoint timeline untuk riwayat lengkap."
           },
           "event": [
             {
@@ -1678,7 +1678,7 @@
                   "    const body = pm.response.json();",
                   "    pm.expect(body.status).to.eql(\"success\");",
                   "    pm.expect(body.data).to.be.an(\"array\");",
-                  "    body.data.forEach(row => pm.expect(row).to.include.all.keys(\"id_kegiatan\"));",
+                  "    body.data.forEach(row => pm.expect(row).to.include.all.keys(\"id_kegiatan\", \"tanggal_pengajuan\", \"status_terkini\"));",
                   "});"
                 ]
               }

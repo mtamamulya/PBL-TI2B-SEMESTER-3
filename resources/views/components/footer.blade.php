@@ -9,6 +9,8 @@
     $waDigits = preg_replace('/\D+/', '', (string) ($profil['no_wa'] ?? '')) ?? '';
     $alamat = is_string($profil['alamat'] ?? null) ? trim($profil['alamat']) : '';
 
+    $maps = "https://maps.app.goo.gl/8FZzXixPKbiW5kqp6";
+
     $sosmedList = array_filter([
         ['key' => 'instagram', 'label' => 'Instagram', 'url' => $profil['instagram'] ?? null],
         ['key' => 'youtube',   'label' => 'YouTube',   'url' => $profil['youtube'] ?? null],
@@ -19,7 +21,7 @@
     # Quick Links > Tentang TRK, Dosen, Kurikulum, Kabar TRK, Prestasi, Fasilitas, dan Layanan
     # Layanan > Daftar, Masuk, WhatsApp, Lihat di Peta, Hubungi Email
     $footerCols = [
-        'Quick Links' => [
+        'Link Cepat' => [
             ['label' => 'Tentang '.$kodeProdi, 'url' => "#tentang"],
             ['label' => 'Dosen', 'url' => "#dosen"],
             ['label' => 'Kurikulum', 'url' => "#kurikulum"],
@@ -27,10 +29,10 @@
             ['label' => 'Prestasi', 'url' => route('publik.prestasi.index')],
             ['label' => 'Fasilitas', 'url' => "#fasilitas"]
         ],
-        'Services' => [
+        'Lebih Lanjut' => [
             ['label' => 'Daftar', 'url' => "https://pmb.polines.ac.id"],
             ['label' => 'Masuk', 'url' => route('login')],
-            ['label' => 'Lihat di Peta', 'url' => "https://www.google.com/maps/place/Politeknik+Negeri+Semarang+(POLINES)/@-7.052481,110.4342498,653m/data=!3m1!1e3!4m6!3m5!1s0x2e708c0396ceec97:0x10b388f0c8411e72!8m2!3d-7.0526424!4d110.4344203!16s%2Fg%2F1232j0qr"]
+            ['label' => 'Lihat di Peta', 'url' => $maps]
         ]
     ];
 @endphp
@@ -64,7 +66,7 @@
                 <div class="max-w-[340px] font-['Plus_Jakarta_Sans',sans-serif] text-[#F5F5F5]">
                     <div class="text-sm font-bold tracking-wide sm:text-base">POLITEKNIK NEGERI SEMARANG</div>
                     <div class="mt-1 text-xs font-normal leading-relaxed text-[#D1D5DB] sm:text-sm">
-                        Jl. Prof. H. Soedarto, S.H., Tembalang, Semarang, Jawa Tengah 50275
+                        <a href="{{ $maps }}">Jl. Prof. H. Soedarto, S.H., Tembalang, Semarang, Jawa Tengah 50275</a>
                     </div>
                 </div>
 

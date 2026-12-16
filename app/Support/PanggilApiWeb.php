@@ -38,7 +38,7 @@ trait PanggilApiWeb
         $modulLokal = preg_match('~^/mahasiswa/(?:berita|katalog-mk|semester-berjalan|riwayat)(?:/|$)~', $path);
         $lokal = $modulLokal || ($skim
             ? ApiClient::satuAplikasi()
-            : blank(config('api_client.base_url')) && preg_match('~^/(?:(?:admin|kaprodi)/pengajuan|kategori-kegiatan)(?:/|$)~', $path));
+            : blank(config('api_client.base_url')) && preg_match('~^/(?:(?:admin|kaprodi)/pengajuan|kategori-kegiatan|jenis-kegiatan|tipe-isian)(?:/|$)~', $path));
         $apiLokal = $lokal && auth('web')->user()?->exists;
         if (! $apiLokal && (! app()->runningUnitTests() || $adaTokenSesi)) {
             return match ($metode) {

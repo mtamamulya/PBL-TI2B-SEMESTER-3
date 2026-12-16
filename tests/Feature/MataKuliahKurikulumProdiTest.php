@@ -33,6 +33,11 @@ class MataKuliahKurikulumProdiTest extends TestCase
                 'tahun_terbit' => 2024,
                 'status' => true,
             ]);
+            DB::table('kurikulum_angkatan')->insert([
+                'id_prodi' => $idProdi,
+                'id_kurikulum' => $idKurikulum,
+                'angkatan' => 2025,
+            ]);
             DB::table('mata_kuliah')->insert([
                 'id_kurikulum' => $idKurikulum,
                 'semester' => 1,

@@ -6,6 +6,7 @@ use App\Models\Berita;
 use App\Models\JenisKegiatan;
 use App\Models\Kategori;
 use App\Models\Kegiatan;
+use App\Models\Prestasi;
 use App\Models\Timeline;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -169,6 +170,114 @@ class MahasiswaNotifikasiTest extends TestCase
             ->assertViewHas('notifikasi', fn (array $notifikasi): bool => collect($notifikasi)->every(fn (array $item) => ! $item['unread']));
     }
 
+    public function test_tagged_student_receives_prestasi_notification_and_can_mark_it_read(): void
+    {
+        $pemilik = $this->user(4, 'prestasi-owner@example.test');
+        $mahasiswa = $this->user(4, 'prestasi-member@example.test');
+        $prestasi = Prestasi::create([
+            'id_user' => $pemilik->getKey(),
+            'created_by' => $pemilik->getKey(),
+            'capaian' => 'Juara 1',
+            'jenis_prestasi' => 'akademik',
+            'nama_lomba' => 'Kompetisi Tim',
+            'penyelenggara' => 'Politeknik Negeri',
+            'lokasi' => 'Semarang',
+            'tingkat_kejuaraan' => 'nasional',
+            'tanggal_mulai' => '2026-01-01',
+            'tanggal_selesai' => '2026-01-02',
+            'bentuk_partisipasi' => 'tim',
+        ]);
+        DB::table('anggota_kegiatan')->insert([
+            'id_prestasi' => $prestasi->getKey(),
+            'id_user' => $mahasiswa->getKey(),
+            'peran' => 'anggota',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $response = $this->actingAs($mahasiswa)
+            ->get(route('mahasiswa.notifikasi'))
+            ->assertOk();
+        $notifikasi = collect($response->viewData('notifikasi'))->firstWhere('id', 'p-'.$prestasi->getKey());
+
+        $this->assertNotNull($notifikasi);
+        $this->assertSame('tim', $notifikasi['type']);
+        $this->assertSame('Anda ditambahkan ke prestasi', $notifikasi['title']);
+        $this->assertSame(route('mahasiswa.prestasi', ['detail' => $prestasi->getKey()], false), $notifikasi['href']);
+        $this->assertTrue($notifikasi['unread']);
+
+        $this->get($notifikasi['href'])
+            ->assertOk()
+            ->assertViewHas('prestasiDetailId', $prestasi->getKey())
+            ->assertViewHas('prestasi', fn ($prestasiList): bool => $prestasiList->contains(
+                fn (array $item): bool => $item['id'] === $prestasi->getKey()
+                    && $item['ditag']
+                    && ! $item['bisaUbah']
+            ));
+
+        $this->post(route('mahasiswa.notifikasi.baca-semua'))
+            ->assertOk()
+            ->assertJsonPath('ok', true);
+        $this->assertDatabaseHas('notifikasi_staf_dibaca', [
+            'id_user' => $mahasiswa->getKey(),
+            'kunci' => 'p-'.$prestasi->getKey(),
+        ]);
+
+        $this->post(route('mahasiswa.notifikasi.baca', ['kunci' => 'p-'.$prestasi->getKey()]))
+            ->assertOk()
+            ->assertJsonPath('ok', true);
+    }
+
+    public function test_student_notification_api_lists_and_marks_notifications_read(): void
+    {
+        $mahasiswa = $this->user(4, 'notification-api@example.test');
+        $kegiatan = $this->kegiatan($mahasiswa, 'Kegiatan API');
+        $pertama = $this->tambahStatus($kegiatan, 'diajukan');
+        $kedua = $this->tambahStatus($kegiatan, 'direvisi', 'Perbaiki lampiran.');
+        $token = $mahasiswa->createToken('notification-test')->plainTextToken;
+
+        $this->getJson('/api/v1/mahasiswa/notifikasi')
+            ->assertUnauthorized();
+
+        $this->withToken($token)
+            ->getJson('/api/v1/mahasiswa/notifikasi')
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.0.id', 'k-'.$kedua->getKey())
+            ->assertJsonPath('data.0.unread', true)
+            ->assertJsonPath('data.0.body', 'Pengajuan "Kegiatan API" dikembalikan untuk diperbaiki. Catatan: Perbaiki lampiran.');
+
+        $this->withToken($token)
+            ->getJson('/api/v1/mahasiswa/notifikasi/ringkasan')
+            ->assertOk()
+            ->assertJsonPath('data.jumlah_belum_dibaca', 2)
+            ->assertJsonPath('data.terbaru.id', 'k-'.$kedua->getKey());
+
+        $this->withToken($token)
+            ->postJson('/api/v1/mahasiswa/notifikasi/k-'.$kedua->getKey().'/baca')
+            ->assertOk()
+            ->assertJsonPath('data.belum_dibaca', false);
+
+        $this->withToken($token)
+            ->postJson('/api/v1/mahasiswa/notifikasi/baca-semua')
+            ->assertOk()
+            ->assertJsonPath('data.jumlah_ditandai', 2);
+
+        $this->assertDatabaseHas('notifikasi_staf_dibaca', [
+            'id_user' => $mahasiswa->getKey(),
+            'kunci' => 'k-'.$pertama->getKey(),
+        ]);
+        $this->assertDatabaseHas('notifikasi_staf_dibaca', [
+            'id_user' => $mahasiswa->getKey(),
+            'kunci' => 'k-'.$kedua->getKey(),
+        ]);
+
+        $dosen = $this->user(3, 'notification-api-dosen@example.test');
+        $this->actingAs($dosen, 'sanctum')
+            ->getJson('/api/v1/mahasiswa/notifikasi')
+            ->assertForbidden();
+    }
+
     public function test_student_notification_summary_returns_latest_item_and_unread_count(): void
     {
         $mahasiswa = $this->user(4, 'summary-student@example.test');
@@ -197,6 +306,80 @@ class MahasiswaNotifikasiTest extends TestCase
 
         $this->assertSame('kegiatan', $item['type']);
         $this->assertSame(route('kegiatan.show', $riwayat->getKey(), false), $item['href']);
+    }
+
+    public function test_tagged_student_notification_opens_read_only_activity_history(): void
+    {
+        $pemilik = $this->user(4, 'activity-owner@example.test');
+        $teman = $this->user(4, 'tagged-student@example.test');
+        $kegiatan = $this->kegiatan($pemilik, 'Kegiatan Tim');
+        $tanggalMulai = DB::table('isian_kategori')->insertGetId([
+            'id_kategori' => $kegiatan->id_kategori,
+            'input' => 'Tanggal Mulai',
+            'jenis_input' => 'tanggal',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ], 'id_isian_kategori');
+        $penyelenggara = DB::table('isian_kategori')->insertGetId([
+            'id_kategori' => $kegiatan->id_kategori,
+            'input' => 'Tempat Magang',
+            'jenis_input' => 'teks',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ], 'id_isian_kategori');
+        $kegiatan->detail()->createMany([
+            ['id_isian_kategori' => $tanggalMulai, 'isian' => '2026-12-01'],
+            ['id_isian_kategori' => $penyelenggara, 'isian' => 'Politeknik Negeri'],
+        ]);
+        DB::table('anggota_kegiatan')->insert([
+            'id_kegiatan' => $kegiatan->getKey(),
+            'id_user' => $teman->getKey(),
+            'peran' => 'anggota',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $timeline = $this->tambahStatus($kegiatan, 'diajukan');
+
+        $this->actingAs($teman);
+        $notificationResponse = $this->get(route('mahasiswa.notifikasi'))->assertOk();
+        $notification = collect($notificationResponse->viewData('notifikasi'))
+            ->firstWhere('id', 'k-'.$timeline->getKey());
+
+        $this->assertSame('tim', $notification['type']);
+        $this->assertSame(route('kegiatan.show', $kegiatan->getKey(), false), $notification['href']);
+        $this->get($notification['href'])
+            ->assertOk()
+            ->assertSee('Riwayat Kegiatan')
+            ->assertSee('Kegiatan Tim')
+            ->assertSee('Diajukan')
+            ->assertSee('1 Desember 2026')
+            ->assertSee('Politeknik Negeri')
+            ->assertDontSee('Edit pengajuan')
+            ->assertDontSee('Hapus pengajuan')
+            ->assertDontSee('Edit kegiatan');
+
+        $this->get(route('kegiatan.index'))
+            ->assertOk()
+            ->assertViewHas('allActivities', function ($activities) use ($kegiatan): bool {
+                $activity = $activities->firstWhere('id', 'kegiatan-'.$kegiatan->getKey());
+
+                return $activity !== null
+                    && $activity['peran'] === 'Anggota'
+                    && $activity['editable'] === false
+                    && $activity['edit_url'] === null
+                    && $activity['detail_url'] === route('kegiatan.show', $kegiatan->getKey());
+            });
+        $this->get(route('pengajuan.index'))
+            ->assertOk()
+            ->assertViewHas('all', fn ($submissions): bool => $submissions->isEmpty());
+
+        $this->get(route('kegiatan.edit', $kegiatan->getKey()))->assertNotFound();
+        $this->put(route('kegiatan.update', $kegiatan->getKey()), ['nama_kegiatan' => 'Diubah'])->assertNotFound();
+        $this->delete(route('pengajuan.destroy', $kegiatan->getKey()))->assertNotFound();
+        $this->assertDatabaseHas('kegiatan', [
+            'id_kegiatan' => $kegiatan->getKey(),
+            'nama_kegiatan' => 'Kegiatan Tim',
+        ]);
     }
 
     public function test_student_notifications_group_older_items_by_calendar_date(): void
