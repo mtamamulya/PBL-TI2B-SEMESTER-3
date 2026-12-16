@@ -17,6 +17,8 @@
 .skip-link:focus{transform:translateY(0)}
 .mahasiswa-shell [data-frontend-shell]{height:100%;min-height:0}
 .mahasiswa-shell .frontend-main{min-height:0;overscroll-behavior:contain}
+.mahasiswa-shell .student-notification-filters{scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.mahasiswa-shell .student-notification-filters::-webkit-scrollbar{display:none}
 .student-sidebar{background:linear-gradient(180deg,#1f66e5 0%,#1550bd 50%,#0b2f7a 100%);color:#fff}
 .student-nav-link{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:40px;border-radius:8px;padding:9px 12px;font-size:15px;line-height:22px;color:#fff;text-decoration:none}
 .student-sidebar a.student-nav-link:hover,.student-sidebar .student-nav-link.is-active{background:#fff;color:#1f66e5}
@@ -46,11 +48,62 @@
     .frontend-main .dashboard-profile .group-hover\:text-white{overflow-wrap:anywhere}
 }
 @media(max-width:767px){
+    .mahasiswa-shell .mahasiswa-berita-filters{
+        flex-wrap:nowrap;
+        overscroll-behavior-inline:contain;
+        scrollbar-width:none;
+        -webkit-overflow-scrolling:touch;
+    }
+    .mahasiswa-shell .mahasiswa-berita-filters::-webkit-scrollbar{display:none}
+    .mahasiswa-shell .mahasiswa-course-page{gap:16px}
+    .mahasiswa-shell .mahasiswa-course-list{gap:12px;padding:14px}
+    .mahasiswa-shell .mahasiswa-course-list h2{font-size:18px;line-height:24px}
+    .mahasiswa-shell .mahasiswa-course-list>div:first-child p{font-size:13px;line-height:19px}
+    .mahasiswa-shell .mahasiswa-course-count{padding:6px 9px;font-size:12px;line-height:18px}
+    .mahasiswa-shell .mahasiswa-course-filters{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+    .mahasiswa-shell .mahasiswa-course-search{grid-column:1/-1;height:42px;padding-right:12px;padding-left:12px}
+    .mahasiswa-shell .mahasiswa-course-select{min-width:0;max-width:100%}
+    .mahasiswa-shell .mahasiswa-course-select>button[aria-controls]{height:42px;padding:0 12px}
+    .mahasiswa-shell .mahasiswa-course-menu{max-height:min(160px,35dvh);overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+    .mahasiswa-shell .mahasiswa-course-reset{height:42px;padding-right:12px;padding-left:12px}
+    .mahasiswa-shell .mahasiswa-course-item{gap:10px;padding:12px}
+    .mahasiswa-shell .mahasiswa-course-item dl{padding-top:10px}
+    .mahasiswa-shell .mahasiswa-course-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+    .mahasiswa-shell .mahasiswa-course-stat{min-height:0;padding:14px}
+    .mahasiswa-shell .mahasiswa-course-stat:last-child{grid-column:1/-1}
+    .mahasiswa-shell .mahasiswa-course-stat .tabular-nums{font-size:30px;line-height:36px}
+    .mahasiswa-shell .mahasiswa-course-stat .text-xl{font-size:18px;line-height:24px}
+    .mahasiswa-shell .mahasiswa-summary-card{min-height:112px;padding:14px}
+    .mahasiswa-shell .mahasiswa-summary-card .text-4xl{font-size:30px;line-height:36px}
+    .mahasiswa-shell .mahasiswa-summary-card .text-5xl{font-size:32px;line-height:38px}
+    .mahasiswa-shell .mahasiswa-summary-card .text-xl{font-size:16px;line-height:22px}
+    .mahasiswa-shell .mahasiswa-summary-card .text-lg{font-size:15px;line-height:21px}
+    .mahasiswa-shell .mahasiswa-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+    .mahasiswa-shell .mahasiswa-summary-grid .mahasiswa-summary-card:last-child{grid-column:1/-1}
+    .mahasiswa-shell .mahasiswa-mobile-filter-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:10px}
+    .mahasiswa-shell .mahasiswa-mobile-filter-grid .mahasiswa-filter-search{grid-column:1/-1;min-width:0}
+    .mahasiswa-shell .mahasiswa-mobile-filter-grid .mahasiswa-filter-dropdown{min-width:0}
+    .mahasiswa-shell .mahasiswa-mobile-filter-grid .mahasiswa-filter-reset{height:42px;min-height:42px}
+    .mahasiswa-shell .mahasiswa-filter-search{min-width:0}
+    .mahasiswa-shell .mahasiswa-filter-control{height:42px;min-height:42px}
+    .mahasiswa-shell .mahasiswa-filter-dropdown{max-width:100%}
+    .mahasiswa-shell .mahasiswa-filter-dropdown>button:first-of-type{height:42px;min-height:42px}
+    .mahasiswa-shell .mahasiswa-filter-menu,.mahasiswa-shell .mahasiswa-course-menu{max-height:min(160px,35dvh);min-width:0;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+    .mahasiswa-shell .mahasiswa-filter-menu>button,.mahasiswa-shell .mahasiswa-course-menu>button,.mahasiswa-shell .mahasiswa-filter-menu button{min-height:36px;font-size:14px}
+    .mahasiswa-shell .mahasiswa-filter-date-menu{right:0;left:auto;width:min(320px,calc(100vw - 32px));min-width:0;padding:14px}
+    .mahasiswa-shell .mahasiswa-form-section{padding:14px}
+    .mahasiswa-shell .frontend-main :where(select:not(.sr-only)){height:42px;padding-right:32px;padding-left:12px}
+    .mahasiswa-shell .frontend-main :where(section,article)[class~="p-4"],
+    .mahasiswa-shell .frontend-main :where(section,article)[class~="p-5"],
+    .mahasiswa-shell .frontend-main :where(section,article)[class~="p-6"],
+    .mahasiswa-shell .frontend-main :where(section,article)[class~="p-7"],
+    .mahasiswa-shell .frontend-main :where(section,article)[class~="p-8"]{padding:14px}
+    .mahasiswa-shell .frontend-main :where(.rounded-lg,.rounded-xl,.rounded-2xl):where(.p-5,.p-6,.p-7,.p-8){padding:14px}
     .mahasiswa-shell .frontend-main{padding:24px 16px 40px}
     .pengajuan-shell .frontend-main{padding:0}
     .mahasiswa-shell .frontend-main>div.flex.flex-col.gap-6{gap:16px}
     .mahasiswa-shell .frontend-main :where(.rounded-lg,.rounded-xl,.rounded-2xl):where(.p-5,.p-6,.p-7,.p-8){padding:16px 14px}
-    .mahasiswa-shell .frontend-main h1{font-size:26px;line-height:34px}
+    .mahasiswa-shell .frontend-main h1{font-size:24px;line-height:32px}
     .mahasiswa-shell .frontend-main h2{font-size:18px;line-height:26px}
     .mahasiswa-shell .dashboard-profile{padding:16px 14px}
     .mahasiswa-shell .dashboard-profile>div>div:first-child{gap:12px}
@@ -60,5 +113,15 @@
     .pengajuan-shell header .h-14{height:52px}
     .pengajuan-shell header .size-10{width:36px;height:36px}
     .pengajuan-shell header [aria-controls=mobile-pengajuan-nav]{min-height:40px;height:40px}
+}
+@media(max-width:359px){
+    .mahasiswa-shell .mahasiswa-course-filters{grid-template-columns:minmax(0,1fr)}
+    .mahasiswa-shell .mahasiswa-course-search{grid-column:auto}
+    .mahasiswa-shell .mahasiswa-course-summary-grid{grid-template-columns:minmax(0,1fr)}
+    .mahasiswa-shell .mahasiswa-course-stat:last-child{grid-column:auto}
+    .mahasiswa-shell .mahasiswa-summary-grid{grid-template-columns:minmax(0,1fr)}
+    .mahasiswa-shell .mahasiswa-summary-grid .mahasiswa-summary-card:last-child{grid-column:auto}
+    .mahasiswa-shell .mahasiswa-mobile-filter-grid{grid-template-columns:minmax(0,1fr)}
+    .mahasiswa-shell .mahasiswa-mobile-filter-grid .mahasiswa-filter-search{grid-column:auto}
 }
 @media(prefers-reduced-motion:reduce){.frontend-shell *{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
