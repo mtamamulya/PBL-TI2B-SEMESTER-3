@@ -507,4 +507,19 @@ class DashboardNotifikasiTest extends TestCase
         $this->assertSame(range(2020, 2026), array_keys($grafik));
         $this->assertSame([1, 0, 0, 0, 0, 1, 1], array_values($grafik));
     }
+
+    public function test_tahun_grafik_dan_tanggal_pembuatan_berganti_pada_tengah_malam_lokal(): void
+    {
+        config(['app.display_timezone' => 'Asia/Jakarta']);
+        $this->travelTo(Carbon::parse('2026-12-31 16:59:59', 'UTC'));
+        $dosen = $this->dosen('Dosen Desember');
+        $this->kegiatan($dosen, 'Penelitian', 'Sebelum tengah malam');
+        $this->travel(1)->second();
+        $this->kegiatan($dosen, 'Penelitian', 'Sesudah tengah malam');
+        $this->sebagai($dosen);
+        $grafik = $this->getJson(self::DASHBOARD)->assertOk()->json('data.grafik_per_tahun');
+        $this->assertSame(range(2021, 2027), array_keys($grafik));
+        $this->assertSame(1, $grafik[2026]);
+        $this->assertSame(1, $grafik[2027]);
+    }
 }

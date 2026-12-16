@@ -8,7 +8,6 @@ use App\Models\Kegiatan;
 use App\Models\TahunAkademik;
 use App\Models\User;
 use App\Support\SemesterAkademik;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 /**
@@ -97,19 +96,18 @@ class RingkasanDosen
     /** @return array<string,int> tahun => jumlah kegiatan (berdasar tanggal_mulai, cadangan created_at) */
     public function grafikPerTahun(Collection $kegiatan): array
     {
-        $sekarang = (int) now()->year;
+        $zona = config('app.display_timezone');
+        $sekarang = now($zona)->year;
         $grafik = [];
         for ($tahun = $sekarang - self::RENTANG_GRAFIK + 1; $tahun <= $sekarang; $tahun++) {
             $grafik[(string) $tahun] = 0;
         }
 
         foreach ($kegiatan as $item) {
-            $acuan = $item->tanggal_mulai ?? $item->created_at;
-            if ($acuan) {
-                $tahun = (string) Carbon::parse($acuan)->year;
-                if (array_key_exists($tahun, $grafik)) {
-                    $grafik[$tahun]++;
-                }
+            // Tanggal kegiatan sudah berupa tanggal kalender, hanya waktu pembuatan yang perlu dikonversi.
+            $tahun = $item->tanggal_mulai?->year ?? $item->created_at?->timezone($zona)->year;
+            if (isset($grafik[$tahun])) {
+                $grafik[$tahun]++;
             }
         }
 
