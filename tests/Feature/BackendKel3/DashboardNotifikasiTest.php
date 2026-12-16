@@ -484,4 +484,27 @@ class DashboardNotifikasiTest extends TestCase
             ->assertSee('Pembaruan Terakhir')
             ->assertViewHas('menunggu', fn ($rows) => $rows[0]['tanggal'] === '03 Jan 2026');
     }
+
+    public function test_grafik_tujuh_tahun_memakai_tanggal_detail_dan_mengabaikan_tahun_di_luar_rentang(): void
+    {
+        $this->travelTo(Carbon::parse('2026-06-01'));
+        $dosen = $this->dosen('Dosen Grafik');
+        $kategori = $this->kategori('Penelitian Terapan');
+        $isian = DB::table('isian_kategori')->insertGetId([
+            'id_kategori' => $kategori->getKey(), 'input' => 'Tanggal Mulai Kegiatan', 'jenis_input' => 'tanggal',
+        ], 'id_isian_kategori');
+
+        foreach (['2019-12-31', '2020-01-01', '2025-11-12', '2027-01-01'] as $tanggal) {
+            $kegiatan = $this->kegiatan($dosen, $kategori->nama_kategori, 'Penelitian '.$tanggal);
+            DB::table('detail_kegiatan')->insert([
+                'id_kegiatan' => $kegiatan->getKey(), 'id_isian_kategori' => $isian, 'isian' => $tanggal,
+            ]);
+        }
+        $this->kegiatan($dosen, 'Pengabdian', 'Tanpa tanggal');
+        $this->sebagai($dosen);
+        $grafik = $this->getJson(self::DASHBOARD)->assertOk()
+            ->assertJsonPath('data.ringkasan.penelitian', 4)->json('data.grafik_per_tahun');
+        $this->assertSame(range(2020, 2026), array_keys($grafik));
+        $this->assertSame([1, 0, 0, 0, 0, 1, 1], array_values($grafik));
+    }
 }
