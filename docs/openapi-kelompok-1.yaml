@@ -104,6 +104,8 @@ tags:
     description: Master data skim penelitian dan pengabdian.
   - name: Notifikasi Staf
     description: Notifikasi kegiatan dan berita untuk Admin dan Kaprodi, termasuk status baca per akun.
+  - name: Slideshow Prodi
+    description: Beranda menampilkan 1–5 slide aktif. Slide nonaktif tetap tersedia bagi staf.
   - name: Fasilitas Prodi
     description: Galeri publik dan pengelolaan fasilitas oleh Admin.
   - name: Dokumentasi Kegiatan
@@ -3657,6 +3659,125 @@ paths:
         '404':
           description: ID prestasi tidak ditemukan (respons ditangani handler Laravel).
 
+  /prodi/slideshow:
+    get:
+      tags: [Slideshow Prodi]
+      summary: Daftar slide aktif berurutan untuk beranda
+      description: Publik.
+      responses:
+        '200':
+          $ref: '#/components/responses/DaftarSlide'
+    post:
+      tags: [Slideshow Prodi]
+      summary: Tambah slide
+      description: Admin.
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/SlideInput'
+                - {type: object, required: [foto]}
+      responses:
+        '201':
+          description: Berhasil. ID slide tersedia di data.id.
+        '401': {$ref: '#/components/responses/TidakLogin'}
+        '403': {$ref: '#/components/responses/DilarangPeran'}
+        '422': {$ref: '#/components/responses/ValidasiGagal'}
+  /prodi/slideshow/staf:
+    get:
+      tags: [Slideshow Prodi]
+      summary: Daftar semua slide termasuk yang nonaktif
+      description: Admin dan Kaprodi.
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          $ref: '#/components/responses/DaftarSlide'
+        '401': {$ref: '#/components/responses/TidakLogin'}
+        '403': {$ref: '#/components/responses/DilarangPeran'}
+  /prodi/slideshow/{id}/foto:
+    get:
+      tags: [Slideshow Prodi]
+      summary: Unduh foto slide aktif
+      description: Publik.
+      parameters: [{$ref: '#/components/parameters/IdPath'}]
+      responses:
+        '200':
+          $ref: '#/components/responses/FotoSlide'
+        '404': {description: Slide tidak tersedia.}
+  /prodi/slideshow/staf/{id}/foto:
+    get:
+      tags: [Slideshow Prodi]
+      summary: Pratinjau foto termasuk slide nonaktif
+      description: Admin dan Kaprodi.
+      security: [{bearerAuth: []}]
+      parameters: [{$ref: '#/components/parameters/IdPath'}]
+      responses:
+        '200':
+          $ref: '#/components/responses/FotoSlide'
+        '401': {$ref: '#/components/responses/TidakLogin'}
+        '403': {$ref: '#/components/responses/DilarangPeran'}
+        '404': {description: Slide tidak tersedia.}
+  /prodi/slideshow/{id}:
+    put:
+      tags: [Slideshow Prodi]
+      summary: Ubah slide dan pertahankan foto bila tidak diganti
+      description: Admin. Untuk unggah foto gunakan POST multipart dengan _method=PUT.
+      security: [{bearerAuth: []}]
+      parameters: [{$ref: '#/components/parameters/IdPath'}]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/SlideInput'
+      responses:
+        '200':
+          description: Berhasil. ID slide tersedia di data.id.
+        '401': {$ref: '#/components/responses/TidakLogin'}
+        '403': {$ref: '#/components/responses/DilarangPeran'}
+        '404': {description: Slide tidak tersedia.}
+        '422': {$ref: '#/components/responses/ValidasiGagal'}
+    delete:
+      tags: [Slideshow Prodi]
+      summary: Hapus slide beserta fotonya
+      description: Admin.
+      security: [{bearerAuth: []}]
+      parameters: [{$ref: '#/components/parameters/IdPath'}]
+      responses:
+        '200':
+          description: Slide dihapus.
+        '401': {$ref: '#/components/responses/TidakLogin'}
+        '403': {$ref: '#/components/responses/DilarangPeran'}
+        '404': {description: Slide tidak tersedia.}
+        '422': {$ref: '#/components/responses/ValidasiGagal'}
+  /prodi/slideshow/{id}/urutan:
+    patch:
+      tags: [Slideshow Prodi]
+      summary: Geser satu posisi dalam urutan seluruh slide
+      description: Admin.
+      security: [{bearerAuth: []}]
+      parameters: [{$ref: '#/components/parameters/IdPath'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [arah]
+              properties:
+                arah: {type: string, enum: [naik, turun]}
+      responses:
+        '200':
+          description: Berhasil. ID slide tersedia di data.id.
+        '401': {$ref: '#/components/responses/TidakLogin'}
+        '403': {$ref: '#/components/responses/DilarangPeran'}
+        '404': {description: Slide tidak tersedia.}
+        '422': {$ref: '#/components/responses/ValidasiGagal'}
+
   /prodi/fasilitas:
     get:
       tags: [Fasilitas Prodi]
@@ -4621,6 +4742,32 @@ components:
         enum: [diajukan, direvisi, direview, ditolak, diterima, selesai]
 
   responses:
+    FotoSlide:
+      description: Isi biner foto slide.
+      content:
+        image/jpeg: {schema: {type: string, format: binary}}
+        image/png: {schema: {type: string, format: binary}}
+        image/webp: {schema: {type: string, format: binary}}
+    DaftarSlide:
+      description: Slide berurutan dengan URL foto relatif terhadap asal server.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              success: {type: boolean}
+              message: {type: string}
+              data:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id: {type: integer}
+                    judul: {type: string}
+                    keterangan: {type: string}
+                    aktif: {type: boolean}
+                    urutan: {type: integer}
+                    foto_url: {type: string}
     TidakLogin:
       description: Belum login atau token tidak valid/kedaluwarsa.
       content:
@@ -4726,6 +4873,14 @@ components:
                 - Email sudah dipakai akun lain.
 
   schemas:
+    SlideInput:
+      type: object
+      required: [judul, keterangan, aktif]
+      properties:
+        judul: {type: string, maxLength: 100}
+        keterangan: {type: string, maxLength: 300}
+        aktif: {type: integer, enum: [0, 1]}
+        foto: {type: string, format: binary, description: "JPG, JPEG, PNG atau WebP hingga 10 MB."}
     FasilitasInput:
       type: object
       required: [nama, urutan, tampil]

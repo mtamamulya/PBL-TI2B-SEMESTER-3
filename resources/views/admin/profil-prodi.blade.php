@@ -32,6 +32,7 @@
             @include('admin.profil-prodi._hanya-baca')
             @include('admin.profil-prodi._ketua')
         @endif
+        @include('admin.profil-prodi._slideshow')
         @include('admin.profil-prodi._fasilitas')
     </div>
 </main>

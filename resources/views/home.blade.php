@@ -28,17 +28,7 @@
     $A = 'https://api.builder.io/api/v1/image/assets/TEMP/';
     $ph = 'a0aec7389b59c267fe9e6cb147a75e605ac97963?width=718';
 
-    /*
-     * SLIDESHOW HERO (4 slide, pindah otomatis tiap 5 detik).
-     * Taruh foto di public/images/slides/ lalu isi nama filenya di 'img'.
-     * Ubah 'title' dan 'text' sesuai keterangan yang diinginkan.
-     */
-    $heroSlides = [
-        ['img' => 'images/slides/PBL.jpeg', 'title' => 'Pembelajaran Based-Learning (PBL)', 'text' => 'Mahasiswa '.$namaProdi.' mengimplementasikan Kecerdasan Buatan dengan meciptakan Alat Pendeteksi Suhu & Kelembapan dan Program monitoring berbasis website  yang bekerjasama dengan Rumah Sakit Nasional Diponegoro (RSND).'],
-        ['img' => 'images/slides/KKL.jpg', 'title' => 'Kuliah Kerja Lapangan (KKL)', 'text' => 'Mahasiswa '.$namaProdi.' melaksanakan Kuliah Kerja Lapangan (KKL) dengan mengunjungi AirNav Indonesia Kantor Cabang Denpasar untuk mempelajari sistem navigasi penerbangan dan teknologi komunikasi udara berbasis industri.'],
-        ['img' => 'images/slides/tefa.jpg', 'title' => 'Teaching Factory (TeFa)', 'text' => 'Mahasiswa '.$namaProdi.' melaksanakan kegiatan Teaching Factory (TeFa) melalui praktik langsung pengembangan perangkat lunak dan manajemen sistem jaringan untuk mempersiapkan keterampilan teknis yang siap kerja di industri.'],
-        ['img' => 'images/slides/magang.jpg', 'title' => 'Magang Industri', 'text' => 'Mahasiswa '.$namaProdi.' melaksanakan kegiatan Magang di Paragon Technology and Innovation untuk mendapatkan pengalaman kerja nyata dan mengimplementasikan solusi teknologi dalam mendukung inovasi perusahaan.'],
-    ];
+    $heroSlides = \App\BackendKel1\ProfilProdi\SlideshowProdi::beranda($namaProdi);
 
     $lecturers = [
         ['Kuwat Santoso, S.T., M.Kom.', '9567e6964bd3f0ffce100af25b3aba8273c8b22e?width=718'],
