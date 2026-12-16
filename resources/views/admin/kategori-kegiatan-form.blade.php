@@ -583,7 +583,8 @@
         $('kk-template').value = ROW.template_surat ?? '';
     }
     // Default "Butuh surat" (perilaku sekarang); data lama tanpa kebutuhan ikut default
-    const kebAwal = ROW?.kebutuhan === 'kegiatan' ? 'kegiatan' : 'surat';
+    const kebAwal = ROW ? (ROW.kebutuhan === 'kegiatan' ? 'kegiatan' : 'surat')
+        : @json(request()->query('kebutuhan') === 'kegiatan' ? 'kegiatan' : 'surat');
     document.querySelector(`input[name="kk-kebutuhan"][value="${kebAwal}"]`).checked = true;
     renderDaftar();   // sudah memanggil renderChips() dan renderPratinjau()
     bukaTab('data');

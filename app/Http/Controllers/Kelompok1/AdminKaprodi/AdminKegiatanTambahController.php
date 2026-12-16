@@ -178,9 +178,9 @@ class AdminKegiatanTambahController extends Controller
     }
 
     /**
-     * Kategori untuk kegiatan (bukan untuk surat), semua halaman, dari API.
+     * Kategori kegiatan dan surat untuk ditampilkan di formulir, semua halaman, dari API.
      *
-     * @return array<int, array{id_kategori:int, nama_kategori:string, jenis:?string}>
+     * @return array<int, array{id_kategori:int, nama_kategori:string, jenis:?string, langsung:bool}>
      */
     private function daftarKategori(): array
     {
@@ -188,7 +188,7 @@ class AdminKegiatanTambahController extends Controller
         $halaman = 1;
 
         do {
-            $hasil = ApiClient::pengguna()->get('/kategori-kegiatan', ['kebutuhan' => 'kegiatan', 'per_page' => 100, 'page' => $halaman]);
+            $hasil = ApiClient::pengguna()->get('/kategori-kegiatan', ['per_page' => 100, 'page' => $halaman]);
             $baris = array_merge($baris, $hasil['data'] ?? []);
             $terakhir = (int) ($hasil['meta']['last_page'] ?? 1);
             $halaman++;
@@ -198,6 +198,7 @@ class AdminKegiatanTambahController extends Controller
             'id_kategori' => (int) $k['id_kategori'],
             'nama_kategori' => (string) $k['nama_kategori'],
             'jenis' => $k['jenis'] ?? null,
+            'langsung' => ($k['kebutuhan'] ?? null) === 'kegiatan',
         ], $baris);
     }
 
