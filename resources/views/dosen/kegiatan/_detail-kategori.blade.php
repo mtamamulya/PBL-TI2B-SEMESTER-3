@@ -11,8 +11,9 @@
     $chevron     = '<svg class="pointer-events-none absolute top-1/2 right-3.5 size-4 -translate-y-1/2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
 @endphp
 
-<template x-for="f in medan" :key="kategori + '-' + f.nama">
-    <div class="flex flex-col gap-2">
+<template x-for="(f, i) in medan" :key="kategori + '-' + f.nama">
+    {{-- Isian terakhir melebar penuh kalau jumlah isiannya ganjil (sendirian di barisnya). --}}
+    <div class="flex flex-col gap-2" :class="{ 'md:col-span-2': i === medan.length - 1 && medan.length % 2 === 1 }">
         <label :for="`d-${f.nama}`" class="{{ $labelClass }}"><span x-text="f.label"></span> <span x-show="f.wajib" class="text-red-500" aria-label="wajib">*</span></label>
 
         {{-- Dropdown --}}
