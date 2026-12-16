@@ -1,8 +1,6 @@
 {{--
-    Isian tambahan yang berubah menurut kategori. Dipakai create.blade.php dan edit.blade.php.
-    Diletakkan DI DALAM grid kartu "Informasi Kegiatan", jadi isian ini tampil menyatu dengan isian lainnya
-    (memakai kategori, medan, dan nilai dari komponen Alpine form).
-    Daftar isian ada di _medan-kategori.php.
+    Isian yang masih memakai konfigurasi layout lokal.
+    Isian Penelitian dan Pengabdian dimuat dari pengaturan admin pada create.blade.php.
     Memakai x-if (bukan x-show) supaya isian kategori lain tidak ikut divalidasi atau dikirim.
 --}}
 @php

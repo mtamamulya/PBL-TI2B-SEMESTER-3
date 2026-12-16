@@ -3,20 +3,8 @@
 @section('title', 'Ajukan Kegiatan')
 
 @php
-    // Isian tambahan per kategori (edit daftarnya di _medan-kategori.php) dan nilai awal form
+    // Isian khusus kategori lain tetap memakai konfigurasi lokal; penelitian mengikuti pengaturan admin.
     $medanKategori = require resource_path('views/dosen/kegiatan/_medan-kategori.php');
-    foreach (['Penelitian', 'Pengabdian'] as $modul) {
-        $sebelumnya = \App\Models\Kegiatan::untukUser(auth()->user())
-            ->whereHas('kategori', fn ($q) => $q->where('nama_kategori', $modul))
-            ->pluck('nama_kegiatan', 'id_kegiatan');
-        foreach ($medanKategori[$modul]['medan'] as &$field) {
-            if ($field['nama'] === 'sebelumnya') {
-                $field['opsi'] = $sebelumnya->keys()->values();
-                $field['labels'] = $sebelumnya;
-            }
-        }
-        unset($field);
-    }
     $awal = ['kategori' => '', 'nilai' => []];
 
     $kandidat = [];
@@ -76,6 +64,7 @@
                         </select>
                         {!! $chevron !!}
                         <p x-show="pesanKategori" x-text="pesanKategori" role="status"></p>
+                        <p class="mt-1 text-xs text-gray-500">Pilih kategori Penelitian untuk memuat isian tambahan yang sudah diatur admin.</p>
                     </div>
                 </div>
                 <div class="flex flex-col gap-2">
@@ -86,9 +75,12 @@
                 </div>
 
                 <div class="flex flex-col gap-2 md:col-span-2">
-                    <label for="nama" class="{{ $labelClass }}">Nama kegiatan</label>
+                    <label for="nama" class="{{ $labelClass }}" x-text="judulAdmin?.input || 'Nama kegiatan'"></label>
                     <input id="nama" name="nama_kegiatan" type="text" required
-                           placeholder="Seminar nasional AI 2026" class="{{ $inputClass }}">
+                           x-model="judulKegiatan" placeholder="Seminar nasional AI 2026" class="{{ $inputClass }}">
+                    <template x-if="judulAdmin">
+                        <input type="hidden" :name="`detail[${judulAdmin.input}]`" :value="judulKegiatan">
+                    </template>
                 </div>
 
                 <div class="flex flex-col gap-2">
@@ -118,8 +110,105 @@
                     <input id="selesai" name="tanggal_selesai" type="date" required x-model="selesai" :min="mulai" class="{{ $inputClass }}">
                 </div>
 
-                {{-- Isian tambahan yang berubah menurut kategori --}}
+                {{-- Isian admin dirender dalam grid yang sama dengan form kegiatan --}}
                 @include('dosen.kegiatan._detail-kategori')
+
+                <template x-for="f in isianAdminTampil" :key="f.id_isian_kategori">
+                    <div class="flex flex-col gap-2" :class="f.jenis_input === 'berkas' ? 'md:col-span-2' : ''">
+                        <label class="{{ $labelClass }}" :for="`isian-admin-${f.id_isian_kategori}`">
+                            <span x-text="f.input"></span>
+                            <span x-show="f.wajib" class="text-red-600">*</span>
+                        </label>
+
+                        <template x-if="f.jenis_input === 'berkas'">
+                            <p class="rounded-md border border-gray-200 bg-white px-3.5 py-3 text-sm text-gray-600">
+                                Tambahkan dokumen ini pada bagian Dokumen Pendukung di bawah menggunakan tautan berkas.
+                            </p>
+                        </template>
+
+                        <template x-if="f.jenis_input !== 'berkas'">
+                            <div class="flex flex-col gap-2">
+                                <template x-for="(jawaban, index) in jawabanAdmin[f.id_isian_kategori]" :key="`${f.id_isian_kategori}-${index}`">
+                                    <div>
+                                        <template x-if="f.jenis_input === 'ranah'">
+                                            <input :id="`isian-admin-${f.id_isian_kategori}-${index}`"
+                                                   :name="Number(f.jumlah_isian) === 0 ? `detail[${f.input}][]` : `detail[${f.input}]`"
+                                                   type="text" readonly :required="f.wajib"
+                                                   :value="nilaiRanah" placeholder="Terisi otomatis dari skim"
+                                                   class="{{ $inputClass }} bg-gray-50 text-gray-500">
+                                        </template>
+                                        <template x-if="!f.pilihan?.length && ['skim', 'penelitian_sebelumnya'].includes(f.jenis_input)">
+                                            <div class="relative">
+                                                <select :id="`isian-admin-${f.id_isian_kategori}-${index}`"
+                                                        :name="Number(f.jumlah_isian) === 0 ? `detail[${f.input}][]` : `detail[${f.input}]`"
+                                                        disabled class="{{ $selectClass }} text-gray-500">
+                                                    <option value="" x-text="`Belum ada opsi ${f.input.toLowerCase()}`"></option>
+                                                </select>
+                                                {!! $chevron !!}
+                                            </div>
+                                        </template>
+                                        <template x-if="f.pilihan?.length">
+                                            <div class="relative">
+                                                <select :id="`isian-admin-${f.id_isian_kategori}-${index}`"
+                                                        :name="Number(f.jumlah_isian) === 0 ? `detail[${f.input}][]` : `detail[${f.input}]`"
+                                                        :required="f.wajib && (Number(f.jumlah_isian) !== 0 || index === 0)"
+                                                        :value="jawaban"
+                                                        x-on:change="jawabanAdmin[f.id_isian_kategori][index] = $event.target.value"
+                                                        class="{{ $selectClass }}">
+                                                    <option value="" x-text="`Pilih ${f.input.toLowerCase()}`"></option>
+                                                    <template x-for="(opsi, opsiIndex) in f.pilihan" :key="opsi.nilai ?? opsiIndex">
+                                                        <option :value="opsi.nilai ?? opsi" x-text="opsi.label ?? opsi"></option>
+                                                    </template>
+                                                </select>
+                                                {!! $chevron !!}
+                                            </div>
+                                        </template>
+                                        <template x-if="!f.pilihan?.length && f.jenis_input === 'paragraf'">
+                                            <textarea :id="`isian-admin-${f.id_isian_kategori}-${index}`"
+                                                      :name="Number(f.jumlah_isian) === 0 ? `detail[${f.input}][]` : `detail[${f.input}]`"
+                                                      rows="3" :required="f.wajib && (Number(f.jumlah_isian) !== 0 || index === 0)"
+                                                      :value="jawaban"
+                                                      x-on:input="jawabanAdmin[f.id_isian_kategori][index] = $event.target.value"
+                                                      class="w-full rounded-lg border border-gray-200 bg-white px-3.5 py-2 text-[15px] text-gray-900"></textarea>
+                                        </template>
+                                        <template x-if="!f.pilihan?.length && f.jenis_input === 'rupiah'">
+                                            <input :id="`isian-admin-${f.id_isian_kategori}-${index}`"
+                                                   :name="Number(f.jumlah_isian) === 0 ? `detail[${f.input}][]` : `detail[${f.input}]`"
+                                                   type="text" inputmode="numeric" placeholder="Rp"
+                                                   :required="f.wajib && (Number(f.jumlah_isian) !== 0 || index === 0)"
+                                                   :value="jawaban"
+                                                   x-on:input="jawabanAdmin[f.id_isian_kategori][index] = $event.target.value = $event.target.value.replace(/\D/g, '').replace(/\B(?=(\d{3})+(?!\d))/g, '.')"
+                                                   class="{{ $inputClass }}">
+                                        </template>
+                                        <template x-if="!f.pilihan?.length && f.jenis_input !== 'paragraf' && f.jenis_input !== 'ranah' && f.jenis_input !== 'rupiah'">
+                                            <input :id="`isian-admin-${f.id_isian_kategori}-${index}`"
+                                                   :name="Number(f.jumlah_isian) === 0 ? `detail[${f.input}][]` : `detail[${f.input}]`"
+                                                   :type="f.jenis_input === 'angka' ? 'number' : (f.jenis_input === 'tanggal' ? 'date' : 'text')"
+                                                   :inputmode="f.jenis_input === 'angka' ? 'numeric' : null"
+                                                   :min="f.jenis_input === 'angka' ? 0 : null"
+                                                   :required="f.wajib && (Number(f.jumlah_isian) !== 0 || index === 0)"
+                                                   :value="jawaban"
+                                                   x-on:input="jawabanAdmin[f.id_isian_kategori][index] = $event.target.value"
+                                                   class="{{ $inputClass }}">
+                                        </template>
+                                        <button x-show="Number(f.jumlah_isian) === 0 && index > 0" type="button"
+                                                x-on:click="jawabanAdmin[f.id_isian_kategori].splice(index, 1)"
+                                                class="mt-1 text-xs text-red-600 hover:underline">
+                                            Hapus jawaban
+                                        </button>
+                                    </div>
+                                </template>
+                                <button x-show="Number(f.jumlah_isian) === 0" type="button"
+                                        x-on:click="jawabanAdmin[f.id_isian_kategori].push('')"
+                                        class="w-fit text-sm font-medium text-brand hover:underline">
+                                    + Tambah jawaban
+                                </button>
+                            </div>
+                        </template>
+                    </div>
+                </template>
+                <p x-show="isianLoading" x-cloak class="md:col-span-2 text-sm text-gray-500" role="status">Memuat isian kategori…</p>
+                <p x-show="isianError" x-cloak class="md:col-span-2 text-sm text-red-600" role="alert" x-text="isianError"></p>
             </div>
         </section>
 
@@ -204,6 +293,14 @@
                 <h2 id="h-dokumen" class="text-[15px] font-semibold">Dokumen Pendukung</h2>
             </div>
 
+            <template x-for="f in dokumenAdminTampil" :key="f.id_isian_kategori">
+                <p class="rounded-md border border-blue-100 bg-blue-50/50 px-3.5 py-3 text-sm text-gray-700">
+                    Dokumen kategori: <strong x-text="f.input"></strong>
+                    <span x-show="f.wajib" class="text-red-600">*</span>
+                    <span> — masukkan tautannya di bawah.</span>
+                </p>
+            </template>
+
             <template x-for="(d, i) in dokumen" :key="d.id">
                 <div class="overflow-hidden rounded-lg border border-gray-200">
                     <div class="flex items-center justify-between gap-3 bg-[#02215c] px-3.5 py-3 text-white">
@@ -285,18 +382,90 @@
         Alpine.data('formKegiatan', (kandidat, pengaju, medanKategori, awal) => ({
             mulai: '', selesai: '',
 
-            // Isian tambahan menurut kategori (daftar isian ada di _medan-kategori.php)
+            // Field Penelitian/Pengabdian dimuat langsung dari pengaturan admin.
             medanKategori,
             daftarKategori: [],
             kategoriId: '',
+            judulKegiatan: '',
+            isianAdmin: [],
+            jawabanAdmin: {},
+            isianLoading: false,
+            isianError: '',
+            requestIsian: 0,
             get pilihan() { return this.daftarKategori.find(k => String(k.id_kategori) === String(this.kategoriId)); },
             get kategori() { return this.pilihan?.modul || ''; },
+            get judulAdmin() {
+                return this.isianAdmin.find(f => ['judul', 'judul_penelitian', 'nama_kegiatan'].includes(this.normalisasiNamaIsian(f.input)));
+            },
+            normalisasiNamaIsian(nama) {
+                return String(nama || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+            },
+            get isianAdminTampil() {
+                const sudahAda = new Set([
+                    'penyelenggara', 'afiliasi', 'tahun_penyelenggaraan', 'tanggal_mulai', 'tanggal_selesai',
+                    'judul', 'judul_penelitian', 'nama_kegiatan',
+                ]);
+                return this.isianAdmin.filter(f => {
+                    const nama = this.normalisasiNamaIsian(f.input);
+                    return f.jenis_input !== 'berkas' && !sudahAda.has(nama);
+                });
+            },
+            get dokumenAdminTampil() {
+                return this.isianAdmin.filter(f => f.jenis_input === 'berkas');
+            },
+            get nilaiRanah() {
+                const skim = this.isianAdmin.find(f => this.normalisasiNamaIsian(f.input) === 'skim');
+                const nilai = this.jawabanAdmin[skim?.id_isian_kategori]?.[0];
+                return skim?.pilihan?.find(option => String(option.nilai) === String(nilai))?.label || '';
+            },
+            async muatIsianAdmin(id) {
+                const permintaan = ++this.requestIsian;
+                this.isianAdmin = [];
+                this.jawabanAdmin = {};
+                this.isianError = '';
+                if (!id) {
+                    this.isianLoading = false;
+                    return;
+                }
+
+                this.isianLoading = true;
+                try {
+                    const response = await fetch(`/api/v1/kategori-kegiatan/${encodeURIComponent(id)}`, {
+                        headers: {Accept: 'application/json'},
+                        credentials: 'same-origin',
+                    });
+                    const hasil = await response.json();
+                    if (!response.ok) throw new Error(hasil.message || 'Isian kategori gagal dimuat.');
+                    if (permintaan !== this.requestIsian || String(this.kategoriId) !== String(id)) return;
+
+                    this.isianAdmin = Array.isArray(hasil.data?.isian) ? hasil.data.isian : [];
+                    this.jawabanAdmin = Object.fromEntries(this.isianAdmin.map(f => [f.id_isian_kategori, ['']]));
+                    const dokumenProposal = this.dokumenAdminTampil[0];
+                    this.dokumen = [{
+                        id: 1,
+                        nama: dokumenProposal?.input || '',
+                        jenis: dokumenProposal ? 'Proposal' : '',
+                        keterangan: '',
+                        tautan: '',
+                    }];
+                    this.nextId = 2;
+                } catch (error) {
+                    if (permintaan === this.requestIsian) {
+                        this.isianError = error.message || 'Isian kategori gagal dimuat.';
+                    }
+                } finally {
+                    if (permintaan === this.requestIsian) this.isianLoading = false;
+                }
+            },
             async muatKategori() {
                 try {
                     let page = 1;
                     const opsi = [];
                     while (true) {
-                        const response = await fetch('/api/v1/kategori-kegiatan?jenis=Kegiatan+Dosen&per_page=100&page=' + page, {headers: {Accept: 'application/json'}});
+                        const response = await fetch('/api/v1/kategori-kegiatan?jenis=Kegiatan+Dosen&per_page=100&page=' + page, {
+                            headers: {Accept: 'application/json'},
+                            credentials: 'same-origin',
+                        });
                         const hasil = await response.json();
                         if (!response.ok) throw new Error(hasil.message || 'Kategori gagal dimuat.');
                         for (const k of hasil.data) {
@@ -316,7 +485,10 @@
             nilai: { ...awal.nilai },
             // Kartu Anggota: selalu ada, kecuali kategori Lomba yang bentuknya belum / bukan Tim
             get perluAnggota() { return this.kategori !== 'Lomba' || this.nilai.bentuk === 'Tim'; },
-            get medan() { return (this.medanKategori[this.kategori] || {}).medan || []; },
+            get medan() {
+                if (['Penelitian', 'Pengabdian'].includes(this.kategori)) return [];
+                return (this.medanKategori[this.kategori] || {}).medan || [];
+            },
             get labelPenyelenggara() { return ((this.medanKategori[this.kategori] || {}).penyelenggara || {}).label || 'Penyelenggara'; },
             get placeholderPenyelenggara() { return ((this.medanKategori[this.kategori] || {}).penyelenggara || {}).placeholder || 'Nama institusi'; },
 
@@ -329,9 +501,11 @@
             errorAnggota: '',
 
             init() {
-                // Ganti kategori = isian tambahan kategori lain dikosongkan
                 this.muatKategori();
-                this.$watch('kategoriId', () => { this.nilai = {}; });
+                this.$watch('kategoriId', id => {
+                    this.nilai = {};
+                    this.muatIsianAdmin(id);
+                });
             },
 
             tambah() {
@@ -364,6 +538,14 @@
             sedangMenyimpan: false,
             async simpan() {
                 if (this.sedangMenyimpan) return;
+                if (this.isianLoading || this.isianError) {
+                    this.$dispatch('tampil-alert', {
+                        tipe: 'error',
+                        judul: 'Isian kategori belum siap',
+                        pesan: this.isianError || 'Tunggu sampai isian kategori selesai dimuat.',
+                    });
+                    return;
+                }
 
                 // Ambil seluruh isi <form> secara otomatis (termasuk inputan detail[...], anggota, dokumen)
                 const formElement = this.$el;
@@ -371,8 +553,9 @@
 
                 // ID kategori berasal dari master Kelompok 1.
                 if (['Penelitian', 'Pengabdian'].includes(this.kategori)) {
-                    formData.delete('detail[sebelumnya]');
-                    if (this.nilai.sebelumnya) formData.set('id_kegiatan_sebelumnya', this.nilai.sebelumnya);
+                    const sebelumnya = this.isianAdmin.find(f => this.normalisasiNamaIsian(f.input) === 'penelitian_sebelumnya');
+                    const idSebelumnya = sebelumnya && this.jawabanAdmin[sebelumnya.id_isian_kategori]?.[0];
+                    if (idSebelumnya) formData.set('id_kegiatan_sebelumnya', idSebelumnya);
                 }
                 const url = '/api/v1/dosen/' + (this.kategori === 'Penelitian' ? 'penelitian' : 'pengabdian');
 

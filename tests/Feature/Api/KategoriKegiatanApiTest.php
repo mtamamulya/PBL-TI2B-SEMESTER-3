@@ -6,6 +6,7 @@ use App\Models\Dosen;
 use App\Models\IsianKategori;
 use App\Models\JenisKegiatan;
 use App\Models\Kategori;
+use App\Models\Kegiatan;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -229,6 +230,36 @@ class KategoriKegiatanApiTest extends TestCase
         $this->sebagai('mahasiswa')->getJson(self::API.'/9999')->assertNotFound();
     }
 
+    public function test_research_fields_return_master_and_user_specific_choices(): void
+    {
+        $user = $this->pengguna('dosen');
+        $jenis = $this->jenis('Kegiatan Dosen');
+        $idKategori = DB::table('kategori')->insertGetId([
+            'id_jenis_kegiatan' => $jenis->getKey(),
+            'nama_kategori' => 'Penelitian',
+            'kebutuhan' => 'kegiatan',
+        ], 'id_kategori');
+        DB::table('skim')->insert(['nama_skim' => 'Penelitian Dasar']);
+        DB::table('kelompok_bidang')->insert(['nama_kelompok_bidang' => 'Teknologi Informasi']);
+        DB::table('isian_kategori')->insert([
+            ['id_kategori' => $idKategori, 'input' => 'Skim', 'jenis_input' => 'skim'],
+            ['id_kategori' => $idKategori, 'input' => 'Kelompok bidang', 'jenis_input' => 'kelompok_bidang'],
+            ['id_kategori' => $idKategori, 'input' => 'Penelitian sebelumnya', 'jenis_input' => 'penelitian_sebelumnya'],
+        ]);
+        $previous = Kegiatan::create([
+            'id_user' => $user->getKey(),
+            'id_kategori' => $idKategori,
+            'nama_kegiatan' => 'Riset terdahulu',
+        ]);
+
+        $this->actingAs($user, 'sanctum')->getJson(self::API.'/'.$idKategori)
+            ->assertOk()
+            ->assertJsonPath('data.isian.0.pilihan.0.nilai', 'Penelitian Dasar')
+            ->assertJsonPath('data.isian.1.pilihan.0.label', 'Teknologi Informasi')
+            ->assertJsonPath('data.isian.2.pilihan.0.nilai', (string) $previous->getKey())
+            ->assertJsonPath('data.isian.2.pilihan.0.label', 'Riset terdahulu');
+    }
+
     public function test_standard_choice_fields_come_with_their_options(): void
     {
         $id = $this->buat();
@@ -265,6 +296,11 @@ class KategoriKegiatanApiTest extends TestCase
 
         $tipe = collect($this->sebagai('mahasiswa')->getJson('/api/v1/tipe-isian')->assertOk()->json('data'));
         $this->assertTrue($tipe->contains('nilai', 'teks'));
+        $this->assertTrue($tipe->contains('nilai', 'rupiah'));
+        $this->assertTrue($tipe->contains('nilai', 'ranah'));
+        $this->assertTrue($tipe->contains('nilai', 'skim'));
+        $this->assertTrue($tipe->contains('nilai', 'kelompok_bidang'));
+        $this->assertTrue($tipe->contains('nilai', 'penelitian_sebelumnya'));
         $this->assertTrue($tipe->contains('nilai', 'tingkat_kejuaraan'));
         $this->assertTrue($tipe->contains('nilai', 'jenis_prestasi'));
     }

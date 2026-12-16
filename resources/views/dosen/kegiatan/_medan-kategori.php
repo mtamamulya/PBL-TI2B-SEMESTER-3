@@ -1,8 +1,8 @@
 <?php
 
 /*
- * Isian tambahan form Kegiatan menurut kategori. Dipakai create.blade.php dan edit.blade.php.
- * Mau mengubah / menambah isian? Cukup edit file ini, tanpa menyentuh halaman form.
+ * Konfigurasi layout kategori yang masih memiliki field khusus di form.
+ * Isian Penelitian dan Pengabdian didefinisikan admin melalui pengaturan kategori.
  *
  * Per kategori:
  *   'penyelenggara' => label + contoh isian untuk kolom "Penyelenggara" (bisa berubah, mis. "Nama perusahaan")
@@ -17,31 +17,6 @@
  *       'wajib' = true / false
  *       'catatan' = (opsional) tulisan kecil di bawah isian
  */
-
-// Isian yang sama untuk Penelitian dan Pengabdian (diambil dari halaman create lama keduanya).
-// Skim, peta ranah, dan daftar sebelumnya berbeda per kategori, jadi dilewatkan lewat fungsi di bawah.
-$bidang = ['Teknologi Informasi', 'Energi', 'Pendidikan', 'Kesehatan', 'Pertanian'];
-
-$isianRisetPengabdian = fn (array $skim, array $sebelumnya, string $sebutan) => [
-    'penyelenggara' => ['label' => 'Afiliasi', 'placeholder' => 'Program Studi / Jurusan / Perguruan Tinggi'],
-    'medan' => [
-        ['nama' => 'skim', 'label' => 'Skim', 'tipe' => 'pilihan', 'wajib' => true, 'opsi' => array_keys($skim)],
-        ['nama' => 'ranah', 'label' => 'Ranah', 'tipe' => 'turunan', 'dari' => 'skim', 'peta' => $skim,
-            'placeholder' => 'Terisi otomatis dari skim'],
-        ['nama' => 'kelompok_bidang', 'label' => 'Kelompok bidang', 'tipe' => 'pilihan', 'wajib' => true, 'opsi' => $bidang],
-        ['nama' => 'sebelumnya', 'label' => $sebutan.' sebelumnya (opsional)', 'tipe' => 'pilihan', 'wajib' => false, 'opsi' => $sebelumnya],
-        ['nama' => 'tahun_pelaksanaan_ke', 'label' => 'Tahun pelaksanaan ke-', 'tipe' => 'angka', 'wajib' => true, 'placeholder' => 'Contoh : 1'],
-        ['nama' => 'lama_kegiatan', 'label' => 'Lama kegiatan (tahun)', 'tipe' => 'angka', 'wajib' => true, 'placeholder' => 'Contoh : 3'],
-        ['nama' => 'lokasi', 'label' => 'Lokasi', 'tipe' => 'teks', 'wajib' => true, 'placeholder' => 'Contoh : Kota Semarang'],
-        ['nama' => 'mitra', 'label' => 'Mitra (opsional)', 'tipe' => 'teks', 'wajib' => false, 'placeholder' => 'Nama mitra kerja sama'],
-        ['nama' => 'nomor_sk', 'label' => 'Nomor SK penugasan', 'tipe' => 'teks', 'wajib' => true, 'placeholder' => 'Nomor SK'],
-        ['nama' => 'tanggal_sk', 'label' => 'Tanggal SK penugasan', 'tipe' => 'tanggal', 'wajib' => true],
-        ['nama' => 'dana_dikti', 'label' => 'Dana DIKTI', 'tipe' => 'rupiah', 'wajib' => false],
-        ['nama' => 'dana_perguruan_tinggi', 'label' => 'Dana perguruan tinggi', 'tipe' => 'rupiah', 'wajib' => false],
-        ['nama' => 'dana_institusi_lain', 'label' => 'Dana institusi lain', 'tipe' => 'rupiah', 'wajib' => false],
-        ['nama' => 'in_kind', 'label' => 'In kind', 'tipe' => 'rupiah', 'wajib' => false],
-    ],
-];
 
 return [
     'Lomba' => [
@@ -87,25 +62,14 @@ return [
         ],
     ],
 
-    'Penelitian' => $isianRisetPengabdian(
-        [
-            'Penelitian Dasar Unggulan Perguruan Tinggi' => 'Penelitian Dasar',
-            'Penelitian Terapan' => 'Penelitian Terapan',
-            'Penelitian Pengembangan' => 'Penelitian Pengembangan',
-        ],
-        // DATA TIRUAN: nanti diganti judul penelitian milik dosen dari database
-        ['Deteksi hoaks dengan ML (2025)', 'Analisis sentimen ulasan aplikasi kampus (2024)'],
-        'Penelitian',
-    ),
+    'Penelitian' => [
+        'penyelenggara' => ['label' => 'Afiliasi', 'placeholder' => 'Program Studi / Jurusan / Perguruan Tinggi'],
+        'medan' => [],
+    ],
 
-    'Pengabdian' => $isianRisetPengabdian(
-        [
-            'Pengabdian Kepada Masyarakat Unggulan Perguruan Tinggi' => 'Pengabdian Masyarakat',
-            'Pengabdian Kemitraan Masyarakat' => 'Pengabdian Kemitraan',
-            'Pengabdian Pemberdayaan Berbasis Kewilayahan' => 'Pengabdian Pemberdayaan',
-        ],
-        // DATA TIRUAN: nanti diganti judul pengabdian milik dosen dari database
-        ['Pelatihan Industri (2025)', 'Seminar Nasional AI (2025)'],
-        'Pengabdian',
-    ),
+    'Pengabdian' => [
+        'penyelenggara' => ['label' => 'Afiliasi', 'placeholder' => 'Program Studi / Jurusan / Perguruan Tinggi'],
+        'medan' => [],
+    ],
+
 ];

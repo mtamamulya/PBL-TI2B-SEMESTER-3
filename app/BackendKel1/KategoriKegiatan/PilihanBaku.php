@@ -13,6 +13,18 @@ use Illuminate\Support\Str;
 final class PilihanBaku
 {
     public const DAFTAR = [
+        'skim' => [
+            'label' => 'Pilihan: Skim',
+            'tabel' => 'skim',
+            'kolom' => 'nama_skim',
+            'cadangan' => [],
+        ],
+        'kelompok_bidang' => [
+            'label' => 'Pilihan: Kelompok bidang',
+            'tabel' => 'kelompok_bidang',
+            'kolom' => 'nama_kelompok_bidang',
+            'cadangan' => [],
+        ],
         'tingkat_kejuaraan' => [
             'label' => 'Pilihan: Tingkat kejuaraan',
             'tabel' => 'prestasi',
@@ -32,19 +44,28 @@ final class PilihanBaku
         'teks' => 'Teks pendek',
         'paragraf' => 'Teks panjang',
         'angka' => 'Angka',
+        'rupiah' => 'Nominal rupiah',
         'tanggal' => 'Tanggal',
         'berkas' => 'Unggah berkas',
+        'ranah' => 'Ranah (otomatis dari skim)',
     ];
 
     /** Semua nilai jenis_input yang sah. */
     public static function semuaJenis(): array
     {
-        return array_merge(array_keys(self::BIASA), array_keys(self::DAFTAR), ['dosen']);
+        return array_merge(array_keys(self::BIASA), array_keys(self::DAFTAR), ['dosen', 'penelitian_sebelumnya']);
     }
 
     /** Daftar nilai mentah untuk tipe baku, atau null jika bukan tipe baku. */
     public static function nilai(string $jenis): ?array
     {
+        if (in_array($jenis, ['skim', 'kelompok_bidang'], true)) {
+            $info = self::DAFTAR[$jenis];
+
+            return DB::table($info['tabel'])->orderBy($info['kolom'])->pluck($info['kolom'])
+                ->map(fn ($value) => (string) $value)->all();
+        }
+
         if ($jenis === 'dosen') {
             return Dosen::query()
                 ->orderBy('nama')
@@ -110,6 +131,13 @@ final class PilihanBaku
             'label' => 'Pilihan: Dosen',
             'baku' => true,
             'pilihan' => self::opsi('dosen'),
+        ];
+
+        $out[] = [
+            'nilai' => 'penelitian_sebelumnya',
+            'label' => 'Pilihan: Penelitian sebelumnya',
+            'baku' => true,
+            'pilihan' => [],
         ];
 
         return $out;
