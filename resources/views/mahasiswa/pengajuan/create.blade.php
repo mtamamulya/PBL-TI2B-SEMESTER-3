@@ -21,6 +21,7 @@
     $numClass     = 'flex size-[26px] shrink-0 items-center justify-center rounded-full bg-brand text-[13px] font-semibold text-white';
     $input        = 'h-[42px] w-full rounded-lg border border-gray-300 bg-white px-3.5 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-brand';
     $textarea     = 'min-h-[104px] w-full rounded-lg border border-gray-300 bg-white p-3.5 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-brand';
+    $select       = $input.' appearance-none pr-9';
 
     $cancelUrl = $item
         ? ($isActivityHistory ? route('kegiatan.index') : route('pengajuan.show', $item['id']))
