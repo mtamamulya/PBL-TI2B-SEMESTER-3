@@ -7,6 +7,7 @@ use App\Models\Prestasi;
 use App\Models\User;
 use App\Repositories\DosenStore;
 use App\Support\ApiClient;
+use App\Support\BeritaPublik;
 use App\Support\ApiException;
 use App\Support\FasilitasPublik;
 use Illuminate\Support\Str;
@@ -83,9 +84,10 @@ class LandingKel1HomeController extends Controller
     private function ambilBerita(): array
     {
         try {
-            $hasil = ApiClient::publik()->get('/berita', ['per_page' => 6]);
+            $hasil = BeritaPublik::daftar(6);
             $items = $hasil['data'] ?? [];
-        } catch (\Throwable) {
+        } catch (\Throwable $e) {
+            report($e);
             $items = [];
         }
 
@@ -96,7 +98,7 @@ class LandingKel1HomeController extends Controller
                 'id' => $item['id_berita'] ?? null,
                 'title' => $item['judul_berita'] ?? 'Tanpa Judul',
                 'text' => Str::limit(strip_tags($item['isi_berita'] ?? ''), 120),
-                'img' => $item['sampul'] ?? null,
+                'img' => BeritaPublik::sampul($item),
             ])
             ->values()
             ->all();
