@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\BackendKel1\PengajuanKaprodi\SuratHasilService;
 use App\Models\Dokumen;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 
 /**
  * GET /surat-hasil/{dokumen}  (web, wajib login)
@@ -13,7 +12,7 @@ use Illuminate\Support\Facades\Storage;
  */
 class SuratHasilController extends Controller
 {
-    public function unduh(Request $request, int $dokumen)
+    public function unduh(Request $request, int $dokumen, SuratHasilService $service)
     {
         $user = $request->user();
         abort_unless($user, 404);
@@ -34,10 +33,10 @@ class SuratHasilController extends Controller
             || $kegiatan->anggota()->where('id_user', $user->getKey())->exists();
         abort_unless($boleh, 404);
 
-        $path = SuratHasilService::path($kegiatan->getKey());
-        abort_unless(Storage::disk('local')->exists($path), 404);
+        $pdf = $service->ambilAtauBuatPdf((int) $kegiatan->getKey());
+        abort_unless($pdf !== null, 404);
 
-        return Storage::disk('local')->response($path, $dok->nama_file, [
+        return response($pdf, 200, [
             'Content-Type' => 'application/pdf',
             'Content-Disposition' => 'inline; filename="surat-hasil-'.$kegiatan->getKey().'.pdf"',
             'Cache-Control' => 'private, no-store',

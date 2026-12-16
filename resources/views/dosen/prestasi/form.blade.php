@@ -250,9 +250,9 @@
 
                     <div class="flex flex-col gap-4 p-3.5">
                         <div class="flex flex-col gap-2">
-                            <label :for="`jenis-${d.id}`" class="{{ $labelClass }}">Jenis dokumen {!! $wajib !!}</label>
+                            <label :for="`jenis-${d.id}`" class="{{ $labelClass }}">Jenis dokumen</label>
                             <div class="relative">
-                                <select :id="`jenis-${d.id}`" required x-model="d.jenis" class="{{ $selectClass }}">
+                                <select :id="`jenis-${d.id}`" x-model="d.jenis" class="{{ $selectClass }}">
                                     <option value="">Pilih jenis dokumen</option>
                                     <option>Sertifikat</option>
                                     <option>Piagam</option>
@@ -264,14 +264,32 @@
                             </div>
                         </div>
                         <div class="flex flex-col gap-2">
-                            <label :for="`tautan-${d.id}`" class="{{ $labelClass }}">Tautan dokumen {!! $wajib !!}</label>
-                            <input :id="`tautan-${d.id}`" type="url" required x-model="d.tautan"
+                            <label :for="`tautan-${d.id}`" class="{{ $labelClass }}">Tautan dokumen</label>
+                            <input :id="`tautan-${d.id}`" type="url" x-model="d.tautan"
                                    placeholder="https://drive.google.com/..." class="{{ $inputClass }}">
                             <p class="{{ $hintClass }}">Tempel tautan Google Drive, OneDrive, atau cloud lain. Pastikan akses tautan dibuka untuk yang memiliki tautan.</p>
                         </div>
                     </div>
                 </div>
             </template>
+
+            <div class="flex flex-col gap-3 rounded-lg border border-dashed border-blue-200 bg-blue-50/50 p-4">
+                <label for="foto-prestasi" class="{{ $labelClass }}">Foto dokumentasi (opsional)</label>
+                <input id="foto-prestasi" x-ref="photos" name="foto[]" type="file" accept="image/jpeg,image/png,image/webp" multiple
+                       class="block w-full text-sm text-gray-700 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-100 file:px-3 file:py-2 file:font-medium file:text-brand">
+                <p class="{{ $hintClass }}">JPG, PNG, atau WebP; maksimal 4 MB per foto dan 5 bukti secara keseluruhan.</p>
+                <div x-show="fotoLama.length" class="flex flex-wrap gap-3">
+                    <template x-for="foto in fotoLama" :key="foto.id">
+                        <div class="flex items-center gap-2 rounded-md border border-gray-200 bg-white p-2">
+                            <img :src="foto.url" :alt="foto.nama" class="size-12 rounded object-cover">
+                            <span class="max-w-40 truncate text-xs" x-text="foto.nama"></span>
+                            <button type="button" x-on:click="hapusFotoLama(foto.id)" :aria-label="`Hapus ${foto.nama}`"
+                                    class="rounded bg-red-100 px-2 py-1 text-xs text-red-600">Hapus</button>
+                        </div>
+                    </template>
+                </div>
+                <p x-show="errorBukti" role="alert" class="text-sm text-red-600" x-text="errorBukti"></p>
+            </div>
 
             <div>
                 <button type="button" x-on:click="tambahDokumen()"

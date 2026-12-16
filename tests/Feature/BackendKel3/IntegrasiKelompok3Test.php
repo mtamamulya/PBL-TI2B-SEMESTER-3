@@ -148,6 +148,14 @@ class IntegrasiKelompok3Test extends TestCase
 
     public function test_login_pengajuan_review_admin_kaprodi_sampai_unduh_surat(): void
     {
+        DB::table('prodi')->insert([
+            'kode_prodi' => 'TRK',
+            'nama_prodi' => 'Prodi Uji',
+            'jenjang' => 'D4',
+            'nama_kaprodi' => 'Dr. Ketua Uji',
+            'nip_kaprodi' => '001 234',
+        ]);
+
         $token = $this->postJson('/api/v1/login', [
             'email' => $this->owner->email, 'password' => 'password', 'device_name' => 'integrasi',
         ])->assertOk()->json('data.token');
@@ -223,6 +231,161 @@ class IntegrasiKelompok3Test extends TestCase
         $this->getJson('/api/v1/dosen/penelitian?per_page=0')->assertUnprocessable();
         $this->deleteJson('/api/v1/dosen/penelitian/'.$id)->assertOk();
         $this->assertDatabaseMissing('kegiatan', ['id_kegiatan' => $id]);
+    }
+
+    public function test_penelitian_menerima_isian_admin_dan_jawaban_berulang(): void
+    {
+        $judul = DB::table('isian_kategori')->insertGetId([
+            'id_kategori' => $this->category,
+            'input' => 'Judul Penelitian',
+            'jenis_input' => 'teks',
+            'aturan' => 'NOT NULL',
+            'jumlah_isian' => 1,
+        ], 'id_isian_kategori');
+        $paragraf = DB::table('isian_kategori')->insertGetId([
+            'id_kategori' => $this->category,
+            'input' => 'Ringkasan Penelitian',
+            'jenis_input' => 'paragraf',
+            'aturan' => 'NOT NULL',
+            'jumlah_isian' => 1,
+        ], 'id_isian_kategori');
+        $kataKunci = DB::table('isian_kategori')->insertGetId([
+            'id_kategori' => $this->category,
+            'input' => 'Kata Kunci',
+            'jenis_input' => 'teks',
+            'jumlah_isian' => 0,
+        ], 'id_isian_kategori');
+
+        $id = $this->actingAs($this->owner, 'sanctum')->postJson('/api/v1/dosen/penelitian', [
+            'id_kategori' => $this->category,
+            'nama_kegiatan' => 'Riset dinamis',
+            'detail' => [
+                'Judul Penelitian' => 'Riset dinamis',
+                'Ringkasan Penelitian' => 'Penelitian ini membahas kecerdasan buatan.',
+                'Kata Kunci' => ['kecerdasan buatan', 'pendidikan'],
+            ],
+        ])->assertCreated()->json('data.id_kegiatan');
+
+        $this->assertDatabaseHas('detail_kegiatan', [
+            'id_kegiatan' => $id,
+            'id_isian_kategori' => $judul,
+            'isian' => 'Riset dinamis',
+        ]);
+        $this->assertDatabaseHas('detail_kegiatan', [
+            'id_kegiatan' => $id,
+            'id_isian_kategori' => $paragraf,
+            'isian' => 'Penelitian ini membahas kecerdasan buatan.',
+        ]);
+        $this->assertDatabaseCount('detail_kegiatan', 4);
+        $this->assertDatabaseHas('detail_kegiatan', [
+            'id_kegiatan' => $id,
+            'id_isian_kategori' => $kataKunci,
+            'isian' => 'kecerdasan buatan',
+        ]);
+        $this->assertDatabaseHas('detail_kegiatan', [
+            'id_kegiatan' => $id,
+            'id_isian_kategori' => $kataKunci,
+            'isian' => 'pendidikan',
+        ]);
+    }
+
+    public function test_penelitian_memetakan_isian_master_sk_nomor_dan_dana(): void
+    {
+        $skim = DB::table('skim')->insertGetId(['nama_skim' => 'Penelitian Dasar'], 'id_skim');
+        $kelompok = DB::table('kelompok_bidang')->insertGetId([
+            'nama_kelompok_bidang' => 'Teknologi Informasi',
+        ], 'id_kelompok_bidang');
+        $sebelumnya = $this->activity();
+        DB::table('isian_kategori')->where('id_isian_kategori', $this->field)->update(['input' => 'Tanggal mulai']);
+        $fields = ['Tanggal mulai' => $this->field];
+        foreach ([
+            ['Nama Kegiatan', 'teks'],
+            ['Afiliasi', 'teks'],
+            ['Tahun penyelenggaraan', 'angka'],
+            ['Tanggal selesai', 'tanggal'],
+            ['Skim', 'skim'],
+            ['Ranah', 'ranah'],
+            ['Kelompok bidang', 'kelompok_bidang'],
+            ['Penelitian sebelumnya', 'penelitian_sebelumnya'],
+            ['Tahun pelaksanaan ke-', 'angka'],
+            ['Lama kegiatan', 'angka'],
+            ['Lokasi', 'teks'],
+            ['Mitra', 'teks'],
+            ['Nomor SK penugasan', 'teks'],
+            ['Tanggal SK penugasan', 'tanggal'],
+            ['Dana DIKTI', 'rupiah'],
+            ['Dana perguruan tinggi', 'rupiah'],
+            ['Dana institusi lain', 'rupiah'],
+            ['In kind', 'teks'],
+        ] as [$input, $type]) {
+            $fields[$input] = DB::table('isian_kategori')->insertGetId([
+                'id_kategori' => $this->category,
+                'input' => $input,
+                'jenis_input' => $type,
+                'jumlah_isian' => 1,
+            ], 'id_isian_kategori');
+        }
+
+        $id = $this->actingAs($this->owner, 'sanctum')->postJson('/api/v1/dosen/penelitian', [
+            'id_kategori' => $this->category,
+            'nama_kegiatan' => 'Riset master',
+            'penyelenggara' => 'Universitas Contoh',
+            'tahun_penyelenggaraan' => '2026',
+            'tanggal_mulai' => '2026-01-01',
+            'tanggal_selesai' => '2026-12-30',
+            'detail' => [
+                'Nama Kegiatan' => 'Riset master',
+                'Skim' => 'Penelitian Dasar',
+                'Ranah' => 'Penelitian Dasar',
+                'Kelompok bidang' => 'Teknologi Informasi',
+                'Penelitian sebelumnya' => (string) $sebelumnya->getKey(),
+                'Tahun pelaksanaan ke-' => '2',
+                'Lama kegiatan' => '3',
+                'Lokasi' => 'Bandung',
+                'Mitra' => 'Mitra Riset',
+                'Nomor SK penugasan' => 'SK/RISET/2026/1',
+                'Tanggal SK penugasan' => '2026-02-01',
+                'Dana DIKTI' => 'Rp 12.500.000',
+                'Dana perguruan tinggi' => 'Rp 2.000.000',
+                'Dana institusi lain' => 'Rp 500.000',
+                'In kind' => 'Perangkat laboratorium',
+            ],
+        ])->assertCreated()->json('data.id_kegiatan');
+
+        $this->assertDatabaseHas('kegiatan', [
+            'id_kegiatan' => $id,
+            'id_skim' => $skim,
+            'id_kelompok_bidang' => $kelompok,
+            'nomor_sk' => 'SK/RISET/2026/1',
+            'tanggal_sk' => '2026-02-01 00:00:00',
+        ]);
+        foreach ([
+            'Nama Kegiatan' => 'Riset master',
+            'Afiliasi' => 'Universitas Contoh',
+            'Tahun penyelenggaraan' => '2026',
+            'Tanggal mulai' => '2026-01-01',
+            'Tanggal selesai' => '2026-12-30',
+            'Skim' => 'Penelitian Dasar',
+            'Ranah' => 'Penelitian Dasar',
+            'Kelompok bidang' => 'Teknologi Informasi',
+            'Penelitian sebelumnya' => (string) $sebelumnya->getKey(),
+            'Tahun pelaksanaan ke-' => '2',
+            'Lama kegiatan' => '3',
+            'Lokasi' => 'Bandung',
+            'Mitra' => 'Mitra Riset',
+            'Nomor SK penugasan' => 'SK/RISET/2026/1',
+            'Tanggal SK penugasan' => '2026-02-01',
+            'Dana DIKTI' => '12500000',
+            'Dana perguruan tinggi' => '2000000',
+            'Dana institusi lain' => '500000',
+            'In kind' => 'Perangkat laboratorium',
+        ] as $input => $value) {
+            $this->assertDatabaseHas('detail_kegiatan', [
+                'id_kegiatan' => $id,
+                'id_isian_kategori' => $fields[$input],
+                'isian' => $value,
+            ]);
+        }
     }
 
     public function test_definisi_isian_kategori_penelitian_dapat_dimuat_untuk_form(): void

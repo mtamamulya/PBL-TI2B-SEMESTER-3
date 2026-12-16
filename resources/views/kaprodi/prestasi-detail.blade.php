@@ -65,7 +65,7 @@
                                 </span>
                             </div>
                             @if($bukti->link)
-                                <a href="{{ $bukti->link }}" target="_blank" class="text-sm font-semibold text-[#2277FF] hover:underline">Lihat Tautan</a>
+                                <a href="{{ \App\Support\PrestasiPhotoStorage::url($bukti->link) }}" target="_blank" rel="noopener noreferrer" class="text-sm font-semibold text-[#2277FF] hover:underline">Lihat Tautan</a>
                             @endif
                         </li>
                     @endforeach

@@ -315,6 +315,14 @@ abstract class KegiatanRisetController extends Controller
                 'angka' => is_numeric($nilai) ? null : 'Harus berupa angka.',
                 'rupiah' => $nilai !== '' ? null : 'Harus berupa nominal rupiah.',
                 'tanggal' => $this->tanggalValid($nilai) ? null : 'Format tanggal harus YYYY-MM-DD.',
+                'skim' => DB::table('skim')->where('nama_skim', $nilai)->exists()
+                    || (is_numeric($nilai) && DB::table('skim')->where('id_skim', (int) $nilai)->exists())
+                    ? null : 'Pilih skim yang tersedia.',
+                'kelompok_bidang' => ! DB::table('kelompok_bidang')->exists()
+                    || DB::table('kelompok_bidang')->where('nama_kelompok_bidang', $nilai)->exists()
+                    || (is_numeric($nilai) && DB::table('kelompok_bidang')->where('id_kelompok_bidang', (int) $nilai)->exists())
+                    ? null : 'Pilih kelompok bidang yang tersedia.',
+                'penelitian_sebelumnya' => is_numeric($nilai) ? null : 'Pilih penelitian sebelumnya yang tersedia.',
                 default => null,
             };
             if ($salah) {
@@ -324,7 +332,8 @@ abstract class KegiatanRisetController extends Controller
             }
 
             $hitung[$row->id_isian_kategori] = ($hitung[$row->id_isian_kategori] ?? 0) + 1;
-            if ($row->jumlah_isian !== null && $hitung[$row->id_isian_kategori] > (int) $row->jumlah_isian) {
+            if ($row->jumlah_isian !== null && (int) $row->jumlah_isian > 0
+                && $hitung[$row->id_isian_kategori] > (int) $row->jumlah_isian) {
                 $errors["detail.$i.id_isian_kategori"][] = "Jawaban '{$row->input}' maksimal {$row->jumlah_isian}.";
 
                 continue;
@@ -516,39 +525,76 @@ abstract class KegiatanRisetController extends Controller
         $idKategori = $kategoriTersimpan ?? $in['id_kategori'] ?? null;
         $legacy = $in['detail'] ?? [];
         if (is_array($legacy) && ! array_is_list($legacy)) {
-            $fields = DB::table('isian_kategori')->where('id_kategori', $idKategori)->get()->keyBy('input');
+            $fields = DB::table('isian_kategori')->where('id_kategori', $idKategori ?? 0)->get();
             $in['detail'] = [];
-            foreach (['skim' => ['skim', 'nama_skim', 'id_skim'], 'kelompok_bidang' => ['kelompok_bidang', 'nama_kelompok_bidang', 'id_kelompok_bidang']] as $key => [$table, $name, $pk]) {
-                if (! empty($legacy[$key])) {
-                    $in[$pk] = DB::table($table)->where($name, $legacy[$key])->value($pk);
-                    if (! $in[$pk]) {
-                        throw ValidationException::withMessages(["detail.$key" => 'Pilihan tidak ditemukan pada data master.']);
-                    }
-                }
-                unset($legacy[$key]);
-            }
-            foreach (['nomor_sk', 'tanggal_sk'] as $key) {
-                if (array_key_exists($key, $legacy)) {
-                    $in[$key] = $legacy[$key];
-                    unset($legacy[$key]);
-                }
-            }
-            // Ranah berasal dari skim, bukan jawaban yang boleh menimpa data master.
-            unset($legacy['ranah']);
-            $aliases = ['lama_kegiatan' => 'lama_kegiatan_tahun', 'dana_perguruan_tinggi' => 'dana_pt'];
             foreach ($legacy as $key => $value) {
-                if ($value === null || $value === '') {
+                if ($value === null || $value === '' || $value === []) {
                     continue;
                 }
-                $field = $fields->get($key) ?? $fields->get($aliases[$key] ?? $key);
+
+                $namaNormal = $this->normalisasiInputKategori((string) $key);
+                $nilai = is_array($value) && array_is_list($value) ? ($value[0] ?? null) : $value;
+                if ($nilai !== null) {
+                    if ($namaNormal === 'skim') {
+                        $in['id_skim'] = $this->idMaster($nilai, 'skim', 'id_skim', 'nama_skim', "detail.$key");
+                    } elseif ($namaNormal === 'kelompok_bidang') {
+                        if (DB::table('kelompok_bidang')->exists()) {
+                            $in['id_kelompok_bidang'] = $this->idMaster($nilai, 'kelompok_bidang', 'id_kelompok_bidang', 'nama_kelompok_bidang', "detail.$key");
+                        }
+                    } elseif ($namaNormal === 'penelitian_sebelumnya') {
+                        $in['id_kegiatan_sebelumnya'] = $this->idPenelitianSebelumnya($nilai, "detail.$key");
+                    } elseif (in_array($namaNormal, ['nomor_sk', 'nomor_sk_penugasan'], true)) {
+                        $in['nomor_sk'] = $nilai;
+                    } elseif (in_array($namaNormal, ['tanggal_sk', 'tanggal_sk_penugasan'], true)) {
+                        $in['tanggal_sk'] = $nilai;
+                    }
+                }
+
+                $aliases = [
+                    'lama_kegiatan' => 'lama_kegiatan_tahun',
+                    'lama_kegiatan_tahun' => 'lama_kegiatan',
+                    'nomor_sk' => 'nomor_sk_penugasan',
+                    'nomor_sk_penugasan' => 'nomor_sk',
+                    'tanggal_sk' => 'tanggal_sk_penugasan',
+                    'tanggal_sk_penugasan' => 'tanggal_sk',
+                    'dana_perguruan_tinggi' => 'dana_pt',
+                    'dana_pt' => 'dana_perguruan_tinggi',
+                    'jumlah_dana_rp' => 'jumlah_dana',
+                ];
+                $namaCari = $aliases[$namaNormal] ?? $namaNormal;
+                $field = $fields->first(fn ($candidate) => $this->normalisasiInputKategori($candidate->input) === $namaNormal
+                    || $this->normalisasiInputKategori($candidate->input) === $namaCari);
                 if (! $field) {
+                    if (in_array($namaNormal, [
+                        'skim', 'kelompok_bidang', 'penelitian_sebelumnya',
+                        'nomor_sk', 'nomor_sk_penugasan', 'tanggal_sk', 'tanggal_sk_penugasan',
+                    ], true)) {
+                        continue;
+                    }
+
                     throw ValidationException::withMessages(["detail.$key" => 'Isian belum tersedia pada kategori ini. Perbarui definisi kategori terlebih dahulu.']);
                 }
-                $in['detail'][] = ['id_isian_kategori' => $field->id_isian_kategori, 'isian' => $value];
+                $jawaban = is_array($value) && array_is_list($value) ? $value : [$value];
+                foreach ($jawaban as $nilai) {
+                    if ($nilai !== null && $nilai !== '') {
+                        $in['detail'][] = ['id_isian_kategori' => $field->id_isian_kategori, 'isian' => $nilai];
+                    }
+                }
             }
-            foreach (['penyelenggara', 'tahun_penyelenggaraan'] as $key) {
-                if (isset($in[$key]) && ($field = $fields->get($key))) {
-                    $in['detail'][] = ['id_isian_kategori' => $field->id_isian_kategori, 'isian' => $in[$key]];
+            foreach ([
+                'penyelenggara' => ['penyelenggara', 'afiliasi'],
+                'tahun_penyelenggaraan' => ['tahun_penyelenggaraan'],
+                'tanggal_mulai' => ['tanggal_mulai'],
+                'tanggal_selesai' => ['tanggal_selesai'],
+            ] as $key => $namaIsian) {
+                if (! isset($in[$key])) {
+                    continue;
+                }
+
+                foreach ($namaIsian as $nama) {
+                    if ($field = $fields->first(fn ($candidate) => $this->normalisasiInputKategori($candidate->input) === $nama)) {
+                        $in['detail'][] = ['id_isian_kategori' => $field->id_isian_kategori, 'isian' => $in[$key]];
+                    }
                 }
             }
         }
@@ -565,10 +611,24 @@ abstract class KegiatanRisetController extends Controller
         $details = $in['detail'] ?? [];
         if (is_array($details) && array_is_list($details) && $idKategori) {
             $provided = array_column($details, 'id_isian_kategori');
+            $sumberIsian = [
+                'penyelenggara' => 'penyelenggara',
+                'afiliasi' => 'penyelenggara',
+                'tahun_penyelenggaraan' => 'tahun_penyelenggaraan',
+                'tanggal_mulai' => 'tanggal_mulai',
+                'tanggal mulai' => 'tanggal_mulai',
+                'tanggal_selesai' => 'tanggal_selesai',
+                'tanggal selesai' => 'tanggal_selesai',
+                'lokasi' => 'lokasi',
+                'deskripsi' => 'deskripsi',
+                'nomor_sk' => 'nomor_sk',
+                'tanggal_sk' => 'tanggal_sk',
+            ];
             foreach (DB::table('isian_kategori')->where('id_kategori', $idKategori)->get() as $field) {
-                if (in_array($field->input, ['tanggal_mulai', 'tanggal_selesai', 'lokasi', 'deskripsi'], true)
-                    && array_key_exists($field->input, $in) && ! in_array($field->id_isian_kategori, $provided)) {
-                    $details[] = ['id_isian_kategori' => $field->id_isian_kategori, 'isian' => $in[$field->input]];
+                $nama = mb_strtolower(trim($field->input));
+                $sumber = $sumberIsian[$nama] ?? null;
+                if ($sumber !== null && array_key_exists($sumber, $in) && ! in_array($field->id_isian_kategori, $provided)) {
+                    $details[] = ['id_isian_kategori' => $field->id_isian_kategori, 'isian' => $in[$sumber]];
                 }
             }
             if ($details !== [] || array_key_exists('detail', $in)) {
@@ -585,6 +645,41 @@ abstract class KegiatanRisetController extends Controller
         }
 
         return $in;
+    }
+
+    private function normalisasiInputKategori(string $nama): string
+    {
+        $nama = mb_strtolower(trim($nama));
+
+        return trim((string) preg_replace('/[^a-z0-9]+/u', '_', $nama), '_');
+    }
+
+    private function idMaster(mixed $nilai, string $table, string $idColumn, string $nameColumn, string $errorKey): int
+    {
+        $id = is_numeric($nilai)
+            ? DB::table($table)->where($idColumn, (int) $nilai)->value($idColumn)
+            : DB::table($table)->where($nameColumn, (string) $nilai)->value($idColumn);
+
+        if (! $id) {
+            throw ValidationException::withMessages([$errorKey => 'Pilihan tidak ditemukan pada data master.']);
+        }
+
+        return (int) $id;
+    }
+
+    private function idPenelitianSebelumnya(mixed $nilai, string $errorKey): int
+    {
+        $id = is_numeric($nilai) ? (int) $nilai : 0;
+        $ada = $id > 0 && Kegiatan::untukUser(request()->user())
+            ->whereKey($id)
+            ->whereIn('id_kategori', $this->kategoriIds())
+            ->exists();
+
+        if (! $ada) {
+            throw ValidationException::withMessages([$errorKey => 'Pilih penelitian sebelumnya yang tersedia.']);
+        }
+
+        return $id;
     }
 
     /** Hanya kolom yang ada di tabel kegiatan (skema bisa berbeda antar versi migration). */

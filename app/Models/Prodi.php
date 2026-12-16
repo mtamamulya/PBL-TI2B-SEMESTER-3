@@ -11,6 +11,8 @@ class Prodi extends Model
 
     protected $primaryKey = 'id_prodi';
 
+    protected $hidden = ['nama_kaprodi', 'nip_kaprodi'];
+
     protected $fillable = [
         'kode_prodi',
         'nama_prodi',

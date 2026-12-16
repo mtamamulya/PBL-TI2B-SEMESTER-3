@@ -4,64 +4,88 @@ namespace App\BackendKel1\Kurikulum;
 
 use App\Models\Kurikulum;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
-/**
- * Menentukan kurikulum yang dipakai satu angkatan (tahun masuk mahasiswa).
- *
- * Aturan: kurikulum dengan "tahun mulai" terbesar yang masih <= angkatan.
- *   Contoh: kurikulum A mulai 2024 dan B mulai 2026 -> angkatan 2024 dan 2025 memakai A,
- *   angkatan 2026 ke atas memakai B, angkatan 2023 ke bawah tidak punya kurikulum (hasil kosong).
- *   Status aktif/nonaktif TIDAK dipakai, karena angkatan lama tetap memakai kurikulumnya.
- *
- * "Tahun mulai" dibaca dari kolom yang ada di tabel `kurikulum`:
- *   - sekarang  : tahun_terbit
- *   - bila kelak ada kolom angkatan_mulai (usulan B): coalesce(angkatan_mulai, tahun_terbit),
- *     jadi kurikulum lama yang belum diisi angkatan_mulai tetap memakai tahun_terbit.
- * Perpindahan A -> B hanya menambah kolom di database; kelas ini dan kontrak API tidak berubah.
- * Bila tidak ada kolom tahun sama sekali, hasilnya selalu kosong (tidak error).
- */
 class KurikulumAngkatan
 {
-    /** Ekspresi SQL untuk "tahun mulai", atau null bila tabelnya belum punya kolom tahun. */
-    public static function ekspresiMulai(): ?string
+    public static function prodiProfil(): ?int
     {
-        $punyaAngkatanMulai = Schema::hasColumn('kurikulum', 'angkatan_mulai');
-        $punyaTahunTerbit = Schema::hasColumn('kurikulum', 'tahun_terbit');
-
-        if ($punyaAngkatanMulai && $punyaTahunTerbit) {
-            return 'coalesce(angkatan_mulai, tahun_terbit)';
-        }
-        if ($punyaAngkatanMulai) {
-            return 'angkatan_mulai';
-        }
-        if ($punyaTahunTerbit) {
-            return 'tahun_terbit';
-        }
-
-        return null;
+        return DB::table('prodi')->orderBy('id_prodi')->value('id_prodi');
     }
 
-    /** id_kurikulum yang dipakai angkatan itu, atau null bila tidak ada. */
     public static function idUntukAngkatan(int $angkatan, ?int $idProdi = null, ?string $kodeProdi = null): ?int
     {
-        $mulai = self::ekspresiMulai();
-        if ($mulai === null) {
-            return null;
+        if ($idProdi === null && $kodeProdi === null) {
+            $idProdi = self::prodiProfil();
         }
 
-        $id = Kurikulum::query()
-            ->when($idProdi !== null, fn (Builder $query) => $query->where('id_prodi', $idProdi))
-            ->when($kodeProdi !== null, fn (Builder $query) => $query->whereHas(
-                'prodi',
-                fn (Builder $prodi) => $prodi->where('kode_prodi', $kodeProdi)
-            ))
-            ->whereRaw($mulai.' <= ?', [$angkatan])
-            ->orderByRaw($mulai.' desc')
-            ->orderByDesc('id_kurikulum')
-            ->value('id_kurikulum');
+        return DB::table('kurikulum_angkatan as ka')
+            ->join('prodi as p', 'p.id_prodi', '=', 'ka.id_prodi')
+            ->where('ka.angkatan', $angkatan)
+            ->when($idProdi !== null, fn ($q) => $q->where('ka.id_prodi', $idProdi))
+            ->when($kodeProdi !== null, fn ($q) => $q->where('p.kode_prodi', $kodeProdi))
+            ->value('ka.id_kurikulum');
+    }
 
-        return $id === null ? null : (int) $id;
+    public static function tersedia(int $prodi): array
+    {
+        $tahun = DB::table('mahasiswa as m')->whereBetween('m.tahun_masuk', [2000, 2100]);
+        if (DB::table('prodi')->count() > 1) {
+            $tahun->join('enrollment_mahasiswa_tingkat_kelas as em', 'em.id_mahasiswa', '=', 'm.id_mahasiswa')
+                ->join('enrollment_tingkat_kelas as ek', 'ek.id_enrollment_tingkat_kelas', '=', 'em.id_enrollment_tingkat_kelas')
+                ->where('ek.id_prodi', $prodi);
+        }
+
+        return $tahun->distinct()->orderByDesc('m.tahun_masuk')->pluck('m.tahun_masuk')->map(fn ($th) => (int) $th)->all();
+    }
+
+    public static function milik(int $id): array
+    {
+        return DB::table('kurikulum_angkatan')->where('id_kurikulum', $id)
+            ->orderBy('angkatan')->pluck('angkatan')->map(fn ($th) => (int) $th)->all();
+    }
+
+    /** Pemanggil mengunci kurikulum tujuan dalam transaksi sebelum mengubah relasi. */
+    public static function simpan(Kurikulum $k, array $pilihan, array $pindah = [], ?array $awal = null): void
+    {
+        $id = (int) $k->getKey();
+        $prodi = (int) $k->id_prodi;
+        $pilihan = array_map('intval', $pilihan);
+        $relasi = DB::table('kurikulum_angkatan')->where('id_prodi', $prodi);
+        $pemilik = (clone $relasi)->where(function ($q) use ($pilihan, $id) {
+            $q->where('id_kurikulum', $id)->orWhereIn('angkatan', $pilihan);
+        })->orderBy('angkatan')->lockForUpdate()->pluck('id_kurikulum', 'angkatan');
+        $lama = $pemilik->filter(fn ($kunci) => (int) $kunci === $id)->keys()->all();
+        if ($awal !== null && array_map('intval', $awal) !== $lama) {
+            abort(409, 'Penetapan telah berubah. Muat ulang halaman sebelum menyimpan.');
+        }
+        $baru = array_diff($pilihan, $lama);
+        if ($baru && ! $k->status) {
+            throw ValidationException::withMessages(['angkatan' => 'Aktifkan kurikulum sebelum menambahkan angkatan.']);
+        }
+        if ($baru && array_diff($baru, self::tersedia($prodi))) {
+            throw ValidationException::withMessages(['angkatan' => 'Pilih tahun masuk mahasiswa yang terdaftar di prodi ini.']);
+        }
+        if (array_diff(array_keys($pindah), $baru)) {
+            abort(409, 'Pilihan pemindahan sudah berubah. Muat ulang halaman.');
+        }
+        foreach ($baru as $tahun) {
+            $asal = (int) ($pemilik[$tahun] ?? 0);
+            if ($asal !== (int) ($pindah[$tahun] ?? 0)) {
+                abort(409, "Penetapan angkatan {$tahun} tidak sesuai. Muat ulang dan konfirmasi pemindahan.");
+            }
+            if ($asal) {
+                (clone $relasi)->where('angkatan', $tahun)->where('id_kurikulum', $asal)
+                    ->update(['id_kurikulum' => $id, 'updated_at' => now()]);
+            } else {
+                DB::table('kurikulum_angkatan')->insert([
+                    'id_prodi' => $prodi, 'id_kurikulum' => $id, 'angkatan' => $tahun,
+                    'created_at' => now(), 'updated_at' => now(),
+                ]);
+            }
+        }
+        (clone $relasi)->where('id_kurikulum', $id)->whereIn('angkatan', array_diff($lama, $pilihan))->delete();
     }
 
     /**
