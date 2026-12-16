@@ -2,6 +2,9 @@
 
 namespace Tests\Feature\Api;
 
+use App\BackendKel2\Workflow\BuatPrestasiSaatKegiatanSelesai;
+use App\BackendKel2\Workflow\KegiatanWorkflow;
+use App\BackendKel2\Workflow\StatusChanged;
 use App\Models\Dosen;
 use App\Models\JenisDokumen;
 use App\Models\JenisKegiatan;
@@ -215,6 +218,34 @@ class AdminPrestasiApiTest extends TestCase
         $this->sebagai('mahasiswa')
             ->postJson(self::API, [])
             ->assertForbidden();
+    }
+
+    public function test_kegiatan_tanpa_tingkat_tidak_dianggap_nasional(): void
+    {
+        $kegiatan = $this->buatKegiatanPrestasi('selesai', 'Publikasi');
+        $event = new StatusChanged($kegiatan, KegiatanWorkflow::KEY, 'diterima', 'selesai', null, null);
+        (new BuatPrestasiSaatKegiatanSelesai)->handle($event);
+        $this->assertDatabaseHas('prestasi', ['id_kegiatan' => $kegiatan->getKey(), 'tingkat_kejuaraan' => 'tidak berlaku']);
+    }
+
+    public function test_admin_mengelola_prestasi_nonlomba_dosen(): void
+    {
+        $payload = $this->payloadUpdate($this->pengguna('dosen')->id_user);
+        $payload['nama_lomba'] = 'Hibah Riset';
+        $payload['tingkat'] = 'Tidak Berlaku';
+        $payload['capaian'] = 'Penerima Hibah';
+        unset($payload['kategori'], $payload['deskripsi']);
+
+        $this->sebagai()->getJson(self::API.'/opsi')->assertOk()
+            ->assertJsonPath('data.tingkatList', ['Internal', 'Kabupaten/Kota', 'Provinsi', 'Nasional', 'Internasional', 'Tidak Berlaku']);
+        $this->postJson(self::API, $payload)->assertCreated();
+        $id = Prestasi::where('nama_lomba', 'Hibah Riset')->sole()->getKey();
+        $this->getJson(self::API.'/'.$id)->assertOk()->assertJsonPath('data.tampilan.tingkat', 'Tidak Berlaku');
+        $payload['tingkat'] = 'Internal';
+        $this->putJson(self::API.'/'.$id, $payload)->assertOk();
+        $this->assertDatabaseHas('prestasi', ['id_prestasi' => $id, 'tingkat_kejuaraan' => 'internal']);
+        $payload['capaian'] = str_repeat('a', 101);
+        $this->postJson(self::API, $payload)->assertUnprocessable()->assertJsonValidationErrors('capaian');
     }
 
     public function test_admin_berhasil_menambahkan_prestasi_mandiri(): void

@@ -2,6 +2,7 @@
 
 namespace App\BackendKel3\PrestasiBerita;
 
+use App\Support\TingkatPrestasi;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -30,7 +31,7 @@ class PrestasiRequest extends FormRequest
             'id_kegiatan' => ['nullable', 'required_if:sumber,kegiatan', 'integer', 'exists:kegiatan,id_kegiatan'],
             'nama_prestasi' => ["{$required}", 'string', 'max:255'],
             'penyelenggara' => ["{$required}", 'string', 'max:150'],
-            'tingkat' => ["{$required}", Rule::in(['kabupaten/kota', 'provinsi', 'nasional', 'internasional'])],
+            'tingkat' => ["{$required}", Rule::in(array_keys(TingkatPrestasi::OPSI))],
             'jenis' => ["{$required}", Rule::in(['akademik', 'non-akademik'])],
             'tanggal_mulai' => ["{$required}", 'date'],
             'tanggal_selesai' => ["{$required}", 'date', 'after_or_equal:tanggal_mulai'],
@@ -59,7 +60,7 @@ class PrestasiRequest extends FormRequest
             'sumber.required' => 'Sumber prestasi wajib dipilih.',
             'nama_prestasi.required' => 'Nama prestasi wajib diisi.',
             'penyelenggara.required' => 'Penyelenggara wajib diisi.',
-            'tingkat.required' => 'Tingkat kejuaraan wajib dipilih.',
+            'tingkat.required' => 'Tingkat prestasi wajib dipilih.',
             'jenis.required' => 'Jenis prestasi wajib dipilih.',
             'tanggal_mulai.required' => 'Tanggal mulai wajib diisi.',
             'tanggal_selesai.required' => 'Tanggal selesai wajib diisi.',
