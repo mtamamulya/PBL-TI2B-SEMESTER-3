@@ -26,3 +26,25 @@ test('respons login atau kegagalan aplikasi tidak mengubah status baca', async (
         assert.equal(app.belumDibaca, 1);
     }
 });
+
+test('klik ganda hanya mengirim satu permintaan dan kegagalan dapat dicoba lagi', async () => {
+    let jumlah = 0;
+    const app = halaman(async url => {
+        assert.equal(url, '/notifikasi/baca-semua');
+        if (++jumlah === 1) throw new Error('offline');
+        return berhasil();
+    }, [{ unread: true }, { unread: false }]);
+
+    const pertama = app.tandaiSemua();
+    assert.equal(app.menyimpan, true);
+    assert.equal(app.belumDibaca, 1);
+    await Promise.all([pertama, app.tandaiSemua()]);
+    assert.equal(jumlah, 1);
+    assert.equal(app.menyimpan, false);
+    assert.ok(app.galat);
+    await app.tandaiSemua();
+    assert.equal(app.galat, '');
+    assert.equal(app.belumDibaca, 0);
+    await app.tandaiSemua();
+    assert.equal(jumlah, 2);
+});

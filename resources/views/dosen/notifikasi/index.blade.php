@@ -21,12 +21,14 @@
                 <h1 class="text-4xl font-bold tracking-tight">Notifikasi</h1>
                 <p class="text-2xl text-gray-400">Dashboard / Notifikasi</p>
             </div>
-            <button type="button" x-on:click="tandaiSemua()" :disabled="belumDibaca === 0"
+            <button type="button" x-on:click="tandaiSemua()" :disabled="menyimpan || belumDibaca === 0" :aria-busy="menyimpan"
                     class="flex h-11 cursor-pointer items-center gap-2 rounded-lg border border-gray-300 bg-white px-4.5 text-[15px] font-medium hover:bg-gray-50 disabled:cursor-not-allowed disabled:text-gray-400 disabled:hover:bg-white">
                 <svg class="size-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 13l4 4 7-9M11 15.5l1.5 1.5 8-10"/></svg>
                 Tandai semua dibaca
             </button>
         </div>
+
+        <p x-show="galat" x-cloak role="alert" class="text-sm text-red-700" x-text="galat"></p>
 
         {{-- Filter --}}
         <div role="group" aria-label="Filter notifikasi" class="flex flex-wrap gap-2">
@@ -104,6 +106,8 @@
         Alpine.data('notifikasi', (daftar, konfig) => ({
             daftar: daftar,
             filter: 'semua',
+            menyimpan: false,
+            galat: '',
 
             label: { pengajuan: 'Pengajuan', tim: 'Tim', sistem: 'Sistem' },
             warna: {
@@ -167,12 +171,17 @@
             },
 
             async tandaiSemua() {
+                if (this.menyimpan || !this.belumDibaca) return;
+                this.menyimpan = true;
+                this.galat = '';
                 const belum = this.daftar.filter(n => n.unread);
-                belum.forEach(n => { n.unread = false; });
                 try {
                     await this.kirim(konfig.urlSemua);
-                } catch (e) {
-                    belum.forEach(n => { n.unread = true; }); // batalkan bila server gagal menyimpan
+                    belum.forEach(n => { n.unread = false; });
+                } catch {
+                    this.galat = 'Status baca belum tersimpan. Coba lagi.';
+                } finally {
+                    this.menyimpan = false;
                 }
             },
         }));
