@@ -513,10 +513,6 @@
         var rowData = table.row(b.closest('tr')).data();
         idHapus = b.dataset.id;
         jenisHapus = rowData ? rowData.jenis : tab;
-        if (typeof modal.showModal !== 'function') {
-            if (confirm('Hapus kegiatan "' + (rowData ? rowData.nama : '') + '"?')) kirimHapus(idHapus);
-            return;
-        }
         modalNama.textContent = '"' + (rowData ? rowData.nama : '') + '"';
         modal.showModal();
     });

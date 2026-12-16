@@ -451,12 +451,6 @@
             idLulus = b.dataset.id;
             var namaMhs = r ? r.name : '';
 
-            if (!modalLulus || typeof modalLulus.showModal !== 'function') {
-                if (confirm('Konfirmasi kelulusan untuk "' + namaMhs + '"?')) {
-                    submitStatus(idLulus, 'Lulus');
-                }
-                return;
-            }
 
             $('modalLulusNama').textContent = '"' + namaMhs + '"';
             modalLulus.showModal();
@@ -468,11 +462,6 @@
             var statusSekarang = (r && r.status) ? r.status : 'Aktif';
             var opsi = opsiUntukMahasiswa(r);
 
-            if (typeof modal.showModal !== 'function') {
-                var pilihan = prompt('Masukkan status baru untuk "' + nama + '" (' + opsi.join(', ') + '):', statusSekarang);
-                if (pilihan) submitStatus(idStatus, pilihan.trim());
-                return;
-            }
 
             selectStatus.innerHTML = opsi.map(function (st) {
                 return '<option value="' + esc(st) + '">' + esc(st) + '</option>';
@@ -519,11 +508,7 @@
 
     if (btnSinkron) {
         btnSinkron.addEventListener('click', function () {
-            if (modalSinkron && typeof modalSinkron.showModal === 'function') {
-                modalSinkron.showModal();
-            } else if (confirm('Sinkronkan penempatan kelas semua mahasiswa aktif untuk semester ini?')) {
-                $('formSinkron').submit();
-            }
+            modalSinkron.showModal();
         });
     }
 

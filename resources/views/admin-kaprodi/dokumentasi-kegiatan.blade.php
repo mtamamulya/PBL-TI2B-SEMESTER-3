@@ -151,7 +151,7 @@ function dokumentasiKel1() {
             }
         },
         async hapus(f) {
-            if (this.sibuk || !confirm('Hapus dokumentasi ' + f.nama_file + '?')) return;
+            if (this.sibuk || !await Kel1Dialog.tanya('Hapus dokumentasi?', 'Berkas "' + f.nama_file + '" akan dihapus permanen.', 'Hapus', 'hapus')) return;
             this.sibuk = true;
             this.pesan = this.galat = '';
             try {
