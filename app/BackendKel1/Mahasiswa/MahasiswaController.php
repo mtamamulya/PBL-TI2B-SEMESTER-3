@@ -5,6 +5,7 @@ namespace App\BackendKel1\Mahasiswa;
 use App\Http\Controllers\Controller;
 use App\Models\TahunAkademik;
 use App\Repositories\MahasiswaStore;
+use App\Repositories\PenempatanKelasMahasiswa;
 use App\Support\NimMahasiswa;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -39,13 +40,14 @@ class MahasiswaController extends Controller
         ]);
 
         $angkatan = isset($row['angkatan']) && is_numeric($row['angkatan']) ? (int) $row['angkatan'] : null;
-        $data['semester_ke'] = $this->hitungSemester($angkatan);
-        $data['allowed_statuses'] = $this->opsiStatusUntukMahasiswa($angkatan, $row['status'] ?? null);
+        $idMahasiswa = isset($row['id']) && ctype_digit((string) $row['id']) ? (int) $row['id'] : null;
+        $data['semester_ke'] = $this->hitungSemester($angkatan, $idMahasiswa);
+        $data['allowed_statuses'] = $this->opsiStatusUntukMahasiswa($angkatan, $row['status'] ?? null, $idMahasiswa);
 
         return $data;
     }
 
-    private function hitungSemester(?int $angkatan): ?int
+    private function hitungSemester(?int $angkatan, ?int $idMahasiswa = null): ?int
     {
         if (! $angkatan || $angkatan < 2000) {
             return null;
@@ -65,10 +67,18 @@ class MahasiswaController extends Controller
             $tahunAwal = $isGenap ? $tahun - 1 : $tahun;
         }
 
+        if ($idMahasiswa) {
+            $termAktif = ['jenis' => $isGenap ? 'genap' : 'ganjil', 'tahun_awal' => $tahunAwal];
+            $semesterAktual = app(PenempatanKelasMahasiswa::class)
+                ->hitungSemesterAktual($idMahasiswa, $angkatan, $termAktif);
+
+            return max(1, $semesterAktual);
+        }
+
         return max(1, (($tahunAwal - $angkatan) * 2) + ($isGenap ? 2 : 1));
     }
 
-    private function opsiStatusUntukMahasiswa(?int $angkatan, ?string $statusSaatIni = null): array
+    private function opsiStatusUntukMahasiswa(?int $angkatan, ?string $statusSaatIni = null, ?int $idMahasiswa = null): array
     {
         if ($statusSaatIni === 'Skripsi/TA') {
             return ['Skripsi/TA', 'Lulus'];
@@ -78,7 +88,7 @@ class MahasiswaController extends Controller
             return ['Lulus'];
         }
 
-        $semester = $this->hitungSemester($angkatan);
+        $semester = $this->hitungSemester($angkatan, $idMahasiswa);
         $bolehTaLulus = $semester !== null && $semester > 8;
 
         return $bolehTaLulus
@@ -95,6 +105,7 @@ class MahasiswaController extends Controller
 
         $students = array_map(function ($r) {
             $angkatan = isset($r['angkatan']) && is_numeric($r['angkatan']) ? (int) $r['angkatan'] : null;
+            $idMahasiswa = isset($r['id']) && ctype_digit((string) $r['id']) ? (int) $r['id'] : null;
 
             return [
                 'id' => $r['id'],
@@ -104,8 +115,8 @@ class MahasiswaController extends Controller
                 'className' => $r['kelas'] ?? '-',
                 'status' => $r['status'] ?? 'Aktif',
                 'angkatan' => $r['angkatan'] ?? null,
-                'semester_ke' => $this->hitungSemester($angkatan),
-                'allowed_statuses' => $this->opsiStatusUntukMahasiswa($angkatan, $r['status'] ?? null),
+                'semester_ke' => $this->hitungSemester($angkatan, $idMahasiswa),
+                'allowed_statuses' => $this->opsiStatusUntukMahasiswa($angkatan, $r['status'] ?? null, $idMahasiswa),
             ];
         }, $rows);
 
@@ -264,7 +275,8 @@ class MahasiswaController extends Controller
             ? (int) $request->input('angkatan')
             : (isset($lama['angkatan']) ? (int) $lama['angkatan'] : null);
 
-        $opsiStatus = $this->opsiStatusUntukMahasiswa($angkatan, $lama['status'] ?? null);
+        $idMahasiswa = ctype_digit($id) ? (int) $id : null;
+        $opsiStatus = $this->opsiStatusUntukMahasiswa($angkatan, $lama['status'] ?? null, $idMahasiswa);
 
         $data = $request->validate([
             'nama' => ['required', 'string', 'max:100'],
@@ -359,7 +371,8 @@ class MahasiswaController extends Controller
         }
 
         $angkatan = isset($lama['angkatan']) && is_numeric($lama['angkatan']) ? (int) $lama['angkatan'] : null;
-        $opsiStatus = $this->opsiStatusUntukMahasiswa($angkatan, $lama['status'] ?? null);
+        $idMahasiswa = ctype_digit($id) ? (int) $id : null;
+        $opsiStatus = $this->opsiStatusUntukMahasiswa($angkatan, $lama['status'] ?? null, $idMahasiswa);
 
         if ($request->filled('status')) {
             $validated = $request->validate([
