@@ -93,6 +93,22 @@ class MahasiswaControllerTest extends TestCase
             ->assertViewHas('pesanApi', 'Data angkatan atau program studi belum tersedia pada akun mahasiswa.');
     }
 
+    public function test_filter_katalog_merender_dropdown_custom_dan_mempertahankan_nama_filter(): void
+    {
+        $response = $this->actingAs($this->mahasiswaUser('2024'))
+            ->get('/mahasiswa/mata-kuliah/katalog')
+            ->assertOk();
+
+        $html = $response->getContent();
+
+        $this->assertSame(3, substr_count($html, 'class="mahasiswa-course-menu'));
+        $this->assertSame(3, substr_count($html, 'x-ref="trigger" x-on:click="open = !open"'));
+        foreach (['semester', 'tingkat', 'tahun'] as $field) {
+            $this->assertStringContainsString('name="'.$field.'" x-model="value"', $html);
+        }
+        $this->assertStringNotContainsString('<select name="semester"', $html);
+    }
+
     public function test_filter_pencarian_mata_kuliah_berjalan(): void
     {
         $response = $this->actingAs($this->mahasiswaUser('2024'))
