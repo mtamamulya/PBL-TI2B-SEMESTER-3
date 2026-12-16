@@ -28,8 +28,6 @@ class KabarPublikTest extends TestCase
         $this->assertSame('Terbit', BeritaPublik::detail($id)['data']['judul_berita']);
         Http::assertNothingSent();
 
-        DB::statement('ALTER TABLE berita ADD COLUMN sampul_data BLOB');
-        DB::statement('ALTER TABLE berita ADD COLUMN sampul_mime VARCHAR(64)');
         DB::table('berita')->update(['sampul_data' => 'test-image', 'sampul_mime' => 'image/png']);
         Http::fake(['*' => Http::response(['success' => true, 'data' => []])]);
         $this->get('/')->assertOk()->assertSee('Terbit')->assertSee("/kabar/$id/sampul")->assertDontSee('Draf');

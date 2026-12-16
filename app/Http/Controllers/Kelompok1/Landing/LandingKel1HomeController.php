@@ -100,11 +100,7 @@ class LandingKel1HomeController extends Controller
                 'id' => $item['id_berita'] ?? null,
                 'title' => $item['judul_berita'] ?? 'Tanpa Judul',
                 'text' => Str::limit(strip_tags($item['isi_berita'] ?? ''), 120),
-<<<<<<< HEAD
-                'img' => $item['sampul_url'] ?? (! empty($item['sampul']) ? asset('storage/'.$item['sampul']) : null),
-=======
                 'img' => BeritaPublik::sampul($item),
->>>>>>> 1aed487376ac0bb7dcd003b4b2ea72dceee22f92
             ])
             ->values()
             ->all();

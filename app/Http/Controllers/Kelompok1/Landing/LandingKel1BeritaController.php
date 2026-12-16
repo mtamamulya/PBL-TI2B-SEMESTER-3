@@ -4,12 +4,8 @@ namespace App\Http\Controllers\Kelompok1\Landing;
 
 use App\BackendKel1\Berita\BeritaController;
 use App\Http\Controllers\Controller;
-<<<<<<< HEAD
 use App\Models\Prestasi;
-use App\Support\ApiClient;
-=======
 use App\Support\BeritaPublik;
->>>>>>> 1aed487376ac0bb7dcd003b4b2ea72dceee22f92
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -143,11 +139,7 @@ class LandingKel1BeritaController extends Controller
                             'id' => $t['id_berita'],
                             'slug' => (string) $t['id_berita'],
                             'judul' => $t['judul_berita'] ?? 'Tanpa Judul',
-<<<<<<< HEAD
-                            'gambar' => $t['sampul_url'] ?? (! empty($t['sampul']) ? asset('storage/'.$t['sampul']) : null),
-=======
                             'gambar' => BeritaPublik::sampul($t),
->>>>>>> 1aed487376ac0bb7dcd003b4b2ea72dceee22f92
                             'tanggal_ringkas' => $tgl ? $tgl->translatedFormat('d M Y') : '-',
                         ];
                     })->all();
@@ -277,11 +269,7 @@ class LandingKel1BeritaController extends Controller
             'timestamp' => $tgl->timestamp,
             'dilihat' => 0,
             'waktu_baca' => $waktuBaca,
-<<<<<<< HEAD
-            'gambar' => $b['sampul_url'] ?? (! empty($b['sampul']) ? asset('storage/'.$b['sampul']) : null),
-=======
             'gambar' => BeritaPublik::sampul($b),
->>>>>>> 1aed487376ac0bb7dcd003b4b2ea72dceee22f92
             'paragraf' => $paragraf,
             'ringkasan' => $ringkasan,
             'isi_html' => $isiHtml,
