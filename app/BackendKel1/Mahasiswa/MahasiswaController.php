@@ -27,6 +27,12 @@ class MahasiswaController extends Controller
         'Lulus',
     ];
 
+    private const STATUS_FINAL = [
+        'Lulus',
+        'Drop Out',
+        'Meninggal Dunia',
+    ];
+
     public function __construct(private MahasiswaStore $store) {}
 
     private function dataMahasiswa(?array $row): ?array
@@ -84,8 +90,8 @@ class MahasiswaController extends Controller
             return ['Skripsi/TA', 'Lulus'];
         }
 
-        if ($statusSaatIni === 'Lulus') {
-            return ['Lulus'];
+        if (in_array($statusSaatIni, self::STATUS_FINAL, true)) {
+            return [$statusSaatIni];
         }
 
         $semester = $this->hitungSemester($angkatan, $idMahasiswa);
@@ -250,10 +256,12 @@ class MahasiswaController extends Controller
             ], 404);
         }
 
-        if (($lama['status'] ?? '') === 'Lulus') {
+        if (in_array($lama['status'] ?? '', self::STATUS_FINAL, true)) {
+            $statusTerkunci = $lama['status'];
+
             return response()->json([
                 'success' => false,
-                'message' => 'Data mahasiswa yang sudah berstatus Lulus tidak dapat diubah lagi.',
+                'message' => "Data mahasiswa yang sudah berstatus {$statusTerkunci} tidak dapat diubah lagi.",
             ], 422);
         }
 
@@ -363,10 +371,12 @@ class MahasiswaController extends Controller
             ], 404);
         }
 
-        if (($lama['status'] ?? '') === 'Lulus') {
+        if (in_array($lama['status'] ?? '', self::STATUS_FINAL, true)) {
+            $statusTerkunci = $lama['status'];
+
             return response()->json([
                 'success' => false,
-                'message' => 'Data mahasiswa yang sudah berstatus Lulus tidak dapat diubah lagi.',
+                'message' => "Data mahasiswa yang sudah berstatus {$statusTerkunci} tidak dapat diubah lagi.",
             ], 422);
         }
 
