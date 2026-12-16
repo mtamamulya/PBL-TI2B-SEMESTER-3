@@ -5,6 +5,7 @@ use App\BackendKel3\Autentikasi\PastikanDosenAktif;
 use App\BackendKel3\Dashboard\DosenDashboardController;
 use App\BackendKel3\Dashboard\NotifikasiController;
 use App\Http\Controllers\BackendKel3\DokumenSurat\DokumenSuratController;
+use App\Http\Controllers\BeritaController as MahasiswaBeritaController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DosenPengabdianController;
 use App\Http\Controllers\KegiatanController;
@@ -40,6 +41,9 @@ Route::get('/dashboard', $redirectByRole('dosen.dashboard', 'mahasiswa.dashboard
 Route::get('/profile-photos/{user}', [ProfilMahasiswaController::class, 'tampilkanFotoPengguna'])
     ->whereNumber('user')
     ->name('profile-photos.show');
+Route::get('/media/berita/{berita}/sampul', [MahasiswaBeritaController::class, 'sampul'])
+    ->whereNumber('berita')
+    ->name('berita.sampul');
 
 Route::middleware(['auth', PastikanDosenAktif::class])->group(function () {
     Route::get('/dosen/dashboard', [DosenDashboardController::class, 'index'])->name('dosen.dashboard');
@@ -156,7 +160,7 @@ Route::middleware(MahasiswaOnly::class)->group(function () {
     Route::post('/mahasiswa/notifikasi/baca-semua', [NotifikasiController::class, 'tandaiSemuaMahasiswaDibaca'])
         ->name('mahasiswa.notifikasi.baca-semua');
     Route::post('/mahasiswa/notifikasi/{kunci}/baca', [NotifikasiController::class, 'tandaiMahasiswaDibaca'])
-        ->where('kunci', '[kb]-[0-9]+')
+        ->where('kunci', '[kbp]-[0-9]+')
         ->name('mahasiswa.notifikasi.baca');
 
     Route::get('/mahasiswa/mata-kuliah', [MahasiswaController::class, 'mataKuliah'])->defaults('tab', 'berjalan')->name('mahasiswa.mata-kuliah');

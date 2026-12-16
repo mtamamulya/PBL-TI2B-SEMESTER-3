@@ -1160,4 +1160,39 @@ class PengajuanFormTest extends TestCase
         $this->app['auth']->forgetGuards();
         $this->getJson('/api/v1/pengajuan-mahasiswa')->assertUnauthorized();
     }
+
+    public function test_api_update_requires_editable_status_and_activity_owner(): void
+    {
+        $categoryId = DB::table('kategori')->where('nama_kategori', 'Pengabdian')->value('id_kategori');
+        $editableId = $this->createKegiatanInDb('Kegiatan boleh diedit', 'diajukan');
+
+        $this->putJson('/api/v1/pengajuan-mahasiswa/'.$editableId, [
+            'id_kategori' => $categoryId,
+            'nama_kegiatan' => 'Kegiatan berhasil diedit',
+        ])->assertOk()
+            ->assertJsonPath('data.nama_kegiatan', 'Kegiatan berhasil diedit');
+
+        $completedId = $this->createKegiatanInDb('Kegiatan sudah disetujui', 'diterima');
+        $this->putJson('/api/v1/pengajuan-mahasiswa/'.$completedId, [
+            'id_kategori' => $categoryId,
+            'nama_kegiatan' => 'Tidak boleh berubah',
+        ])->assertForbidden();
+        $this->assertDatabaseHas('kegiatan', [
+            'id_kegiatan' => $completedId,
+            'nama_kegiatan' => 'Kegiatan sudah disetujui',
+        ]);
+
+        $otherUser = User::create([
+            'id_role' => 4,
+            'email' => 'api-owner-'.uniqid().'@test.local',
+            'password' => bcrypt('password'),
+            'status' => true,
+        ]);
+        $this->actingAs($otherUser)
+            ->putJson('/api/v1/pengajuan-mahasiswa/'.$editableId, [
+                'id_kategori' => $categoryId,
+                'nama_kegiatan' => 'Tidak boleh mengubah milik orang lain',
+            ])
+            ->assertNotFound();
+    }
 }

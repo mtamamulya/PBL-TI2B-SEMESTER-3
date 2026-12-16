@@ -149,6 +149,14 @@ class PengajuanMahasiswaController extends Controller
         }
 
         $kegiatan = $query->with('statusTerkini')->findOrFail($id);
+        $status = mb_strtolower(trim((string) ($kegiatan->statusTerkini?->status ?? 'diajukan')));
+        if (mb_strtolower((string) $user->role?->nama_role) !== 'admin') {
+            abort_unless(
+                in_array($status, ['diajukan', 'direview', 'direvisi', 'perlu revisi'], true),
+                403,
+                'Kegiatan dengan status '.$status.' tidak dapat diedit.'
+            );
+        }
 
         $validated = $request->validate($this->aturanValidasiPengajuan($request, true));
 
