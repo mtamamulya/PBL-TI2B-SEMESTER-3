@@ -187,19 +187,20 @@ class NotifikasiController extends Controller
         }
 
         $sekarang = now();
-        $baris = Timeline::whereHas('kegiatan', fn ($q) => $q->untukUser($user))
-            ->where('tanggal_status', '>', Timeline::batasWaktuBelumDibaca())
-            ->pluck('id_timeline')
-            ->map(fn ($id) => [
-                'id_user' => $user->getKey(),
-                'id_timeline' => $id,
-                'dibaca_pada' => $sekarang,
-            ]);
-
         $jumlah = 0;
-        foreach ($baris->chunk(500) as $paket) {
-            $jumlah += NotifikasiDibaca::query()->insertOrIgnore($paket->values()->all());
-        }
+        Timeline::whereHas('kegiatan', fn ($q) => $q->untukUser($user))
+            ->where('tanggal_status', '>', Timeline::batasWaktuBelumDibaca())
+            ->whereDoesntHave('pembaca', fn ($q) => $q->where('id_user', $user->getKey()))
+            ->select('id_timeline')
+            ->chunkById(250, function ($paket) use ($user, $sekarang, &$jumlah) {
+                $baris = $paket->map(fn (Timeline $item) => [
+                    'id_user' => $user->getKey(),
+                    'id_timeline' => $item->getKey(),
+                    'dibaca_pada' => $sekarang,
+                ]);
+
+                $jumlah += NotifikasiDibaca::query()->insertOrIgnore($baris->all());
+            }, 'id_timeline');
 
         return ApiResponse::ok(['jumlah_ditandai' => $jumlah], 'Semua notifikasi ditandai sudah dibaca.');
     }

@@ -560,4 +560,19 @@ class DashboardNotifikasiTest extends TestCase
         $this->assertDatabaseHas('notifikasi_dibaca', ['id_timeline' => $baru->getKey()]);
         $this->assertSame(0, Timeline::jumlahBelumDibaca($dosen));
     }
+
+    public function test_baca_semua_mencakup_beberapa_paket_tanpa_melewatkan_notifikasi_di_luar_halaman(): void
+    {
+        $dosen = $this->dosen('Dosen Paket');
+        $kegiatan = $this->kegiatan($dosen, 'Penelitian', 'Riwayat panjang');
+        $baris = ['id_kegiatan' => $kegiatan->getKey(), 'status' => 'direview', 'tanggal_status' => now()];
+        foreach ([200, 200, 101] as $jumlah) {
+            DB::table('timeline')->insert(array_fill(0, $jumlah, $baris));
+        }
+        $this->sebagai($dosen);
+
+        $this->postJson(self::NOTIFIKASI.'/baca-semua')->assertOk()->assertJsonPath('data.jumlah_ditandai', 501);
+        $this->assertDatabaseCount('notifikasi_dibaca', 501);
+        $this->assertSame(0, Timeline::jumlahBelumDibaca($dosen));
+    }
 }
