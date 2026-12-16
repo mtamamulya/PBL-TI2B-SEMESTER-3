@@ -338,7 +338,6 @@ class KategoriKegiatanApiTest extends TestCase
             ->assertJsonMissingPath('data.isian.1.jenis_dokumen_pilihan');
     }
 
-
     public function test_tipe_anggota_tersedia_untuk_tiga_jenis_langsung_kegiatan(): void
     {
         $payload = $this->payload([

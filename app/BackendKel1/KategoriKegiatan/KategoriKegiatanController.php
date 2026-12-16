@@ -192,7 +192,7 @@ class KategoriKegiatanController extends Controller
     }
 
     /** Bentuk respons. Nama kunci mengikuti kolom database; `wajib` adalah kolom `aturan` (NOT NULL = true). */
-        public static function bentuk(Kategori $k, bool $denganIsian = false): array
+    public static function bentuk(Kategori $k, bool $denganIsian = false): array
     {
         $out = [
             'id_kategori' => $k->id_kategori,
@@ -227,7 +227,6 @@ class KategoriKegiatanController extends Controller
 
         return $out;
     }
-
 
     public static function bentukIsian(IsianKategori $i): array
     {
