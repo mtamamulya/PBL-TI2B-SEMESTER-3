@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Kelompok1\AdminKaprodi;
 use App\Http\Controllers\Controller;
 use App\Support\ApiClient;
 use App\Support\ApiException;
+use App\Support\SemesterAkademik;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -13,17 +14,20 @@ class AdminKaprodiTahunAkademikController extends Controller
     public function index(Request $request)
     {
         $hasil = ApiClient::publik()->get('/tahun-akademik');
-        $list = $hasil['data'] ?? [];
+        // API mendahulukan periode aktif. Tabel kedua peran selalu dimulai dari periode terbaru.
+        $list = collect($hasil['data'] ?? [])
+            ->sortByDesc(fn ($item) => SemesterAkademik::urutan($item['tahun_akademik'] ?? ''))
+            ->values();
 
-        $aktif = collect($list)->first(function ($item) {
+        $aktif = $list->first(function ($item) {
             return in_array(strtolower((string) ($item['status'] ?? '')), ['1', 'true', 'aktif'], true);
         });
 
-        $periodeBerikutnya = $this->hitungPeriodeBerikutnya($list, $aktif);
+        $periodeBerikutnya = $this->hitungPeriodeBerikutnya($list->first()['tahun_akademik'] ?? '');
         $isAdmin = request()->routeIs('admin.*');
 
         return view($isAdmin ? 'admin.tahun-akademik' : 'kaprodi.tahun-akademik', [
-            'tahunAkademikList' => $list,
+            'tahunAkademikList' => $list->all(),
             'tahunAkademikAktif' => $aktif,
             'defaultSemester' => $periodeBerikutnya['semester'],
             'defaultTahunAjaran' => $periodeBerikutnya['tahun_ajaran'],
@@ -58,54 +62,15 @@ class AdminKaprodiTahunAkademikController extends Controller
             ->with('status', $hasil['message'] ?? 'Tahun akademik baru berhasil ditambahkan dan diaktifkan.');
     }
 
-    private function hitungPeriodeBerikutnya(array $list, ?array $aktif): array
+    private function hitungPeriodeBerikutnya(string $labelTerbaru): array
     {
-        $kandidat = collect($list);
-        if ($aktif) {
-            $kandidat = $kandidat->prepend($aktif);
-        }
-
-        $terbaru = null;
-        $skorTertinggi = -1;
-
-        foreach ($kandidat as $item) {
-            $label = (string) ($item['tahun_akademik'] ?? '');
-            if (preg_match('/^(Ganjil|Genap)\s+(\d{4})\/(\d{4})$/i', trim($label), $m)) {
-                $sem = ucfirst(strtolower($m[1]));
-                $tahunAwal = (int) $m[2];
-                $tahunAkhir = (int) $m[3];
-                $skor = ($tahunAwal * 2) + ($sem === 'Genap' ? 1 : 0);
-
-                if ($skor > $skorTertinggi) {
-                    $skorTertinggi = $skor;
-                    $terbaru = [
-                        'semester' => $sem,
-                        'tahun_awal' => $tahunAwal,
-                        'tahun_akhir' => $tahunAkhir,
-                    ];
-                }
-            }
-        }
-
-        if (! $terbaru) {
-            $tahun = (int) date('Y');
-
-            return [
-                'semester' => 'Ganjil',
-                'tahun_ajaran' => "{$tahun}/".($tahun + 1),
-            ];
-        }
-
-        if ($terbaru['semester'] === 'Ganjil') {
-            return [
-                'semester' => 'Genap',
-                'tahun_ajaran' => "{$terbaru['tahun_awal']}/{$terbaru['tahun_akhir']}",
-            ];
-        }
+        $terbaru = SemesterAkademik::parse($labelTerbaru);
+        $lanjutGenap = ($terbaru['jenis'] ?? null) === 'ganjil';
+        $tahun = $terbaru ? $terbaru['tahun_awal'] + ($lanjutGenap ? 0 : 1) : (int) date('Y');
 
         return [
-            'semester' => 'Ganjil',
-            'tahun_ajaran' => ($terbaru['tahun_awal'] + 1).'/'.($terbaru['tahun_akhir'] + 1),
+            'semester' => $lanjutGenap ? 'Genap' : 'Ganjil',
+            'tahun_ajaran' => $tahun.'/'.($tahun + 1),
         ];
     }
 
