@@ -264,9 +264,9 @@
                  .includes(String(field.key || field.input || '').toLowerCase().trim());
          },
          isMemberField(field) {
-             return ['anggota tim', 'member', 'members', 'team member', 'team members']
-                 .includes(String(field.key || field.input || '').toLowerCase().trim());
-         },
+            return ['anggota tim', 'nama anggota', 'anggota', 'member', 'members', 'team member', 'team members']
+                .includes(String(field.key || field.input || '').toLowerCase().trim());
+        },
          isDurationField(field) {
              return ['duration months', 'durasi bulan', 'durasi magang']
                  .includes(String(field.key || field.input || '').toLowerCase().trim());
@@ -336,7 +336,7 @@
          },
          initMultiValues() {
              for (const field of this.nonFileFields) {
-                 if (this.isTautanField(field) || this.isKepesertaanField(field)) continue;
+                 if (this.isTautanField(field) || this.isKepesertaanField(field) || this.isMemberField(field)) continue;
                  if (Number(field.jumlah_isian) === 0) {
                      const key = String(field.id_isian_kategori);
                      if (!Array.isArray(this.multiValues[key])) {
@@ -522,8 +522,9 @@
 
                 {{-- Isian Dinamis Non-Berkas dari Kategori Admin --}}
                 <template x-for="field in nonFileFields" :key="field.id_isian_kategori">
-                    <div class="flex flex-col gap-2"
-                         :class="field.jenis_input === 'paragraf' || field.key === 'deskripsi' || isTautanField(field) || isKepesertaanField(field) ? 'sm:col-span-2' : ''">
+                    <div x-show="!isMemberField(field)"
+                        class="flex flex-col gap-2"
+                        :class="field.jenis_input === 'paragraf' || field.key === 'deskripsi' || isTautanField(field) || isKepesertaanField(field) ? 'sm:col-span-2' : ''">
                         <label class="text-sm font-medium text-gray-700">
                             <span x-text="field.key === 'level' ? (participation === 'Tim' ? 'Tingkat Kejuaraan' : 'Tingkat Lomba') : (field.label || field.input)"></span>
                             <span x-show="field.wajib" class="text-red-500">*</span>
@@ -681,7 +682,7 @@
                         </template>
 
                         {{-- MODE 1: SATU ISIAN (jumlah_isian === 1) --}}
-                        <template x-if="!isTautanField(field) && !isKepesertaanField(field) && Number(field.jumlah_isian) === 1">
+                        <template x-if="!isTautanField(field) && !isKepesertaanField(field) && !isMemberField(field) && Number(field.jumlah_isian) === 1">
                             <div>
                                 {{-- Dosen pembimbing --}}
                                 <template x-if="isAdvisorField(field) && !Array.isArray(field.pilihan)">
@@ -850,7 +851,7 @@
                         </p>
 
                         {{-- MODE 2: LEBIH DARI SATU ISIAN / REPEATABLE (jumlah_isian === 0) --}}
-                        <template x-if="!isTautanField(field) && !isKepesertaanField(field) && Number(field.jumlah_isian) === 0">
+                        <template x-if="!isTautanField(field) && !isKepesertaanField(field) && !isMemberField(field) && Number(field.jumlah_isian) === 0">
                             <div class="flex flex-col gap-2">
                                 <template x-for="(val, idx) in (multiValues[field.id_isian_kategori] || [''])" :key="idx">
                                     <div class="flex items-center gap-2">
