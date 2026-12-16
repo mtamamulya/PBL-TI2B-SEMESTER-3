@@ -522,4 +522,13 @@ class DashboardNotifikasiTest extends TestCase
         $this->assertSame(1, $grafik[2026]);
         $this->assertSame(1, $grafik[2027]);
     }
+
+    public function test_grafik_menyediakan_jumlah_per_tahun_bagi_pembaca_layar(): void
+    {
+        $this->travelTo(Carbon::parse('2026-06-01'));
+        $dosen = $this->dosen('Dosen Akses');
+        $this->kegiatan($dosen, 'Penelitian', 'Riset');
+        $this->actingAs($dosen)->get('/dosen/dashboard')->assertOk()
+            ->assertSeeInOrder(['2020 — 0 kegiatan', '2025 — 0 kegiatan', '2026 — 1 kegiatan']);
+    }
 }
