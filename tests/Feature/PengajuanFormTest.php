@@ -1039,6 +1039,10 @@ class PengajuanFormTest extends TestCase
         $this->get(route('pengajuan.berita.index'))
             ->assertOk()
             ->assertViewIs('mahasiswa.pengajuan.berita.index')
+            ->assertSee('aria-label="Filter status berita"', false)
+            ->assertSee('mahasiswa-berita-filters flex flex-wrap gap-5 overflow-x-auto', false)
+            ->assertSee('shrink-0 items-center gap-2 whitespace-nowrap', false)
+            ->assertSee('text-sm font-medium leading-5 tracking-[-0.15px]', false)
             ->assertSee('Ajukan Berita')
             ->assertSee('Kegiatan Mahasiswa');
         $this->get(route('pengajuan.berita.create'))

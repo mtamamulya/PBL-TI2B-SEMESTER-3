@@ -48,6 +48,13 @@
     .frontend-main .dashboard-profile .group-hover\:text-white{overflow-wrap:anywhere}
 }
 @media(max-width:767px){
+    .mahasiswa-shell .mahasiswa-berita-filters{
+        flex-wrap:nowrap;
+        overscroll-behavior-inline:contain;
+        scrollbar-width:none;
+        -webkit-overflow-scrolling:touch;
+    }
+    .mahasiswa-shell .mahasiswa-berita-filters::-webkit-scrollbar{display:none}
     .mahasiswa-shell .frontend-main{padding:24px 16px 40px}
     .pengajuan-shell .frontend-main{padding:0}
     .mahasiswa-shell .frontend-main>div.flex.flex-col.gap-6{gap:16px}
