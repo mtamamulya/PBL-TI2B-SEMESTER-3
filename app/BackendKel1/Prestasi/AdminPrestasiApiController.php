@@ -18,7 +18,6 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
-use Throwable;
 
 class AdminPrestasiApiController extends Controller
 {
@@ -422,11 +421,11 @@ class AdminPrestasiApiController extends Controller
             'dokumen_pertahankan.*' => ['integer'],
             'dokumen_hapus' => ['nullable', 'array'],
             'dokumen_hapus.*' => ['integer'],
-            'foto' => ['nullable', 'array', 'max:5'],
-            'foto.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
+            'foto' => ['prohibited'],
         ];
 
         $validator = Validator::make($request->all(), $rules, [
+            'foto.prohibited' => 'Gunakan tautan untuk bukti prestasi. Unggah foto dari perangkat tidak tersedia.',
             'required' => ':attribute wajib diisi.',
             'required_if' => ':attribute wajib diisi.',
             'in' => ':attribute tidak valid.',
@@ -562,13 +561,11 @@ class AdminPrestasiApiController extends Controller
             }
 
             $jumlahDipertahankan = count($dokumenDipertahankan);
-            $fotoBaru = $request->file('foto', []);
-            $jumlahFotoBaru = is_array($fotoBaru) ? count($fotoBaru) : 1;
-            $jumlahBukti = $jumlahDokumenBaru + $jumlahDipertahankan + $jumlahFotoBaru;
+            $jumlahBukti = $jumlahDokumenBaru + $jumlahDipertahankan;
             if ($jumlahBukti === 0) {
-                $validator->errors()->add('dokumen', 'Tambahkan minimal satu bukti prestasi berupa tautan atau foto.');
+                $validator->errors()->add('dokumen', 'Tambahkan minimal satu tautan bukti prestasi.');
             } elseif ($jumlahBukti > 5) {
-                $validator->errors()->add('foto', 'Maksimal 5 bukti prestasi.');
+                $validator->errors()->add('dokumen', 'Maksimal 5 bukti prestasi.');
             }
         });
 
@@ -607,54 +604,45 @@ class AdminPrestasiApiController extends Controller
         ];
         $dokumenDipertahankan = $data['dokumen_pertahankan'] ?? [];
 
-        $photoPaths = [];
-        try {
-            DB::transaction(function () use ($data, $attributes, $item, $dokumenDipertahankan, &$photoPaths) {
+        DB::transaction(function () use ($data, $attributes, $item, $dokumenDipertahankan) {
+            if ($item) {
+                $item->update($attributes);
 
-                if ($item) {
-                    $item->update($attributes);
+                $item->buktiPrestasi()
+                    ->whereNotIn('id_bukti_prestasi', $dokumenDipertahankan)
+                    ->delete();
+            } else {
+                $item = Prestasi::create($attributes);
+            }
 
-                    $item->buktiPrestasi()
-                        ->whereNotIn('id_bukti_prestasi', $dokumenDipertahankan)
-                        ->delete();
-                } else {
-                    $item = Prestasi::create($attributes);
+            if ($data['sumber'] === 'mandiri' && $data['bentuk'] === 'Tim') {
+                $daftarAnggota = collect($data['anggota'])
+                    ->map(fn ($anggota) => [
+                        'id_user' => (int) $anggota['id_user'],
+                        'peran' => strtolower($anggota['peran']),
+                    ])
+                    ->all();
+
+                AnggotaKegiatan::simpanDaftar($item, $daftarAnggota);
+            } else {
+                $item->anggota()->delete();
+            }
+
+            foreach ($data['dokumen'] ?? [] as $dokumen) {
+                if (blank($dokumen['url'] ?? null) || blank($dokumen['jenis'] ?? null)) {
+                    continue;
                 }
 
-                if ($data['sumber'] === 'mandiri' && $data['bentuk'] === 'Tim') {
-                    $daftarAnggota = collect($data['anggota'])
-                        ->map(fn ($anggota) => [
-                            'id_user' => (int) $anggota['id_user'],
-                            'peran' => strtolower($anggota['peran']),
-                        ])
-                        ->all();
-
-                    AnggotaKegiatan::simpanDaftar($item, $daftarAnggota);
-                } else {
-                    $item->anggota()->delete();
-                }
-
-                foreach ($data['dokumen'] ?? [] as $dokumen) {
-                    if (blank($dokumen['url'] ?? null) || blank($dokumen['jenis'] ?? null)) {
-                        continue;
-                    }
-
-                    $jenis = JenisDokumen::firstOrCreate([
-                        'nama_jenis_dokumen' => $dokumen['jenis'],
-                    ]);
-                    $item->buktiPrestasi()->create([
-                        'id_jenis_dokumen' => $jenis->id_jenis_dokumen,
-                        'link' => $dokumen['url'],
-                        'nama_file' => mb_substr(basename(parse_url($dokumen['url'], PHP_URL_PATH) ?? '') ?: $dokumen['jenis'], 0, 255),
-                    ]);
-                }
-
-                $photoPaths = PrestasiPhotoStorage::store($item, $data['foto'] ?? []);
-            });
-        } catch (Throwable $exception) {
-            PrestasiPhotoStorage::deleteUnreferenced($photoPaths);
-            throw $exception;
-        }
+                $jenis = JenisDokumen::firstOrCreate([
+                    'nama_jenis_dokumen' => $dokumen['jenis'],
+                ]);
+                $item->buktiPrestasi()->create([
+                    'id_jenis_dokumen' => $jenis->id_jenis_dokumen,
+                    'link' => $dokumen['url'],
+                    'nama_file' => mb_substr(basename(parse_url($dokumen['url'], PHP_URL_PATH) ?? '') ?: $dokumen['jenis'], 0, 255),
+                ]);
+            }
+        });
     }
 
     public function update(Request $request, int $id): JsonResponse

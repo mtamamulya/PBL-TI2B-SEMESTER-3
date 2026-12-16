@@ -143,24 +143,34 @@ $chevron      = '<svg class="pointer-events-none absolute top-1/2 right-3.5 size
             <span class="{{ $numClass }}">3</span>
             <div>
                 <h2 id="h-foto" class="text-[15px] font-semibold">Foto Sampul Berita</h2>
-                <p class="{{ $hintClass }}">Unggah foto yang menunjukkan nama, capaian, atau bukti kegiatan.</p>
+                <p class="{{ $hintClass }}">Foto ini tampil di daftar dan detail berita. Bukti prestasi tetap terpisah.</p>
             </div>
         </div>
         <div class="overflow-hidden rounded-lg border border-gray-200">
             <div class="bg-[#02215c] px-3.5 py-3 text-white">
-                <h3 class="text-sm font-semibold">Foto Sampul</h3>
+                <h3 class="text-sm font-semibold" x-text="pratinjau ? 'Pratinjau sampul baru' : (sampulLama ? 'Sampul saat ini' : 'Tambah sampul')"></h3>
             </div>
             <div class="flex flex-col gap-2 p-3.5">
-                <span class="{{ $labelClass }}">File</span>
+                <template x-if="(pratinjau || sampulLama) && !gagalMuat">
+                    <img :src="pratinjau || sampulLama" :alt="pratinjau ? 'Pratinjau sampul baru' : 'Sampul saat ini'"
+                         x-on:error="gagalMuat = true" class="h-48 w-full rounded-md bg-gray-50 object-contain">
+                </template>
+                <p x-show="gagalMuat" x-cloak class="{{ $hintClass }}">Gambar tidak dapat ditampilkan. Kamu bisa memilih foto lain.</p>
                 <label class="relative flex cursor-pointer flex-col items-center gap-2 rounded-md border border-dashed border-brand bg-white px-4 py-5 text-center hover:bg-blue-50 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand">
-                    <input type="file" name="sampul" class="sr-only" accept=".jpg,.jpeg,.png,.webp"
+                    <input type="file" name="sampul" x-ref="sampul" :disabled="loading || !siap" class="sr-only" accept=".jpg,.jpeg,.png,.webp"
                            x-on:change="pilihFile($event)">
                     <span class="flex items-center gap-2 text-[13px] font-medium text-brand">
                         <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 8.5a4 4 0 0 1-.5 7.97M12 20v-8M9 15l3-3 3 3"/></svg>
-                        <span x-text="namaFile || 'Pilih file dari perangkat'"></span>
+                        <span x-text="sampulLama || pratinjau ? 'Ganti sampul' : 'Pilih foto sampul'"></span>
                     </span>
                     <span class="text-xs text-gray-500">jpg, jpeg, png, webp, maksimal 2 MB.</span>
                 </label>
+                <div x-show="pratinjau" x-cloak class="flex items-center gap-3 text-sm">
+                    <span class="truncate" x-text="namaFile"></span>
+                    <button type="button" :disabled="loading" class="shrink-0 font-medium text-brand"
+                            x-on:click="$refs.sampul.value = ''; resetPratinjau()">Batalkan pilihan</button>
+                </div>
+                <p x-show="sampulLama && !pratinjau" x-cloak class="{{ $hintClass }}">Sampul saat ini tetap dipakai jika tidak diganti.</p>
                 <p x-show="galatFile" x-cloak x-text="galatFile" role="alert" class="text-sm text-red-600"></p>
             </div>
         </div>
