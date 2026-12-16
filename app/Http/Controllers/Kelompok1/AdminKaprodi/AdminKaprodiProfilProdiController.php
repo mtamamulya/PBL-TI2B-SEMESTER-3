@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\FasilitasProdi;
 use App\Support\ApiClient;
 use App\Support\ApiException;
+use App\Support\PanggilApiWeb;
 use App\Support\ProfilProdi;
 use App\Support\ProfilProdiLanding;
 use Illuminate\Http\JsonResponse;
@@ -23,6 +24,8 @@ use Illuminate\Support\Facades\Validator;
  */
 class AdminKaprodiProfilProdiController extends Controller
 {
+    use PanggilApiWeb;
+
     private const SESSION = 'profil_prodi_dummy';
 
     public function index(Request $request)
@@ -34,7 +37,17 @@ class AdminKaprodiProfilProdiController extends Controller
             ? FasilitasProdi::with('foto')->orderBy('urutan')->orderBy('id')->get()
             : null;
 
-        return view('admin.profil-prodi', compact('profil', 'prefix', 'layout', 'dummy', 'fasilitasProdi'));
+        $ketua = $dummy ? [] : ($this->apiGet('/prodi/profil/ketua')['data'] ?? []);
+
+        return view('admin.profil-prodi', compact('ketua', 'profil', 'prefix', 'layout', 'dummy', 'fasilitasProdi'));
+    }
+
+    public function simpanKetua(Request $request): JsonResponse
+    {
+        abort_if(ProfilProdi::modeDummy(), 422, 'Data Ketua Prodi tidak dapat diubah di mode dummy.');
+        $hasil = $this->apiPut('/prodi/profil/ketua', $request->only('nama_kaprodi', 'nip_kaprodi'));
+
+        return response()->json($hasil);
     }
 
     public function update(Request $request): JsonResponse

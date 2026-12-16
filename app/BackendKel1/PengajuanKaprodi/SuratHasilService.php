@@ -2,9 +2,11 @@
 
 namespace App\BackendKel1\PengajuanKaprodi;
 
+use App\BackendKel1\PengajuanAdmin\PengajuanAdminController;
 use App\Models\BuktiHistory;
 use App\Models\Dokumen;
 use App\Models\JenisDokumen;
+use App\Models\Kegiatan;
 use App\Models\Timeline;
 use App\Repositories\SuratPersetujuanStore;
 use App\Support\SuratPersetujuan;
@@ -29,10 +31,53 @@ class SuratHasilService
         return "surat/hasil/surat-{$idKegiatan}.pdf";
     }
 
-    /** Alamat unduh yang disimpan di dokumen.link_dokumen (absolut, agar daftar dokumen yang ada tidak mengubahnya jadi URL storage). */
+    /** Path relatif unduhan yang disimpan di dokumen.link_dokumen agar tidak terkunci ke domain laptop tertentu. */
     public static function tautan(int|string $idDokumen): string
     {
-        return rtrim((string) config('app.url'), '/').'/surat-hasil/'.$idDokumen;
+        return '/surat-hasil/'.$idDokumen;
+    }
+
+    /**
+     * Ambil file PDF dari disk lokal, atau render ulang dari data database (TiDB)
+     * jika diakses dari perangkat/laptop lain yang belum memiliki cache file lokal.
+     */
+    public function ambilAtauBuatPdf(int $idKegiatan): ?string
+    {
+        $path = self::path($idKegiatan);
+        if (Storage::disk('local')->exists($path)) {
+            return Storage::disk('local')->get($path);
+        }
+
+        $kegiatan = Kegiatan::query()
+            ->with([
+                'kategori.jenisKegiatan',
+                'user.mahasiswa',
+                'user.dosen',
+                'user.role',
+                'statusTerkini',
+                'timeline',
+                'detail.isianKategori',
+                'dokumen',
+                'anggota.user.mahasiswa',
+                'anggota.user.dosen',
+                'anggota.user.role',
+            ])
+            ->find($idKegiatan);
+
+        if (! $kegiatan) {
+            return null;
+        }
+
+        $snap = $this->store->find((string) $idKegiatan);
+        $png = $snap ? $this->store->gambar((string) $idKegiatan, $snap) : null;
+        if (! $snap || ! $png) {
+            return null;
+        }
+
+        $pdf = $this->renderPdf(PengajuanAdminController::bentuk($kegiatan, true), $snap, $png);
+        Storage::disk('local')->put($path, $pdf);
+
+        return $pdf;
     }
 
     /**

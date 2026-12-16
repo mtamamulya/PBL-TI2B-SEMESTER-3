@@ -3,6 +3,7 @@
 namespace App\BackendKel1\ProfilProdi;
 
 use App\Http\Controllers\Controller;
+use App\Repositories\KetuaProdi;
 use App\Support\ApiResponse;
 use App\Support\ProfilProdi;
 use Illuminate\Http\JsonResponse;
@@ -25,6 +26,29 @@ class ProfilProdiController extends Controller
     public function show(): JsonResponse
     {
         return ApiResponse::ok(self::bentuk($this->baris()));
+    }
+
+    public function ketua(): JsonResponse
+    {
+        return ApiResponse::ok(KetuaProdi::identitas() ?? [])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function simpanKetua(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'nama_kaprodi' => ['required', 'string', 'max:150'],
+            'nip_kaprodi' => ['required', 'string', 'max:25', 'regex:/\A[0-9]+(?: +[0-9]+)*\z/'],
+        ], [
+            'nama_kaprodi.max' => 'Nama Ketua Prodi maksimal 150 karakter.',
+            'nip_kaprodi.max' => 'NIP maksimal 25 karakter.',
+            'nama_kaprodi.required' => 'Nama Ketua Prodi wajib diisi.',
+            'nip_kaprodi.required' => 'NIP wajib diisi.',
+            'nip_kaprodi.regex' => 'NIP hanya boleh berisi angka dan spasi.',
+        ]);
+
+        $ganti = KetuaProdi::simpan($data);
+
+        return ApiResponse::ok(['nip_berubah' => $ganti], 'Data Ketua Prodi berhasil disimpan.');
     }
 
     public function update(Request $request): JsonResponse
@@ -109,7 +133,7 @@ class ProfilProdiController extends Controller
 
     private function baris(): ?object
     {
-        return DB::table('prodi')->orderBy('id_prodi')->first();
+        return KetuaProdi::profil();
     }
 
     /** Bentuk sesuai kontrak. Tanpa baris -> semua kosong (bukan data contoh). */

@@ -7,6 +7,7 @@ use App\Models\User;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -352,6 +353,7 @@ class KegiatanWebTest extends TestCase
     public function test_dropdown_master_admin_hanya_memuat_tiga_jenis_kegiatan(): void
     {
         Http::fake([
+            '*/prodi/profil/ketua' => Http::response(['data' => ['nama' => 'Ketua Uji', 'nip' => '001 234']]),
             '*/jenis-kegiatan' => Http::response(['data' => array_map(
                 fn ($nama) => ['nama_jenis_kegiatan' => $nama],
                 ['Kegiatan Mahasiswa', 'Kegiatan Prodi & Mahasiswa', 'Kegiatan Dosen', 'Kegiatan Prodi'],
@@ -360,6 +362,7 @@ class KegiatanWebTest extends TestCase
         ]);
 
         $this->admin()->get(route('admin.kegiatan.kategori-kegiatan.create'))->assertOk()
+            ->assertSee('Ketua Uji')->assertSee('NIP. 001 234')
             ->assertViewHas('jenis', ['Kegiatan Mahasiswa', 'Kegiatan Dosen', 'Kegiatan Prodi']);
     }
 
@@ -411,6 +414,27 @@ class KegiatanWebTest extends TestCase
 
         $this->kaprodi()->post(route('kaprodi.kegiatan.store'), $this->form(['jenis_kegiatan' => 'Kegiatan Dosen']))
             ->assertRedirect(route('kaprodi.kegiatan.index', ['tab' => 'dosen']));
+    }
+
+    public function test_tambah_menampilkan_kategori_surat_dan_hanya_mengaktifkan_kategori_langsung(): void
+    {
+        $surat = ['id_kategori' => 4, 'nama_kategori' => 'Penelitian', 'jenis' => 'Kegiatan Dosen', 'kebutuhan' => 'surat'];
+        $langsung = ['id_kategori' => 5, 'nama_kategori' => 'Seminar', 'jenis' => 'Kegiatan Dosen', 'kebutuhan' => 'kegiatan'];
+        Http::fake(['*/kategori-kegiatan?*' => Http::sequence()
+            ->push(['data' => [$surat]])
+            ->push(['data' => [$surat, $langsung]])]);
+
+        // Tidak perlu data kandidat peserta untuk menguji pilihan kategori.
+        DB::pretend(function () {
+            $this->admin()->get(route('admin.kegiatan.create'))->assertOk()
+                ->assertSee('Penelitian (Butuh surat)')
+                ->assertSee('Tambah kategori langsung');
+            $response = $this->kaprodi()->get(route('kaprodi.kegiatan.create'))->assertOk()
+                ->assertDontSee('Tambah kategori langsung');
+            $this->assertMatchesRegularExpression('/<option value="4"[^>]*disabled[^>]*>Penelitian/', $response->getContent());
+            $this->assertMatchesRegularExpression('/<option value="5"(?![^>]*disabled)[^>]*>Seminar/', $response->getContent());
+        });
+        Http::assertNotSent(fn (Request $r) => isset($r['kebutuhan']));
     }
 
     public function test_admin_dan_kaprodi_menerima_isian_dari_api_detail_kategori(): void

@@ -148,6 +148,14 @@ class IntegrasiKelompok3Test extends TestCase
 
     public function test_login_pengajuan_review_admin_kaprodi_sampai_unduh_surat(): void
     {
+        DB::table('prodi')->insert([
+            'kode_prodi' => 'TRK',
+            'nama_prodi' => 'Prodi Uji',
+            'jenjang' => 'D4',
+            'nama_kaprodi' => 'Dr. Ketua Uji',
+            'nip_kaprodi' => '001 234',
+        ]);
+
         $token = $this->postJson('/api/v1/login', [
             'email' => $this->owner->email, 'password' => 'password', 'device_name' => 'integrasi',
         ])->assertOk()->json('data.token');

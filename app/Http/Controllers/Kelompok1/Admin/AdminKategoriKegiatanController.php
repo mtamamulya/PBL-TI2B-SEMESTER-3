@@ -48,6 +48,7 @@ class AdminKategoriKegiatanController extends Controller
     public function create()
     {
         return view('admin.kategori-kegiatan-form', [
+            'ketua' => $this->apiGet('/prodi/profil/ketua')['data'] ?? [],
             'row' => null,
             'jenis' => self::JENIS_FORM,
             'tipeIsian' => $this->daftarTipeIsian(),
@@ -74,6 +75,7 @@ class AdminKategoriKegiatanController extends Controller
         }
 
         return view('admin.kategori-kegiatan-form', [
+            'ketua' => $this->apiGet('/prodi/profil/ketua')['data'] ?? [],
             'row' => $item,
             'jenis' => self::JENIS_FORM,
             'tipeIsian' => $this->daftarTipeIsian(),
