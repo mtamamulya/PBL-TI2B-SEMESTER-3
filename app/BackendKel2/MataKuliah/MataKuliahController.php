@@ -3,16 +3,23 @@
 namespace App\BackendKel2\MataKuliah;
 
 use App\BackendKel2\Akademik\PeriodeAkademik;
+use App\BackendKel1\MataKuliah\MataKuliahController as KatalogKelompok1;
 use App\Http\Controllers\Controller;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Validation\ValidationException;
 
 class MataKuliahController extends Controller
 {
     private function baseApiUrl(): string
     {
-        return rtrim((string) config('services.kelompok1.base_url', 'http://127.0.0.1:8001/api/v1'), '/');
+        $url = config('services.kelompok1.url')
+            ?: config('services.kelompok1.base_url')
+            ?: 'http://127.0.0.1:8001/api/v1';
+
+        return rtrim((string) $url, '/');
     }
 
     private function resolveAngkatan(Request $request): string
@@ -36,9 +43,24 @@ class MataKuliahController extends Controller
 
     private function ambilDataMataKuliah(array $query): array
     {
-        $response = Http::acceptJson()
-            ->timeout(10)
-            ->get($this->baseApiUrl().'/mata-kuliah', $query);
+        $url = $this->baseApiUrl().'/mata-kuliah';
+        $lokal = in_array(parse_url($url, PHP_URL_HOST), ['localhost', '127.0.0.1', '[::1]'], true);
+
+        try {
+            $response = Http::acceptJson()
+                ->timeout((int) config('services.kelompok1.timeout', 10))
+                ->get($url, $query);
+        } catch (ConnectionException $e) {
+            if (! $lokal) {
+                throw $e;
+            }
+
+            return $this->katalogLokal($query);
+        }
+
+        if ($lokal && $response->status() === 503) {
+            return $this->katalogLokal($query);
+        }
 
         return [
             'ok' => $response->successful(),
@@ -46,6 +68,19 @@ class MataKuliahController extends Controller
             'data' => $response->successful() ? ($response->json('data') ?? []) : [],
             'meta' => $response->successful() ? $response->json('meta') : null,
         ];
+    }
+
+    // Gunakan filter dan validasi yang sama saat server lokal kedua tidak tersedia.
+    private function katalogLokal(array $query): array
+    {
+        try {
+            $request = Request::create('/api/v1/mata-kuliah', 'GET', $query);
+            $hasil = app(KatalogKelompok1::class)->index($request)->getData(true);
+        } catch (ValidationException) {
+            return ['ok' => false, 'status' => 422, 'data' => [], 'meta' => null];
+        }
+
+        return ['ok' => true, 'status' => 200, 'data' => $hasil['data'], 'meta' => $hasil['meta']];
     }
 
     // 1. TAB KATALOG / SEMUA MATA KULIAH
