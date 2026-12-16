@@ -69,7 +69,7 @@
                 <span class="{{ $numClass }}">2</span>
                 <div>
                     <h2 id="h-info" class="text-[15px] font-semibold">Informasi prestasi</h2>
-                    <p class="{{ $hintClass }}">Isi nama lomba dan capaian sesuai dokumen bukti.</p>
+                    <p class="{{ $hintClass }}">Isi nama prestasi dan capaian sesuai dokumen bukti.</p>
                 </div>
             </div>
 
@@ -77,7 +77,7 @@
                 <div class="flex flex-col gap-2 md:col-span-2">
                     <label for="nama" class="{{ $labelClass }}">Nama prestasi {!! $wajib !!}</label>
                     <input id="nama" name="nama_prestasi" type="text" required x-model="nama"
-                           placeholder="Juara 1 Lomba Karya Tulis Ilmiah Nasional 2026" class="{{ $inputClass }}">
+                           placeholder="Contoh: Anugerah Inovasi Kampus 2026" class="{{ $inputClass }}">
                 </div>
 
                 <div class="flex flex-col gap-2 md:col-span-2">
@@ -91,12 +91,13 @@
                     <div class="relative">
                         <select id="tingkat" name="tingkat" x-model="tingkat" required class="{{ $selectClass }}">
                             <option value="">Pilih tingkat prestasi</option>
-                            @foreach (['Kabupaten/kota', 'Provinsi', 'Nasional', 'Internasional'] as $t)
+                            @foreach (\App\Support\TingkatPrestasi::pilihan() as $t)
                                 <option value="{{ strtolower($t) }}">{{ $t }}</option>
                             @endforeach
                         </select>
                         {!! $chevron !!}
                     </div>
+                    <p class="{{ $hintClass }}">Pilih Tidak Berlaku jika prestasi tidak memiliki tingkatan.</p>
                 </div>
                 <div class="flex flex-col gap-2">
                     <label for="jenis" class="{{ $labelClass }}">Jenis prestasi {!! $wajib !!}</label>
@@ -120,14 +121,14 @@
                 </div>
 
                 <div class="flex flex-col gap-2">
-                    <label for="capaian" class="{{ $labelClass }}">Capaian / peringkat {!! $wajib !!}</label>
-                    <input id="capaian" name="capaian" type="text" required x-model="capaian"
-                           placeholder="Contoh: Juara 1" class="{{ $inputClass }}">
-                    <p class="{{ $hintClass }}">Contoh: Juara 1, Harapan 2, Finalis, Peserta terbaik.</p>
+                    <label for="capaian" class="{{ $labelClass }}">Capaian / Penghargaan {!! $wajib !!}</label>
+                    <input id="capaian" name="capaian" type="text" maxlength="100" required x-model="capaian"
+                           placeholder="Contoh: Inovator Terbaik" class="{{ $inputClass }}">
+                    <p class="{{ $hintClass }}">Isi sesuai bukti, misalnya Juara 1, Best Paper, atau Penerima Hibah.</p>
                 </div>
 
                 <div class="flex flex-col gap-2">
-                    <label for="kategori" class="{{ $labelClass }}">Kategori / bidang <span class="font-normal text-gray-500">(opsional)</span></label>
+                    <label for="kategori" class="{{ $labelClass }}">Bidang prestasi <span class="font-normal text-gray-500">(opsional)</span></label>
                     <input id="kategori" name="kategori" type="text" list="daftar-kategori" x-model="kategori"
                            placeholder="Pilih atau tulis kategori" class="{{ $inputClass }}">
                     <datalist id="daftar-kategori">

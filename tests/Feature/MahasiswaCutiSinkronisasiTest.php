@@ -26,7 +26,11 @@ class MahasiswaCutiSinkronisasiTest extends TestCase
         Role::firstOrCreate(['nama_role' => 'admin']);
         Role::firstOrCreate(['nama_role' => 'kaprodi']);
         Role::firstOrCreate(['nama_role' => 'dosen']);
-        $roleMahasiswa = Role::firstOrCreate(['nama_role' => 'mahasiswa']);
+        DB::table('roles')->where('nama_role', 'mahasiswa')->where('id_role', '!=', 4)->delete();
+        DB::table('roles')->updateOrInsert(
+            ['id_role' => 4],
+            ['nama_role' => 'mahasiswa', 'created_at' => now(), 'updated_at' => now()]
+        );
 
         $prodi = Prodi::create(['kode_prodi' => 'TRK', 'nama_prodi' => 'Teknologi Rekayasa Komputer', 'jenjang' => 'D4']);
         Kelas::create(['jenis_kelas' => 'A', 'keterangan' => 'Kelas A']);
@@ -43,10 +47,9 @@ class MahasiswaCutiSinkronisasiTest extends TestCase
         $taGenap26 = TahunAkademik::create(['tahun_akademik' => 'Genap 2026/2027', 'status' => false]);
         $taGanjil27 = TahunAkademik::create(['tahun_akademik' => 'Ganjil 2027/2028', 'status' => true]);
 
-        $userMhs = User::create([
-            'id_role' => $roleMahasiswa->id_role,
-            'email' => 'cuti25@polines.ac.id',
-            'password' => 'password',
+        $userMhs = User::factory()->create([
+            'email' => 'cuti@mhs.polines.ac.id',
+            'id_role' => 4,
             'status' => true,
         ]);
 

@@ -289,7 +289,7 @@
         { nilai: 'teks', label: 'Teks pendek' }, { nilai: 'paragraf', label: 'Teks panjang' },
         { nilai: 'angka', label: 'Angka' }, { nilai: 'tanggal', label: 'Tanggal' }, { nilai: 'berkas', label: 'Unggah berkas' },
         { nilai: 'tautan', label: 'Tautan (Google Drive / URL)' },
-        { nilai: 'tingkat_kejuaraan', label: 'Pilihan: Tingkat kejuaraan', baku: true, pilihan: ['kabupaten/kota', 'provinsi', 'nasional', 'internasional'] },
+        { nilai: 'tingkat_kejuaraan', label: 'Pilihan: Tingkat kejuaraan', baku: true, pilihan: @js(\App\BackendKel1\KategoriKegiatan\PilihanBaku::DAFTAR['tingkat_kejuaraan']['cadangan']) },
         { nilai: 'jenis_prestasi', label: 'Pilihan: Jenis prestasi', baku: true, pilihan: ['akademik', 'non-akademik'] },
         { nilai: 'kepesertaan', label: 'Pilihan: Kepesertaan', baku: true, pilihan: ['Individu', 'Tim'] },
     ];
