@@ -52,24 +52,76 @@ body.dosen-shell .frontend-main {
     overflow-y: auto;
 }
 
-html:has(body.mahasiswa-shell),
-body.mahasiswa-shell {
-    height: 100dvh;
-    overflow: hidden;
+@media (min-width: 1024px) {
+    html:has(body.mahasiswa-shell),
+    body.mahasiswa-shell {
+        height: 100dvh;
+        overflow: hidden;
+    }
+
+    body.mahasiswa-shell [data-frontend-shell] {
+        height: 100%;
+        overflow: hidden;
+    }
+
+    body.mahasiswa-shell [data-frontend-navigation] {
+        height: 100%;
+    }
+
+    body.mahasiswa-shell .frontend-main {
+        min-height: 0;
+        overflow-y: auto;
+    }
 }
 
-body.mahasiswa-shell [data-frontend-shell] {
-    height: 100%;
-    overflow: hidden;
-}
+@media (max-width: 1023px) {
+    html:has(body.mahasiswa-shell),
+    body.mahasiswa-shell {
+        height: auto;
+        min-height: 100dvh;
+        overflow-x: clip;
+        overflow-y: auto;
+    }
 
-body.mahasiswa-shell [data-frontend-navigation] {
-    height: 100%;
-}
+    body.mahasiswa-shell [data-frontend-shell] {
+        height: auto;
+        min-height: 100dvh;
+        overflow: visible;
+    }
 
-body.mahasiswa-shell .frontend-main {
-    min-height: 0;
-    overflow-y: auto;
+    body.mahasiswa-shell .frontend-main {
+        min-height: auto;
+        overflow: visible;
+        overscroll-behavior: auto;
+    }
+
+    body.mahasiswa-shell [data-frontend-shell] {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    body.mahasiswa-shell [data-frontend-shell] > [data-student-desktop-sidebar] {
+        display: none !important;
+    }
+
+    body.mahasiswa-shell [data-frontend-shell] > div {
+        width: 100%;
+        margin-left: 0 !important;
+    }
+
+    body.mahasiswa-shell header {
+        display: block !important;
+        width: 100%;
+    }
+
+    body.mahasiswa-shell header > div {
+        width: 100%;
+    }
+
+    body.mahasiswa-shell [data-student-mobile-nav] {
+        display: block !important;
+        width: 100%;
+    }
 }
 
 .berita-editor .ql-toolbar.ql-snow {

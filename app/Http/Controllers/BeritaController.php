@@ -65,6 +65,12 @@ class BeritaController extends Controller
             default => 'Draft',
         };
         $activity = $item['kegiatan']['nama_kegiatan'] ?? null;
+        $cover = $item['sampul_url'] ?? $item['sampul'] ?? null;
+        $storedCover = $item['sampul'] ?? null;
+
+        if (filled($cover) && (! is_string($storedCover) || ! preg_match('#^https?://#i', $storedCover))) {
+            $cover = route('berita.sampul', ['berita' => (int) ($item['id_berita'] ?? 0)], false);
+        }
 
         return [
             'id' => (int) ($item['id_berita'] ?? 0),
@@ -74,7 +80,7 @@ class BeritaController extends Controller
             'category' => $item['kategori_berita'] ?? $item['kategori']['nama_kategori'] ?? '',
             'title' => (string) ($item['judul_berita'] ?? ''),
             'content' => (string) ($item['isi_berita'] ?? ''),
-            'cover' => $item['sampul_url'] ?? $item['sampul'] ?? null,
+            'cover' => $cover,
             'status' => $status,
             'submitted_at' => $item['created_at'] ?? $item['updated_at'] ?? now()->toIso8601String(),
         ];

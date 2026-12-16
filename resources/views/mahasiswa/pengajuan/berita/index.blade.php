@@ -44,10 +44,11 @@
     {{-- Kontainer Utama (Style Halaman Kegiatan Mahasiswa) --}}
     <section class="flex flex-col gap-5 rounded-lg bg-white p-4 shadow-sm">
         {{-- Tab Status --}}
-        <div class="flex flex-wrap gap-5 overflow-x-auto border-b border-gray-300">
+        <div role="group" aria-label="Filter status berita"
+             class="mahasiswa-berita-filters flex flex-wrap gap-5 overflow-x-auto border-b border-gray-300">
             @foreach ($statuses as $label => $value)
                 <a href="{{ route('pengajuan.berita.index', array_filter(['status' => $value, 'q' => $query])) }}"
-                   class="flex shrink-0 items-center gap-2 border-b-2 px-1 pb-3 text-sm {{ $status === $value ? 'border-brand font-medium text-brand' : 'border-transparent text-gray-500 hover:text-gray-900' }}">
+                   class="flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-1 pb-3 text-sm {{ $status === $value ? 'border-brand font-medium text-brand' : 'border-transparent text-gray-500 hover:text-gray-900' }}">
                     {{ $label }}
                     <span class="rounded-full bg-blue-100 px-2 py-0.5 text-xs font-medium text-brand">{{ $value ? ($counts[$value] ?? 0) : $counts->sum() }}</span>
                 </a>

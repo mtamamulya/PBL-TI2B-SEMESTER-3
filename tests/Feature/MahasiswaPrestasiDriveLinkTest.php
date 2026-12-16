@@ -99,6 +99,41 @@ class MahasiswaPrestasiDriveLinkTest extends TestCase
         Storage::disk('public')->assertExists($bukti->link);
     }
 
+    public function test_api_mahasiswa_menerima_tingkat_nonlomba(): void
+    {
+        $this->actingAs(User::firstOrFail(), 'sanctum');
+        $data = $this->dataPrestasi([
+            ['url' => 'https://drive.google.com/file/d/example/view', 'jenis' => 'Sertifikat'],
+        ]);
+        $data['nama_lomba'] = 'Publikasi Ilmiah';
+        $data['capaian'] = 'Best Paper';
+        $data['tingkat'] = 'Internal';
+        $id = $this->postJson('/api/v1/mahasiswa/prestasi', $data)->assertCreated()->json('id_prestasi');
+        $data['tingkat'] = 'Tidak Berlaku';
+        $this->putJson('/api/v1/mahasiswa/prestasi/'.$id, $data)->assertOk();
+        $this->getJson('/api/v1/mahasiswa/prestasi')->assertOk()
+            ->assertJsonPath('data.0.tingkat', 'Tidak Berlaku')->assertJsonPath('data.0.capaian', 'Best Paper');
+    }
+
+    public function test_mahasiswa_bisa_membuka_kembali_prestasi_nonlomba(): void
+    {
+        $this->withoutVite();
+        $data = $this->dataPrestasi([
+            ['url' => 'https://drive.google.com/file/d/example/view', 'jenis' => 'Sertifikat', 'nama' => 'Sertifikat'],
+        ]);
+        $data['tingkat'] = 'Tidak Berlaku';
+        $data['nama_lomba'] = 'Penghargaan Inovasi';
+        $data['capaian'] = 'Inovator Terbaik';
+        $this->post(route('mahasiswa.prestasi.simpan'), $data)->assertSessionHasNoErrors();
+        $id = DB::table('prestasi')->where('nama_lomba', $data['nama_lomba'])->value('id_prestasi');
+        $this->assertDatabaseHas('prestasi', ['id_prestasi' => $id, 'tingkat_kejuaraan' => 'tidak berlaku']);
+        $this->get(route('mahasiswa.prestasi.edit', $id))->assertOk()->assertSee('Tidak Berlaku')->assertSee('Internal');
+        $data['tingkat'] = 'Internal';
+        $this->put(route('mahasiswa.prestasi.update', $id), $data)->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('prestasi', ['id_prestasi' => $id, 'tingkat_kejuaraan' => 'internal']);
+        $this->get(route('mahasiswa.prestasi'))->assertOk()->assertSee('Internal')->assertSee('Tidak Berlaku');
+    }
+
     public function test_prestasi_accepts_a_custom_capaian(): void
     {
         $this->post(route('mahasiswa.prestasi.simpan'), array_merge(
