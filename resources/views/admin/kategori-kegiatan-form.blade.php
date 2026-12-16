@@ -568,6 +568,7 @@
     function nilaiContoh(nama) {
         if (nama in SAMPLE) return SAMPLE[nama];
         const ketemu = isian.find((f) => jadiVar(f.label) === nama);
+        if (ketemu?.tipe === 'tanggal') return SAMPLE.TANGGAL;
         return ketemu ? `Contoh ${ketemu.label.trim()}` : null;
     }
 
