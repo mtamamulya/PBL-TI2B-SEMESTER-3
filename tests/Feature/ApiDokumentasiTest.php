@@ -24,12 +24,31 @@ class ApiDokumentasiTest extends TestCase
         }
     }
 
+    public function test_pemeriksa_hanya_membandingkan_rute_kelompok_satu(): void
+    {
+        $rute = ApiDokumentasi::routeNyata();
+        $this->assertArrayHasKey('get /me', $rute);
+        $this->assertArrayHasKey('get /admin/prestasi/rekap', $rute);
+        $this->assertArrayHasKey('get /dosen/timeline', $rute);
+        $this->assertArrayHasKey('get /mahasiswa/timeline', $rute);
+        $this->assertArrayNotHasKey('get /ping', $rute);
+        $this->assertArrayNotHasKey('get /pengajuan-mahasiswa', $rute);
+        $this->assertArrayNotHasKey('get /dosen/dashboard', $rute);
+
+        $this->artisan('api:dokumentasi-cek')
+            ->doesntExpectOutputToContain('BELUM didokumentasikan')
+            ->assertSuccessful();
+    }
+
     public function test_halaman_docs_terbuka_bila_publik(): void
     {
         config(['api_docs.publik' => true]);
 
-        $this->get('/api/docs')->assertOk()->assertSee('swagger-ui');
-        $this->get('/api/docs/openapi.yaml')->assertOk()->assertSee('openapi: 3.0.3');
+        $url = '/api/docs/kelompok-1';
+        $this->get($url)->assertOk()->assertSee('swagger-ui')
+            ->assertSee(json_encode("$url/openapi.yaml"), false);
+        $this->get("$url/openapi.yaml")->assertOk()->assertSee('openapi: 3.0.3')
+            ->assertSee('API SIKAP / TRK - Kelompok 1');
     }
 
     public function test_halaman_docs_kelompok_dua_menyajikan_kontrak_yang_benar(): void
@@ -56,6 +75,7 @@ class ApiDokumentasiTest extends TestCase
     {
         config(['api_docs.publik' => false]);
 
-        $this->get('/api/docs')->assertNotFound();
+        $this->get('/api/docs/kelompok-1')->assertNotFound();
+        $this->get('/api/docs/kelompok-1/openapi.yaml')->assertNotFound();
     }
 }

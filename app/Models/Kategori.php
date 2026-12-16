@@ -42,6 +42,6 @@ class Kategori extends Model
 
     public function scopeButuhSurat(Builder $query): Builder
     {
-        return $query->whereNotNull('isi_surat')->where('isi_surat', '!=', '');
+        return $query->where('kebutuhan', 'surat');
     }
 }
