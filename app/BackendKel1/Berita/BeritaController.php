@@ -10,6 +10,7 @@ use App\Models\GambarBerita;
 use App\Models\Kategori;
 use App\Models\Kegiatan;
 use App\Support\ApiResponse;
+use App\Support\BeritaSampul;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -155,8 +156,10 @@ class BeritaController extends Controller
                     'id_berita' => $item->id_berita,
                     'judul_berita' => $item->judul_berita,
                     'sampul' => $pathSampul,
-                    'sampul_url' => $pathSampul ? asset('storage/'.$pathSampul) : null,
-                    'is_gambar' => in_array($eks, ['jpg', 'jpeg', 'png', 'webp', 'gif'], true),
+                    'sampul_url' => $item->sampul_url,
+                    'is_gambar' => $item->sampul_mime
+                        ? str_starts_with($item->sampul_mime, 'image/')
+                        : in_array($eks, ['jpg', 'jpeg', 'png', 'webp', 'gif'], true),
                     'tanggal_publish' => $item->tanggal_publish?->toIso8601String(),
                 ];
             })
@@ -180,8 +183,9 @@ class BeritaController extends Controller
         [$idKegiatan, $idKategori] = $this->tentukanRelasi($data);
 
         $sampulPath = null;
+        $sampulAttributes = ['sampul_data' => null, 'sampul_mime' => null];
         if ($request->hasFile('foto')) {
-            $sampulPath = $request->file('foto')->store('berita', 'public');
+            $sampulAttributes = BeritaSampul::dariUpload($request->file('foto'));
         } elseif (! empty($data['sampul_dokumen_id']) && $idKegiatan !== null) {
             $sampulPath = $this->salinSampulDariDokumen((int) $data['sampul_dokumen_id'], $idKegiatan);
         }
@@ -195,7 +199,7 @@ class BeritaController extends Controller
             'status' => $status,
             'tanggal_publish' => $status === 'publish' ? now() : null,
             'sampul' => $sampulPath,
-        ]);
+        ] + $sampulAttributes);
 
         $this->sinkronkanGambarBerita($berita, $request->user()?->id_user);
         $berita->load(['kegiatan.kategori', 'kategori', 'user', 'gambarBerita']);
@@ -220,18 +224,19 @@ class BeritaController extends Controller
 
         [$idKegiatan, $idKategori] = $this->tentukanRelasi($data, $berita);
 
+        $oldCoverPath = null;
         if ($request->hasFile('foto')) {
-            if ($berita->sampul) {
-                Storage::disk('public')->delete($berita->sampul);
+            $oldCoverPath = $berita->sampul;
+            foreach (BeritaSampul::dariUpload($request->file('foto')) as $key => $value) {
+                $berita->{$key} = $value;
             }
-            $berita->sampul = $request->file('foto')->store('berita', 'public');
         } elseif (! empty($data['sampul_dokumen_id']) && $idKegiatan !== null) {
             $salinan = $this->salinSampulDariDokumen((int) $data['sampul_dokumen_id'], $idKegiatan);
             if ($salinan) {
-                if ($berita->sampul) {
-                    Storage::disk('public')->delete($berita->sampul);
-                }
+                $oldCoverPath = $berita->sampul;
                 $berita->sampul = $salinan;
+                $berita->sampul_data = null;
+                $berita->sampul_mime = null;
             }
         }
 
@@ -248,6 +253,9 @@ class BeritaController extends Controller
         }
 
         $berita->save();
+        if ($oldCoverPath) {
+            Storage::disk('public')->delete($oldCoverPath);
+        }
         $this->sinkronkanGambarBerita($berita, $request->user()?->id_user);
         $berita->load(['kegiatan.kategori', 'kategori', 'user', 'gambarBerita']);
         $this->lupakanCachePublik();
@@ -346,7 +354,9 @@ class BeritaController extends Controller
     {
         $pathSampul = $b->sampul ? preg_replace('#^(?:https?://[^/]+)?/storage/#', '', $b->sampul) : null;
         $ekstensi = $b->sampul ? strtolower(pathinfo($b->sampul, PATHINFO_EXTENSION)) : '';
-        $isGambar = in_array($ekstensi, ['jpg', 'jpeg', 'png', 'webp', 'gif'], true);
+        $isGambar = $b->sampul_mime
+            ? str_starts_with($b->sampul_mime, 'image/')
+            : in_array($ekstensi, ['jpg', 'jpeg', 'png', 'webp', 'gif'], true);
         $gambarKonten = $b->relationLoaded('gambarBerita')
             ? $b->gambarBerita->map(fn (GambarBerita $g) => [
                 'id_gambar_berita' => $g->id_gambar_berita,
@@ -370,7 +380,7 @@ class BeritaController extends Controller
             'status' => $b->status,
             'tanggal_publish' => $b->tanggal_publish?->toIso8601String(),
             'sampul' => $pathSampul,
-            'sampul_url' => $pathSampul ? asset('storage/'.$pathSampul) : null,
+            'sampul_url' => $b->sampul_url,
             'is_gambar' => $isGambar,
             'catatan_revisi' => $b->catatan_revisi,
             'nama_kegiatan' => $b->kegiatan?->nama_kegiatan,

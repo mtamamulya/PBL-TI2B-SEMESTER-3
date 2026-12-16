@@ -110,7 +110,7 @@
                 <p class="mt-1 text-xs text-[#6B7280]">Unggah foto yang mendukung berita. Format JPG, PNG, atau WEBP, maksimal 5 MB.</p>
             </div>
             @if ($item && $item['cover'])
-                <img src="{{ asset('storage/'.$item['cover']) }}" alt="Foto sampul berita saat ini"
+                <img src="{{ $item['cover'] }}" alt="Foto sampul berita saat ini"
                     onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden'); this.nextElementSibling.classList.add('flex');"
                     class="max-h-64 w-fit rounded-lg object-cover">
                 <div aria-hidden="true" class="hidden h-40 w-full max-w-xs items-center justify-center rounded-lg bg-[#E4EDFB] text-[#8A8A90]">

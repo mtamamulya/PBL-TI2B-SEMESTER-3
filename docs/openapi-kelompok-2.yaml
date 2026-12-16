@@ -445,8 +445,7 @@ paths:
           $ref: '#/components/responses/TidakTerautentikasi'
         '403':
           $ref: '#/components/responses/AksesDitolak'
-        '422':
-          $ref: '#/components/responses/ValidasiGagal'
+
     post:
       tags: [Berita mahasiswa]
       summary: Buat berita mahasiswa
@@ -582,6 +581,37 @@ paths:
           $ref: '#/components/responses/TidakTerautentikasi'
         '403':
           $ref: '#/components/responses/AksesDitolak'
+        '404':
+          $ref: '#/components/responses/TidakDitemukan'
+
+  /media/berita/{berita}/sampul:
+    servers:
+      - url: /
+        description: Root aplikasi Laravel (endpoint gambar)
+    get:
+      tags: [Berita mahasiswa]
+      summary: Menampilkan sampul berita dari database bersama
+      description: Sampul berita yang sudah dipublikasikan dapat diakses publik. Sampul berita selain itu hanya dapat diakses pemilik berita, admin, atau kaprodi.
+      operationId: getSampulBerita
+      parameters:
+        - name: berita
+          in: path
+          required: true
+          description: ID berita.
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Berkas sampul berita.
+          content:
+            image/*:
+              schema:
+                type: string
+                format: binary
+            application/pdf:
+              schema:
+                type: string
+                format: binary
         '404':
           $ref: '#/components/responses/TidakDitemukan'
 
