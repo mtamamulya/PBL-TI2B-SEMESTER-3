@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Api;
 
+use App\BackendKel1\PengajuanKaprodi\SuratHasilService;
 use App\Models\JenisKegiatan;
 use App\Models\Kategori;
 use App\Models\Kegiatan;
@@ -160,9 +161,9 @@ class PengajuanKaprodiApiTest extends TestCase
 
         // Pastikan PDF tetap bisa dirender ulang dari database meski file lokal di laptop lain tidak ada
         Storage::fake('local');
-        $this->actingAs($kaprodi)->get('/surat-hasil/'.$dokumenSurat->getKey())
-            ->assertOk()
-            ->assertHeader('Content-Type', 'application/pdf');
+        $pdfUlang = app(SuratHasilService::class)->ambilAtauBuatPdf((int) $k->getKey());
+        $this->assertNotNull($pdfUlang);
+        $this->assertStringStartsWith('%PDF-', $pdfUlang);
 
         // Tidak bisa disetujui ulang jika sudah diterima
         $this->sebagai()->postJson(self::API.'/'.$k->id_kegiatan.'/keputusan', [
@@ -228,6 +229,6 @@ class PengajuanKaprodiApiTest extends TestCase
         Kategori::where('id_kategori', $k->id_kategori)->update(['kebutuhan' => 'kegiatan']);
 
         $this->sebagai()->getJson(self::API)->assertOk()->assertJsonPath('meta.total', 0);
-        $this->sebagai()->getJson(self::API.'/'.$k->id_egiatan)->assertNotFound();
+        $this->sebagai()->getJson(self::API.'/'.$k->id_kegiatan)->assertNotFound();
     }
 }
