@@ -216,12 +216,27 @@ class KegiatanAdminApiTest extends TestCase
         $this->postJson('/api/v1/admin/kegiatan', $payload + ['detail' => [$bukti => ['bukti.pdf']]])
             ->assertUnprocessable()->assertJsonValidationErrors("detail.$bukti.0");
 
+        $this->post('/api/v1/admin/kegiatan', $payload + [
+            'detail' => [$bukti => [UploadedFile::fake()->create('bukti.pdf', 10, 'application/pdf')]],
+        ], ['Accept' => 'application/json'])->assertUnprocessable()->assertJsonValidationErrors("detail_jenis_dokumen.$bukti.0");
+
         $hasil = $this->post('/api/v1/admin/kegiatan', $payload + [
             'detail' => [$bukti => [UploadedFile::fake()->create('bukti.pdf', 10, 'application/pdf')]],
+            'detail_jenis_dokumen' => [$bukti => [$this->jenisDokumen]],
         ], ['Accept' => 'application/json'])->assertCreated();
-        $path = DB::table('detail_kegiatan')->where('id_kegiatan', $hasil->json('data.id'))
-            ->where('id_isian_kategori', $bukti)->value('isian');
+
+        $idKegiatan = $hasil->json('data.id');
+        $path = DB::table('dokumen')
+            ->where('id_kegiatan', $idKegiatan)
+            ->where('id_jenis_dokumen', $this->jenisDokumen)
+            ->value('link_dokumen');
+        $this->assertNotNull($path);
         Storage::disk('public')->assertExists($path);
+        $this->assertDatabaseHas('detail_kegiatan', [
+            'id_kegiatan' => $idKegiatan,
+            'id_isian_kategori' => $bukti,
+            'isian' => 'Surat tugas uji: bukti.pdf',
+        ]);
     }
 
     public function test_form_dinamis_mengikuti_isian_master_dan_mencatat_pemilik_yang_dipilih(): void
