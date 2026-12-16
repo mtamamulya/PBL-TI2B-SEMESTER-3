@@ -8,6 +8,7 @@ use App\Models\Kegiatan;
 use App\Models\Mahasiswa;
 use App\Models\Timeline;
 use App\Models\User;
+use App\Repositories\KetuaProdi;
 use App\Repositories\SuratPersetujuanStore;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -122,6 +123,17 @@ class PengajuanKaprodiApiTest extends TestCase
         $kaprodi->update(['tanda_tangan_path' => $path]);
         $this->postJson(self::API.'/'.$k->id_kegiatan.'/keputusan', [
             'aksi' => 'setujui',
+        ])->assertUnprocessable()->assertJsonValidationErrors('nama_kaprodi');
+        $this->assertSame('direview', $k->fresh()->statusTerkini->status);
+
+        DB::table('prodi')->insert([
+            'kode_prodi' => 'TRK', 'nama_prodi' => 'Prodi Uji', 'jenjang' => 'D4',
+            'nama_kaprodi' => 'Dr. Ketua Uji', 'nip_kaprodi' => '001 222',
+        ]);
+        $this->getJson(self::API.'/'.$k->id_kegiatan)->assertOk()
+            ->assertJsonPath('data.penandatangan.nama', 'Dr. Ketua Uji');
+        $this->postJson(self::API.'/'.$k->id_kegiatan.'/keputusan', [
+            'aksi' => 'setujui',
         ])->assertOk()
             ->assertJsonPath('data.status', 'diterima');
 
@@ -131,6 +143,12 @@ class PengajuanKaprodiApiTest extends TestCase
         ]);
 
         $snap = app(SuratPersetujuanStore::class)->find((string) $k->getKey());
+        $this->assertSame(['nama' => 'Dr. Ketua Uji', 'nip' => '001 222'], $snap['kaprodi']);
+        KetuaProdi::simpan(['nama_kaprodi' => 'Ketua Baru', 'nip_kaprodi' => '003']);
+        $this->assertNull($kaprodi->fresh()->tanda_tangan_path);
+        $this->getJson(self::API.'/'.$k->id_kegiatan)->assertOk()
+            ->assertJsonPath('data.penandatangan.nama', 'Dr. Ketua Uji')
+            ->assertJsonPath('data.penandatangan.nip', '001 222');
         Storage::disk('local')->delete($path);
         $this->assertSame('gambar uji', app(SuratPersetujuanStore::class)->gambar((string) $k->getKey(), $snap));
 

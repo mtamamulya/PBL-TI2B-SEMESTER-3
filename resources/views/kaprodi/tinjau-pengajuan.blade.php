@@ -239,10 +239,13 @@
                         </div>
 
                         <div class="flex flex-col gap-3">
-                            <button type="submit" name="aksi" value="setujui" id="btn-setujui" @disabled(! $ttdAktif)
+                            <button type="submit" name="aksi" value="setujui" id="btn-setujui" @disabled(! $ttdAktif || ! $identitasLengkap)
                                     class="rounded-md border border-[#2277FF] px-4 py-2 text-lg font-medium text-[#2277FF] shadow-[0_1px_2px_rgba(0,0,0,0.12)] hover:bg-[#EEF4FF] disabled:cursor-not-allowed disabled:opacity-50">
                                 Tanda tangani &amp; Setujui
                             </button>
+                            @if (! $identitasLengkap)
+                                <p class="text-sm text-amber-700">Minta Admin melengkapi nama dan NIP Ketua Prodi di Profil Prodi sebelum menandatangani surat.</p>
+                            @endif
                             <p id="info-ttd-wajib" class="-mt-1 text-xs text-[#A8A8A8] {{ $ttdAktif ? 'hidden' : '' }}">Unggah tanda tangan terlebih dahulu untuk dapat menyetujui.</p>
                             <button type="submit" name="aksi" value="revisi"
                                     class="rounded-md border border-[#FAD4A8] px-4 py-2 text-lg font-medium text-[#F80] shadow-[0_1px_2px_rgba(0,0,0,0.12)] hover:bg-[#FFF6EC]">
@@ -648,7 +651,7 @@
             $('ttd-kosong').classList.add('hidden');
             document.querySelectorAll('.js-ttd-img').forEach((el) => { el.src = json.url; el.classList.remove('hidden'); });
             $('label-btn-ttd').textContent = 'Ganti tanda tangan';
-            $('btn-setujui')?.removeAttribute('disabled');
+            if (@json($identitasLengkap)) $('btn-setujui')?.removeAttribute('disabled');
             $('info-ttd-wajib')?.classList.add('hidden');
             tutupT();
         } catch (e) {

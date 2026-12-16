@@ -209,8 +209,8 @@
                         <div class="w-fit" style="text-align:left">
                             <div>Ketua Program Studi,</div>
                             <div class="h-14"></div>
-                            <div><span class="font-bold underline">Nama Kaprodi</span></div>
-                            <div>NIP. 198001012010101001</div>
+                            <div><span class="font-bold underline">{{ $ketua['nama'] ?? 'Belum tersedia' }}</span></div>
+                            <div>NIP. {{ $ketua['nip'] ?? '-' }}</div>
                         </div>
                     </div>
                 </article>

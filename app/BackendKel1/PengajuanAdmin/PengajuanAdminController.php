@@ -7,6 +7,8 @@ use App\Models\BuktiHistory;
 use App\Models\Kegiatan;
 use App\Models\Timeline;
 use App\Models\User;
+use App\Repositories\KetuaProdi;
+use App\Repositories\SuratPersetujuanStore;
 use App\Support\ApiResponse;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -245,6 +247,9 @@ class PengajuanAdminController extends Controller
         ];
 
         if ($lengkap) {
+            $out['penandatangan'] = $status === 'diterima'
+                ? (app(SuratPersetujuanStore::class)->find((string) $k->getKey())['kaprodi'] ?? null)
+                : KetuaProdi::identitas();
             $out['template_surat'] = $k->kategori?->isi_surat;
             $out['lampiran_peserta'] = (bool) ($k->kategori?->lampiran_peserta ?? false);
 

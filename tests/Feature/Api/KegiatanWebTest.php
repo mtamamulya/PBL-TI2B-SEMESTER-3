@@ -352,6 +352,7 @@ class KegiatanWebTest extends TestCase
     public function test_dropdown_master_admin_hanya_memuat_tiga_jenis_kegiatan(): void
     {
         Http::fake([
+            '*/prodi/profil/ketua' => Http::response(['data' => ['nama' => 'Ketua Uji', 'nip' => '001 234']]),
             '*/jenis-kegiatan' => Http::response(['data' => array_map(
                 fn ($nama) => ['nama_jenis_kegiatan' => $nama],
                 ['Kegiatan Mahasiswa', 'Kegiatan Prodi & Mahasiswa', 'Kegiatan Dosen', 'Kegiatan Prodi'],
@@ -360,6 +361,7 @@ class KegiatanWebTest extends TestCase
         ]);
 
         $this->admin()->get(route('admin.kegiatan.kategori-kegiatan.create'))->assertOk()
+            ->assertSee('Ketua Uji')->assertSee('NIP. 001 234')
             ->assertViewHas('jenis', ['Kegiatan Mahasiswa', 'Kegiatan Dosen', 'Kegiatan Prodi']);
     }
 

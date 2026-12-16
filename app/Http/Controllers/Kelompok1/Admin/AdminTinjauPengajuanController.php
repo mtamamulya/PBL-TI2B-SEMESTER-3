@@ -15,10 +15,6 @@ class AdminTinjauPengajuanController extends Controller
 {
     use PanggilApiWeb;
 
-    private const NAMA_KAPRODI = 'Nama Kaprodi';
-
-    private const NIP_KAPRODI = '198001012010101001';
-
     private const TOKEN_NOMOR = '@@NOMOR_SURAT@@';
 
     public function show(string $id)
@@ -75,8 +71,8 @@ class AdminTinjauPengajuanController extends Controller
             'adaLampiran' => (bool) ($p['lampiran_peserta'] ?? false),
             'peserta' => $anggota,
             'lampiranTerpilih' => $lampiranTerpilih,
-            'namaKaprodi' => self::NAMA_KAPRODI,
-            'nipKaprodi' => self::NIP_KAPRODI,
+            'namaKaprodi' => $p['penandatangan']['nama'] ?? 'Belum tersedia',
+            'nipKaprodi' => $p['penandatangan']['nip'] ?? '-',
         ]);
     }
 
