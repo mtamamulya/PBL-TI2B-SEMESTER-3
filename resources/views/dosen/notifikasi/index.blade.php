@@ -136,8 +136,8 @@
             },
 
             // Kirim ke server. keepalive supaya permintaan tetap jalan walau halaman langsung berpindah ke detail.
-            kirim(url) {
-                return fetch(url, {
+            async kirim(url) {
+                const response = await fetch(url, {
                     method: 'POST',
                     keepalive: true,
                     credentials: 'same-origin',
@@ -147,6 +147,9 @@
                         'Accept': 'application/json',
                     },
                 });
+                if (!response.ok || (await response.json())?.success !== true) {
+                    throw new Error('Status baca belum tersimpan.');
+                }
             },
 
             async buka(n, event) {
@@ -154,8 +157,8 @@
                 if (n.href === '#' || navigasiBiasa) event.preventDefault();
                 if (n.unread) {
                     try {
-                        const response = await this.kirim(konfig.urlBaca.replace('__ID__', n.id));
-                        if (response.ok) n.unread = false;
+                        await this.kirim(konfig.urlBaca.replace('__ID__', n.id));
+                        n.unread = false;
                     } catch {
                         // Biarkan notifikasi belum dibaca jika penyimpanan gagal.
                     }
@@ -167,8 +170,7 @@
                 const belum = this.daftar.filter(n => n.unread);
                 belum.forEach(n => { n.unread = false; });
                 try {
-                    const r = await this.kirim(konfig.urlSemua);
-                    if (!r.ok) throw new Error('gagal');
+                    await this.kirim(konfig.urlSemua);
                 } catch (e) {
                     belum.forEach(n => { n.unread = true; }); // batalkan bila server gagal menyimpan
                 }
