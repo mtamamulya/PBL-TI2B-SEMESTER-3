@@ -45,6 +45,7 @@ class AlurRevisiPengajuanTest extends TestCase
         $kategori = Kategori::create([
             'id_jenis_kegiatan' => $jenisId,
             'nama_kategori' => 'Penelitian Terapan',
+            'kebutuhan' => 'surat',
             'isi_surat' => 'Surat untuk kegiatan',
             'lampiran_peserta' => false,
         ]);

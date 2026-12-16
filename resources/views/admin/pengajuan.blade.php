@@ -161,6 +161,7 @@
         </div>
 
         {{-- Tabel (isi <tbody> dan paginasi dibuat otomatis oleh DataTables) --}}
+        @include('admin-kaprodi.sorot-pengajuan')
         <div id="tabel-wrap">
             <table id="tabel">
                 <thead>
@@ -255,6 +256,9 @@
         ],
         // Tooltip: arahkan kursor ke teks yang terpotong "..." -> muncul teks lengkapnya
         createdRow: function (tr, r) {
+            if (String(r.id) === @js((string) ($sorot ?? ''))) {
+                tr.setAttribute('aria-current', 'true');
+            }
             var td = tr.children;
             td[0].title = r.nama || '';
             td[1].title = r.kategori || '';

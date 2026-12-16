@@ -9,7 +9,7 @@ class CekDokumentasiApi extends Command
 {
     protected $signature = 'api:dokumentasi-cek';
 
-    protected $description = 'Bandingkan docs/openapi.yaml dengan route API yang benar-benar ada';
+    protected $description = 'Bandingkan dokumentasi OpenAPI Kelompok 1 dengan rute API Kelompok 1';
 
     public function handle(): int
     {
@@ -38,7 +38,7 @@ class CekDokumentasiApi extends Command
             }
         }
 
-        $this->info(count($dok).' endpoint dibaca dari dokumentasi.');
+        $this->info(count($dok).' operasi API Kelompok 1 dibaca dari dokumentasi.');
 
         return $masalah ? self::FAILURE : self::SUCCESS;
     }

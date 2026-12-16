@@ -16,8 +16,8 @@
 
     <!-- Logo & Brand Header -->
     <a href="{{ route('dosen.dashboard') }}" class="flex items-center gap-2.5 px-2 hover:opacity-90 transition-opacity">
-        <img src="{{ asset('images/logo_trk remove.png') }}" alt="Logo TRK" class="h-9 w-auto shrink-0">
-        <span class="text-[13px] font-bold leading-[1.3] text-white">TEKNOLOGI<br>REKAYASA KOMPUTER</span>
+        <img src="{{ asset('images/logo_trk_baru.png') }}" alt="Logo TRK" class="h-9 w-auto shrink-0">
+        <!-- <span class="text-[13px] font-bold leading-[1.3] text-white">TEKNOLOGI<br>REKAYASA KOMPUTER</span>  -->
     </a>
 
     <!-- Menu Navigasi Utama -->

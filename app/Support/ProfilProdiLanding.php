@@ -111,12 +111,12 @@ class ProfilProdiLanding
         return is_array($dummy) ? $dummy : [];
     }
 
-    /** URL logo untuk navbar publik (logo_url -> fallback images/logo_trk.jpeg). */
+    /** URL logo untuk navbar publik (logo_url -> fallback images/logo_trk_baru.png). */
     public static function logoNavbar(?array $profil = null): string
     {
         $profil ??= self::ambil();
 
-        return self::selesaikanUrlLogo($profil['logo_url'] ?? null, 'images/logo_trk.jpeg');
+        return self::selesaikanUrlLogo($profil['logo_url'] ?? null, 'images/logo_trk_baru.png');
     }
 
     /** URL logo untuk footer publik (logo_footer_url -> logo_url -> fallback images/logo_trk remove.png). */

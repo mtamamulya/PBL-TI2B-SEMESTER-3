@@ -23,12 +23,16 @@ class KaprodiPengajuanController extends Controller
     ) {}
 
     /** Daftar: semua pengajuan yang pernah dikirim admin ke kaprodi */
-    public function index()
+    public function index(Request $request)
     {
-        $hasil = $this->apiGet('/kaprodi/pengajuan', ['per_page' => 100]);
+        $sorot = filter_var($request->query('sorot'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: null;
+        $hasil = $this->apiGet('/kaprodi/pengajuan', [
+            'per_page' => 100,
+            ...($sorot ? ['sorot' => $sorot] : []),
+        ]);
         $rows = array_map(fn (array $r) => $this->bentukBaris($r), $hasil['data'] ?? []);
 
-        return view('kaprodi.pengajuan', ['rows' => $rows]);
+        return view('kaprodi.pengajuan', compact('rows', 'sorot'));
     }
 
     /** Detail + pratinjau surat + tombol tanda tangan */

@@ -380,6 +380,51 @@ class KategoriKegiatanApiTest extends TestCase
         $this->sebagai()->putJson(self::API.'/9999', $this->payload())->assertNotFound();
     }
 
+    // ---------- template surat wajib untuk kebutuhan "surat" ----------
+
+    public function test_kategori_surat_tanpa_template_ditolak(): void
+    {
+        foreach (['', null, "  \n "] as $kosong) {
+            $this->sebagai()->postJson(self::API, $this->payload(['isi_surat' => $kosong]))
+                ->assertStatus(422)->assertJsonValidationErrors('isi_surat');
+        }
+
+        $this->assertDatabaseCount('kategori', 0);
+    }
+
+    public function test_kategori_kegiatan_tidak_wajib_template(): void
+    {
+        $this->sebagai()->postJson(self::API, $this->payload(['kebutuhan' => 'kegiatan', 'isi_surat' => null]))
+            ->assertCreated();
+    }
+
+    public function test_update_tidak_boleh_mengosongkan_template_kategori_surat(): void
+    {
+        $id = $this->buat();
+
+        $this->sebagai()->putJson(self::API.'/'.$id, $this->payload(['isi_surat' => '']))
+            ->assertStatus(422)->assertJsonValidationErrors('isi_surat');
+
+        $this->assertSame('Surat persetujuan', Kategori::find($id)->isi_surat);
+    }
+
+    public function test_update_tanpa_mengirim_template_memakai_template_tersimpan(): void
+    {
+        $id = $this->buat();
+        $tanpa = $this->payload(['deskripsi' => 'Baru']);
+        unset($tanpa['isi_surat']);
+
+        $this->sebagai()->putJson(self::API.'/'.$id, $tanpa)->assertOk();
+    }
+
+    public function test_mengubah_kategori_kegiatan_menjadi_surat_butuh_template(): void
+    {
+        $id = $this->buat(['kebutuhan' => 'kegiatan', 'isi_surat' => null]);
+
+        $this->sebagai()->putJson(self::API.'/'.$id, $this->payload(['kebutuhan' => 'surat', 'isi_surat' => null]))
+            ->assertStatus(422)->assertJsonValidationErrors('isi_surat');
+    }
+
     // ---------- hapus ----------
 
     public function test_destroy_removes_the_category_and_its_fields(): void
