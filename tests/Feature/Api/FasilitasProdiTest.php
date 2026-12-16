@@ -63,7 +63,10 @@ class FasilitasProdiTest extends TestCase
 
     public function test_pengelolaan_web_hanya_muncul_untuk_admin(): void
     {
-        Http::fake(['*/prodi/profil' => Http::response(['success' => true, 'data' => ['nama_prodi' => 'TRK']])]);
+        Http::fake([
+            '*/prodi/profil' => Http::response(['success' => true, 'data' => ['nama_prodi' => 'TRK']]),
+            '*/prodi/profil/ketua' => Http::response(['success' => true, 'data' => []]),
+        ]);
         $this->withSession(['api_token' => 'token-uji']);
         $this->actingAs($this->staf(1))->get(route('admin.prodi.profil'))
             ->assertOk()->assertSee('Tambah fasilitas')->assertSee('Lab Komputer');

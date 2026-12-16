@@ -2156,6 +2156,63 @@ paths:
         '422':
           $ref: '#/components/responses/ValidasiGagal'
 
+  /prodi/profil/ketua:
+    get:
+      tags: [Profil Prodi]
+      summary: Lihat identitas Ketua Program Studi
+      description: Khusus Admin dan Kaprodi. Identitas ini tidak disertakan dalam profil publik.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Data berisi nama dan NIP, atau daftar kosong jika identitas belum lengkap.
+          content:
+            application/json:
+              example:
+                success: true
+                message: Data berhasil diambil.
+                data: {nama: Dr. Ketua Uji, nip: '001 234'}
+        '401':
+          $ref: '#/components/responses/TidakLogin'
+        '403':
+          $ref: '#/components/responses/DilarangPeran'
+    put:
+      tags: [Profil Prodi]
+      summary: Simpan identitas Ketua Program Studi
+      description: Khusus Admin. Perubahan angka NIP yang sudah tersimpan menonaktifkan tanda tangan aktif. Surat yang sudah ditandatangani tetap sama.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nama_kaprodi, nip_kaprodi]
+              properties:
+                nama_kaprodi:
+                  type: string
+                  maxLength: 150
+                nip_kaprodi:
+                  type: string
+                  maxLength: 25
+                  pattern: '^[0-9]+( +[0-9]+)*$'
+      responses:
+        '200':
+          description: Identitas tersimpan.
+          content:
+            application/json:
+              example:
+                success: true
+                message: Data Ketua Prodi berhasil disimpan.
+                data: {nip_berubah: false}
+        '401':
+          $ref: '#/components/responses/TidakLogin'
+        '403':
+          $ref: '#/components/responses/DilarangPeran'
+        '422':
+          $ref: '#/components/responses/ValidasiGagal'
+
   /prodi/profil/logo:
     post:
       tags: [Profil Prodi]
