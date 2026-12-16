@@ -20,9 +20,13 @@ Route::get('/ping', function () {
 |--------------------------------------------------------------------------
 */
 Route::prefix('integrasi')
-    ->middleware('auth:sanctum')
+    ->middleware(['auth:sanctum', 'throttle:api'])
     ->group(function () {});
 
 require app_path('BackendKel3/routes.php');
-require app_path('BackendKel2/routes.php');
+
+Route::middleware('throttle:api')->group(function () {
+    require app_path('BackendKel2/routes.php');
+});
+
 require app_path('BackendKel1/routes.php');

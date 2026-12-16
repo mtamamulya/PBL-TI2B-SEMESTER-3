@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Dosen;
 use App\Models\Prestasi;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -63,6 +64,55 @@ class MahasiswaPrestasiIsolationTest extends TestCase
             [$prestasiA->nama_lomba],
             $response->viewData('prestasi')->pluck('nama')->all()
         );
+    }
+
+    public function test_add_achievement_button_is_in_the_achievement_list_card(): void
+    {
+        $mahasiswa = $this->mahasiswa('mahasiswa-layout@test.local');
+
+        $response = $this->actingAs($mahasiswa)->get(route('mahasiswa.prestasi'));
+        $response->assertOk();
+
+        $html = $response->getContent();
+        $listSection = strpos($html, 'Daftar Prestasi');
+        $addButton = strpos($html, 'Tambah prestasi');
+
+        $this->assertIsInt($listSection);
+        $this->assertIsInt($addButton);
+        $this->assertLessThan($addButton, $listSection);
+    }
+
+    public function test_form_prestasi_memuat_saran_nama_dosen_pembimbing(): void
+    {
+        $mahasiswa = $this->mahasiswa('mahasiswa-dosen-suggestion@test.local');
+        DB::table('roles')->insertOrIgnore([
+            'id_role' => 3,
+            'nama_role' => 'dosen',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $idDosen = DB::table('users')->insertGetId([
+            'id_role' => 3,
+            'email' => 'dosen-suggestion@test.local',
+            'password' => bcrypt('password'),
+            'status' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        Dosen::create([
+            'id_user' => $idDosen,
+            'nip' => '198000000001',
+            'nama' => 'Dosen Pembimbing',
+        ]);
+
+        $this->withoutVite()
+            ->actingAs($mahasiswa)
+            ->get(route('mahasiswa.prestasi.tambah'))
+            ->assertOk()
+            ->assertSee('Cari nama dosen pembimbing')
+            ->assertSee('x-on:keydown.enter.prevent="if (hasilDosen.length) pilihDosen(hasilDosen[0])"', false)
+            ->assertSee('x-on:keydown.enter.prevent="if (buka && hasil.length) pilihNama(hasil[0]); else tambahAnggota()"', false)
+            ->assertViewHas('daftarDosen', ['Dosen Pembimbing']);
     }
 
     public function test_mahasiswa_tidak_dapat_mengedit_atau_menghapus_prestasi_mahasiswa_lain(): void

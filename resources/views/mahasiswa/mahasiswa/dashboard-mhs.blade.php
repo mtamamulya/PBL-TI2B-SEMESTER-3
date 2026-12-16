@@ -23,7 +23,22 @@
     <div class="flex flex-col gap-1">
         <h1 class="text-[28px] font-bold tracking-tight text-gray-900 leading-tight">Dashboard Mahasiswa</h1>
         <p class="text-base font-normal text-gray-400">Ringkasan kegiatan akademik Anda</p>
+        <x-mahasiswa.breadcrumb :items="[
+            ['Dashboard', 'mahasiswa.dashboard'],
+            ['Akademik'],
+        ]" />
     </div>
+
+    @if (! empty($pesanApi))
+        <div role="alert" class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            {{ $pesanApi }}
+        </div>
+    @endif
+    @if (! empty($pesanData))
+        <div role="status" class="rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800">
+            {{ $pesanData }}
+        </div>
+    @endif
 
     {{-- Kartu Statistik --}}
     <div class="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
@@ -31,11 +46,11 @@
         <div class="{{ $kartuCls }}">
             <div class="flex items-center justify-between gap-2">
                 <span class="{{ $judulCls }}">Tahun Akademik</span>
-                <span class="flex size-7 items-center justify-center rounded-full text-gray-700" aria-hidden="true">
+                <a href="{{ route('mahasiswa.mata-kuliah.berjalan') }}" aria-label="Lihat mata kuliah semester berjalan" class="flex size-7 items-center justify-center rounded-full text-gray-700 transition hover:bg-blue-50 hover:text-brand">
                     <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
                         <circle cx="12" cy="12" r="9.5"/><path d="M9 15l6-6M10 9h5v5"/>
                     </svg>
-                </span>
+                </a>
             </div>
             <div class="flex flex-col gap-1.5 pt-3">
                 <div class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
@@ -50,11 +65,11 @@
         <div class="{{ $kartuCls }}">
             <div class="flex items-center justify-between gap-2">
                 <span class="{{ $judulCls }}">SKS Ditempuh</span>
-                <span class="flex size-7 items-center justify-center rounded-full text-gray-700" aria-hidden="true">
+                <a href="{{ route('mahasiswa.mata-kuliah.riwayat') }}" aria-label="Lihat riwayat mata kuliah" class="flex size-7 items-center justify-center rounded-full text-gray-700 transition hover:bg-blue-50 hover:text-brand">
                     <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
                         <circle cx="12" cy="12" r="9.5"/><path d="M9 15l6-6M10 9h5v5"/>
                     </svg>
-                </span>
+                </a>
             </div>
             <div class="flex flex-col gap-2 pt-3">
                 <div class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
@@ -72,11 +87,11 @@
         <div class="{{ $kartuCls }}">
             <div class="flex items-center justify-between gap-2">
                 <span class="{{ $judulCls }}">Semester Berjalan</span>
-                <span class="flex size-7 items-center justify-center rounded-full text-gray-700" aria-hidden="true">
+                <a href="{{ route('mahasiswa.mata-kuliah.berjalan') }}" aria-label="Lihat semester berjalan" class="flex size-7 items-center justify-center rounded-full text-gray-700 transition hover:bg-blue-50 hover:text-brand">
                     <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
                         <circle cx="12" cy="12" r="9.5"/><path d="M9 15l6-6M10 9h5v5"/>
                     </svg>
-                </span>
+                </a>
             </div>
             <div class="flex flex-col gap-1.5 pt-3">
                 <div class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
@@ -91,7 +106,7 @@
         <div class="{{ $kartuCls }}">
             <div class="flex items-center justify-between gap-2">
                 <span class="{{ $judulCls }}">Pengajuan Aktif</span>
-                <a href="{{ route('pengajuan.index') }}" aria-label="Pengajuan Aktif" class="flex size-7 items-center justify-center rounded-full text-gray-700 transition hover:bg-blue-50 hover:text-brand">
+                <a href="{{ route('pengajuan.index', ['status' => 'Aktif']) }}" aria-label="Lihat pengajuan aktif" class="flex size-7 items-center justify-center rounded-full text-gray-700 transition hover:bg-blue-50 hover:text-brand">
                     <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <circle cx="12" cy="12" r="9.5"/><path d="M9 15l6-6M10 9h5v5"/>
                     </svg>
@@ -100,7 +115,7 @@
             <div class="flex flex-col gap-1.5 pt-3">
                 <div class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                     <span class="{{ $angkaCls }}">{{ $ringkasan['pengajuan_aktif'] }}</span>
-                    <span class="{{ $satuanCls }}">Sedang diverifikasi</span>
+                    <span class="{{ $satuanCls }}">Menunggu atau perlu tindak lanjut</span>
                 </div>
                 <span class="{{ $ketCls }}">{{ $ringkasan['dokumen_siap'] }} dokumen siap diunduh</span>
             </div>
@@ -116,7 +131,7 @@
         <form method="GET" action="{{ url()->current() }}" class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-[1fr_175px_175px_175px_auto]">
             <div class="flex h-10 items-center gap-2.5 rounded-lg border border-gray-300 bg-white px-3.5 transition focus-within:border-brand sm:col-span-2 xl:col-span-1">
                 <svg class="size-4 shrink-0 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0-14 0"/><path d="M21 21l-6-6"/></svg>
-                <input type="search" name="q" value="{{ $filter['q'] }}" data-live-search placeholder="Cari mata kuliah atau dosen..."
+                <input type="search" name="q" value="{{ $filter['q'] }}" data-live-search placeholder="Cari mata kuliah..."
                        class="min-w-0 flex-1 bg-transparent text-sm font-normal text-gray-900 outline-none placeholder:text-gray-400">
             </div>
 
@@ -144,18 +159,16 @@
         </form>
 
         <div class="hidden overflow-x-auto rounded-lg border border-gray-200 md:block">
-            <table class="w-full min-w-[760px] table-fixed border-collapse text-left text-sm">
+            <table class="w-full min-w-[640px] table-fixed border-collapse text-left text-sm">
                 <colgroup>
-                    <col class="w-[30%]">
-                    <col class="w-[26%]">
-                    <col class="w-[14%]">
-                    <col class="w-[14%]">
+                    <col class="w-[46%]">
+                    <col class="w-[18%]">
                     <col class="w-[16%]">
+                    <col class="w-[20%]">
                 </colgroup>
                 <thead>
                     <tr class="border-b border-gray-200 bg-gray-50/90 text-xs font-semibold tracking-wide text-gray-600 uppercase">
                         <th scope="col" class="px-4 py-3">Mata Kuliah</th>
-                        <th scope="col" class="px-4 py-3">Dosen Pengampu</th>
                         <th scope="col" class="px-4 py-3">Tingkat</th>
                         <th scope="col" class="px-4 py-3">Semester</th>
                         <th scope="col" class="px-4 py-3">Tahun Akademik</th>
@@ -165,14 +178,13 @@
                     @forelse ($mataKuliah as $mk)
                         <tr class="transition-colors hover:bg-gray-50/70">
                             <td class="truncate px-4 py-3 font-medium text-gray-900" title="{{ $mk['mk'] }}">{{ $mk['mk'] }}</td>
-                            <td class="truncate px-4 py-3 text-gray-600" title="{{ $mk['dosen'] }}">{{ $mk['dosen'] }}</td>
                             <td class="px-4 py-3 text-gray-600">Tingkat {{ $mk['tingkat'] }}</td>
                             <td class="px-4 py-3 text-gray-600">{{ $mk['semester'] }}</td>
                             <td class="px-4 py-3 text-gray-600 tabular-nums">{{ $mk['tahun'] ?? ($mk['tahun_akademik'] ?? '—') }}</td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="5" class="px-4 py-10 text-center text-sm text-gray-400">Tidak ada mata kuliah yang cocok dengan filter.</td>
+                            <td colspan="4" class="px-4 py-10 text-center text-sm text-gray-400">Tidak ada mata kuliah yang cocok dengan filter.</td>
                         </tr>
                     @endforelse
                 </tbody>
@@ -184,7 +196,6 @@
                 <article class="flex min-w-0 flex-col gap-3 rounded-lg border border-gray-200 bg-white p-3.5">
                     <div class="min-w-0">
                         <h3 class="break-words text-sm font-semibold text-gray-900">{{ $mk['mk'] }}</h3>
-                        <p class="mt-0.5 break-words text-xs text-gray-500">{{ $mk['dosen'] }}</p>
                     </div>
                     <dl class="grid grid-cols-2 gap-x-3 gap-y-2 border-t border-gray-200 pt-2.5 text-xs">
                         <div>
@@ -206,7 +217,6 @@
             @endforelse
         </div>
 
-        {{ $mataKuliah->links('mahasiswa.mahasiswa.pagination.mahasiswa') }}
     </section>
 </div>
 @endsection

@@ -21,12 +21,7 @@
         ?? $pengguna?->email
         ?? 'Pratinjau dosen';
     $inisialDosen = mb_strtoupper(mb_substr($namaDosen, 0, 1));
-    $fotoDosen = $pengguna?->foto_profil;
-    $fotoDosenUrl = $fotoDosen
-        ? (\Illuminate\Support\Str::startsWith($fotoDosen, ['http://', 'https://'])
-            ? $fotoDosen
-            : \Illuminate\Support\Facades\Storage::disk('public')->url($fotoDosen))
-        : null;
+    $fotoDosenUrl = $pengguna?->urlFotoProfil();
 @endphp
 <body class="frontend-shell dosen-shell h-dvh overflow-hidden bg-page font-sans text-gray-900 antialiased">
 {{-- menu = status menu samping di layar kecil (HP / tablet). Di layar lebar menu selalu tampil. --}}
@@ -68,15 +63,18 @@
                       class="absolute top-0.5 right-0 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red-600 px-1 text-[11px] font-semibold text-white"></span>
             </a>
             {{-- Akun: klik untuk membuka menu kecil (Profil Saya dan Keluar). Tutup dengan klik di luar menu atau tombol Esc. --}}
-            <div class="relative" x-data="{ akun: false }" x-on:click.outside="akun = false" x-on:keydown.escape.window="akun = false">
+            <div class="relative" x-data="{ akun: false, foto: @js($fotoDosenUrl) }"
+                 x-on:profil-foto-diperbarui.window="foto = $event.detail.foto_profil"
+                 x-on:click.outside="akun = false" x-on:keydown.escape.window="akun = false">
                 <button type="button" x-on:click="akun = !akun" aria-haspopup="menu" aria-controls="menu-akun" :aria-expanded="akun"
                         class="-m-1 flex cursor-pointer items-center gap-2.5 rounded-lg p-1 hover:bg-gray-100"
                         :class="akun ? 'bg-gray-100' : ''">
-                    @if ($fotoDosenUrl)
-                        <img src="{{ $fotoDosenUrl }}" alt="" class="size-[34px] rounded-full object-cover">
-                    @else
+                    <template x-if="foto">
+                        <img :src="foto" alt="" class="size-[34px] rounded-full object-cover">
+                    </template>
+                    <template x-if="!foto">
                         <span class="flex size-[34px] items-center justify-center rounded-full bg-red-600 text-[13px] font-semibold text-white">{{ $inisialDosen }}</span>
-                    @endif
+                    </template>
                     <span class="hidden max-w-40 flex-col text-left leading-tight sm:flex">
                         <span class="truncate text-sm font-semibold">{{ $namaDosen }}</span>
                         <span class="text-xs text-gray-600">Dosen</span>
@@ -129,22 +127,6 @@
 
 </div>
 
-<script>
-    document.addEventListener('DOMContentLoaded', () => {
-        function syncGlobalAvatar() {
-            const savedAvatar = localStorage.getItem('user_avatar_base64');
-            if (savedAvatar) {
-                const avatars = document.querySelectorAll('.global-avatar-sync');
-                avatars.forEach(img => {
-                    img.src = savedAvatar;
-                    img.style.display = 'block';
-                });
-            }
-        }
-        syncGlobalAvatar();
-        window.addEventListener('avatar-updated', syncGlobalAvatar);
-    });
-</script>
 @stack('scripts')
 </body>
 </html>

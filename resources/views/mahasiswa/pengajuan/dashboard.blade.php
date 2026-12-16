@@ -4,7 +4,6 @@
 
 @section('content')
 @php
-    $loginAt = now()->timezone(config('app.timezone'))->translatedFormat('d F Y, H:i');
     $statusStyles = [
         'Diajukan' => 'bg-[#DBEAFE] text-[#1D4ED8]',
         'Direview' => 'bg-[#FFEDD5] text-[#B45309]',
@@ -26,18 +25,12 @@
             <!-- Informasi Utama Profil -->
             <div class="flex items-center gap-6">
                 <!-- Avatar Profil dengan Auto-Sync -->
-                <div class="relative flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-[#DCE7FB] text-3xl font-bold text-[#00235C] shadow-sm border-2 border-white transition-colors duration-500 group-hover:border-white/20"
-                     x-data="{ dashAvatar: localStorage.getItem('user_avatar') || null }"
-                     x-init="
-                        window.addEventListener('avatar-updated', (e) => dashAvatar = e.detail);
-                        window.addEventListener('storage', () => dashAvatar = localStorage.getItem('user_avatar'));
-                     ">
-                    <template x-if="dashAvatar">
-                        <img :src="dashAvatar" class="absolute inset-0 z-10 h-full w-full object-cover">
-                    </template>
-                    <template x-if="!dashAvatar">
+                <div class="relative flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#DCE7FB] text-3xl font-bold text-[#00235C] shadow-sm border-2 border-white transition-colors duration-500 group-hover:border-white/20">
+                    @if (!empty($mahasiswa['foto_profil']))
+                        <img src="{{ $mahasiswa['foto_profil'] }}" alt="Foto profil {{ $mahasiswa['nama'] }}" class="absolute inset-0 z-10 h-full w-full object-cover">
+                    @else
                         <span>{{ strtoupper(\Illuminate\Support\Str::substr($mahasiswa['nama'], 0, 1)) }}</span>
-                    </template>
+                    @endif
                 </div>
 
                 <div class="flex flex-col gap-1.5">
@@ -49,12 +42,12 @@
                         NIM: <span class="font-semibold text-[#374151] group-hover:text-white">{{ $mahasiswa['nim'] }}</span> • {{ $mahasiswa['prodi'] }} (Angkatan {{ $mahasiswa['angkatan'] }})
                     </p>
                     <div class="flex flex-wrap items-center gap-4 pt-1 text-xs text-[#6B7280] transition-colors duration-500 group-hover:text-blue-100">
-                        <span class="flex items-center gap-1.5">
-                            <span class="size-2 rounded-full bg-[#10B981] group-hover:bg-[#34D399]"></span>
-                            Status Akun: <strong class="text-[#047857] group-hover:text-white">{{ $mahasiswa['status'] }}</strong>
-                        </span>
+                        <x-mahasiswa.status-akademik :status="$mahasiswa['status']" />
                         <span>•</span>
-                        <span>Terakhir login: <strong class="text-[#374151] group-hover:text-white">{{ $loginAt }} WIB</strong></span>
+                        @php
+                            $loginFormatted = $lastLoginAt?->timezone(config('app.display_timezone'))?->locale('id')->translatedFormat('d F Y, H:i');
+                        @endphp
+                        <span>Terakhir login: <strong class="text-[#374151] group-hover:text-white">{{ $loginFormatted ?? 'Belum tersedia' }}</strong></span>
                     </div>
                 </div>
             </div>

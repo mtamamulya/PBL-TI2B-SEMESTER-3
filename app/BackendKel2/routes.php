@@ -25,3 +25,4 @@ require __DIR__.'/MataKuliah/routes.php';
 require __DIR__.'/PengajuanMahasiswa/routes.php';
 require __DIR__.'/Prestasi/routes.php';
 require __DIR__.'/Dokumen/routes.php';
+require __DIR__.'/Mahasiswa/routes.php';

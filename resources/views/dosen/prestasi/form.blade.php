@@ -35,7 +35,7 @@
             <div class="flex items-center gap-2.5">
                 <span class="{{ $numClass }}">1</span>
                 <div>
-                    <h2 id="h-sumber" class="text-[15px] font-semibold">Sumber kegiatan</h2>
+                    <h2 id="h-sumber" class="text-[15px] font-semibold">Sumber kegiatan {!! $wajib !!}</h2>
                     <p class="{{ $hintClass }}">Prestasi boleh dicatat mandiri, atau dihubungkan dengan kegiatan yang pernah diajukan.</p>
                 </div>
             </div>
@@ -52,7 +52,7 @@
             </div>
 
             <div x-show="sumber === 'kegiatan'" x-cloak class="flex flex-col gap-2">
-                <label for="kegiatan-lama" class="{{ $labelClass }}">Kegiatan sebelumnya</label>
+                <label for="kegiatan-lama" class="{{ $labelClass }}">Kegiatan sebelumnya {!! $wajib !!}</label>
                 <div class="relative">
                     <svg class="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/></svg>
                     <select id="kegiatan-lama" x-model="idKegiatan" @change="isiKegiatan()" :required="sumber === 'kegiatan'" class="{{ $inputClass }} pl-10">

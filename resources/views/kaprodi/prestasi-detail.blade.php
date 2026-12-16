@@ -27,8 +27,7 @@
             <div class="flex flex-col gap-3">
                 <h2 class="text-xl font-bold text-[#1C2024]">Deskripsi Pencapaian</h2>
                 <p class="text-justify text-base leading-7 text-[#55555C]">
-                    {{-- MENGAMBIL DESKRIPSI ASLI DARI DATABASE --}}
-                    {{ $modelAsli->catatan ?? ($modelAsli->kegiatan->deskripsi ?? 'Tidak ada catatan atau deskripsi yang dicantumkan untuk prestasi ini.') }}
+                    {{ $modelAsli->deskripsi ?? $modelAsli->catatan ?? ($modelAsli->kegiatan->deskripsi ?? 'Tidak ada catatan atau deskripsi yang dicantumkan untuk prestasi ini.') }}
                 </p>
             </div>
 

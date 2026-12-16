@@ -35,6 +35,7 @@ class AuthController extends Controller
 
         $berlakuSampai = now()->addDays(self::MASA_BERLAKU_HARI);
         $token = $user->createToken($data['device_name'] ?? 'api', ['*'], $berlakuSampai);
+        $user->forceFill(['last_login' => now()])->save();
 
         return ApiResponse::ok([
             'token' => $token->plainTextToken,
@@ -69,7 +70,7 @@ class AuthController extends Controller
             'id_role' => $u->id_role,
             'role' => $u->role?->nama_role,
             'status' => (bool) $u->status,
-            'foto_profil' => $u->foto_profil,
+            'foto_profil' => $u->urlFotoProfil(),
         ];
     }
 }

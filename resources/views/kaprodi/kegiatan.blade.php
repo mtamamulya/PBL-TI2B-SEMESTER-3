@@ -35,12 +35,9 @@
 
     #tabel { width: 100%; min-width: 960px; table-layout: fixed; border-collapse: collapse; margin: 0 !important; font-size: 14px; color: #1C2024; }
 
-    #tabel.dataTable > thead > tr > th:nth-child(1) { width: 26%; }
-    #tabel.dataTable > thead > tr > th:nth-child(2) { width: 17%; }
-    #tabel.dataTable > thead > tr > th:nth-child(3) { width: 17%; }
-    #tabel.dataTable > thead > tr > th:nth-child(4) { width: 17%; }
-    #tabel.dataTable > thead > tr > th:nth-child(5) { width: 12%; }
-    #tabel.dataTable > thead > tr > th:nth-child(6) { width: 11%; }
+    #tabel.dataTable > thead > tr > th:first-child { width: 24%; }
+    #tabel.dataTable > thead > tr > th:last-child  { width: 90px; }
+    #tabel.dataTable > tbody > tr > td { vertical-align: middle; }
 
     #tabel.dataTable > thead > tr > th:first-child,
     #tabel.dataTable > tbody > tr > td:first-child:not(.dt-empty) { padding-left: 20px; }
@@ -275,7 +272,7 @@
         semua:     null,   // tab Semua memakai URL sesuai jenis tiap baris
         dosen:     @json(route('kaprodi.kegiatan.dosen.show', ['id' => '__ID__'])),
         mahasiswa: @json(route('kaprodi.kegiatan.mahasiswa.show', ['id' => '__ID__'])),
-        prodi:     null   // detail kegiatan prodi menyusul (Fase C)
+        prodi:     @json(route('kaprodi.kegiatan.prodi.show', ['id' => '__ID__']))
     };
     var URL_DELETE = {
         semua:     null,
@@ -291,7 +288,7 @@
     };
     
     var CSRF = @json(csrf_token());
-    var PENGAJU = { semua: 'Pengaju / Penanggung Jawab', dosen: 'Pengaju', mahasiswa: 'Pengaju', prodi: 'Penanggung Jawab' };
+    var PENGAJU = { semua: 'Pengaju / Pencatat / Penanggung Jawab', dosen: 'Pengaju / Pencatat', mahasiswa: 'Pengaju / Pencatat', prodi: 'Penanggung Jawab' };
     
     var STATUS = {
         'Disetujui': 'border-[#D6EDB5] bg-[#E6F3D3] text-[#4C7D08]'

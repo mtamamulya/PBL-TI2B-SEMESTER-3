@@ -55,7 +55,7 @@ class ProfilProdiApiTest extends TestCase
             ->assertJsonPath('data.profil_lulusan', []);
     }
 
-    public function test_tulis_butuh_token_dan_peran_admin_atau_kaprodi(): void
+    public function test_tulis_butuh_token_dan_peran_admin(): void
     {
         $this->buatProdi();
 
@@ -63,7 +63,7 @@ class ProfilProdiApiTest extends TestCase
         $this->sebagai(3)->putJson('/api/v1/prodi/profil', ['visi' => 'x'])->assertStatus(403);
         $this->sebagai(4)->putJson('/api/v1/prodi/profil', ['visi' => 'x'])->assertStatus(403);
         $this->sebagai(1)->putJson('/api/v1/prodi/profil', ['visi' => 'x'])->assertOk();
-        $this->sebagai(2)->putJson('/api/v1/prodi/profil', ['visi' => 'y'])->assertOk();
+        $this->sebagai(2)->putJson('/api/v1/prodi/profil', ['visi' => 'y'])->assertForbidden();
     }
 
     public function test_update_sebagian_dan_daftar_tersimpan_sebagai_json(): void
@@ -122,6 +122,11 @@ class ProfilProdiApiTest extends TestCase
         $this->assertNull($res->json('data.logo_footer_url'));
 
         $this->sebagai(2)->postJson('/api/v1/prodi/profil/logo', [
+            'jenis' => 'utama', 'file' => UploadedFile::fake()->image('ditolak.jpg'),
+        ])->assertForbidden();
+        $this->sebagai(2)->deleteJson('/api/v1/prodi/profil/logo/utama')->assertForbidden();
+
+        $this->sebagai(1)->postJson('/api/v1/prodi/profil/logo', [
             'jenis' => 'utama', 'file' => UploadedFile::fake()->image('baru.jpg', 200, 200),
         ])->assertStatus(201);
         Storage::disk('public')->assertMissing($path);

@@ -14,8 +14,7 @@ use Illuminate\Validation\ValidationException;
  *
  * - Path aktif disimpan di kolom `users.tanda_tangan_path`.
  * - Gambar disimpan di storage/app/private/kaprodi/tanda-tangan/*.png (disk local, TIDAK publik).
- * - Saat surat ditandatangani, gambar DISALIN ke storage/app/private/surat/tanda-tangan/
- *   (snapshot), sehingga mengganti tanda tangan tidak mengubah surat lama.
+ * - Saat surat disetujui, SuratPersetujuanStore menyimpan salinan gambar per surat.
  */
 class TandaTanganStore
 {
@@ -101,20 +100,6 @@ class TandaTanganStore
         }
 
         return $semua[$kunci];
-    }
-
-    /** Salin tanda tangan aktif ke folder surat. Mengembalikan path salinan, atau null. */
-    public function salinKeSurat(string $kunci, string $idPengajuan): ?string
-    {
-        $row = $this->aktif($kunci);
-        if (! $row) {
-            return null;
-        }
-
-        $tujuan = 'surat/tanda-tangan/'.$idPengajuan.'-'.Str::random(8).'.png';
-        Storage::disk('local')->copy($row['path'], $tujuan);
-
-        return $tujuan;
     }
 
     /* ---------- internal ---------- */

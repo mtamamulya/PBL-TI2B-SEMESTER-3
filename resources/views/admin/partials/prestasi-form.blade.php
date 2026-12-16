@@ -1,18 +1,19 @@
 @php
     // Helper tampilan: pesan galat dan kelas input (border merah saat ada galat)
     $galat = fn (string $f) => $errors->has($f) ? '<p class="text-xs text-[#FF3F3F]">' . e($errors->first($f)) . '</p>' : '';
-    $in    = fn (string $f) => 'h-[38px] w-full rounded-lg border bg-white px-3 text-sm text-[#0A0A0A] outline-none transition placeholder:text-[#A8A8A8] focus:border-[#2277FF] focus:ring-2 focus:ring-[#2277FF]/15 '
+    $in    = fn (string $f) => 'h-11 w-full rounded-lg border bg-white px-3.5 text-[15px] text-[#111827] outline-none transition placeholder:text-[#9CA3AF] focus:border-[#2277FF] focus:ring-2 focus:ring-[#2277FF]/15 '
                              . ($errors->has($f) ? 'border-[#FF3F3F]' : 'border-[#E5E7EB]');
-    $label = 'text-[13px] font-semibold text-[#111827]';
-    $hint  = 'text-xs text-[#6B7280]';
+    $label = 'text-[14px] font-medium leading-[1.5] text-[#111827]';
+    $hint  = 'text-xs leading-[1.5] text-[#6B7280]';
     $wajib = '<span class="text-[#FF3F3F]">*</span>';
     $chev  = '<svg class="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-[#6B7280]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6l6-6"/></svg>';
-    $cardCls = 'rounded-xl border border-[#E5E7EB] bg-white shadow-[1px_0_3px_rgba(0,0,0,0.02),5px_2px_6px_rgba(0,0,0,0.02)]';
-    $radioCls = 'flex cursor-pointer items-center gap-2.5 text-sm';
+    $sectionCls = 'flex flex-col gap-4 rounded-xl border border-[#E5E7EB] bg-white p-5';
+    $numCls = 'flex size-[26px] shrink-0 items-center justify-center rounded-full bg-[#2277FF] text-[13px] font-semibold text-white';
+    $radioCls = 'flex cursor-pointer items-center gap-3 rounded-lg border border-[#E5E7EB] bg-white px-4 py-3 text-[15px] font-medium text-[#111827] transition-colors has-[:checked]:border-[#2277FF] has-[:checked]:bg-[#EFF6FF]';
 
     // Pilihan jenis dokumen harus sama dengan validasi di MahasiswaController.
     $jenisDokList = $jenisDokList ?? ['Sertifikat', 'Dokumentasi kegiatan'];
-    $selDok = 'h-[38px] w-full appearance-none rounded-lg border border-[#E5E7EB] bg-white pl-3 pr-9 text-sm text-[#0A0A0A] outline-none transition focus:border-[#2277FF] focus:ring-2 focus:ring-[#2277FF]/15';
+    $selDok = 'h-11 w-full appearance-none rounded-lg border border-[#E5E7EB] bg-white pl-3.5 pr-9 text-[15px] text-[#111827] outline-none transition focus:border-[#2277FF] focus:ring-2 focus:ring-[#2277FF]/15';
 
     // Anggota tim. Kirim $daftarMahasiswa dan $peranList dari controller (cadangan di bawah ini hanya contoh).
     $daftarMahasiswa = $daftarMahasiswa ?? ['Ivan Sigit Santoso', 'Anisa Aulia Nurusyifa', config('mahasiswa.nama'), 'Dewi Lestari', 'Fajar Nugroho', 'Rizky Pratama', 'Salsabila Putri'];
@@ -28,14 +29,13 @@
     $dokumenLama = $prestasi['dokumen'] ?? [];
     $dokumenInput = old('dokumen', []);
     $dokumenInput = is_array($dokumenInput) ? array_values($dokumenInput) : [];
+    // $urlUploadGambar = \Illuminate\Support\Facades\Route::has($prefix.'.prestasi.upload-gambar')
+    // ? route($prefix.'.prestasi.upload-gambar')
+    // : '';
 @endphp
 
-<div class="flex flex-col gap-6">
-
-    <div class="grid items-start gap-6">
-
-        {{-- ================= FORMULIR ================= --}}
-        <form method="POST" action="{{ $action }}" novalidate
+{{-- ================= FORMULIR ================= --}}
+<form method="POST" action="{{ $action }}" novalidate
               x-data="formPrestasi(@js([
                   'sumber'          => $v('sumber', 'mandiri'),
                   'kegiatan'        => $v('kegiatan'),
@@ -70,7 +70,10 @@
                       sinkronPemilik();
                       if (idUser) sinkronTeksPemilik();
                    });
-                   $watch('bentuk', () => sinkronPemilik());
+                    $watch('bentuk', () => {
+                        sinkronPemilik();
+                        galatBentuk = '';
+                    });
                    $watch('sumber', () => {
                       sinkronPemilik();
                       pastikanPemilikValid();
@@ -81,27 +84,27 @@
                    sinkronTeksPemilik();
               "
               x-on:submit="cekKirim($event)"
-              class="flex flex-col gap-4">
+              class="flex w-full min-w-0 flex-col gap-5 rounded-xl bg-white p-5 shadow-[1px_0_3px_rgba(0,0,0,0.02),5px_2px_6px_rgba(0,0,0,0.02)]">
             @csrf
             @if ($edit)
                 @method('PUT')
             @endif
             <input type="hidden" name="id_kegiatan" x-bind:value="idKegiatan">
 
-            {{-- Kartu isi formulir --}}
-            <div class="{{ $cardCls }} flex flex-col gap-6 p-5 sm:p-6">
+            <p class="{{ $hint }}">{!! $wajib !!} Wajib diisi &bull; Kolom bertanda opsional dapat dikosongkan.</p>
 
-                <p class="{{ $hint }}">* Wajib diisi • Kolom bertanda opsional dapat dikosongkan</p>
-
-                {{-- ===== Sumber kegiatan ===== --}}
-                <section class="flex flex-col gap-3">
-                    <div class="flex flex-col gap-1">
-                        <h2 class="text-lg font-semibold">Sumber kegiatan</h2>
-                        <p class="text-[13px] text-[#6B7280]">Kegiatan terkait bersifat opsional. Anda tetap dapat mencatat prestasi secara mandiri.</p>
+            {{-- ===== Sumber kegiatan ===== --}}
+            <section class="{{ $sectionCls }}">
+                    <div class="flex items-center gap-2.5">
+                        <span class="{{ $numCls }}">1</span>
+                        <div>
+                            <h2 class="text-[16px] font-bold text-[#111827]">Sumber kegiatan</h2>
+                            <p class="{{ $hint }}">Kegiatan terkait bersifat opsional. Anda tetap dapat mencatat prestasi secara mandiri.</p>
+                        </div>
                     </div>
 
 
-                    <div class="grid gap-2.5 sm:grid-cols-2">
+                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <label class="{{ $radioCls }}">
                             <input type="radio" name="sumber"
                                 value="sebelumnya"
@@ -122,40 +125,79 @@
                     </div>
 
 
-                    <div class="flex flex-col gap-2 rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] p-3.5 transition-opacity"
+                    <div class="grid grid-cols-1 gap-4 rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] p-4 transition-opacity md:grid-cols-2"
                          x-bind:class="sumber === 'mandiri' ? 'opacity-70' : ''">
-                        <label for="kegiatan" class="{{ $label }}">Kegiatan sebelumnya (opsional)</label>
-                        <div class="relative">
-                            <input id="kegiatan" name="kegiatan" list="daftar-kegiatan" autocomplete="off"
-                                   x-model="kegiatan" x-on:input="pilihKegiatan()" x-bind:disabled="sumber === 'mandiri'"
-                                   placeholder="Cari dan pilih kegiatan"
-                                   class="{{ $in('kegiatan') }} pr-10 disabled:cursor-not-allowed disabled:bg-[#F3F4F6]">
-                            <svg class="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-[#6B7280]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0-14 0"/><path d="M21 21l-6-6"/></svg>
-                            <datalist id="daftar-kegiatan">
-                                @foreach ($kegiatanList as $k)
-                                    <option value="{{ $k['label'] }}"></option>
-                            @endforeach
-                        </datalist>
+                        <div class="flex flex-col gap-1.5">
+                        <label for="kegiatan" class="{{ $label }}">Kegiatan sebelumnya <span class="font-normal text-[#6B7280]">(opsional)</span></label>
+                        <div class="relative" x-on:click.outside="bukaKegiatan = false">
+                            <input id="kegiatan" name="kegiatan" type="text"
+                                autocomplete="off" role="combobox"
+                                aria-autocomplete="list"
+                                aria-controls="daftar-kegiatan"
+                                x-bind:aria-expanded="bukaKegiatan && hasilKegiatan.length > 0"
+                                x-model="kegiatan"
+                                x-bind:disabled="sumber === 'mandiri'"
+                                x-on:focus="bukaKegiatan = true; indeksKegiatan = 0"
+                                x-on:input="ubahPencarianKegiatan()"
+                                x-on:keydown.arrow-down.prevent="geserKegiatan(1)"
+                                x-on:keydown.arrow-up.prevent="geserKegiatan(-1)"
+                                x-on:keydown.enter="konfirmasiKegiatan($event)"
+                                x-on:keydown.escape="bukaKegiatan = false"
+                                x-on:keydown.tab="bukaKegiatan = false"
+                                placeholder="Cari dan pilih kegiatan"
+                                class="{{ $in('kegiatan') }} pr-9 disabled:cursor-not-allowed disabled:bg-[#F3F4F6]">
+
+                            {!! $chev !!}
+
+                            <ul id="daftar-kegiatan" role="listbox"
+                                x-show="bukaKegiatan && hasilKegiatan.length"
+                                x-cloak
+                                class="absolute z-30 mt-1 max-h-56 w-full overflow-auto rounded-lg border border-[#E5E7EB] bg-white py-1 shadow-lg">
+
+                                <template x-for="(k, i) in hasilKegiatan" x-bind:key="k.id">
+                                    <li>
+                                        <button type="button" role="option"
+                                                x-bind:aria-selected="i === indeksKegiatan"
+                                                x-on:click="pilihKegiatan(k)"
+                                                x-bind:class="i === indeksKegiatan ? 'bg-[#F2F6FD]' : ''"
+                                                class="block w-full px-3 py-2 text-left text-sm hover:bg-[#F2F6FD]">
+
+                                            <span class="block font-medium"
+                                                x-text="k.label"></span>
+
+                                            <span class="block text-xs text-[#6B7280]"
+                                                x-text="k.namaPemilik || ''"></span>
+                                        </button>
+                                    </li>
+                                </template>
+                            </ul>
+
+                            <p x-show="bukaKegiatan && !hasilKegiatan.length"
+                            x-cloak class="mt-1 text-xs text-[#6B7280]">
+                                Tidak ditemukan kegiatan yang cocok.
+                            </p>
                         </div>
                         {!! $galat('kegiatan') !!}
+                        </div>
                         <div class="flex flex-col gap-1 {{ $hint }}">
                             <p>Aktif jika memilih 'Dari kegiatan sebelumnya'. Tidak wajib untuk prestasi mandiri.</p>
                             <p>Contoh pilihan: KMIPN VIII 2026 • Lomba</p>
                             <p>Nama lomba dan penyelenggara dapat diambil dari kegiatan terpilih, lalu dilengkapi sesuai sertifikat.</p>
                         </div>
                     </div>
-                </section>
+            </section>
 
-                <hr class="border-[#E5E7EB]">
-
-                {{-- ===== Informasi prestasi ===== --}}
-                <section class="flex flex-col gap-4">
-                    <div class="flex flex-col gap-1">
-                        <h2 class="text-lg font-semibold">Informasi prestasi</h2>
-                        <p class="text-[13px] text-[#6B7280]">Isikan nama lomba dan capaian sesuai dokumen bukti.</p>
+            {{-- ===== Informasi prestasi ===== --}}
+            <section class="{{ $sectionCls }}">
+                    <div class="flex items-center gap-2.5">
+                        <span class="{{ $numCls }}">2</span>
+                        <div>
+                            <h2 class="text-[16px] font-bold text-[#111827]">Informasi prestasi</h2>
+                            <p class="{{ $hint }}">Isikan nama lomba dan capaian sesuai dokumen bukti.</p>
+                        </div>
                     </div>
 
-                    <div class="flex flex-col gap-1.5">
+                    <div class="flex flex-col gap-1.5" x-show="bentuk === 'Individu'" x-cloak>
                         <label for="nama_pemilik" class="{{ $label }}">Nama pemilik prestasi {!! $wajib !!}</label>
                         <div class="relative" x-on:click.outside="bukaPemilik = false">
                             <input id="nama_pemilik" type="text" autocomplete="off" role="combobox"
@@ -168,7 +210,7 @@
                                    x-on:keydown.enter.prevent="if (bukaPemilik && hasilPemilik.length) pilihPemilik(hasilPemilik[indeksPemilik])"
                                    x-on:keydown.escape="bukaPemilik = false"
                                    placeholder="Ketik nama atau email dosen/mahasiswa" class="{{ $in('id_user') }} pr-10">
-                            <input id="id_user" name="id_user" type="hidden" x-bind:value="idUser">
+                            <input id="id_user" name="id_user" type="hidden" x-bind:value="idUser" x-bind:disabled="bentuk === 'Tim'">
                             <svg class="pointer-events-none absolute right-3 top-[11px] size-4 text-[#6B7280]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M6 9l6 6l6-6"/></svg>
                             <ul id="daftar-pemilik" role="listbox" x-show="bukaPemilik && hasilPemilik.length" x-cloak
                                 class="absolute z-30 mt-1 max-h-56 w-full overflow-auto rounded-lg border border-[#E5E7EB] bg-white py-1 shadow-lg">
@@ -322,7 +364,7 @@
                                                     x-bind:class="i === indeksSaran ? 'bg-[#F2F6FD]' : ''"
                                                     class="block w-full px-3 py-2 text-left text-sm hover:bg-[#F2F6FD]">
                                                 <span class="block font-medium" x-text="saran"></span>
-                                                <span class="block text-xs text-[#6B7280]">Pembimbing sebelumnya</span>
+                                                <span class="block text-xs text-[#6B7280]">Dosen pembimbing</span>
                                             </button>
                                         </li>
                                     </template>
@@ -366,7 +408,7 @@
                     </div>
 
                     {{-- Tingkat dan jenis tetap pilihan terbatas, sedangkan capaian menerima nominasi khusus. --}}
-                    <div class="grid gap-4 sm:grid-cols-3">
+                    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                         @foreach ([
                             ['tingkat', 'Tingkat kejuaraan', 'Pilih tingkat', $tingkatList, 'Dari kabupaten/kota hingga internasional'],
                             ['jenis',   'Jenis prestasi',   'Pilih jenis',   $jenisList, 'Akademik atau nonakademik'],
@@ -474,6 +516,10 @@
                             @endforeach
                         </div>
                         {!! $galat('bentuk') !!}
+
+                        <p x-show="galatBentuk" x-cloak
+                        x-text="galatBentuk"
+                        class="text-xs text-[#FF3F3F]"></p>
 
                         {{-- ===== Anggota tim (muncul saat memilih "Tim") ===== --}}
                         <div x-show="bentuk === 'Tim' && sumber === 'mandiri'" x-cloak x-transition class="flex flex-col gap-2.5">
@@ -592,18 +638,24 @@
                         <span class="{{ $hint }}">Maksimal 1.000 karakter • <span x-text="deskripsi.length"></span>/1.000</span>
                         {!! $galat('deskripsi') !!}
                     </div>
-                </section>
+            </section>
 
-                <hr class="border-[#E5E7EB]">
-
-                {{-- ===== Sertifikat / bukti (tautan) ===== --}}
-                <section class="flex flex-col gap-3">
-                    <div class="flex flex-col gap-1">
-                        <h2 class="{{ $label }}">Bukti prestasi {!! $wajib !!}</h2>
-                        <p class="text-[13px] text-[#6B7280]">Tempel tautan Google Drive atau OneDrive, pilih jenisnya, lalu klik Tambah. Maksimal 5 dokumen.</p>
+            {{-- ===== Sertifikat / bukti (tautan) ===== --}}
+            <section class="{{ $sectionCls }}">
+                    <div class="flex items-center gap-2.5">
+                        <span class="{{ $numCls }}">3</span>
+                        <div>
+                            <h2 class="text-[16px] font-bold text-[#111827]">Bukti prestasi {!! $wajib !!}</h2>
+                            <p class="{{ $hint }}">Tempel tautan Google Drive atau OneDrive, pilih jenisnya, lalu klik Tambah. Maksimal 5 dokumen.</p>
+                        </div>
                     </div>
 
-                    <div class="flex flex-col gap-3 rounded-lg border border-[#E5E7EB] bg-white p-3.5">
+                    <div class="overflow-hidden rounded-lg border border-[#E5E7EB]">
+                        <div class="bg-[#071E38] px-4 py-2.5 text-white">
+                            <h3 class="text-sm font-semibold">Tautan Bukti Utama</h3>
+                        </div>
+                        <div class="flex flex-col gap-3 p-4">
+                    <div class="flex flex-col gap-3 rounded-lg border border-dashed border-[#AAC8F8] bg-[#F9FAFB] p-4">
                         <div class="flex flex-col gap-2 sm:flex-row">
                             <div class="relative min-w-0 flex-1">
                                 <label for="link-dokumen" class="sr-only">Tautan bukti prestasi</label>
@@ -613,7 +665,7 @@
                                        x-on:input="galatDok = ''"
                                        x-on:keydown.enter.prevent="tambahDok()"
                                        placeholder="https://drive.google.com/... atau https://1drv.ms/..."
-                                       class="h-[38px] w-full rounded-lg border bg-white pl-9 pr-3 text-sm text-[#0A0A0A] outline-none transition placeholder:text-[#A8A8A8] focus:border-[#2277FF] focus:ring-2 focus:ring-[#2277FF]/15"
+                                       class="h-11 w-full rounded-lg border bg-white pl-9 pr-3.5 text-[15px] text-[#111827] outline-none transition placeholder:text-[#9CA3AF] focus:border-[#2277FF] focus:ring-2 focus:ring-[#2277FF]/15"
                                        x-bind:class="galatDok ? 'border-[#FF3F3F]' : 'border-[#E5E7EB]'">
                             </div>
 
@@ -628,7 +680,7 @@
                             </div>
 
                             <button type="button" x-on:click="tambahDok()"
-                                    class="flex h-[38px] items-center justify-center gap-1.5 rounded-lg bg-[#2277FF] px-4 text-sm font-medium text-white transition hover:bg-[#1A63D9]">
+                                    class="flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#2277FF] px-4 text-[15px] font-semibold text-white transition hover:bg-[#1A66E0] sm:w-auto">
                                 <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5l0 14"/><path d="M5 12l14 0"/></svg>
                                 Tambah
                             </button>
@@ -636,6 +688,7 @@
 
                         <p x-show="galatDok" x-cloak x-text="galatDok" class="text-xs text-[#FF3F3F]"></p>
                         <p x-show="!galatDok" class="{{ $hint }}">Gunakan tautan HTTPS dan pastikan akses berbagi memungkinkan tautan dibuka.</p>
+                    </div>
                         @foreach ($errors->getMessages() as $field => $pesanList)
                             @if (str_starts_with($field, 'dokumen.'))
                                 @foreach ($pesanList as $pesan)
@@ -644,6 +697,7 @@
                             @endif
                         @endforeach
                         {!! $galat('dokumen') !!}
+                    </div>
                     </div>
 
                     {{-- Dokumen tersimpan dan tautan baru ditampilkan dalam satu daftar. --}}
@@ -696,19 +750,19 @@
                     <template x-for="id in dihapus" x-bind:key="id">
                         <input type="hidden" name="dokumen_hapus[]" x-bind:value="id">
                     </template>
-                </section>
-            </div>
+            </section>
 
             {{-- Tombol aksi: tepat di bawah bagian penambahan dokumen --}}
-            <div class="flex justify-end gap-2">
+            <div class="flex flex-col gap-3 pt-2 sm:flex-row sm:items-center sm:justify-between">
+                <p class="{{ $hint }}">Periksa kembali informasi prestasi dan tautan bukti sebelum menyimpan.</p>
+                <div class="flex flex-col gap-3 text-[15px] font-semibold sm:flex-row">
                 <a href="{{ route('admin.prestasi') }}"
-                   class="flex h-[38px] items-center rounded-lg bg-[#FF3F3F] px-5 text-sm font-semibold text-white transition hover:bg-[#E03535]">Batal</a>
+                   class="flex h-10 items-center justify-center rounded-lg border border-[#E5E7EB] bg-white px-4 text-[#55555C] transition hover:bg-[#F9FAFB]">Batal</a>
                 <button type="submit"
-                        class="flex h-[38px] items-center rounded-lg bg-[#2277FF] px-5 text-sm font-semibold text-white transition hover:bg-[#1A63D9]">{{ $edit ? 'Simpan perubahan' : 'Simpan' }}</button>
+                        class="flex h-10 items-center justify-center rounded-lg bg-[#2277FF] px-5 text-white transition hover:bg-[#1A66E0]">{{ $edit ? 'Simpan perubahan' : 'Simpan' }}</button>
+                </div>
             </div>
-        </form>
-    </div>
-</div>
+</form>
 
 <script>
     // Dideklarasikan global supaya bisa dipakai x-data (Alpine dimuat setelah script ini).
@@ -721,6 +775,8 @@
             penyelenggara: cfg.penyelenggara,
             deskripsi: cfg.deskripsi,
             kegiatanList: cfg.kegiatanList,
+            bukaKegiatan: false,
+            indeksKegiatan: 0,
             idUser: cfg.idUser,
             cariPemilik: '',
             bukaPemilik: false,
@@ -735,7 +791,6 @@
             galatCapaian: '',
             anggotaOptions: cfg.anggotaOptions || [],
             pemilikOptions: cfg.pemilikOptions || [],
-            pemilikOtomatis: null,
             lokasi: cfg.lokasi || '',
             dosen: cfg.dosen || '',
             tingkat: cfg.tingkat || '',
@@ -746,6 +801,7 @@
 
             // ----- Bentuk partisipasi & anggota tim -----
             bentuk: cfg.bentuk,
+            galatBentuk: '',
             daftarMahasiswa: cfg.daftarMahasiswa || [],
             anggota: (cfg.anggota || []).map((a, i) => ({
                 id: i + 1,
@@ -853,12 +909,6 @@
                 if (this.bukaSaran === field) this.bukaSaran = '';
             },
 
-            get pemilikTerpilih() {
-                return this.anggotaOptions.find(
-                    u => String(u.id_user) === String(this.idUser)
-                ) || null;
-            },
-
             get pemilikTersedia() {
                 if (this.sumber !== 'sebelumnya') {
                     return this.pemilikOptions;
@@ -894,12 +944,17 @@
                 const kegiatan = this.kegiatanList.find(
                     k => String(k.id) === String(this.idKegiatan)
                 );
+
                 if (!kegiatan) return [];
 
-                const peserta = [...(kegiatan.anggota || [])];
+                const peserta = (kegiatan.anggota || []).map(a => ({
+                    ...a
+                }));
+
                 const pemilikSudahAda = peserta.some(
                     a => String(a.id_user) === String(kegiatan.idPemilik)
                 );
+
                 if (kegiatan.idPemilik && !pemilikSudahAda) {
                     peserta.unshift({
                         id_user: kegiatan.idPemilik,
@@ -907,39 +962,31 @@
                         peran: 'Pemilik kegiatan'
                     });
                 }
+
+                if (
+                    this.bentuk === 'Tim' &&
+                    !peserta.some(a => a.peran === 'Ketua')
+                ) {
+                    return peserta.map(a => ({
+                        ...a,
+                        peran: String(a.id_user) === String(kegiatan.idPemilik)
+                            ? 'Ketua'
+                            : a.peran
+                    }));
+                }
+
                 return peserta;
             },
 
             sinkronPemilik() {
-                // Hapus pemilik lama jika sebelumnya ditambahkan otomatis
-                if (this.pemilikOtomatis &&
-                    String(this.pemilikOtomatis) !== String(this.idUser)) {
-                    this.anggota = this.anggota.filter(a =>
-                        String(a.id_user) !== String(this.pemilikOtomatis)
-                    );
-                    this.pemilikOtomatis = null;
-                }
+                if (this.bentuk !== 'Tim') return;
 
-                if (this.bentuk !== 'Tim' || this.sumber !== 'mandiri') return;
-
-                const pemilik = this.pemilikTerpilih;
-                if (!pemilik) return;
-
-                const sudahAda = this.anggota.some(a =>
-                    String(a.id_user) === String(pemilik.id_user)
-                );
-
-                if (!sudahAda) {
-                    this.anggota.push({
-                        id: this.nextAnggota++,
-                        id_user: pemilik.id_user,
-                        nama: pemilik.nama,
-                        peran: 'Anggota'
-                    });
-
-                    this.pemilikOtomatis = pemilik.id_user;
-                }
+                this.idUser = '';
+                this.cariPemilik = '';
+                this.bukaPemilik = false;
+                this.galatPemilik = '';
             },
+
             // Saran nama: yang cocok dengan ketikan dan belum ditambahkan.
             get hasil() {
                 const q = this.cari.trim().toLowerCase();
@@ -1019,15 +1066,8 @@
             },
 
             hapusAnggota(id) {
-                const anggota = this.anggota.find(a => a.id === id);
-
-                if (anggota && this.bentuk === 'Tim' &&
-                    String(anggota.id_user) === String(this.idUser)) {
-                    this.galatAnggota = 'Pemilik prestasi wajib menjadi anggota tim.';
-                    return;
-                }
-
                 this.anggota = this.anggota.filter(a => a.id !== id);
+                this.galatAnggota = '';
             },
 
             // ----- Dokumen (tautan) -----
@@ -1094,7 +1134,7 @@
             bersihkanDataKegiatan() {
                 this.bentuk = 'Individu';
                 this.anggota = [];
-                this.pemilikOtomatis = null;
+                this.galatBentuk = '';
 
                 this.idKegiatan = '';
                 this.idUser = '';
@@ -1119,23 +1159,65 @@
 
             gantiSumber() {
                 this.kegiatan = '';
+                this.bukaKegiatan = false;
+                this.indeksKegiatan = 0;
                 this.bersihkanDataKegiatan();
             },
 
+            get hasilKegiatan() {
+                const q = this.idKegiatan
+                    ? ''
+                    : String(this.kegiatan || '').trim().toLowerCase();
 
+                return this.kegiatanList.filter(k =>
+                    !q || `${k.label || ''} ${k.namaPemilik || ''}`
+                        .toLowerCase().includes(q)
+                ).slice(0, 8);
+            },
+
+            ubahPencarianKegiatan() {
+                if (this.idKegiatan) {
+                    this.bersihkanDataKegiatan();
+                }
+
+                this.bukaKegiatan = true;
+                this.indeksKegiatan = 0;
+            },
+
+            geserKegiatan(arah) {
+                this.bukaKegiatan = true;
+
+                const total = this.hasilKegiatan.length;
+
+                if (total) {
+                    this.indeksKegiatan = Math.max(
+                        0,
+                        Math.min(total - 1, this.indeksKegiatan + arah)
+                    );
+                }
+            },
+
+            konfirmasiKegiatan(event) {
+                if (!this.bukaKegiatan) return;
+
+                const kegiatan = this.hasilKegiatan[this.indeksKegiatan];
+
+                if (!kegiatan) return;
+
+                event.preventDefault();
+                this.pilihKegiatan(kegiatan);
+            },
             // Jika kegiatan yang dipilih ada di daftar, isi nama lomba dan penyelenggara otomatis.
 
-            pilihKegiatan() {
+            pilihKegiatan(k) {
                 // Bersihkan data kegiatan lama terlebih dahulu.
+                if (this.sumber !== 'sebelumnya' || !k) return;
+
                 this.bersihkanDataKegiatan();
 
-                if (this.sumber !== 'sebelumnya') return;
-
-                const k = this.kegiatanList.find(
-                    x => x.label === this.kegiatan
-                );
-
-                if (!k) return;
+                this.kegiatan = k.label;
+                this.bukaKegiatan = false;
+                this.indeksKegiatan = 0;
 
                 const teks = nilai =>
                     nilai == null ? '' : String(nilai).trim();
@@ -1249,11 +1331,23 @@
             // Validasi sebelum kirim: minimal satu bukti, dan tautan baru harus ditambahkan ke daftar.
             cekKirim(e) {
                 let valid = true;
+                this.galatBentuk = '';
+
+                if (
+                    this.sumber === 'sebelumnya' &&
+                    this.bentuk === 'Tim' &&
+                    this.idKegiatan &&
+                    this.pesertaKegiatanTerpilih.length < 2
+                ) {
+                    this.galatBentuk =
+                        'Prestasi tim dari kegiatan sebelumnya memerlukan minimal dua peserta.';
+                    valid = false;
+                }
 
                 const pemilikValid = this.pemilikTersedia.some(p =>
                     String(p.id) === String(this.idUser)
                 );
-                if (!pemilikValid) {
+                if (this.bentuk === 'Individu' && !pemilikValid) {
                     this.galatPemilik = 'Pilih pemilik prestasi dari hasil pencarian.';
                     valid = false;
                 } else {
@@ -1268,16 +1362,12 @@
                 }
 
                 if (this.bentuk === 'Tim' && this.sumber === 'mandiri') {
-                    const jumlahKetua = this.anggota.filter(a => a.peran === 'Ketua').length;
-                    const pemilikAda = this.anggota.some(
-                        a => String(a.id_user) === String(this.idUser)
-                    );
+                    const jumlahKetua = this.anggota.filter(
+                        a => a.peran === 'Ketua'
+                    ).length;
 
                     if (this.anggota.length < 2) {
                         this.galatAnggota = 'Tim minimal terdiri dari 2 orang.';
-                        valid = false;
-                    } else if (!pemilikAda) {
-                        this.galatAnggota = 'Pemilik prestasi wajib menjadi anggota tim.';
                         valid = false;
                     } else if (jumlahKetua !== 1) {
                         this.galatAnggota = 'Tim harus memiliki tepat satu Ketua.';

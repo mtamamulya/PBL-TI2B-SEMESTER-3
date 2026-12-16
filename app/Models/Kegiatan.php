@@ -21,6 +21,8 @@ class Kegiatan extends Model implements Workflowable
         timeline as workflowTimeline;
     }
 
+    public const ACTIVE_SUBMISSION_STATUSES = ['diajukan', 'direview', 'diterima', 'direvisi'];
+
     protected $table = 'kegiatan';
 
     protected $primaryKey = 'id_kegiatan';
@@ -78,6 +80,12 @@ class Kegiatan extends Model implements Workflowable
             ->orWhereHas('anggota', fn (Builder $q) => $q->where('id_user', $user->getKey())));
     }
 
+    public function scopePengajuanAktif(Builder $query): Builder
+    {
+        return $query->whereHas('statusTerkini', fn (Builder $status) => $status
+            ->whereIn('status', self::ACTIVE_SUBMISSION_STATUSES));
+    }
+
     public function scopeUntukPrestasi(Builder $query, ?User $pemilik): Builder
     {
         return $query->untukUser($pemilik)
@@ -95,10 +103,15 @@ class Kegiatan extends Model implements Workflowable
         );
         $kegiatan = DB::table('kegiatan')->select($columns);
         foreach (['tanggal_mulai', 'tanggal_selesai'] as $input) {
+            $aliases = $input === 'tanggal_mulai'
+                ? ['tanggal mulai', 'start date']
+                : ['tanggal selesai', 'end date'];
             $tanggal = DB::table('detail_kegiatan as d')
                 ->join('isian_kategori as i', 'i.id_isian_kategori', '=', 'd.id_isian_kategori')
                 ->whereColumn('d.id_kegiatan', 'kegiatan.id_kegiatan')
-                ->where('i.input', $input)
+                ->whereRaw("LOWER(REPLACE(REPLACE(TRIM(i.input), '_', ' '), '-', ' ')) IN (?, ?)", $aliases)
+                ->whereNotNull('d.isian')
+                ->whereRaw("TRIM(d.isian) <> ''")
                 ->orderBy('d.id_detail_kegiatan')->limit(1)->select('d.isian');
             $kegiatan->selectSub($tanggal, $input);
         }
@@ -168,8 +181,23 @@ class Kegiatan extends Model implements Workflowable
     public function nilaiIsian(string $input): ?string
     {
         $details = $this->relationLoaded('detail') ? $this->detail : $this->detail()->with('isianKategori')->get();
+        $identitas = $this->identitasIsian($input);
 
-        return $details->first(fn ($detail) => $detail->isianKategori?->input === $input)?->isian;
+        return $details->first(fn ($detail) => $detail->isianKategori
+            && $this->identitasIsian($detail->isianKategori->input) === $identitas)?->isian;
+    }
+
+    private function identitasIsian(string $input): string
+    {
+        $identitas = mb_strtolower(trim(preg_replace('/[\s_-]+/u', ' ', $input) ?? $input));
+        $identitas = trim(preg_replace('/\s*\((?:optional|opsional)\)\s*$/u', '', $identitas) ?? $identitas);
+
+        return match ($identitas) {
+            'organizer', 'nama penyelenggara', 'nama perusahaan', 'perusahaan / penyelenggara', 'company / organizer', 'tempat magang' => 'penyelenggara',
+            'start date' => 'tanggal mulai',
+            'end date' => 'tanggal selesai',
+            default => $identitas,
+        };
     }
 
     public function dokumen(): HasMany

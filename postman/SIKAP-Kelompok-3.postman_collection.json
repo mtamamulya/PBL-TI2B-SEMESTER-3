@@ -1,0 +1,3166 @@
+{
+  "info": {
+    "name": "SIKAP - Kelompok 3 | Dosen",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Gunakan akun dosen aktif. Jalankan POST /login, salin data.token ke Authorize tanpa awalan Bearer. Login dan logout memakai autentikasi bersama. Gunakan ID dari daftar milik akun uji. Operasi tulis mengubah data server yang dipilih.\n\nDi Postman, isi variabel lokal baseUrl, email dan password. Kirim Login untuk mengisi token otomatis. Isi ID sesuai modul. Jalankan permintaan satu per satu agar perubahan dan penghapusan sesuai tujuan. Gunakan akun uji dan simpan sandi hanya sebagai nilai lokal. Pilih file pada Body > form-data sebelum unggah. Gunakan idKegiatan untuk penelitian, pengabdian, pengajuan dan surat."
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8001/api/v1",
+      "type": "string"
+    },
+    {
+      "key": "email",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "password",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "otp",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "otp_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "passwordBaru",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "idKategori",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "idKegiatan",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "idPengajaran",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "idPrestasi",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "idBerita",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "idTimeline",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "dokumenId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "idJenisDokumen",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Akses",
+      "description": "Autentikasi bersama untuk mencoba API dosen.",
+      "item": [
+        {
+          "name": "POST - Login dosen",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "login"
+              ],
+              "query": []
+            },
+            "description": "Mengirim email dan sandi, menerima token Bearer yang berlaku 7 hari.\nDibatasi 5 percobaan per menit.\n",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"token\", \"user\");",
+                  "    pm.expect(body.data.token).to.be.a(\"string\").and.not.empty;",
+                  "    if (pm.response.code === 200) {",
+                  "        pm.collectionVariables.set(\"token\", body.data.token);",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST - Logout (cabut token yang dipakai)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "logout"
+              ],
+              "query": []
+            },
+            "description": "Logout (cabut token yang dipakai)"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.eql(null);",
+                  "    if (pm.response.code === 200) {",
+                  "        pm.collectionVariables.set(\"token\", \"\");",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Dashboard dan notifikasi",
+      "description": "Gunakan id_timeline dari respons notifikasi untuk menandai satu kejadian.",
+      "item": [
+        {
+          "name": "GET - Ringkasan dashboard dosen",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dosen/dashboard",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dosen",
+                "dashboard"
+              ],
+              "query": [
+                {
+                  "key": "tahun_akademik",
+                  "value": "",
+                  "disabled": true,
+                  "description": "ID tahun akademik untuk penugasan mengajar saja. Jika kosong atau ID tidak ditemukan, dipakai tahun aktif terbaru, lalu tahun terbaru yang tersedia."
+                }
+              ]
+            },
+            "description": "Mencakup kegiatan milik dosen dan kegiatan yang diikuti sebagai anggota. Empat kartu web memakai penugasan_mengajar, penelitian, pengabdian, dan pengajuan_menunggu. API juga mengembalikan total_kegiatan dan perlu_revisi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"ringkasan\", \"daftar_menunggu\", \"grafik_per_tahun\");",
+                  "    pm.expect(body.data.ringkasan).to.include.all.keys(\"penugasan_mengajar\", \"penelitian\", \"pengabdian\", \"pengajuan_menunggu\", \"perlu_revisi\", \"total_kegiatan\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET - Daftar notifikasi dosen",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dosen/notifikasi",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dosen",
+                "notifikasi"
+              ],
+              "query": []
+            },
+            "description": "Mengembalikan maksimal 30 kejadian timeline, diurutkan dari tanggal status terbaru lalu ID timeline terbesar. Status baca tersimpan per akun. Kejadian berusia 30 hari atau lebih dianggap sudah dibaca. Lonceng web menghitung dari maksimal 50 kejadian."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"array\");",
+                  "    body.data.forEach(row => pm.expect(row).to.include.all.keys(\"id_timeline\", \"belum_dibaca\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST - Tandai satu notifikasi dosen sudah dibaca",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dosen/notifikasi/{{idTimeline}}/baca",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dosen",
+                "notifikasi",
+                "{{idTimeline}}",
+                "baca"
+              ],
+              "query": []
+            },
+            "description": "Gunakan id_timeline dari daftar notifikasi. POST tanpa body ini idempoten dan hanya mengubah status baca akun dosen yang memanggil."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"id_timeline\", \"belum_dibaca\");",
+                  "    pm.expect(body.data.belum_dibaca).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST - Tandai semua notifikasi dosen sudah dibaca",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dosen/notifikasi/baca-semua",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dosen",
+                "notifikasi",
+                "baca-semua"
+              ],
+              "query": []
+            },
+            "description": "POST tanpa body ini menandai seluruh timeline kegiatan yang dapat dilihat dosen, termasuk di luar 30 terbaru. jumlah_ditandai adalah jumlah timeline dalam cakupan, termasuk yang sudah dibaca, sehingga pemanggilan ulang dapat menghasilkan angka yang sama."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"jumlah_ditandai\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Profil",
+      "description": "Foto akun, riwayat pangkat, dan perubahan sandi melalui OTP.",
+      "item": [
+        {
+          "name": "GET - Lihat profil dan pangkat terakhir",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dosen/profil",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dosen",
+                "profil"
+              ],
+              "query": []
+            },
+            "description": "Lihat profil dan pangkat terakhir"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"id_dosen\", \"nama\", \"email\", \"foto_profil\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST (_method=PATCH) - Ganti foto profil",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dosen/profil",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dosen",
+                "profil"
+              ],
+              "query": []
+            },
+            "description": "Untuk unggahan multipart di PHP, gunakan POST /dosen/profil dengan field _method=PATCH seperti di koleksi Postman.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "_method",
+                  "type": "text",
+                  "value": "PATCH"
+                },
+                {
+                  "key": "foto_profil",
+                  "type": "file",
+                  "src": null,
+                  "disabled": false
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"id_dosen\", \"foto_profil\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET - Riwayat pangkat dan golongan",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dosen/riwayat-pangkat",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dosen",
+                "riwayat-pangkat"
+              ],
+              "query": []
+            },
+            "description": "Riwayat pangkat dan golongan"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"array\");",
+                  "    body.data.forEach(row => pm.expect(row).to.include.all.keys(\"pangkat\", \"golongan\", \"nomor_sk\", \"tanggal_sk\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST - Kirim OTP perubahan kata sandi dosen",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dosen/profil/ganti-sandi/kirim-otp",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dosen",
+                "profil",
+                "ganti-sandi",
+                "kirim-otp"
+              ],
+              "query": []
+            },
+            "description": "Khusus akun dosen aktif.\nMenggunakan PemulihanController Kelompok 1.\nOTP dikirim ke email akun yang sedang login.\nBerlaku selama 5 menit dengan jeda pengiriman ulang 60 detik.\nDibatasi 5 permintaan per menit.\nTidak memerlukan request body.\n"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.eql(null);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST - Verifikasi OTP perubahan kata sandi dosen",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dosen/profil/ganti-sandi/verifikasi",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dosen",
+                "profil",
+                "ganti-sandi",
+                "verifikasi"
+              ],
+              "query": []
+            },
+            "description": "Khusus akun dosen aktif.\nMemverifikasi OTP enam digit dengan maksimal tiga percobaan salah.\nSetelah verifikasi berhasil, sesi penyimpanan kata sandi\nberlaku selama 7 menit.\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"otp\": \"{{otp}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"otp_id\");",
+                  "    pm.expect(body.data.otp_id).to.be.a(\"number\");",
+                  "    if (pm.response.code === 200) {",
+                  "        pm.collectionVariables.set(\"otp_id\", body.data.otp_id);",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST - Simpan kata sandi dosen setelah verifikasi OTP",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dosen/profil/ganti-sandi/simpan",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dosen",
+                "profil",
+                "ganti-sandi",
+                "simpan"
+              ],
+              "query": []
+            },
+            "description": "Khusus akun dosen aktif.\nMenggunakan implementasi pemulihan sandi Kelompok 1\nmelalui ProfilController Kelompok 3 dalam transaksi database.\nSesi OTP harus sudah diverifikasi, masih berlaku,\nbelum digunakan, dan sesuai dengan akun.\nSeluruh token API lama dicabut dan token baru diterbitkan.\nToken pada sesi web turut diperbarui jika tersedia.\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"otp_id\": \"{{otp_id}}\",\n  \"password\": \"{{passwordBaru}}\",\n  \"password_confirmation\": \"{{passwordBaru}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"token\");",
+                  "    pm.expect(body.data.token).to.be.a(\"string\").and.not.empty;",
+                  "    if (pm.response.code === 200) {",
+                  "        pm.collectionVariables.set(\"token\", body.data.token);",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Pengajaran",
+      "description": "Admin menetapkan pengampu. Dosen melihat kelas dan mengelola dokumen pendukung.",
+      "item": [
+        {
+          "name": "GET - Daftar kelas yang diampu",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pengajaran",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pengajaran"
+              ],
+              "query": []
+            },
+            "description": "Daftar kelas yang diampu"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.status).to.eql(\"success\");",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"pengajaran\", \"daftarKelas\", \"daftarTahun\", \"daftarSemester\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST - Penetapan kelas ditolak untuk dosen",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pengajaran",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pengajaran"
+              ],
+              "query": []
+            },
+            "description": "Route lama selalu mengembalikan 403. Penetapan dilakukan dari menu admin."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.status).to.eql(\"error\");",
+                  "    pm.expect(body.message).to.be.a(\"string\").and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET - Opsi jenis dokumen dan nama dosen",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pengajaran/opsi",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pengajaran",
+                "opsi"
+              ],
+              "query": []
+            },
+            "description": "Opsi jenis dokumen dan nama dosen"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.status).to.eql(\"success\");",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"dosen\", \"jenis_dokumen\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET - Detail pengajaran dan dokumen",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pengajaran/{{idPengajaran}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pengajaran",
+                "{{idPengajaran}}"
+              ],
+              "query": []
+            },
+            "description": "Detail pengajaran dan dokumen"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.status).to.eql(\"success\");",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"detail\", \"dokumen\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PUT - Ganti daftar dokumen pengajaran",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pengajaran/{{idPengajaran}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pengajaran",
+                "{{idPengajaran}}"
+              ],
+              "query": []
+            },
+            "description": "Tanpa field dokumen atau dengan nilai null, lampiran lama tetap tersimpan. Kirim daftar lengkap untuk menggantinya, atau [] untuk menghapus semua lampiran.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"dokumen\": [\n    {\n      \"nama\": \"Modul\",\n      \"id_jenis_dokumen\": \"{{idJenisDokumen}}\",\n      \"tautan\": \"https://example.org/bukti.pdf\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.status).to.eql(\"success\");",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"id_enrollment_kelas_mk\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PATCH - Ganti daftar dokumen pengajaran",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pengajaran/{{idPengajaran}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pengajaran",
+                "{{idPengajaran}}"
+              ],
+              "query": []
+            },
+            "description": "Tanpa field dokumen atau dengan nilai null, lampiran lama tetap tersimpan. Kirim daftar lengkap untuk menggantinya, atau [] untuk menghapus semua lampiran.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"dokumen\": [\n    {\n      \"nama\": \"Modul\",\n      \"id_jenis_dokumen\": \"{{idJenisDokumen}}\",\n      \"tautan\": \"https://example.org/bukti.pdf\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.status).to.eql(\"success\");",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"id_enrollment_kelas_mk\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Penelitian",
+      "description": "Pilih kategori dan skim sesuai jenis kegiatan. ID contoh perlu disesuaikan dengan master aktif.",
+      "item": [
+        {
+          "name": "GET - Daftar penelitian",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dosen/penelitian",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dosen",
+                "penelitian"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "",
+                  "disabled": true,
+                  "description": "q"
+                },
+                {
+                  "key": "tahun",
+                  "value": "",
+                  "disabled": true,
+                  "description": "tahun"
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "disabled": true,
+                  "description": "status"
+                },
+                {
+                  "key": "page",
+                  "value": "",
+                  "disabled": true,
+                  "description": "page"
+                },
+                {
+                  "key": "per_page",
+                  "value": "",
+                  "disabled": true,
+                  "description": "per_page"
+                }
+              ]
+            },
+            "description": "Daftar penelitian"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"array\");",
+                  "    body.data.forEach(row => pm.expect(row).to.include.all.keys(\"id_kegiatan\", \"nama_kegiatan\", \"status\"));",
+                  "    pm.expect(body.meta).to.include.all.keys(\"total\", \"current_page\", \"last_page\", \"per_page\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST - Simpan penelitian",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dosen/penelitian",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dosen",
+                "penelitian"
+              ],
+              "query": []
+            },
+            "description": "Isi id_kategori dari master kategori kegiatan dosen. Lengkapi detail sesuai GET /dosen/kategori/{id}/isian sebelum mengajukan.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_kategori\": \"{{idKategori}}\",\n  \"nama_kegiatan\": \"Uji kegiatan dosen\",\n  \"lokasi\": \"Semarang\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"id_kegiatan\", \"belum_lengkap\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET - Detail penelitian",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dosen/penelitian/{{idKegiatan}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dosen",
+                "penelitian",
+                "{{idKegiatan}}"
+              ],
+              "query": []
+            },
+            "description": "Detail penelitian"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"id_kegiatan\", \"nama_kegiatan\", \"id_kategori\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PUT - Ubah penelitian",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dosen/penelitian/{{idKegiatan}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dosen",
+                "penelitian",
+                "{{idKegiatan}}"
+              ],
+              "query": []
+            },
+            "description": "Hanya pemilik yang dapat memperbarui kegiatan yang masih dapat diedit.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lokasi\": \"Semarang Barat\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"id_kegiatan\", \"nama_kegiatan\", \"id_kategori\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PATCH - Ubah penelitian",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dosen/penelitian/{{idKegiatan}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dosen",
+                "penelitian",
+                "{{idKegiatan}}"
+              ],
+              "query": []
+            },
+            "description": "Hanya pemilik yang dapat memperbarui kegiatan yang masih dapat diedit.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lokasi\": \"Semarang Barat\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"id_kegiatan\", \"nama_kegiatan\", \"id_kategori\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "DELETE - Hapus penelitian",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dosen/penelitian/{{idKegiatan}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dosen",
+                "penelitian",
+                "{{idKegiatan}}"
+              ],
+              "query": []
+            },
+            "description": "Hapus penelitian"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.message).to.be.a(\"string\").and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Pengabdian",
+      "description": "Pilih kategori dan skim sesuai jenis kegiatan. ID contoh perlu disesuaikan dengan master aktif.",
+      "item": [
+        {
+          "name": "GET - Definisi isian kategori kegiatan",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dosen/kategori/{{idKategori}}/isian",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dosen",
+                "kategori",
+                "{{idKategori}}",
+                "isian"
+              ],
+              "query": []
+            },
+            "description": "Gunakan id_isian_kategori, jenis_input dan wajib untuk menyusun detail penelitian atau pengabdian."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"kategori\", \"isian\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET - Daftar pengabdian",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dosen/pengabdian",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dosen",
+                "pengabdian"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "",
+                  "disabled": true,
+                  "description": "q"
+                },
+                {
+                  "key": "tahun",
+                  "value": "",
+                  "disabled": true,
+                  "description": "tahun"
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "disabled": true,
+                  "description": "status"
+                },
+                {
+                  "key": "page",
+                  "value": "",
+                  "disabled": true,
+                  "description": "page"
+                },
+                {
+                  "key": "per_page",
+                  "value": "",
+                  "disabled": true,
+                  "description": "per_page"
+                }
+              ]
+            },
+            "description": "Daftar pengabdian"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"array\");",
+                  "    body.data.forEach(row => pm.expect(row).to.include.all.keys(\"id_kegiatan\", \"nama_kegiatan\", \"status\"));",
+                  "    pm.expect(body.meta).to.include.all.keys(\"total\", \"current_page\", \"last_page\", \"per_page\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST - Simpan pengabdian",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dosen/pengabdian",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dosen",
+                "pengabdian"
+              ],
+              "query": []
+            },
+            "description": "Isi id_kategori dari master kategori kegiatan dosen. Lengkapi detail sesuai GET /dosen/kategori/{id}/isian sebelum mengajukan.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_kategori\": \"{{idKategori}}\",\n  \"nama_kegiatan\": \"Uji kegiatan dosen\",\n  \"lokasi\": \"Semarang\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"id_kegiatan\", \"belum_lengkap\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET - Detail pengabdian",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dosen/pengabdian/{{idKegiatan}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dosen",
+                "pengabdian",
+                "{{idKegiatan}}"
+              ],
+              "query": []
+            },
+            "description": "Detail pengabdian"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"id_kegiatan\", \"nama_kegiatan\", \"id_kategori\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PUT - Ubah pengabdian",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dosen/pengabdian/{{idKegiatan}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dosen",
+                "pengabdian",
+                "{{idKegiatan}}"
+              ],
+              "query": []
+            },
+            "description": "Hanya pemilik yang dapat memperbarui kegiatan yang masih dapat diedit.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lokasi\": \"Semarang Barat\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"id_kegiatan\", \"nama_kegiatan\", \"id_kategori\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PATCH - Ubah pengabdian",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dosen/pengabdian/{{idKegiatan}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dosen",
+                "pengabdian",
+                "{{idKegiatan}}"
+              ],
+              "query": []
+            },
+            "description": "Hanya pemilik yang dapat memperbarui kegiatan yang masih dapat diedit.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lokasi\": \"Semarang Barat\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"id_kegiatan\", \"nama_kegiatan\", \"id_kategori\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Pengajuan",
+      "description": "Gunakan id_kegiatan dari penelitian atau pengabdian. Periksa kelengkapan dan dokumen sebelum mengirim.",
+      "item": [
+        {
+          "name": "GET - Daftar pengajuan",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dosen/pengajuan",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dosen",
+                "pengajuan"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Gunakan draft untuk kegiatan yang belum pernah diajukan, atau isi status terakhir."
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "disabled": true,
+                  "description": "search"
+                }
+              ]
+            },
+            "description": "Daftar pengajuan dengan tanggal_pengajuan pertama dan status_terkini. Gunakan endpoint timeline untuk riwayat lengkap."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.status).to.eql(\"success\");",
+                  "    pm.expect(body.data).to.be.an(\"array\");",
+                  "    body.data.forEach(row => pm.expect(row).to.include.all.keys(\"id_kegiatan\", \"tanggal_pengajuan\", \"status_terkini\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET - Riwayat status dan catatan revisi",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dosen/pengajuan/{{idKegiatan}}/timeline",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dosen",
+                "pengajuan",
+                "{{idKegiatan}}",
+                "timeline"
+              ],
+              "query": []
+            },
+            "description": "Riwayat status dan catatan revisi"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.status).to.eql(\"success\");",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"id_kegiatan\", \"status_terkini\", \"riwayat_tahapan\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST - Ajukan kegiatan baru",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dosen/pengajuan/{{idKegiatan}}/ajukan",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dosen",
+                "pengajuan",
+                "{{idKegiatan}}",
+                "ajukan"
+              ],
+              "query": []
+            },
+            "description": "Ajukan kegiatan baru"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.status).to.eql(\"success\");",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"id_timeline\", \"status\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST - Ajukan ulang setelah revisi",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dosen/pengajuan/{{idKegiatan}}/ajukan-ulang",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dosen",
+                "pengajuan",
+                "{{idKegiatan}}",
+                "ajukan-ulang"
+              ],
+              "query": []
+            },
+            "description": "Perbarui lampiran lebih dulu. Jika sudah memakai ajukan_kembali saat unggah, cek timeline sebelum mengirim lagi.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"catatan\": \"Lampiran telah diperbarui\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.status).to.eql(\"success\");",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"id_timeline\", \"status\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Dokumen dan surat",
+      "description": "Kegiatan dan pengajuan memakai ID kegiatan yang sama untuk lampiran.",
+      "item": [
+        {
+          "name": "GET - Daftar lampiran kegiatan",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dosen/kegiatan/{{idKegiatan}}/dokumen",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dosen",
+                "kegiatan",
+                "{{idKegiatan}}",
+                "dokumen"
+              ],
+              "query": []
+            },
+            "description": "Daftar lampiran kegiatan"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"array\");",
+                  "    body.data.forEach(row => pm.expect(row).to.include.all.keys(\"id\", \"jenis_dokumen\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST - Unggah lampiran kegiatan",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dosen/kegiatan/{{idKegiatan}}/dokumen",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dosen",
+                "kegiatan",
+                "{{idKegiatan}}",
+                "dokumen"
+              ],
+              "query": []
+            },
+            "description": "Lampiran dapat diubah sebelum diajukan atau saat direvisi. Pilih file, files[] (hingga 20 berkas) atau link_dokumen HTTP(S). PDF, DOC, DOCX, JPG, JPEG atau PNG maksimal 5 MB per berkas. Kirim ajukan_kembali=1 hanya untuk langsung mengajukan ulang.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": null,
+                  "disabled": false
+                },
+                {
+                  "key": "files[]",
+                  "type": "file",
+                  "src": null,
+                  "disabled": true
+                },
+                {
+                  "key": "nama_file",
+                  "type": "text",
+                  "value": "Proposal",
+                  "disabled": true
+                },
+                {
+                  "key": "id_jenis_dokumen",
+                  "type": "text",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "jenis_dokumen",
+                  "type": "text",
+                  "value": "Proposal",
+                  "disabled": true
+                },
+                {
+                  "key": "link_dokumen",
+                  "type": "text",
+                  "value": "https://example.org/bukti.pdf",
+                  "disabled": true
+                },
+                {
+                  "key": "id_detail_kegiatan",
+                  "type": "text",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "ajukan_kembali",
+                  "type": "text",
+                  "value": "0",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"array\");",
+                  "    body.data.forEach(row => pm.expect(row).to.include.all.keys(\"id\", \"jenis_dokumen\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "DELETE - Hapus lampiran kegiatan",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dosen/kegiatan/{{idKegiatan}}/dokumen/{{dokumenId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dosen",
+                "kegiatan",
+                "{{idKegiatan}}",
+                "dokumen",
+                "{{dokumenId}}"
+              ],
+              "query": []
+            },
+            "description": "Bukti yang sudah masuk riwayat tidak dapat dihapus."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.message).to.be.a(\"string\").and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET - Daftar lampiran pengajuan",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dosen/pengajuan/{{idKegiatan}}/dokumen",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dosen",
+                "pengajuan",
+                "{{idKegiatan}}",
+                "dokumen"
+              ],
+              "query": []
+            },
+            "description": "Daftar lampiran pengajuan"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"array\");",
+                  "    body.data.forEach(row => pm.expect(row).to.include.all.keys(\"id\", \"jenis_dokumen\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST - Unggah lampiran pengajuan",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dosen/pengajuan/{{idKegiatan}}/dokumen",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dosen",
+                "pengajuan",
+                "{{idKegiatan}}",
+                "dokumen"
+              ],
+              "query": []
+            },
+            "description": "Lampiran dapat diubah sebelum diajukan atau saat direvisi. Pilih file, files[] (hingga 20 berkas) atau link_dokumen HTTP(S). PDF, DOC, DOCX, JPG, JPEG atau PNG maksimal 5 MB per berkas. Kirim ajukan_kembali=1 hanya untuk langsung mengajukan ulang.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": null,
+                  "disabled": false
+                },
+                {
+                  "key": "files[]",
+                  "type": "file",
+                  "src": null,
+                  "disabled": true
+                },
+                {
+                  "key": "nama_file",
+                  "type": "text",
+                  "value": "Proposal",
+                  "disabled": true
+                },
+                {
+                  "key": "id_jenis_dokumen",
+                  "type": "text",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "jenis_dokumen",
+                  "type": "text",
+                  "value": "Proposal",
+                  "disabled": true
+                },
+                {
+                  "key": "link_dokumen",
+                  "type": "text",
+                  "value": "https://example.org/bukti.pdf",
+                  "disabled": true
+                },
+                {
+                  "key": "id_detail_kegiatan",
+                  "type": "text",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "ajukan_kembali",
+                  "type": "text",
+                  "value": "0",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"array\");",
+                  "    body.data.forEach(row => pm.expect(row).to.include.all.keys(\"id\", \"jenis_dokumen\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "DELETE - Hapus lampiran pengajuan",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dosen/pengajuan/{{idKegiatan}}/dokumen/{{dokumenId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dosen",
+                "pengajuan",
+                "{{idKegiatan}}",
+                "dokumen",
+                "{{dokumenId}}"
+              ],
+              "query": []
+            },
+            "description": "Bukti yang sudah masuk riwayat tidak dapat dihapus."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.message).to.be.a(\"string\").and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET - Informasi atau pratinjau surat",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dosen/pengajuan/{{idKegiatan}}/surat",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dosen",
+                "pengajuan",
+                "{{idKegiatan}}",
+                "surat"
+              ],
+              "query": [
+                {
+                  "key": "preview",
+                  "value": "",
+                  "disabled": true,
+                  "description": "preview"
+                },
+                {
+                  "key": "pdf",
+                  "value": "",
+                  "disabled": true,
+                  "description": "pdf"
+                },
+                {
+                  "key": "download",
+                  "value": "",
+                  "disabled": true,
+                  "description": "download"
+                }
+              ]
+            },
+            "description": "Gunakan Accept application/json untuk metadata. Gunakan preview=1 untuk pratinjau atau pdf=1 untuk PDF."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const pdf = [\"preview\", \"download\", \"pdf\"].some(key => [\"1\", \"true\", \"on\", \"yes\"].includes(pm.request.url.query.get(key)));",
+                  "pm.test(\"Metadata atau PDF surat\", () => {",
+                  "    if (pdf) {",
+                  "        pm.expect(pm.response.headers.get(\"Content-Type\")).to.match(/^application\\/pdf\\b/i);",
+                  "        pm.expect(pm.response.text().slice(0, 5)).to.eql(\"%PDF-\");",
+                  "        return;",
+                  "    }",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"id_kegiatan\", \"nomor_sk\", \"status\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET - Buka surat final PDF",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/pdf"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dosen/pengajuan/{{idKegiatan}}/surat/pdf-final",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dosen",
+                "pengajuan",
+                "{{idKegiatan}}",
+                "surat",
+                "pdf-final"
+              ],
+              "query": []
+            },
+            "description": "Memerlukan surat yang sudah terbit dan template kategori. Respons berupa berkas PDF."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Berkas PDF final\", () => {",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.match(/^application\\/pdf\\b/i);",
+                  "    pm.expect(pm.response.text().slice(0, 5)).to.eql(\"%PDF-\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST - Simpan tanda tangan penandatangan berwenang",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dosen/pengajuan/{{idKegiatan}}/surat/tanda-tangan",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dosen",
+                "pengajuan",
+                "{{idKegiatan}}",
+                "surat",
+                "tanda-tangan"
+              ],
+              "query": []
+            },
+            "description": "Kirim tanda_tangan atau tanda_tangan_base64. PNG atau JPEG maksimal 2 MB. Hanya untuk pemilik kegiatan. Persetujuan kaprodi berlangsung di alur terpisah.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "tanda_tangan",
+                  "type": "file",
+                  "src": null,
+                  "disabled": false
+                },
+                {
+                  "key": "tanda_tangan_base64",
+                  "type": "text",
+                  "value": "0",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"tanda_tangan_path\", \"tanda_tangan_url\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Prestasi",
+      "description": "Kirim formulir lengkap termasuk minimal satu tautan bukti. Untuk sumber kegiatan, isi id_kegiatan.",
+      "item": [
+        {
+          "name": "GET - Daftar prestasi",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dosen/prestasi",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dosen",
+                "prestasi"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "",
+                  "disabled": true,
+                  "description": "page"
+                },
+                {
+                  "key": "per_page",
+                  "value": "",
+                  "disabled": true,
+                  "description": "per_page"
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "disabled": true,
+                  "description": "search"
+                },
+                {
+                  "key": "tingkat",
+                  "value": "",
+                  "disabled": true,
+                  "description": "tingkat"
+                },
+                {
+                  "key": "sort_by",
+                  "value": "",
+                  "disabled": true,
+                  "description": "sort_by"
+                },
+                {
+                  "key": "sort_dir",
+                  "value": "",
+                  "disabled": true,
+                  "description": "sort_dir"
+                }
+              ]
+            },
+            "description": "Daftar prestasi"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"array\");",
+                  "    body.data.forEach(row => pm.expect(row).to.include.all.keys(\"id\", \"nama_prestasi\"));",
+                  "    pm.expect(body.meta).to.include.all.keys(\"total\", \"current_page\", \"last_page\", \"per_page\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST - Tambah prestasi",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dosen/prestasi",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dosen",
+                "prestasi"
+              ],
+              "query": []
+            },
+            "description": "Kirim formulir lengkap termasuk minimal satu tautan bukti. Untuk sumber kegiatan, isi id_kegiatan.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sumber\": \"mandiri\",\n  \"nama_prestasi\": \"Lomba Inovasi\",\n  \"penyelenggara\": \"Politeknik\",\n  \"tingkat\": \"nasional\",\n  \"jenis\": \"akademik\",\n  \"tanggal_mulai\": \"2026-12-14\",\n  \"tanggal_selesai\": \"2026-12-14\",\n  \"capaian\": \"Juara 1\",\n  \"bentuk\": \"individu\",\n  \"dokumen\": [\n    {\n      \"jenis\": \"Sertifikat\",\n      \"tautan\": \"https://example.org/bukti.pdf\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"id_prestasi\", \"nama_lomba\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET - Pilihan formulir prestasi",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dosen/prestasi/opsi",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dosen",
+                "prestasi",
+                "opsi"
+              ],
+              "query": []
+            },
+            "description": "Pilihan formulir prestasi"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"kegiatan\", \"kandidat\", \"pengaju\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET - Detail prestasi",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dosen/prestasi/{{idPrestasi}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dosen",
+                "prestasi",
+                "{{idPrestasi}}"
+              ],
+              "query": []
+            },
+            "description": "Detail prestasi"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"id_prestasi\", \"nama_lomba\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PUT - Edit prestasi",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dosen/prestasi/{{idPrestasi}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dosen",
+                "prestasi",
+                "{{idPrestasi}}"
+              ],
+              "query": []
+            },
+            "description": "Kirim formulir lengkap termasuk minimal satu tautan bukti. Untuk sumber kegiatan, isi id_kegiatan.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sumber\": \"mandiri\",\n  \"nama_prestasi\": \"Lomba Inovasi\",\n  \"penyelenggara\": \"Politeknik\",\n  \"tingkat\": \"nasional\",\n  \"jenis\": \"akademik\",\n  \"tanggal_mulai\": \"2026-12-14\",\n  \"tanggal_selesai\": \"2026-12-14\",\n  \"capaian\": \"Juara 1\",\n  \"bentuk\": \"individu\",\n  \"dokumen\": [\n    {\n      \"jenis\": \"Sertifikat\",\n      \"tautan\": \"https://example.org/bukti.pdf\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"id_prestasi\", \"nama_lomba\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PATCH - Edit prestasi",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dosen/prestasi/{{idPrestasi}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dosen",
+                "prestasi",
+                "{{idPrestasi}}"
+              ],
+              "query": []
+            },
+            "description": "Kirim formulir lengkap termasuk minimal satu tautan bukti. Untuk sumber kegiatan, isi id_kegiatan.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sumber\": \"mandiri\",\n  \"nama_prestasi\": \"Lomba Inovasi\",\n  \"penyelenggara\": \"Politeknik\",\n  \"tingkat\": \"nasional\",\n  \"jenis\": \"akademik\",\n  \"tanggal_mulai\": \"2026-12-14\",\n  \"tanggal_selesai\": \"2026-12-14\",\n  \"capaian\": \"Juara 1\",\n  \"bentuk\": \"individu\",\n  \"dokumen\": [\n    {\n      \"jenis\": \"Sertifikat\",\n      \"tautan\": \"https://example.org/bukti.pdf\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"id_prestasi\", \"nama_lomba\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "DELETE - Hapus prestasi",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dosen/prestasi/{{idPrestasi}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dosen",
+                "prestasi",
+                "{{idPrestasi}}"
+              ],
+              "query": []
+            },
+            "description": "Hapus prestasi"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.message).to.be.a(\"string\").and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Berita",
+      "description": "Pilih salah satu id_kegiatan atau id_prestasi, atau kosongkan keduanya untuk berita mandiri. Isi berita wajib saat membuat berita selain draft. Untuk mengganti sampul saat edit, gunakan POST multipart ke URL detail dengan _method=PATCH dan sampul.",
+      "item": [
+        {
+          "name": "GET - Daftar berita",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dosen/berita",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dosen",
+                "berita"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "",
+                  "disabled": true,
+                  "description": "page"
+                },
+                {
+                  "key": "per_page",
+                  "value": "",
+                  "disabled": true,
+                  "description": "per_page"
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "disabled": true,
+                  "description": "search"
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "disabled": true,
+                  "description": "status"
+                },
+                {
+                  "key": "urut",
+                  "value": "",
+                  "disabled": true,
+                  "description": "urut"
+                },
+                {
+                  "key": "arah",
+                  "value": "",
+                  "disabled": true,
+                  "description": "arah"
+                }
+              ]
+            },
+            "description": "Daftar berita"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"array\");",
+                  "    body.data.forEach(row => pm.expect(row).to.include.all.keys(\"id_berita\", \"judul_berita\"));",
+                  "    pm.expect(body.meta).to.include.all.keys(\"total\", \"current_page\", \"last_page\", \"per_page\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST - Tambah berita",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dosen/berita",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dosen",
+                "berita"
+              ],
+              "query": []
+            },
+            "description": "Pilih salah satu id_kegiatan atau id_prestasi, atau kosongkan keduanya untuk berita mandiri. Isi berita wajib saat membuat berita selain draft. Untuk mengganti sampul saat edit, gunakan POST multipart ke URL detail dengan _method=PATCH dan sampul.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "judul_berita",
+                  "type": "text",
+                  "value": "Capaian tim inovasi",
+                  "disabled": false
+                },
+                {
+                  "key": "isi_berita",
+                  "type": "text",
+                  "value": "Tim meraih juara dalam kompetisi inovasi.",
+                  "disabled": false
+                },
+                {
+                  "key": "status",
+                  "type": "text",
+                  "value": "draft",
+                  "disabled": false
+                },
+                {
+                  "key": "id_kategori",
+                  "type": "text",
+                  "value": "{{idKategori}}",
+                  "disabled": true
+                },
+                {
+                  "key": "id_kegiatan",
+                  "type": "text",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "id_prestasi",
+                  "type": "text",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "sampul",
+                  "type": "file",
+                  "src": null,
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"id_berita\", \"judul_berita\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET - Pilihan formulir berita",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dosen/berita/opsi",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dosen",
+                "berita",
+                "opsi"
+              ],
+              "query": []
+            },
+            "description": "Pilihan formulir berita"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"kegiatan\", \"prestasi\", \"kategori\", \"status\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET - Detail berita",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dosen/berita/{{idBerita}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dosen",
+                "berita",
+                "{{idBerita}}"
+              ],
+              "query": []
+            },
+            "description": "Detail berita"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"id_berita\", \"judul_berita\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PUT - Edit berita",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dosen/berita/{{idBerita}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dosen",
+                "berita",
+                "{{idBerita}}"
+              ],
+              "query": []
+            },
+            "description": "Pilih salah satu id_kegiatan atau id_prestasi, atau kosongkan keduanya untuk berita mandiri. Isi berita wajib saat membuat berita selain draft. Untuk mengganti sampul saat edit, gunakan POST multipart ke URL detail dengan _method=PATCH dan sampul.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"judul_berita\": \"Capaian tim inovasi\",\n  \"isi_berita\": \"Tim meraih juara dalam kompetisi inovasi.\",\n  \"status\": \"draft\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"id_berita\", \"judul_berita\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PATCH - Edit berita",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dosen/berita/{{idBerita}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dosen",
+                "berita",
+                "{{idBerita}}"
+              ],
+              "query": []
+            },
+            "description": "Pilih salah satu id_kegiatan atau id_prestasi, atau kosongkan keduanya untuk berita mandiri. Isi berita wajib saat membuat berita selain draft. Untuk mengganti sampul saat edit, gunakan POST multipart ke URL detail dengan _method=PATCH dan sampul.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"judul_berita\": \"Capaian tim inovasi\",\n  \"isi_berita\": \"Tim meraih juara dalam kompetisi inovasi.\",\n  \"status\": \"draft\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.data).to.be.an(\"object\").and.include.all.keys(\"id_berita\", \"judul_berita\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "DELETE - Hapus berita",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dosen/berita/{{idBerita}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dosen",
+                "berita",
+                "{{idBerita}}"
+              ],
+              "query": []
+            },
+            "description": "Hapus berita"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Struktur respons API\", () => {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "    pm.expect(body.message).to.be.a(\"string\").and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

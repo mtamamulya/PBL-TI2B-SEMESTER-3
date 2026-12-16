@@ -6,6 +6,7 @@ use App\BackendKel1\PengajuanAdmin\PengajuanAdminController;
 use App\Http\Controllers\Controller;
 use App\Models\Kegiatan;
 use App\Models\Timeline;
+use App\Repositories\SuratPersetujuanStore;
 use App\Support\ApiResponse;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -30,6 +31,7 @@ class PengajuanKaprodiController extends Controller
         $request->validate([
             'status' => ['nullable', 'string', 'in:semua,menunggu,'.implode(',', self::STATUS_VALID)],
             'q' => ['nullable', 'string', 'max:100'],
+            'sorot' => ['nullable', 'integer', 'min:1'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
 
@@ -46,6 +48,7 @@ class PengajuanKaprodiController extends Controller
             ])
             // Hanya pengajuan yang pernah dikirim admin ke kaprodi (pernah berstatus direview)
             ->whereHas('timeline', fn (Builder $t) => $t->where('status', 'direview'))
+            ->whereHas('kategori', fn (Builder $k) => $k->butuhSurat())
             ->when($statusFilter === 'menunggu', function (Builder $q) {
                 $q->whereHas('statusTerkini', fn (Builder $t) => $t->where('status', 'direview'));
             })
@@ -61,6 +64,9 @@ class PengajuanKaprodiController extends Controller
                         ->orWhereHas('user.dosen', fn (Builder $d) => $d->where('nama', 'like', $kata)->orWhere('nip', 'like', $kata));
                 });
             })
+            ->when($request->filled('sorot'), fn (Builder $q) => $q->orderByRaw(
+                'CASE WHEN id_kegiatan = ? THEN 0 ELSE 1 END', [$request->integer('sorot')]
+            ))
             ->orderByDesc('id_kegiatan');
 
         $paginator = $query->paginate((int) $request->query('per_page', 15));
@@ -114,19 +120,30 @@ class PengajuanKaprodiController extends Controller
             'catatan_revisi.max' => 'Catatan maksimal 1000 karakter.',
         ]);
 
-        DB::transaction(function () use ($k, $data) {
+        DB::transaction(function () use ($k, $data, $request) {
+            $k = Kegiatan::lockForUpdate()->findOrFail($k->getKey());
             $terakhir = $k->statusTerkini;
+            abort_unless($terakhir?->status === 'direview', 409, 'Pengajuan sudah diproses.');
             $waktuStatus = ($terakhir?->tanggal_status && now()->lte($terakhir->tanggal_status))
                 ? $terakhir->tanggal_status->copy()->addSecond()
                 : now();
 
             if ($data['aksi'] === 'setujui') {
-                Timeline::create([
+                $timeline = new Timeline;
+                $timeline->forceFill([
                     'id_kegiatan' => $k->id_kegiatan,
                     'status' => 'diterima',
                     'tanggal_status' => $waktuStatus,
                     'catatan_revisi' => null,
-                ]);
+                    'id_user' => $request->user()->getKey(),
+                ])->save();
+                app(SuratPersetujuanStore::class)->tandatangani((string) $k->getKey(), $request->user());
+
+                // Surat final (PDF) dicatat sebagai dokumen berjenis "Surat Hasil". Gagal membuat PDF = persetujuan dibatalkan.
+                app(SuratHasilService::class)->buat(
+                    PengajuanAdminController::bentuk($this->cariUntukKaprodi((int) $k->getKey()), true),
+                    $timeline
+                );
 
                 return;
             }
@@ -141,12 +158,13 @@ class PengajuanKaprodiController extends Controller
 
             $k->dokumen()->update(['is_lampiran' => false]);
 
-            Timeline::create([
+            (new Timeline)->forceFill([
                 'id_kegiatan' => $k->id_kegiatan,
                 'status' => $statusBaru,
                 'tanggal_status' => $waktuStatus,
                 'catatan_revisi' => trim((string) $data['catatan_revisi']),
-            ]);
+                'id_user' => $request->user()->getKey(),
+            ])->save();
         });
 
         $pesan = match ($data['aksi']) {
@@ -162,6 +180,7 @@ class PengajuanKaprodiController extends Controller
     {
         return Kegiatan::query()
             ->whereHas('timeline', fn (Builder $t) => $t->where('status', 'direview'))
+            ->whereHas('kategori', fn (Builder $k) => $k->butuhSurat())
             ->with([
                 'kategori.jenisKegiatan',
                 'user.mahasiswa',

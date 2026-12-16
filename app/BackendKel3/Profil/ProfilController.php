@@ -47,7 +47,7 @@ class ProfilController extends Controller
             'nama' => $dosen->nama,
             'nip' => $dosen->nip,
             'email' => $user->email,
-            'foto_profil' => $this->formatFotoUrl($user->foto_profil),
+            'foto_profil' => $user->urlFotoProfil(),
             'pangkat_terakhir' => $pangkatTerakhir ? [
                 'pangkat' => $pangkatTerakhir->pangkat,
                 'golongan' => $pangkatTerakhir->golongan,
@@ -61,7 +61,7 @@ class ProfilController extends Controller
 
     /**
      * PATCH /api/v1/dosen/profil
-     * Mengubah foto profil user dan/atau nama dosen yang sedang login.
+     * Mengubah foto profil dosen yang sedang login.
      */
     public function update(UpdateProfilRequest $request): JsonResponse
     {
@@ -72,20 +72,28 @@ class ProfilController extends Controller
             return ApiResponse::gagal('Data profil dosen tidak ditemukan untuk akun ini.', 404);
         }
 
-        if ($request->filled('nama')) {
-            $dosen->update([
-                'nama' => $request->input('nama'),
-            ]);
-            $dosen->refresh();
-        }
-
         if ($request->hasFile('foto_profil')) {
-            $this->hapusFotoLama($user->foto_profil);
-
             $path = $request->file('foto_profil')->store('foto-profil', 'public');
-            $user->update([
-                'foto_profil' => ltrim($path, '/'),
-            ]);
+            if (! $path) {
+                return ApiResponse::gagal('Foto profil gagal diunggah.', 500);
+            }
+
+            try {
+                $fotoLama = DB::transaction(function () use ($user, $path) {
+                    $akun = $user->newQuery()->lockForUpdate()->findOrFail($user->getKey());
+                    $lama = $akun->foto_profil;
+                    if (! $akun->update(['foto_profil' => $path])) {
+                        throw new \RuntimeException('Gagal memperbarui foto profil dosen.');
+                    }
+
+                    return $lama;
+                });
+            } catch (\Throwable $error) {
+                Storage::disk('public')->delete($path);
+                throw $error;
+            }
+
+            DB::afterCommit(fn () => $this->hapusFotoLama($fotoLama));
             $user->refresh();
         }
 
@@ -99,7 +107,7 @@ class ProfilController extends Controller
             'nama' => $dosen->nama,
             'nip' => $dosen->nip,
             'email' => $user->email,
-            'foto_profil' => $this->formatFotoUrl($user->foto_profil),
+            'foto_profil' => $user->urlFotoProfil(),
             'pangkat_terakhir' => $pangkatTerakhir ? [
                 'pangkat' => $pangkatTerakhir->pangkat,
                 'golongan' => $pangkatTerakhir->golongan,
@@ -138,24 +146,6 @@ class ProfilController extends Controller
             ->all();
 
         return ApiResponse::ok($riwayat, 'Riwayat pangkat dan golongan berhasil diambil.');
-    }
-
-    private function formatFotoUrl(?string $fotoProfil): ?string
-    {
-        if (! $fotoProfil) {
-            return null;
-        }
-
-        if (str_starts_with($fotoProfil, 'http://') || str_starts_with($fotoProfil, 'https://')) {
-            return $fotoProfil;
-        }
-
-        $normalized = ltrim($fotoProfil, '/');
-        if (str_starts_with($normalized, 'storage/')) {
-            return '/'.$normalized;
-        }
-
-        return '/storage/'.$normalized;
     }
 
     private function hapusFotoLama(?string $fotoProfil): void

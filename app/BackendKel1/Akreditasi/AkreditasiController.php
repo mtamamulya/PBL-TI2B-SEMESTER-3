@@ -137,6 +137,10 @@ class AkreditasiController extends Controller
     /** @param  array<string, mixed>  $data */
     private function isiOpsional(Akreditasi $a, array $data): void
     {
+        if (isset($data['peringkat'])) {
+            $a->peringkat = $data['peringkat'];
+        }
+
         $this->isiKolomAda($a, [
             'nomor_sk' => $data['nomor_sk'] ?? null,
             'tahun_terbit' => $data['tahun_terbit'],
@@ -149,12 +153,15 @@ class AkreditasiController extends Controller
     {
         return $request->validate([
             'lembaga' => ['required', 'string', 'max:80'],
+            'peringkat' => ['sometimes', 'required', 'string', 'max:50'],
             'nomor_sk' => ['nullable', 'string', 'max:120'],
             'tahun_terbit' => ['required', 'integer', 'digits:4', 'between:1990,2100'],
             'berlaku_sampai' => ['nullable', 'date'],
             'pdf' => ['nullable', 'file', 'mimes:pdf', 'max:20480'],
         ], [
             'lembaga.required' => 'Lembaga akreditasi wajib diisi.',
+            'peringkat.required' => 'Peringkat akreditasi wajib diisi.',
+            'peringkat.max' => 'Peringkat akreditasi maksimal 50 karakter.',
             'tahun_terbit.required' => 'Tahun terbit wajib diisi.',
             'tahun_terbit.digits' => 'Tahun terbit harus 4 angka, mis. 2026.',
             'tahun_terbit.between' => 'Tahun terbit tidak valid.',
@@ -172,6 +179,7 @@ class AkreditasiController extends Controller
         return [
             'id_akreditasi' => $a->id_akreditasi,
             'lembaga' => $a->keterangan,
+            'peringkat' => $a->peringkat ?? null,
             'nomor_sk' => $a->getAttribute('nomor_sk'),
             'tahun_terbit' => $a->getAttribute('tahun_terbit'),
             'berlaku_sampai' => $berlaku ? substr((string) $berlaku, 0, 10) : null,

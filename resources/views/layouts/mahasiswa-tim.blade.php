@@ -32,5 +32,6 @@
     <x-preview-dokumen />
 </div>
 
+@stack('scripts')
 </body>
 </html>

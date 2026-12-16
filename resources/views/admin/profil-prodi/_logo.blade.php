@@ -5,6 +5,7 @@
     $defaultUtama = asset('images/logo_trk.jpeg');
     $defaultFooter = asset('images/logo_trk remove.png');
     $tampilFooterAwal = $logoFooterServer ?: ($logoUtamaServer ?: $defaultFooter);
+    $gayaHapusLogo = 'cursor-pointer bg-[#DC2626] text-white transition-colors hover:enabled:bg-[#B91C1C] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B91C1C] disabled:cursor-not-allowed disabled:opacity-60';
 @endphp
 
 <style>
@@ -82,7 +83,7 @@
                     Unggah
                 </button>
                 <button type="button" id="pp-logo-utama-delete"
-                        class="{{ empty($logoUtamaServer) ? 'hidden' : '' }} inline-flex cursor-pointer items-center gap-1.5 rounded-[7px] border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2 text-xs font-medium text-[#DC2626] transition-colors hover:bg-[#FEE2E2] disabled:cursor-not-allowed disabled:opacity-60">
+                        class="{{ empty($logoUtamaServer) ? 'hidden' : '' }} inline-flex items-center rounded-[7px] px-4 py-2 text-xs font-medium {{ $gayaHapusLogo }}">
                     Hapus
                 </button>
             </div>
@@ -121,7 +122,7 @@
                     Unggah
                 </button>
                 <button type="button" id="pp-logo-footer-delete"
-                        class="{{ empty($logoFooterServer) ? 'hidden' : '' }} inline-flex cursor-pointer items-center gap-1.5 rounded-[7px] border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2 text-xs font-medium text-[#DC2626] transition-colors hover:bg-[#FEE2E2] disabled:cursor-not-allowed disabled:opacity-60">
+                        class="{{ empty($logoFooterServer) ? 'hidden' : '' }} inline-flex items-center rounded-[7px] px-4 py-2 text-xs font-medium {{ $gayaHapusLogo }}">
                     Hapus
                 </button>
             </div>
@@ -152,7 +153,7 @@
                 Batal
             </button>
             <button type="button" id="pp-logo-modal-ya"
-                    class="h-10 flex-1 cursor-pointer rounded-lg bg-[#E5484D] text-sm font-medium text-white transition-colors hover:bg-[#D13A3F] disabled:cursor-not-allowed disabled:opacity-70">
+                    class="h-10 flex-1 rounded-lg text-sm font-medium {{ $gayaHapusLogo }}">
                 Hapus
             </button>
         </div>

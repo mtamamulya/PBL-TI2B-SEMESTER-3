@@ -3,14 +3,17 @@
 namespace App\BackendKel1\Berita;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Kelompok1\Landing\LandingKel1BeritaController;
 use App\Models\Berita;
 use App\Models\Dokumen;
 use App\Models\GambarBerita;
 use App\Models\Kategori;
 use App\Models\Kegiatan;
 use App\Support\ApiResponse;
+use App\Support\BeritaSampul;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -104,12 +107,12 @@ class BeritaController extends Controller
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
 
-        $pengguna = $request->user('sanctum');
+        $pengelola = $this->penggunaPengelola($request);
 
         $query = Berita::query()
             ->with(['kegiatan.kategori', 'kategori', 'user', 'gambarBerita'])
-            ->when($pengguna === null, fn ($q) => $q->where('status', 'publish'))
-            ->when($pengguna !== null && $request->filled('status'), fn ($q) => $q->where('status', $request->query('status')))
+            ->when(! $pengelola, fn ($q) => $q->where('status', 'publish'))
+            ->when($pengelola && $request->filled('status'), fn ($q) => $q->where('status', $request->query('status')))
             ->when($request->filled('id_kategori'), fn ($q) => $q->where('id_kategori', (int) $request->query('id_kategori')))
             ->when($request->filled('id_kegiatan'), fn ($q) => $q->where('id_kegiatan', (int) $request->query('id_kegiatan')))
             ->when($request->filled('q'), fn ($q) => $q->where('judul_berita', 'like', '%'.$request->query('q').'%'))
@@ -135,7 +138,7 @@ class BeritaController extends Controller
             return ApiResponse::gagal('Berita tidak ditemukan.');
         }
 
-        if ($request->user('sanctum') === null && $berita->status !== 'publish') {
+        if (! $this->penggunaPengelola($request) && $berita->status !== 'publish') {
             return ApiResponse::gagal('Berita tidak ditemukan.');
         }
 
@@ -143,17 +146,20 @@ class BeritaController extends Controller
             ->where('status', 'publish')
             ->where('id_berita', '!=', $berita->id_berita)
             ->orderByDesc('tanggal_publish')
-            ->limit(5)
+            ->limit(4)
             ->get()
             ->map(function (Berita $item) {
+                $pathSampul = $item->sampul ? preg_replace('#^(?:https?://[^/]+)?/storage/#', '', $item->sampul) : null;
                 $eks = $item->sampul ? strtolower(pathinfo($item->sampul, PATHINFO_EXTENSION)) : '';
 
                 return [
                     'id_berita' => $item->id_berita,
                     'judul_berita' => $item->judul_berita,
-                    'sampul' => $item->sampul,
-                    'sampul_url' => $item->sampul ? asset('storage/'.$item->sampul) : null,
-                    'is_gambar' => in_array($eks, ['jpg', 'jpeg', 'png', 'webp', 'gif'], true),
+                    'sampul' => $pathSampul,
+                    'sampul_url' => $item->sampul_url,
+                    'is_gambar' => $item->sampul_mime
+                        ? str_starts_with($item->sampul_mime, 'image/')
+                        : in_array($eks, ['jpg', 'jpeg', 'png', 'webp', 'gif'], true),
                     'tanggal_publish' => $item->tanggal_publish?->toIso8601String(),
                 ];
             })
@@ -177,8 +183,9 @@ class BeritaController extends Controller
         [$idKegiatan, $idKategori] = $this->tentukanRelasi($data);
 
         $sampulPath = null;
+        $sampulAttributes = ['sampul_data' => null, 'sampul_mime' => null];
         if ($request->hasFile('foto')) {
-            $sampulPath = $request->file('foto')->store('berita', 'public');
+            $sampulAttributes = BeritaSampul::dariUpload($request->file('foto'));
         } elseif (! empty($data['sampul_dokumen_id']) && $idKegiatan !== null) {
             $sampulPath = $this->salinSampulDariDokumen((int) $data['sampul_dokumen_id'], $idKegiatan);
         }
@@ -192,10 +199,11 @@ class BeritaController extends Controller
             'status' => $status,
             'tanggal_publish' => $status === 'publish' ? now() : null,
             'sampul' => $sampulPath,
-        ]);
+        ] + $sampulAttributes);
 
         $this->sinkronkanGambarBerita($berita, $request->user()?->id_user);
         $berita->load(['kegiatan.kategori', 'kategori', 'user', 'gambarBerita']);
+        $this->lupakanCachePublik();
 
         return ApiResponse::ok(self::bentuk($berita), 'Berita berhasil disimpan.', 201);
     }
@@ -216,18 +224,19 @@ class BeritaController extends Controller
 
         [$idKegiatan, $idKategori] = $this->tentukanRelasi($data, $berita);
 
+        $oldCoverPath = null;
         if ($request->hasFile('foto')) {
-            if ($berita->sampul) {
-                Storage::disk('public')->delete($berita->sampul);
+            $oldCoverPath = $berita->sampul;
+            foreach (BeritaSampul::dariUpload($request->file('foto')) as $key => $value) {
+                $berita->{$key} = $value;
             }
-            $berita->sampul = $request->file('foto')->store('berita', 'public');
         } elseif (! empty($data['sampul_dokumen_id']) && $idKegiatan !== null) {
             $salinan = $this->salinSampulDariDokumen((int) $data['sampul_dokumen_id'], $idKegiatan);
             if ($salinan) {
-                if ($berita->sampul) {
-                    Storage::disk('public')->delete($berita->sampul);
-                }
+                $oldCoverPath = $berita->sampul;
                 $berita->sampul = $salinan;
+                $berita->sampul_data = null;
+                $berita->sampul_mime = null;
             }
         }
 
@@ -244,8 +253,12 @@ class BeritaController extends Controller
         }
 
         $berita->save();
+        if ($oldCoverPath) {
+            Storage::disk('public')->delete($oldCoverPath);
+        }
         $this->sinkronkanGambarBerita($berita, $request->user()?->id_user);
         $berita->load(['kegiatan.kategori', 'kategori', 'user', 'gambarBerita']);
+        $this->lupakanCachePublik();
 
         return ApiResponse::ok(self::bentuk($berita), 'Berita berhasil diperbarui.');
     }
@@ -289,6 +302,7 @@ class BeritaController extends Controller
 
         $berita->save();
         $berita->load(['kegiatan.kategori', 'kategori', 'user', 'gambarBerita']);
+        $this->lupakanCachePublik();
 
         return ApiResponse::ok(self::bentuk($berita), $pesan);
     }
@@ -322,14 +336,27 @@ class BeritaController extends Controller
         }
 
         $berita->delete();
+        $this->lupakanCachePublik();
 
         return ApiResponse::ok(null, 'Berita berhasil dihapus.');
     }
 
+    private function lupakanCachePublik(): void
+    {
+        try {
+            Cache::store('file')->forget(LandingKel1BeritaController::CACHE_DAFTAR_KEY);
+        } catch (\Throwable) {
+            // Abaikan bila cache lokal tidak tersedia
+        }
+    }
+
     public static function bentuk(Berita $b): array
     {
+        $pathSampul = $b->sampul ? preg_replace('#^(?:https?://[^/]+)?/storage/#', '', $b->sampul) : null;
         $ekstensi = $b->sampul ? strtolower(pathinfo($b->sampul, PATHINFO_EXTENSION)) : '';
-        $isGambar = in_array($ekstensi, ['jpg', 'jpeg', 'png', 'webp', 'gif'], true);
+        $isGambar = $b->sampul_mime
+            ? str_starts_with($b->sampul_mime, 'image/')
+            : in_array($ekstensi, ['jpg', 'jpeg', 'png', 'webp', 'gif'], true);
         $gambarKonten = $b->relationLoaded('gambarBerita')
             ? $b->gambarBerita->map(fn (GambarBerita $g) => [
                 'id_gambar_berita' => $g->id_gambar_berita,
@@ -346,13 +373,14 @@ class BeritaController extends Controller
             'id_berita' => $b->id_berita,
             'id_kegiatan' => $b->id_kegiatan,
             'id_kategori' => $b->id_kategori,
+            'id_prestasi' => $b->id_prestasi,
             'id_user' => $b->id_user,
             'judul_berita' => $b->judul_berita,
             'isi_berita' => $b->isi_berita,
             'status' => $b->status,
             'tanggal_publish' => $b->tanggal_publish?->toIso8601String(),
-            'sampul' => $b->sampul,
-            'sampul_url' => $b->sampul ? asset('storage/'.$b->sampul) : null,
+            'sampul' => $pathSampul,
+            'sampul_url' => $b->sampul_url,
             'is_gambar' => $isGambar,
             'catatan_revisi' => $b->catatan_revisi,
             'nama_kegiatan' => $b->kegiatan?->nama_kegiatan,
@@ -542,9 +570,19 @@ class BeritaController extends Controller
 
     private function bukanPengelola(Request $request): bool
     {
-        $role = $request->user()?->loadMissing('role')->role?->nama_role;
+        return ! $this->penggunaPengelola($request);
+    }
 
-        return ! in_array($role, ['admin', 'kaprodi'], true);
+    private function penggunaPengelola(Request $request): bool
+    {
+        $user = $request->user('sanctum');
+        if ($user === null) {
+            return false;
+        }
+
+        $role = $user->loadMissing('role')->role?->nama_role;
+
+        return in_array(mb_strtolower((string) $role), ['admin', 'kaprodi'], true);
     }
 
     private function bukanAdmin(Request $request): bool

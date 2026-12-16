@@ -25,11 +25,13 @@
     <div x-data="detailPengajaran()" class="flex flex-col gap-5 rounded-lg bg-white p-4.5 shadow-sm">
 
         {{-- Indikator Loading --}}
+        @include('dosen.pengajaran._error')
+
         <div x-show="isLoading" class="py-10 text-center text-sm text-gray-500">
             Memuat detail pengajaran...
         </div>
 
-        <div x-show="!isLoading" x-cloak class="flex flex-col gap-5">
+        <div x-show="!isLoading && !loadFailed" x-cloak class="flex flex-col gap-5">
             {{-- 1. KELAS DAN PERIODE --}}
             <section class="{{ $sectionClass }}" aria-labelledby="h-kelas">
                 <div class="flex items-center gap-2.5">
@@ -53,8 +55,11 @@
                 </div>
 
                 <dl class="grid grid-cols-1 gap-4.5 md:grid-cols-2">
+                    <x-detail-field label="Kurikulum" x-text="p.kurikulum" />
                     <x-detail-field label="Mata kuliah" x-text="p.matkul" />
-                    <x-detail-field label="Dosen pengampu" x-text="p.dosen" locked />
+                    <div class="md:col-span-2">
+                        <x-detail-field label="Dosen pengampu" x-text="p.dosen" locked />
+                    </div>
                 </dl>
 
                 {{-- Rincian mata kuliah --}}
@@ -149,6 +154,7 @@
                 semester: '-',
                 prodi: '-',
                 kelas: '-',
+                kurikulum: '-',
                 matkul: '-',
                 dosen: '-',
                 kode: '-',
@@ -156,6 +162,7 @@
                 dosen_lengkap: '-',
             },
             dokumen: [],
+            ...pengajaranFeedback(),
             isLoading: true,
 
             get ringkasan() {
@@ -165,7 +172,7 @@
             },
 
             async init() {
-                const id = window.location.pathname.split('/').filter(Boolean).pop();
+                const id = @js(request()->route('id'));
 
                 try {
                     const res = await fetch(`/api/v1/pengajaran/${id}`, {
@@ -175,15 +182,12 @@
                             'X-CSRF-TOKEN': @js(csrf_token())
                         }
                     });
-                    const json = await res.json();
-
-                    if (json.status === 'success') {
-                        this.p = json.data.detail;
-                        this.dokumen = json.data.dokumen;
-                    }
+                    const data = await pengajaranData(res);
+                    if (!data.detail || !Array.isArray(data.dokumen)) throw new Error();
+                    this.p = { ...this.p, ...data.detail };
+                    this.dokumen = data.dokumen;
                 } catch (error) {
-                    console.error('Gagal memuat detail pengajaran:', error);
-                    alert('Data pengajaran tidak ditemukan atau gagal dimuat.');
+                    this.showError(error, 'Detail pengajaran gagal dimuat.');
                 } finally {
                     this.isLoading = false;
                 }

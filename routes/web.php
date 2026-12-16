@@ -4,19 +4,22 @@ use App\BackendKel2\Mahasiswa\ProfilMahasiswaController;
 use App\BackendKel3\Autentikasi\PastikanDosenAktif;
 use App\BackendKel3\Dashboard\DosenDashboardController;
 use App\BackendKel3\Dashboard\NotifikasiController;
+use App\Http\Controllers\BackendKel3\DokumenSurat\DokumenSuratController;
+use App\Http\Controllers\BeritaController as MahasiswaBeritaController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DosenPengabdianController;
-use App\Http\Controllers\HomeController;
 use App\Http\Controllers\KegiatanController;
+use App\Http\Controllers\Kelompok1\Landing\LandingKel1HomeController;
 use App\Http\Controllers\MahasiswaController;
 use App\Http\Controllers\PengajuanController;
+use App\Http\Controllers\SuratHasilController;
 use App\Http\Middleware\MahasiswaOnly;
 use App\Support\ApiClient;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 // Landing Page TRK
-Route::get('/', [HomeController::class, 'index'])->name('home');
+Route::get('/', [LandingKel1HomeController::class, 'index'])->name('home');
 
 $redirectByRole = static function (string $dosen, string $mahasiswa) {
     return static function (Request $request, ?string $id = null) use ($dosen, $mahasiswa) {
@@ -36,6 +39,13 @@ $redirectByRole = static function (string $dosen, string $mahasiswa) {
 };
 
 Route::get('/dashboard', $redirectByRole('dosen.dashboard', 'mahasiswa.dashboard'))->name('dashboard');
+Route::get('/profile-photos/{user}', [ProfilMahasiswaController::class, 'tampilkanFotoPengguna'])
+    ->whereNumber('user')
+    ->name('profile-photos.show');
+Route::get('/media/berita/{berita}/sampul', [MahasiswaBeritaController::class, 'sampul'])
+    ->whereNumber('berita')
+    ->name('berita.sampul');
+
 Route::middleware(['auth', PastikanDosenAktif::class])->group(function () {
     Route::get('/dosen/dashboard', [DosenDashboardController::class, 'index'])->name('dosen.dashboard');
 
@@ -72,7 +82,6 @@ Route::middleware(['auth', PastikanDosenAktif::class])->group(function () {
 
     // KODE BARU (Menggunakan Route::view karena data diambil via API):
     Route::view('/pengajaran', 'dosen.pengajaran.index')->name('pengajaran.index');
-    Route::view('/pengajaran/create', 'dosen.pengajaran.create')->name('pengajaran.create');
     Route::view('/pengajaran/{id}', 'dosen.pengajaran.show')->whereNumber('id')->name('pengajaran.show');
     Route::view('/pengajaran/{id}/edit', 'dosen.pengajaran.edit')->whereNumber('id')->name('pengajaran.edit');
 
@@ -80,7 +89,11 @@ Route::middleware(['auth', PastikanDosenAktif::class])->group(function () {
     Route::post('/pengajuan/dosen', [PengajuanController::class, 'storeDosen'])->name('pengajuan.dosen.store');
     Route::view('/pengajuan/dosen', 'dosen.pengajuan.dosen')->name('pengajuan.dosen');
     Route::view('/pengajuan/dosen/{id}', 'dosen.pengajuan.show', ['asal' => 'dosen'])->whereNumber('id')->name('pengajuan.dosen.show');
-    Route::get('/pengajuan/dosen/{id}/surat', function (int $id) {
+    Route::get('/pengajuan/dosen/{id}/surat', function (Request $request, int $id) {
+        if (ApiClient::satuAplikasi()) {
+            return app(DokumenSuratController::class)->bukaSurat($request, $id);
+        }
+
         $pdf = ApiClient::pengguna()->pdf("/dosen/pengajuan/{$id}/surat/pdf-final");
 
         return response($pdf, 200, [
@@ -105,12 +118,10 @@ Route::middleware(MahasiswaOnly::class)->group(function () {
     Route::get('/mahasiswa/kegiatan/create', [PengajuanController::class, 'createActivity'])->name('kegiatan.create');
     Route::post('/mahasiswa/kegiatan', [PengajuanController::class, 'storeActivity'])->name('kegiatan.store');
 
-    // Mengirimkan semua variabel dummy yang dibutuhkan kegiatan.blade.php
-    Route::view('/mahasiswa/kegiatan/{id}/edit', 'kegiatan', [
-        'allActivities' => [],
-        'categories' => [],
-        'activities' => [],
-    ])->whereNumber('id')->name('kegiatan.edit');
+    Route::get('/mahasiswa/kegiatan/{id}/edit', [PengajuanController::class, 'edit'])
+        ->whereNumber('id')->name('kegiatan.edit');
+    Route::put('/mahasiswa/kegiatan/{id}', [PengajuanController::class, 'update'])
+        ->whereNumber('id')->name('kegiatan.update');
 
     Route::get('/mahasiswa/kegiatan/{id}', [KegiatanController::class, 'show'])->whereNumber('id')->name('kegiatan.show');
     Route::get('/mahasiswa/pengajuan/{id}/surat', [PengajuanController::class, 'surat'])
@@ -144,11 +155,22 @@ Route::middleware([MahasiswaOnly::class])->group(function () {
 });
 
 Route::middleware(MahasiswaOnly::class)->group(function () {
+    Route::get('/mahasiswa/notifikasi', [NotifikasiController::class, 'web'])->name('mahasiswa.notifikasi');
+    Route::get('/mahasiswa/notifikasi/ringkasan', [NotifikasiController::class, 'ringkasanMahasiswa'])
+        ->name('mahasiswa.notifikasi.ringkasan');
+    Route::post('/mahasiswa/notifikasi/baca-semua', [NotifikasiController::class, 'tandaiSemuaMahasiswaDibaca'])
+        ->name('mahasiswa.notifikasi.baca-semua');
+    Route::post('/mahasiswa/notifikasi/{kunci}/baca', [NotifikasiController::class, 'tandaiMahasiswaDibaca'])
+        ->where('kunci', '[kbp]-[0-9]+')
+        ->name('mahasiswa.notifikasi.baca');
+
     Route::get('/mahasiswa/mata-kuliah', [MahasiswaController::class, 'mataKuliah'])->defaults('tab', 'berjalan')->name('mahasiswa.mata-kuliah');
     Route::get('/mahasiswa/mata-kuliah/semester-berjalan', [MahasiswaController::class, 'mataKuliah'])->defaults('tab', 'berjalan')->name('mahasiswa.mata-kuliah.berjalan');
     Route::get('/mahasiswa/mata-kuliah/katalog', [MahasiswaController::class, 'mataKuliah'])->defaults('tab', 'katalog')->name('mahasiswa.mata-kuliah.katalog');
     Route::get('/mahasiswa/mata-kuliah/riwayat', [MahasiswaController::class, 'mataKuliah'])->defaults('tab', 'semua')->name('mahasiswa.mata-kuliah.riwayat');
     Route::get('/mahasiswa/profil', [ProfilMahasiswaController::class, 'show'])->name('mahasiswa.profil');
+    Route::post('/mahasiswa/profil/foto', [ProfilMahasiswaController::class, 'foto'])->name('mahasiswa.profil.foto');
+    Route::get('/mahasiswa/profil/foto', [ProfilMahasiswaController::class, 'tampilkanFoto'])->name('mahasiswa.profil.foto.show');
     Route::prefix('/mahasiswa/profil/sandi')->name('mahasiswa.profil.sandi.')->group(function () {
         Route::post('/kirim-otp', [ProfilMahasiswaController::class, 'kirimOtp'])
             ->middleware('throttle:5,1')
@@ -192,6 +214,11 @@ Route::get('/pengajuan/{id}/edit', $redirectByRole('pengajuan.dosen.show', 'peng
 Route::get('/pengajuan/{id}', $redirectByRole('pengajuan.dosen.show', 'pengajuan.show'))->whereNumber('id');
 Route::get('/kegiatan/{id}/edit', $redirectByRole('dosen.kegiatan.edit', 'kegiatan.edit'))->whereNumber('id');
 Route::get('/kegiatan/{id}', $redirectByRole('dosen.kegiatan.show', 'kegiatan.show'))->whereNumber('id');
+
+Route::get('/surat-hasil/{dokumen}', [SuratHasilController::class, 'unduh'])
+    ->whereNumber('dokumen')
+    ->middleware('auth')
+    ->name('surat-hasil.unduh');
 
 require __DIR__.'/admin-kaprodi.php';
 require __DIR__.'/api-docs.php';

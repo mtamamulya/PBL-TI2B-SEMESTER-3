@@ -117,12 +117,8 @@
 
                     <div id="kk-chips-wrap">
                         <p class="mt-2 text-xs text-[#8A8A90]">Klik variabel untuk menyisipkannya di posisi kursor:</p>
-                        <div id="kk-chips" class="mt-1.5 flex flex-wrap gap-1.5">
-                            @foreach (['NAMA_PENGAJU', 'IDENTITAS', 'NAMA_KEGIATAN', 'TANGGAL', 'LOKASI', 'NOMOR_SURAT', 'TANGGAL_SURAT'] as $v)
-                                <button type="button" data-var="[{{ $v }}]"
-                                        class="rounded-md bg-[#E3EDFF] px-2 py-1 text-[11px] font-semibold text-[#2277FF] hover:brightness-95">[{{ $v }}]</button>
-                            @endforeach
-                        </div>
+                        {{-- Isinya dirender otomatis lewat JavaScript (renderChips) --}}
+                        <div id="kk-chips" class="mt-1.5 flex flex-wrap gap-1.5"></div>
                     </div>
                 </div>
             </div>
@@ -298,6 +294,7 @@
     const DAFTAR_TIPE = Array.isArray(TIPE_API) && TIPE_API.length ? TIPE_API : TIPE_CADANGAN;
     const TIPE = Object.fromEntries(DAFTAR_TIPE.map((t) => [t.nilai, t.label]));
     TIPE.anggota_kegiatan = 'Anggota Kegiatan';
+    TIPE.pilihan = 'Pilihan';
     const bolehPilihAnggota = () => ['Kegiatan Mahasiswa', 'Kegiatan Dosen', 'Kegiatan Prodi'].includes($('kk-jenis').value) && kebutuhan() === 'kegiatan';
     // Tipe "pilihan baku": nilai => daftar pilihan (kosong bila isinya diambil dari tabel, mis. dosen)
     const BAKU = Object.fromEntries(DAFTAR_TIPE.filter((t) => t.baku).map((t) => [t.nilai, t.pilihan ?? []]));
@@ -313,6 +310,7 @@
     const banyak = (f) => f.tipe !== 'anggota_kegiatan' && f.banyak;
     let isian = (Array.isArray(ROW?.isian) ? ROW.isian : []).map((f) => ({
         id: f.id_isian_kategori ?? null, label: f.input ?? '', tipe: f.jenis_input in TIPE ? f.jenis_input : 'teks',
+        pilihanLama: f.jenis_input === 'pilihan', pilihan: f.pilihan ?? [],
         wajib: !!f.wajib, banyak: f.jumlah_isian === 0, buka: false,
     }));
 
@@ -321,6 +319,10 @@
     function renderDaftar() {
         const ul = $('ik-daftar');
         ul.innerHTML = isian.map((f, i) => {
+            const tipeTersedia = Object.entries(TIPE).filter(([tipe]) => {
+                if (tipe === 'pilihan') return f.pilihanLama;
+                return tipe !== 'anggota_kegiatan' || bolehPilihAnggota() || tipe === f.tipe;
+            });
             const editor = !f.buka ? '' : `
                 <div class="space-y-3 border-t border-[#EBEBEF] px-3 pb-3 pt-3">
                     <div>
@@ -332,7 +334,7 @@
                         <div>
                             <label class="mb-1 block text-xs font-semibold text-[#111]">Tipe</label>
                             <select data-f="tipe" class="h-9 w-full rounded-md border border-[#DEDEE3] bg-white px-2 text-sm outline-none focus:border-[#2277FF]">
-                                ${Object.entries(TIPE).filter(([v]) => v !== 'anggota_kegiatan' || bolehPilihAnggota() || v === f.tipe).map(([v, n]) => `<option value="${v}" ${v === f.tipe ? 'selected' : ''}>${n}</option>`).join('')}
+                                ${tipeTersedia.map(([v, n]) => `<option value="${v}" ${v === f.tipe ? 'selected' : ''}>${n}</option>`).join('')}
                             </select>
                         </div>
                         <div>
@@ -377,6 +379,8 @@
         jml.classList.toggle('hidden', isian.length === 0);
 
         renderForm();
+        renderChips();      // chip variabel ikut diperbarui
+        renderPratinjau();  // pratinjau surat ikut diperbarui
     }
 
     // Pratinjau form pengaju
@@ -398,11 +402,12 @@
                     kontrol = `<input disabled placeholder="Pilih ${kelompok} atau cari peserta satu per satu" class="${dasar}">`;
                     break;
                 }
-                default:
-                    // Tipe pilihan baku (daftar dari API); isinya bisa kosong bila diambil dari tabel (mis. dosen)
-                    kontrol = (f.tipe in BAKU)
-                        ? `<select disabled class="${dasar}"><option>Pilih ${esc(f.label.toLowerCase())}</option>${BAKU[f.tipe].map((o) => `<option>${esc(o)}</option>`).join('')}</select>`
+                default: {
+                    const opsi = f.tipe === 'pilihan' ? f.pilihan : BAKU[f.tipe];
+                    kontrol = Array.isArray(opsi)
+                        ? `<select disabled class="${dasar}"><option>Pilih ${esc(f.label.toLowerCase())}</option>${opsi.map((o) => `<option>${esc(o?.label ?? o)}</option>`).join('')}</select>`
                         : `<input type="text" disabled class="${dasar}">`;
+                }
             }
             // Isian "lebih dari satu" (selain berkas): kontrol + tombol tambah, seperti Anggota tim
             if (banyak(f) && f.tipe !== 'berkas') {
@@ -474,6 +479,8 @@
         f.label = e.target.value;
         segarkanBaris(i);
         renderForm();
+        renderChips();      // chip variabel langsung muncul saat admin mengetik nama isian
+        renderPratinjau();
     });
 
     $('ik-daftar').addEventListener('change', (e) => {
@@ -501,9 +508,33 @@
     $('kk-jenis').addEventListener('change', renderDaftar);
     document.querySelectorAll('input[name="kk-kebutuhan"]').forEach((input) => input.addEventListener('change', renderDaftar));
 
-    // ---------- Pratinjau surat ----------
+    // ---------- Pratinjau surat & chip variabel dinamis ----------
+    const VAR_BAWAAN = ['NAMA_PENGAJU', 'IDENTITAS', 'NAMA_KEGIATAN', 'TANGGAL', 'LOKASI', 'NOMOR_SURAT', 'TANGGAL_SURAT'];
+    const jadiVar = (teks) => String(teks ?? '')
+        .trim()
+        .toUpperCase()
+        .replace(/[^A-Z0-9]+/g, '_')
+        .replace(/^_|_$/g, '');
+
+    function daftarVariabel() {
+        // Anggota Kegiatan & Unggah berkas tidak punya nilai teks di surat, jadi tidak dibuatkan chip
+        const dinamis = isian
+            .filter((f) => !['anggota_kegiatan', 'berkas'].includes(f.tipe))
+            .map((f) => jadiVar(f.label))
+            .filter((v) => v && !VAR_BAWAAN.includes(v));
+        return [...new Set([...VAR_BAWAAN, ...dinamis])];
+    }
+
+    function renderChips() {
+        $('kk-chips').innerHTML = daftarVariabel()
+            .map((v) => `<button type="button" data-var="[${v}]" class="rounded-md bg-[#E3EDFF] px-2 py-1 text-[11px] font-semibold text-[#2277FF] hover:brightness-95">[${v}]</button>`)
+            .join('');
+    }
+
     function nilaiContoh(nama) {
-        return nama in SAMPLE ? SAMPLE[nama] : null;
+        if (nama in SAMPLE) return SAMPLE[nama];
+        const ketemu = isian.find((f) => jadiVar(f.label) === nama);
+        return ketemu ? `Contoh ${ketemu.label.trim()}` : null;
     }
 
     function renderPratinjau() {
@@ -516,7 +547,8 @@
         }
 
         // Escape dulu (aman XSS), baru ganti variabel dengan span
-        $('pv-isi').innerHTML = esc(teks).replace(/\[([A-Z][A-Z0-9_]*)\]/g, (m, nama) => {
+        // Pola [A-Z0-9_]+ (bukan wajib diawali huruf) supaya variabel dari isian berawalan angka, mis. [2_TIM], tetap terbaca
+        $('pv-isi').innerHTML = esc(teks).replace(/\[([A-Z0-9_]+)\]/g, (m, nama) => {
             const nilai = nilaiContoh(nama);
             if (nilai === null) return m;
             return raw
@@ -529,6 +561,7 @@
     $('kk-raw').addEventListener('change', renderPratinjau);
 
     // ---------- Sisipkan variabel di posisi kursor ----------
+    // Memakai delegasi event karena tombol chip dirender ulang oleh renderChips()
     $('kk-chips-wrap').addEventListener('click', (e) => {
         const b = e.target.closest('button[data-var]');
         if (!b) return;
@@ -552,8 +585,7 @@
     // Default "Butuh surat" (perilaku sekarang); data lama tanpa kebutuhan ikut default
     const kebAwal = ROW?.kebutuhan === 'kegiatan' ? 'kegiatan' : 'surat';
     document.querySelector(`input[name="kk-kebutuhan"][value="${kebAwal}"]`).checked = true;
-    renderDaftar();
-    renderPratinjau();
+    renderDaftar();   // sudah memanggil renderChips() dan renderPratinjau()
     bukaTab('data');
 
     // ---------- Simpan ----------

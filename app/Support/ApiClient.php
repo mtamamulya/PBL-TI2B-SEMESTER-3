@@ -21,6 +21,14 @@ class ApiClient
 {
     private function __construct(private readonly ?string $token) {}
 
+    /** Mode satu aplikasi: web dan API menggunakan deployment Laravel yang sama. */
+    public static function satuAplikasi(): bool
+    {
+        $api = rtrim((string) config('api_client.base_url'), '/');
+
+        return $api === '' || $api === rtrim((string) config('app.url'), '/').'/api/v1';
+    }
+
     /** Atas nama pengguna yang sedang login (token dari sesi). Tanpa token sesi, permintaan dikirim tanpa token. */
     public static function pengguna(): self
     {

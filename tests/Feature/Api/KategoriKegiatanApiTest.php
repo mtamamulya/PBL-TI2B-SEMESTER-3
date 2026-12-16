@@ -351,6 +351,32 @@ class KategoriKegiatanApiTest extends TestCase
         $this->assertDatabaseCount('isian_kategori', 2);
     }
 
+    public function test_edit_keeps_existing_legacy_choices_and_their_options(): void
+    {
+        DB::table('skim')->insert(['nama_skim' => 'Penelitian Terapan']);
+        DB::table('kelompok_bidang')->insert(['nama_kelompok_bidang' => 'Teknologi Informasi']);
+        $payload = $this->payload(['kebutuhan' => 'kegiatan', 'isian' => []]);
+        $id = $this->buat($payload);
+        foreach (['skim', 'kelompok_bidang'] as $nama) {
+            $field = IsianKategori::create(['id_kategori' => $id, 'input' => $nama, 'jenis_input' => 'pilihan']);
+            $payload['isian'][] = ['id_isian_kategori' => $field->getKey(), 'input' => $nama, 'jenis_input' => 'pilihan'];
+        }
+
+        $this->sebagai()->getJson(self::API.'/'.$id)->assertOk()
+            ->assertJsonPath('data.isian.0.jenis_input', 'pilihan')
+            ->assertJsonFragment(['nilai' => 'Penelitian Terapan', 'label' => 'Penelitian Terapan'])
+            ->assertJsonPath('data.isian.1.jenis_input', 'pilihan')
+            ->assertJsonFragment(['nilai' => 'Teknologi Informasi', 'label' => 'Teknologi Informasi']);
+
+        $this->putJson(self::API.'/'.$id, $payload)->assertOk()
+            ->assertJsonPath('data.isian.0.jenis_input', 'pilihan')
+            ->assertJsonPath('data.isian.1.jenis_input', 'pilihan');
+
+        $payload['isian'][] = ['input' => 'Pilihan baru', 'jenis_input' => 'pilihan'];
+        $this->putJson(self::API.'/'.$id, $payload)->assertUnprocessable()
+            ->assertJsonValidationErrors('isian.2.jenis_input');
+    }
+
     public function test_update_cannot_touch_a_field_of_another_category(): void
     {
         $id = $this->buat();
@@ -388,6 +414,51 @@ class KategoriKegiatanApiTest extends TestCase
     public function test_update_unknown_id_is_404(): void
     {
         $this->sebagai()->putJson(self::API.'/9999', $this->payload())->assertNotFound();
+    }
+
+    // ---------- template surat wajib untuk kebutuhan "surat" ----------
+
+    public function test_kategori_surat_tanpa_template_ditolak(): void
+    {
+        foreach (['', null, "  \n "] as $kosong) {
+            $this->sebagai()->postJson(self::API, $this->payload(['isi_surat' => $kosong]))
+                ->assertStatus(422)->assertJsonValidationErrors('isi_surat');
+        }
+
+        $this->assertDatabaseCount('kategori', 0);
+    }
+
+    public function test_kategori_kegiatan_tidak_wajib_template(): void
+    {
+        $this->sebagai()->postJson(self::API, $this->payload(['kebutuhan' => 'kegiatan', 'isi_surat' => null]))
+            ->assertCreated();
+    }
+
+    public function test_update_tidak_boleh_mengosongkan_template_kategori_surat(): void
+    {
+        $id = $this->buat();
+
+        $this->sebagai()->putJson(self::API.'/'.$id, $this->payload(['isi_surat' => '']))
+            ->assertStatus(422)->assertJsonValidationErrors('isi_surat');
+
+        $this->assertSame('Surat persetujuan', Kategori::find($id)->isi_surat);
+    }
+
+    public function test_update_tanpa_mengirim_template_memakai_template_tersimpan(): void
+    {
+        $id = $this->buat();
+        $tanpa = $this->payload(['deskripsi' => 'Baru']);
+        unset($tanpa['isi_surat']);
+
+        $this->sebagai()->putJson(self::API.'/'.$id, $tanpa)->assertOk();
+    }
+
+    public function test_mengubah_kategori_kegiatan_menjadi_surat_butuh_template(): void
+    {
+        $id = $this->buat(['kebutuhan' => 'kegiatan', 'isi_surat' => null]);
+
+        $this->sebagai()->putJson(self::API.'/'.$id, $this->payload(['kebutuhan' => 'surat', 'isi_surat' => null]))
+            ->assertStatus(422)->assertJsonValidationErrors('isi_surat');
     }
 
     // ---------- hapus ----------

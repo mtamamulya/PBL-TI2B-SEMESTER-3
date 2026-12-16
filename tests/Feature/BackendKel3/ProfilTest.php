@@ -7,9 +7,12 @@ use App\Models\Dosen;
 use App\Models\HistoriPangkatGolongan;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
+use Laravel\Sanctum\PersonalAccessToken;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -34,10 +37,12 @@ class ProfilTest extends TestCase
     public function test_dosen_mengubah_sandi_dengan_otp_email_melalui_sesi_profil(): void
     {
         Mail::fake();
+        config(['sanctum.stateful' => ['localhost']]);
         $user = $this->buatUserDosen();
         $url = '/api/v1/dosen/profil/ganti-sandi';
+        $tokenLama = $user->createToken('web')->plainTextToken;
         $this->actingAs($user, 'web')->withHeader('Origin', 'http://localhost')
-            ->withSession(['api_token' => $user->createToken('web')->plainTextToken]);
+            ->withSession(['api_token' => $tokenLama]);
         $this->postJson("$url/kirim-otp")->assertOk();
         $mail = Mail::sent(PasswordResetOtp::class)->sole();
         $this->assertTrue($mail->hasTo($user->email));
@@ -48,6 +53,8 @@ class ProfilTest extends TestCase
         $this->postJson("$url/verifikasi", ['otp' => $mail->code])->assertOk()->assertJsonPath('data.otp_id', $otpId);
         $response = $this->postJson("$url/simpan", $data + ['otp_id' => $otpId])->assertOk();
         $response->assertSessionHas('api_token', $response->json('data.token'));
+        $this->assertNull(PersonalAccessToken::findToken($tokenLama));
+        $this->assertSame($user->getKey(), PersonalAccessToken::findToken($response->json('data.token'))?->tokenable_id);
         $this->assertTrue(Hash::check($password, $user->fresh()->password));
         $this->postJson("$url/simpan", $data + ['otp_id' => $otpId])->assertUnprocessable();
     }
@@ -98,7 +105,7 @@ class ProfilTest extends TestCase
             ]);
     }
 
-    public function test_dosen_dapat_mengubah_nama_dan_field_lain_diabaikan(): void
+    public function test_dosen_tidak_dapat_mengubah_identitas_sendiri(): void
     {
         $user = $this->buatUserDosen('dosen.edit@polines.ac.id');
         $dosen = Dosen::create([
@@ -115,10 +122,67 @@ class ProfilTest extends TestCase
             'id_dosen' => 99999,
         ]);
 
-        $response->assertStatus(200)
-            ->assertJsonPath('data.nama', 'Nama Baru Gelar Baru')
+        $response->assertUnprocessable()->assertJsonValidationErrors('nama');
+        $this->assertSame('Nama Lama', $dosen->fresh()->nama);
+        $this->getJson('/api/v1/dosen/profil')->assertOk()
+            ->assertJsonPath('data.nama', 'Nama Lama')
             ->assertJsonPath('data.nip', '199002022015041002')
             ->assertJsonPath('data.id_dosen', $dosen->id_dosen);
+    }
+
+    private function dosenDenganFoto(): User
+    {
+        $user = $this->buatUserDosen();
+        $user->dosen()->create(['nama' => 'Dosen Uji', 'nip' => '199002022015041002']);
+        $user->update(['foto_profil' => 'foto-profil/lama.png']);
+        Storage::fake('public')->put($user->foto_profil, 'foto lama');
+        Sanctum::actingAs($user);
+
+        return $user;
+    }
+
+    public function test_foto_lama_diganti_setelah_foto_baru_tersimpan(): void
+    {
+        $user = $this->dosenDenganFoto();
+        $lama = $user->foto_profil;
+        $this->post('/api/v1/dosen/profil', [
+            '_method' => 'PATCH',
+            'foto_profil' => UploadedFile::fake()->image('baru.png'),
+        ])->assertOk();
+
+        $baru = $user->fresh()->foto_profil;
+        Storage::disk('public')->assertExists($baru)->assertMissing($lama);
+        $this->getJson('/api/v1/dosen/profil')->assertJsonPath('data.foto_profil', '/storage/'.$baru);
+    }
+
+    public function test_unggahan_gagal_tidak_menghapus_foto_lama(): void
+    {
+        $user = $this->dosenDenganFoto();
+        $disk = Storage::disk('public');
+        $gagal = \Mockery::mock($disk);
+        $gagal->shouldReceive('putFileAs')->once()->andReturn(false);
+        Storage::set('public', $gagal);
+
+        $this->patchJson('/api/v1/dosen/profil', [
+            'foto_profil' => UploadedFile::fake()->image('baru.png'),
+        ])->assertStatus(500)->assertJsonPath('message', 'Foto profil gagal diunggah.');
+
+        $this->assertSame('foto-profil/lama.png', $user->fresh()->foto_profil);
+        $disk->assertExists('foto-profil/lama.png');
+    }
+
+    public function test_gagal_menyimpan_akun_mempertahankan_foto_lama_dan_membersihkan_unggahan(): void
+    {
+        $user = $this->dosenDenganFoto();
+        $lama = $user->foto_profil;
+        User::updating(fn () => false);
+
+        $this->patchJson('/api/v1/dosen/profil', [
+            'foto_profil' => UploadedFile::fake()->image('baru.png'),
+        ])->assertStatus(500);
+
+        $this->assertSame($lama, $user->fresh()->foto_profil);
+        $this->assertSame([$lama], Storage::disk('public')->allFiles());
     }
 
     public function test_riwayat_pangkat_diurutkan_dari_terbaru_dan_kosong_mengembalikan_array_kosong(): void

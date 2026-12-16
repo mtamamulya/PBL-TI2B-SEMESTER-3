@@ -8,8 +8,10 @@ use App\Models\Kegiatan;
 use App\Models\Mahasiswa;
 use App\Models\Timeline;
 use App\Models\User;
+use App\Repositories\SuratPersetujuanStore;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class PengajuanKaprodiApiTest extends TestCase
@@ -43,7 +45,7 @@ class PengajuanKaprodiApiTest extends TestCase
         $nomor = str_pad((string) self::$urut, 4, '0', STR_PAD_LEFT);
 
         $jenis = JenisKegiatan::firstOrCreate(['nama_jenis_kegiatan' => 'Kegiatan Mahasiswa']);
-        $kategori = Kategori::firstOrCreate(
+        $kategori = Kategori::updateOrCreate(
             ['id_jenis_kegiatan' => $jenis->id_jenis_kegiatan, 'nama_kategori' => 'Lomba'],
             ['kebutuhan' => 'surat', 'isi_surat' => 'Surat tugas [NOMOR_SURAT]', 'lampiran_peserta' => false]
         );
@@ -108,7 +110,17 @@ class PengajuanKaprodiApiTest extends TestCase
     {
         $k = $this->buatPengajuan('direview', 'Kompetisi Nasional');
 
-        $this->sebagai()->postJson(self::API.'/'.$k->id_kegiatan.'/keputusan', [
+        Storage::fake('local');
+        $kaprodi = $this->pengguna('kaprodi');
+        $this->actingAs($kaprodi, 'sanctum')->postJson(self::API.'/'.$k->id_kegiatan.'/keputusan', [
+            'aksi' => 'setujui',
+        ])->assertUnprocessable()->assertJsonValidationErrors('tanda_tangan');
+        $this->assertSame('direview', $k->fresh()->statusTerkini->status);
+
+        $path = 'kaprodi/tanda-tangan/uji.png';
+        Storage::disk('local')->put($path, 'gambar uji');
+        $kaprodi->update(['tanda_tangan_path' => $path]);
+        $this->postJson(self::API.'/'.$k->id_kegiatan.'/keputusan', [
             'aksi' => 'setujui',
         ])->assertOk()
             ->assertJsonPath('data.status', 'diterima');
@@ -118,10 +130,38 @@ class PengajuanKaprodiApiTest extends TestCase
             'status' => 'diterima',
         ]);
 
+        $snap = app(SuratPersetujuanStore::class)->find((string) $k->getKey());
+        Storage::disk('local')->delete($path);
+        $this->assertSame('gambar uji', app(SuratPersetujuanStore::class)->gambar((string) $k->getKey(), $snap));
+
         // Tidak bisa disetujui ulang jika sudah diterima
         $this->sebagai()->postJson(self::API.'/'.$k->id_kegiatan.'/keputusan', [
             'aksi' => 'setujui',
         ])->assertStatus(409);
+    }
+
+    public function test_impor_arsip_asli_tidak_menimpa_surat_dan_tetap_terbaca_di_server_lain(): void
+    {
+        Storage::fake('local');
+        $id = (string) $this->buatPengajuan('diterima')->getKey();
+        $store = app(SuratPersetujuanStore::class);
+        $this->artisan('surat:impor-ttd', ['id' => $id])->assertFailed();
+        $this->assertDatabaseMissing('tanda_tangan_surat', ['id_kegiatan' => $id]);
+
+        $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGAAAAAEAAH2FzhVAAAAAElFTkSuQmCC');
+        $path = "surat/tanda-tangan/{$id}-asli.png";
+        Storage::disk('local')->put($path, $png);
+        Storage::disk('local')->put("surat/persetujuan/{$id}.json", json_encode([
+            'tanda_tangan_path' => $path,
+            'ditandatangani_pada' => now()->subMinute()->toIso8601String(),
+            'kaprodi' => ['nama' => 'Kaprodi Uji', 'nip' => '-'],
+        ]));
+        $this->artisan('surat:impor-ttd', ['id' => $id])->assertSuccessful();
+        Storage::fake('local');
+        $this->artisan('surat:impor-ttd', ['id' => $id])->assertSuccessful();
+        $snap = $store->find($id);
+        $this->assertSame($png, $store->gambar($id, $snap));
+        $this->assertSame('Kaprodi Uji', $snap['kaprodi']['nama']);
     }
 
     public function test_kaprodi_revision_returns_submission_to_admin_and_clears_sk(): void
@@ -139,5 +179,25 @@ class PengajuanKaprodiApiTest extends TestCase
             'id_kegiatan' => $k->id_kegiatan,
             'nomor_sk' => null,
         ]);
+    }
+
+    public function test_surat_tanpa_template_dapat_disorot_sebelum_paginasi_dan_dibuka(): void
+    {
+        $k = $this->buatPengajuan('direview', 'Tanpa template');
+        $this->buatPengajuan('direview', 'Pengajuan terbaru');
+        Kategori::where('id_kategori', $k->id_kategori)->update(['isi_surat' => '']);
+
+        $this->sebagai()->getJson(self::API.'?per_page=1&sorot='.$k->getKey())
+            ->assertOk()->assertJsonPath('data.0.id_kegiatan', $k->getKey());
+        $this->sebagai()->getJson(self::API.'/'.$k->getKey())->assertOk();
+    }
+
+    public function test_kegiatan_langsung_tidak_masuk_pengajuan_kaprodi(): void
+    {
+        $k = $this->buatPengajuan('direview', 'Magang Tanpa Surat');
+        Kategori::where('id_kategori', $k->id_kategori)->update(['kebutuhan' => 'kegiatan']);
+
+        $this->sebagai()->getJson(self::API)->assertOk()->assertJsonPath('meta.total', 0);
+        $this->sebagai()->getJson(self::API.'/'.$k->id_kegiatan)->assertNotFound();
     }
 }

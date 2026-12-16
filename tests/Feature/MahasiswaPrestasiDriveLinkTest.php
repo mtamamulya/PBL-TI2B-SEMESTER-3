@@ -58,6 +58,11 @@ class MahasiswaPrestasiDriveLinkTest extends TestCase
             ->assertSee('Tambah')
             ->assertSee('id="capaian" name="capaian"', false)
             ->assertDontSee('<select id="capaian"', false)
+            ->assertSee('Dokumen Pendukung')
+            ->assertSee('Nama Dokumen')
+            ->assertSee('Kategori Dokumen')
+            ->assertSee('Tautan Dokumen')
+            ->assertSee('Tambah Tautan Dokumen')
             ->assertDontSee('type="file"', false);
     }
 
@@ -65,11 +70,40 @@ class MahasiswaPrestasiDriveLinkTest extends TestCase
     {
         $this->post(route('mahasiswa.prestasi.simpan'), array_merge(
             $this->dataPrestasi([
-                ['url' => 'https://drive.google.com/file/d/example/view', 'jenis' => 'Sertifikat'],
+                ['url' => 'https://drive.google.com/file/d/example/view', 'jenis' => 'Sertifikat', 'nama' => 'Sertifikat Juara'],
             ]),
             ['capaian' => 'Best Paper']
         ))->assertRedirect(route('mahasiswa.prestasi'))
             ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('bukti_prestasi', ['nama_file' => 'Sertifikat Juara']);
+    }
+
+    public function test_submitted_prestasi_appears_in_student_notifications(): void
+    {
+        $this->withoutVite();
+        $this->post(route('mahasiswa.prestasi.simpan'), $this->dataPrestasi([
+            ['url' => 'https://drive.google.com/file/d/example/view', 'jenis' => 'Sertifikat'],
+        ]))->assertRedirect(route('mahasiswa.prestasi'));
+
+        $prestasi = Prestasi::query()->sole();
+        $this->get(route('mahasiswa.notifikasi'))
+            ->assertOk()
+            ->assertSee('Prestasi berhasil diajukan')
+            ->assertSee('Kompetisi Inovasi')
+            ->assertViewHas('notifikasi', function (array $notifikasi) use ($prestasi): bool {
+                $item = collect($notifikasi)->firstWhere('id', 'p-'.$prestasi->getKey());
+
+                return $item !== null
+                    && $item['type'] === 'prestasi'
+                    && $item['unread']
+                    && $item['href'] === route('mahasiswa.prestasi', ['detail' => $prestasi->getKey()], false);
+            });
+
+        $this->get(route('mahasiswa.prestasi', ['detail' => $prestasi->getKey()]))
+            ->assertOk()
+            ->assertViewHas('prestasiDetailId', $prestasi->getKey())
+            ->assertViewMissing('notifikasiTerbaru');
     }
 
     public function test_prestasi_form_only_lists_eligible_activities(): void
@@ -181,7 +215,7 @@ class MahasiswaPrestasiDriveLinkTest extends TestCase
             ->assertSessionHasErrors(['dokumen.0.jenis']);
     }
 
-    public function test_prestasi_requires_at_least_one_proof_link(): void
+    public function test_prestasi_requires_at_least_one_proof(): void
     {
         $this->from(route('mahasiswa.prestasi.tambah'))
             ->post(route('mahasiswa.prestasi.simpan'), $this->dataPrestasi([]))

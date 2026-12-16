@@ -2,10 +2,10 @@
 
 namespace Tests\Feature;
 
-use App\Http\Controllers\AdminAkreditasiController;
-use App\Http\Controllers\AdminMataKuliahController;
-use App\Http\Controllers\AkreditasiController;
-use App\Http\Controllers\KaprodiMataKuliahController;
+use App\Http\Controllers\Kelompok1\Admin\AdminAkreditasiController;
+use App\Http\Controllers\Kelompok1\Admin\AdminMataKuliahController;
+use App\Http\Controllers\Kelompok1\Kaprodi\KaprodiMataKuliahController;
+use App\Http\Controllers\Kelompok1\Landing\LandingKel1AkreditasiController;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -52,7 +52,7 @@ class MataKuliahAkreditasiWebApiTest extends TestCase
     private function akreditasi(array $ubah = []): array
     {
         return $ubah + [
-            'id_akreditasi' => 3, 'lembaga' => 'LAM INFOKOM', 'nomor_sk' => '123/SK', 'tahun_terbit' => 2024,
+            'id_akreditasi' => 3, 'lembaga' => 'LAM INFOKOM', 'peringkat' => 'Baik Sekali', 'nomor_sk' => '123/SK', 'tahun_terbit' => 2024,
             'berlaku_sampai' => '2029-12-31', 'status' => true, 'link' => 'http://x/a.pdf',
         ];
     }
@@ -121,10 +121,26 @@ class MataKuliahAkreditasiWebApiTest extends TestCase
         Http::fake(['*/akreditasi*' => Http::response($this->amplop([$this->akreditasi()]))]);
         $this->masuk(1);
 
-        $this->get(action([AdminAkreditasiController::class, 'index']))->assertOk()->assertViewHas('akreditasi', [[
-            'id' => '3', 'lembaga' => 'LAM INFOKOM', 'peringkat' => '', 'nomor_sk' => '123/SK',
+        $this->get(action([AdminAkreditasiController::class, 'index']))->assertOk()->assertSee('id="fPeringkat"', false)->assertViewHas('akreditasi', [[
+            'id' => '3', 'lembaga' => 'LAM INFOKOM', 'peringkat' => 'Baik Sekali', 'nomor_sk' => '123/SK',
             'year' => '2024', 'berlaku_sampai' => '2029-12-31', 'status' => 'aktif', 'pdf_url' => 'http://x/a.pdf',
         ]]);
+    }
+
+    public function test_form_akreditasi_admin_meneruskan_peringkat_saat_tambah_dan_edit(): void
+    {
+        $this->masuk(1);
+        Http::fake(fn (HttpRequest $r) => Http::response($this->amplop(
+            $r->method() === 'GET' ? [$this->akreditasi()] : $this->akreditasi()
+        )));
+
+        $data = ['lembaga' => 'LAM INFOKOM', 'year' => '2024'];
+        $this->postJson(route('admin.akreditasi.store'), $data + ['peringkat' => 'Baik Sekali'])
+            ->assertCreated()->assertJsonPath('item.peringkat', 'Baik Sekali');
+        $this->putJson(route('admin.akreditasi.update', 3), $data + ['peringkat' => 'Unggul'])->assertOk();
+
+        Http::assertSent(fn (HttpRequest $r) => $r->method() === 'POST' && $r['peringkat'] === 'Baik Sekali');
+        Http::assertSent(fn (HttpRequest $r) => $r->method() === 'PUT' && $r['peringkat'] === 'Unggul');
     }
 
     public function test_aktifkan_memanggil_api_lalu_mengirim_ulang_semua_baris(): void
@@ -136,6 +152,19 @@ class MataKuliahAkreditasiWebApiTest extends TestCase
             ->assertOk()->assertJsonPath('data.0.status', 'aktif');
 
         Http::assertSent(fn (HttpRequest $r) => $r->method() === 'POST' && str_ends_with($r->url(), '/akreditasi/3/aktifkan'));
+    }
+
+    public function test_kaprodi_melihat_akreditasi_dan_sertifikat_tanpa_kontrol_tulis(): void
+    {
+        Http::fake(['*/akreditasi*' => Http::response($this->amplop([$this->akreditasi()]))]);
+        $this->masuk(2);
+
+        $this->get(route('kaprodi.akreditasi'))->assertOk()
+            ->assertSee('<th>Peringkat</th>', false)->assertSee('Baik Sekali')->assertDontSee('id="fPeringkat"', false)
+            ->assertSee('LAM INFOKOM')->assertSee('Lihat PDF')
+            ->assertDontSee('id="btnAdd"', false)->assertDontSee('id="modalKonfirmasi"', false);
+        $this->postJson('/kaprodi/akreditasi')->assertMethodNotAllowed();
+        $this->postJson(route('admin.akreditasi.store'))->assertForbidden();
     }
 
     public function test_hapus_akreditasi_aktif_ditolak_422(): void
@@ -153,13 +182,13 @@ class MataKuliahAkreditasiWebApiTest extends TestCase
     {
         Http::fake(['*/akreditasi/aktif' => Http::response(['success' => false, 'message' => 'Belum ada', 'errors' => []], 404)]);
 
-        $this->get(action([AkreditasiController::class, 'index']))->assertOk()->assertViewHas('pdfUrl', null);
+        $this->get(action([LandingKel1AkreditasiController::class, 'index']))->assertOk()->assertViewHas('pdfUrl', null);
     }
 
     public function test_halaman_publik_akreditasi_503_bila_api_mati(): void
     {
         Http::fake(fn () => throw new ConnectionException('mati'));
 
-        $this->get(action([AkreditasiController::class, 'index']))->assertStatus(503);
+        $this->get(action([LandingKel1AkreditasiController::class, 'index']))->assertStatus(503);
     }
 }

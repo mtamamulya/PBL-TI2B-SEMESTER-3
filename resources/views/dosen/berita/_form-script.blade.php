@@ -10,7 +10,15 @@ document.addEventListener('alpine:init', () => {
                 const [opsi, detail] = await Promise.all([apiBerita('/opsi'), id ? apiBerita('/' + id) : null]);
                 this.kegiatanList = opsi.data.kegiatan;
                 this.prestasiList = opsi.data.prestasi;
-                this.kategoriList = opsi.data.kategori;
+                // Satu nama bisa mewakili beberapa ID master. Pertahankan ID asli saat mengedit draf.
+                const kategoriPerNama = new Map();
+                for (const kategori of opsi.data.kategori) {
+                    const nama = kategori.nama_kategori.trim().toLowerCase();
+                    if (!kategoriPerNama.has(nama) || String(kategori.id_kategori) === String(detail?.data?.id_kategori)) {
+                        kategoriPerNama.set(nama, kategori);
+                    }
+                }
+                this.kategoriList = Array.from(kategoriPerNama.values());
                 await this.$nextTick();
                 if (detail) {
                     const b = detail.data;
@@ -142,9 +150,9 @@ document.addEventListener('alpine:init', () => {
                 formData.append('id_kategori', this.sumber === 'mandiri' ? this.kategori : '');
                 if (id) formData.append('_method', 'PATCH');
 
-                const fotoInput = document.querySelector('input[name="foto"]');
+                const fotoInput = document.querySelector('input[name="sampul"]');
                 if (fotoInput && fotoInput.files[0]) {
-                    formData.append('foto', fotoInput.files[0]);
+                    formData.append('sampul', fotoInput.files[0]);
                 }
 
                 await apiBerita(id ? '/' + id : '', 'POST', formData);

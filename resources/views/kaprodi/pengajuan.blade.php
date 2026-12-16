@@ -109,10 +109,10 @@
     #tabel-wrap .dt-paging .dt-paging-button.next:hover:not(.disabled) { background-color: #BBD2F6 !important; }
 </style>
 
-<main class="flex flex-col gap-10 px-4 py-8 sm:px-6">
+<main class="flex flex-col gap-6 p-4 pb-10 sm:p-6">
     {{-- Header --}}
-    <div class="flex flex-col gap-2">
-        <h1 class="text-[32px] font-bold leading-[38px] tracking-[-0.2px]">Pengajuan Kegiatan</h1>
+    <div>
+        <h1 class="mt-[6px] text-[32px] font-bold leading-10 tracking-[-0.3px]">Pengajuan Kegiatan</h1>
         <x-admin.breadcrumb :items="[['Dashboard', 'kaprodi.dashboard'], ['Pengajuan Kegiatan']]" />
     </div>
 
@@ -161,6 +161,7 @@
         </div>
 
         {{-- Tabel (isi <tbody> dan paginasi dibuat otomatis oleh DataTables) --}}
+        @include('admin-kaprodi.sorot-pengajuan')
         <div id="tabel-wrap">
             <table id="tabel">
                 <thead>
@@ -190,6 +191,7 @@
 
     var STATUS = {
         'Diajukan':  'border-[#AAC8F8] bg-[#CDDEF9] text-[#2277FF]',
+        'Menunggu Tanda Tangan': 'border-[#AAC8F8] bg-[#CDDEF9] text-[#2277FF]',
         'Direvisi':  'border-[#FAD4A8] bg-[#FBE5CB] text-[#854700]',
         'Disetujui': 'border-[#D6EDB5] bg-[#E6F3D3] text-[#4C7D08]',
         'Ditolak':   'border-[#FAA8A8] bg-[#FBCBCB] text-[#FF3F3F]'
@@ -200,6 +202,14 @@
 
     // Nilai filter (tab status + 2 dropdown), dicek dari data asli baris
     var filter = { tab: 'Semua', semester: '', jenis: '' };
+
+    // Pengajuan yang belum ditandatangani kaprodi ikut masuk tab "Diajukan"
+    var DIAJUKAN = ['Diajukan', 'Menunggu Tanda Tangan'];
+    function cocokTab(status) {
+        if (filter.tab === 'Semua') return true;
+        if (filter.tab === 'Diajukan') return DIAJUKAN.indexOf(status) !== -1;
+        return status === filter.tab;
+    }
 
     function esc(s) {
         return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -225,7 +235,7 @@
     /* ---------- Filter tab status + semester + jenis pengaju (didaftarkan SEBELUM tabel dibuat) ---------- */
     DataTable.ext.search.push(function (settings, searchData, dataIndex, r) {
         if (settings.nTable.id !== 'tabel') return true;
-        return (filter.tab === 'Semua' || r.status === filter.tab) &&
+        return cocokTab(r.status) &&
                (!filter.semester || r.semester === filter.semester) &&
                (!filter.jenis || r.jenis_pengaju === filter.jenis);
     });
@@ -264,6 +274,9 @@
         ],
         // Tooltip: arahkan kursor ke teks yang terpotong "..." -> muncul teks lengkapnya
         createdRow: function (tr, r) {
+            if (String(r.id) === @js((string) ($sorot ?? ''))) {
+                tr.setAttribute('aria-current', 'true');
+            }
             var td = tr.children;
             td[0].title = r.nama || '';
             td[1].title = r.kategori || '';

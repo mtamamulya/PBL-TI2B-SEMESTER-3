@@ -2,6 +2,7 @@
 
 namespace App\Repositories;
 
+use App\BackendKel1\PenetapanPengajaran\PengampuPaket;
 use App\Models\Mahasiswa;
 use App\Models\Prodi;
 use App\Support\NimMahasiswa;
@@ -212,8 +213,11 @@ class PenempatanKelasMahasiswa
             'id_tahun_akademik' => $idTahunAkademik,
         ];
 
-        $id = DB::table('enrollment_tingkat_kelas')->where($kunci)->value('id_enrollment_tingkat_kelas')
-            ?: DB::table('enrollment_tingkat_kelas')->insertGetId($kunci + ['created_at' => now(), 'updated_at' => now()]);
+        $id = DB::table('enrollment_tingkat_kelas')->where($kunci)->value('id_enrollment_tingkat_kelas');
+        if (! $id) {
+            $id = DB::table('enrollment_tingkat_kelas')->insertGetId($kunci + ['created_at' => now(), 'updated_at' => now()]);
+            PengampuPaket::untukKelasBaru($id, $idTahunAkademik, $idProdi, $tingkat);
+        }
 
         return (int) $id;
     }

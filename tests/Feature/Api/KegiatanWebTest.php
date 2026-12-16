@@ -8,6 +8,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
@@ -191,13 +192,72 @@ class KegiatanWebTest extends TestCase
                 && $d['riwayat'] === ['Diajukan — 1 Oktober 2026']);
     }
 
+    public static function kombinasiDetailKegiatan(): iterable
+    {
+        foreach (['admin' => 1, 'kaprodi' => 2] as $role => $idRole) {
+            foreach (['dosen', 'mahasiswa', 'prodi'] as $jenis) {
+                yield "$role $jenis" => [$role, $idRole, $jenis];
+            }
+        }
+    }
+
+    #[DataProvider('kombinasiDetailKegiatan')]
+    public function test_detail_menyembunyikan_metadata_lampiran_dan_menonaktifkan_aksi_tanpa_url(string $role, int $idRole, string $jenis): void
+    {
+        $detail = $this->detail([
+            'jenis' => $jenis,
+            'dokumen' => [
+                ['nama' => 'Lampiran tanpa alamat', 'kategori' => 'Dokumentasi', 'url' => null],
+                ['nama' => 'Lampiran alamat kosong', 'kategori' => 'Dokumentasi', 'url' => ' '],
+                ['nama' => 'Surat Tugas.pdf', 'kategori' => 'Surat Tugas', 'url' => 'https://contoh.test/surat.pdf'],
+            ],
+        ]);
+        $detail['data']['isian'][] = ['input' => ' Documents ', 'isian' => '[{"name":"Metadata lama tersembunyi"}]'];
+        Http::fake(['*/admin/kegiatan/12' => Http::response($detail)]);
+
+        $response = $this->masuk($idRole, $role)->get("/$role/kegiatan/$jenis/12")
+            ->assertOk()
+            ->assertViewIs("$role.kegiatan-detail")
+            ->assertSeeText('Dokumentasi Kegiatan')
+            ->assertSee("/$role/kegiatan/12/dokumentasi", false)
+            ->assertViewHas('d', fn ($d) => ! array_key_exists('Documents', $d['info']) && $d['info']['Penyelenggara'] === 'Polines')
+            ->assertDontSeeText('Metadata lama tersembunyi')
+            ->assertSeeText('Lampiran tanpa alamat')
+            ->assertSeeText('Lampiran alamat kosong')
+            ->assertSee('href="https://contoh.test/surat.pdf" target="_blank"', false)
+            ->assertDontSee('href="#" target="_blank"', false);
+
+        $this->assertSame(2, substr_count($response->getContent(), '<button type="button" disabled title="Tautan dokumen tidak tersedia"'));
+    }
+
     public function test_kaprodi_detail_of_a_student_activity(): void
     {
         Http::fake(['*/admin/kegiatan/9' => Http::response($this->detail(['id' => '9', 'jenis' => 'mahasiswa', 'nama' => 'Hackathon']))]);
 
         $this->kaprodi()->get(route('kaprodi.kegiatan.mahasiswa.show', 9))
             ->assertOk()
-            ->assertViewHas('d', fn ($d) => $d['judul'] === 'Hackathon' && $d['jenis'] === 'Kegiatan mahasiswa');
+            ->assertViewHas('d', fn ($d) => $d['judul'] === 'Hackathon'
+                && $d['jenis'] === 'mahasiswa'
+                && $d['info']['Jenis'] === 'Kegiatan mahasiswa');
+    }
+
+    public function test_detail_tanpa_pemilik_menampilkan_pencatat_dengan_daftar_anggota_kosong(): void
+    {
+        Http::fake([
+            '*/admin/kegiatan/12' => Http::response($this->detail([
+                'dicatat_tanpa_pemilik' => true, 'pengaju' => 'admin@test.local', 'anggota' => [],
+            ])),
+            '*/admin/kegiatan/9' => Http::response($this->detail([
+                'jenis' => 'mahasiswa', 'dicatat_tanpa_pemilik' => true, 'pengaju' => 'kaprodi@test.local', 'anggota' => [],
+            ])),
+        ]);
+
+        $this->admin()->get(route('admin.kegiatan.dosen.detail.show', 12))
+            ->assertOk()->assertSeeText('Pencatat')->assertSeeText('Tidak ada anggota.')
+            ->assertViewHas('d', fn ($d) => $d['info']['Pencatat'] === 'admin@test.local' && $d['anggota'] === []);
+        $this->kaprodi()->get(route('kaprodi.kegiatan.mahasiswa.show', 9))
+            ->assertOk()->assertSeeText('Pencatat')->assertSeeText('Tidak ada anggota.')
+            ->assertViewHas('d', fn ($d) => $d['pengaju'] === 'kaprodi@test.local' && $d['anggota'] === []);
     }
 
     public function test_detail_is_404_when_api_says_so(): void
@@ -356,13 +416,16 @@ class KegiatanWebTest extends TestCase
     public function test_admin_dan_kaprodi_menerima_isian_dari_api_detail_kategori(): void
     {
         $field = ['id_isian_kategori' => 42, 'input' => 'Lokasi', 'jenis_input' => 'teks', 'wajib' => true, 'jumlah_isian' => 1, 'pilihan' => null];
+        $skim = ['id_isian_kategori' => 43, 'input' => 'skim', 'jenis_input' => 'pilihan', 'pilihan' => [['nilai' => 'Penelitian Terapan', 'label' => 'Penelitian Terapan']]];
+        $bidang = ['id_isian_kategori' => 44, 'input' => 'kelompok_bidang', 'jenis_input' => 'pilihan', 'pilihan' => [['nilai' => 'Teknologi Informasi', 'label' => 'Teknologi Informasi']]];
+        $fields = [$field, $skim, $bidang];
         Http::fake([
-            '*/kategori-kegiatan/3' => Http::response(['data' => ['kebutuhan' => 'kegiatan', 'isian' => [$field]]]),
+            '*/kategori-kegiatan/3' => Http::response(['data' => ['kebutuhan' => 'kegiatan', 'isian' => $fields]]),
             '*/kategori-kegiatan/4' => Http::response(['data' => ['kebutuhan' => 'surat', 'isian' => []]]),
         ]);
 
-        $this->admin()->getJson(route('admin.kegiatan.create.kategori', 3))->assertExactJson(['isian' => [$field]]);
-        $this->kaprodi()->getJson(route('kaprodi.kegiatan.create.kategori', 3))->assertExactJson(['isian' => [$field]]);
+        $this->admin()->getJson(route('admin.kegiatan.create.kategori', 3))->assertExactJson(['isian' => $fields]);
+        $this->kaprodi()->getJson(route('kaprodi.kegiatan.create.kategori', 3))->assertExactJson(['isian' => $fields]);
         $this->kaprodi()->getJson(route('kaprodi.kegiatan.create.kategori', 4))->assertNotFound();
         Http::assertSent(fn (Request $request) => $request->method() === 'GET'
             && str_ends_with($request->url(), '/kategori-kegiatan/3')
@@ -467,5 +530,28 @@ class KegiatanWebTest extends TestCase
             ->assertSessionHasErrors(['anggota', 'id_kategori']);
 
         Http::assertNothingSent();
+    }
+
+    public function test_dokumentasi_kedua_peran_menggunakan_token_sesi_dan_berkas_privat(): void
+    {
+        Http::fake(['*/admin/kegiatan/12/dokumentasi*' => function (Request $req) {
+            $this->assertTrue($req->hasHeader('Authorization', 'Bearer token-uji'));
+            if ($req->method() === 'GET' && str_contains($req->url(), '/dokumentasi/7')) {
+                return Http::response('%PDF-1.4', 200, ['Content-Type' => 'application/pdf', 'Content-Disposition' => 'attachment; filename=arsip.pdf']);
+            }
+            if ($req->method() === 'POST') {
+                $this->assertTrue($req->hasFile('file'));
+            }
+
+            return Http::response(['success' => true, 'data' => []]);
+        }]);
+        foreach (['admin' => 1, 'kaprodi' => 2] as $role => $id) {
+            $this->masuk($id, $role);
+            $url = "/$role/kegiatan/12/dokumentasi";
+            $this->getJson($url)->assertOk();
+            $this->postJson($url, ['file' => UploadedFile::fake()->create('arsip.pdf', 10240)])->assertCreated();
+            $this->get("$url/7?unduh=1")->assertOk()->assertDownload('arsip.pdf')->assertContent('%PDF-1.4');
+            $this->deleteJson("$url/7")->assertOk();
+        }
     }
 }

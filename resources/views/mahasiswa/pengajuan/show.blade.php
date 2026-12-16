@@ -38,14 +38,70 @@
                 <h1 class="text-[26px] font-bold leading-9">Detail pengajuan</h1>
                 <span class="rounded-full px-2.5 py-1 text-xs font-semibold {{ $badge[$status] }}">{{ $status }}</span>
                 <div class="ml-auto flex flex-wrap items-center gap-2">
-                    <form method="POST" action="{{ route('pengajuan.destroy', $row['id']) }}"
-                          onsubmit="return confirm('Yakin ingin menghapus pengajuan ini? Tindakan ini tidak dapat dibatalkan.')">
-                        @csrf
-                        @method('DELETE')
-                        <button type="submit" class="flex h-10 items-center gap-2 rounded-lg border border-[#FECACA] bg-white px-4 text-sm font-semibold text-[#B91C1C] hover:bg-[#FEF2F2]">
-                            <i class="ti ti-trash text-base"></i>Hapus pengajuan
-                        </button>
-                    </form>
+                    <div x-data="{ openHapus: false, submitting: false }" class="inline-flex">
+    <form x-ref="formHapus" method="POST" action="{{ route('pengajuan.destroy', $row['id']) }}">
+        @csrf
+        @method('DELETE')
+        <button type="button"
+                @click="openHapus = true"
+                class="flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-4 text-sm font-semibold text-[#DC2626] transition hover:bg-[#FEE2E2]">
+            <i class="ti ti-trash text-base"></i>Hapus pengajuan
+        </button>
+    </form>
+
+    <div x-show="openHapus"
+         x-cloak
+         @keydown.escape.window="if (!submitting) openHapus = false"
+         class="fixed inset-0 z-50 flex items-center justify-center p-4"
+         role="dialog"
+         aria-modal="true"
+         aria-labelledby="modal-hapus-title">
+        <div x-show="openHapus"
+             x-transition.opacity.duration.150ms
+             @click="if (!submitting) openHapus = false"
+             class="fixed inset-0 bg-gray-900/50 backdrop-blur-xs"></div>
+
+        <div x-show="openHapus"
+             x-transition:enter="transition ease-out duration-150"
+             x-transition:enter-start="opacity-0 scale-95"
+             x-transition:enter-end="opacity-100 scale-100"
+             x-transition:leave="transition ease-in duration-100"
+             x-transition:leave-start="opacity-100 scale-100"
+             x-transition:leave-end="opacity-0 scale-95"
+             class="relative z-10 w-full max-w-md rounded-2xl border border-gray-200 bg-white p-6 shadow-xl">
+            <div class="flex items-start gap-4">
+                <span class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-[#FEF2F2] text-[#DC2626]">
+                    <i class="ti ti-alert-triangle text-2xl"></i>
+                </span>
+                <div class="min-w-0 flex-1">
+                    <h2 id="modal-hapus-title" class="text-lg font-bold text-gray-900">
+                        Hapus Pengajuan?
+                    </h2>
+                    <p class="mt-1.5 text-sm leading-relaxed text-gray-600">
+                        Yakin ingin menghapus pengajuan <strong class="font-semibold text-gray-900">{{ $row['title'] ?? 'ini' }}</strong>? Tindakan ini tidak dapat dibatalkan.
+                    </p>
+                </div>
+            </div>
+
+            <div class="mt-6 flex items-center justify-end gap-2.5">
+                <button type="button"
+                        :disabled="submitting"
+                        @click="openHapus = false"
+                        class="inline-flex h-10 cursor-pointer items-center justify-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50">
+                    Batal
+                </button>
+                <button type="button"
+                        :disabled="submitting"
+                        @click="submitting = true; $refs.formHapus.submit()"
+                        class="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#DC2626] px-4 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60">
+                    <i class="ti ti-trash text-base"></i>
+                    <span x-text="submitting ? 'Menghapus...' : 'Ya, Hapus'"></span>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
                     @if ($row['editable'])
                         <a href="{{ route('pengajuan.edit', $row['id']) }}" class="flex h-10 items-center gap-2 rounded-lg bg-[#2563EB] px-4 text-sm font-semibold text-white">
                             <i class="ti ti-pencil text-base"></i>Edit pengajuan
@@ -58,6 +114,12 @@
                     @endif
                 </div>
             </div>
+            <x-mahasiswa.breadcrumb :items="[
+                ['Dashboard', 'mahasiswa.dashboard'],
+                ['Pengajuan', 'pengajuan.index'],
+                ['Kegiatan Mahasiswa', 'pengajuan.index'],
+                ['Detail Pengajuan'],
+            ]" />
             <p class="text-[13px] leading-5 text-[#6B7280]">Informasi dokumen dan perkembangan proses pengajuan Anda.</p>
         </div>
     </div>

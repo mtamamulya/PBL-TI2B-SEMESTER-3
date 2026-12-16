@@ -19,7 +19,9 @@ class DashboardController extends Controller
         $nomorIdentitas = $user?->mahasiswa?->nim
             ?? ($user?->dosen ? $user->dosen->nip : ($user ? '—' : config('mahasiswa.nim')));
         $angkatan = $user?->mahasiswa?->tahun_masuk ?? ($user ? '—' : config('mahasiswa.angkatan'));
-        $statusAkun = $user ? ($user->status ? 'Aktif' : 'Nonaktif') : config('mahasiswa.status');
+        $statusAkademik = $user
+            ? ($user->mahasiswa?->status_mahasiswa ?? 'Belum terhubung')
+            : config('mahasiswa.status');
 
         if (! $user) {
             return view('mahasiswa.dashboard.dashboard', [
@@ -30,7 +32,8 @@ class DashboardController extends Controller
                 'labelIdentitas' => $labelIdentitas,
                 'nomorIdentitas' => $nomorIdentitas,
                 'angkatan' => $angkatan,
-                'statusAkun' => $statusAkun,
+                'statusAkademik' => $statusAkademik,
+                'lastLoginAt' => null,
                 'pengajuanRoute' => 'pengajuan.index',
                 'totalPengajuan' => 0,
                 'totalKegiatan' => 0,
@@ -39,13 +42,8 @@ class DashboardController extends Controller
             ]);
         }
 
+        $pengajuan = app(PengajuanController::class)->dashboardItems();
         $query = Kegiatan::untukUser($user);
-        // Pengajuan adalah kegiatan yang dibuat oleh akun ini, bukan yang hanya diikuti.
-        $pengajuan = Kegiatan::where('id_user', $user->getKey());
-        $semesterStart = now()->startOfYear()->month(now()->month >= 8 ? 8 : (now()->month >= 2 ? 2 : 8));
-        if (now()->month === 1) {
-            $semesterStart->subYear();
-        }
 
         return view('mahasiswa.dashboard.dashboard', [
             'user' => $user,
@@ -55,14 +53,13 @@ class DashboardController extends Controller
             'labelIdentitas' => $labelIdentitas,
             'nomorIdentitas' => $nomorIdentitas,
             'angkatan' => $angkatan,
-            'statusAkun' => $statusAkun,
+            'statusAkademik' => $statusAkademik,
+            'lastLoginAt' => $user->latestSuccessfulLoginAt(),
             'pengajuanRoute' => $user->dosen ? 'pengajuan.dosen' : 'pengajuan.index',
-            'totalPengajuan' => (clone $pengajuan)->whereBetween('created_at', [now()->startOfMonth(), now()->endOfMonth()])->count(),
+            'totalPengajuan' => (clone $query)->pengajuanAktif()->count(),
             'totalKegiatan' => (clone $query)->count(),
-            'totalPrestasi' => Prestasi::query()->untukUser($user)
-                ->whereBetween('tanggal_mulai', [$semesterStart->toDateString(), $semesterStart->copy()->addMonths(6)->subDay()->toDateString()])
-                ->count(),
-            'pengajuanTerbaru' => $pengajuan->with('statusTerkini')->latest('created_at')->orderByDesc('id_kegiatan')->limit(5)->get(),
+            'totalPrestasi' => Prestasi::query()->untukUser($user)->count(),
+            'pengajuanTerbaru' => $pengajuan->take(5),
         ]);
     }
 }

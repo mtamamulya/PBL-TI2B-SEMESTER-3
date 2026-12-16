@@ -43,7 +43,10 @@ class AksesDosenTest extends TestCase
 
     public function test_mahasiswa_bisa_login_tetapi_tidak_bisa_membuka_opsi_dosen(): void
     {
-        $token = $this->login($this->akun('mahasiswa'));
+        $user = $this->akun('mahasiswa');
+        $token = $this->login($user);
+
+        $this->assertNotNull($user->fresh()->last_login);
 
         $this->withToken($token)->getJson(self::OPSI)
             ->assertForbidden()->assertJsonPath('success', false);

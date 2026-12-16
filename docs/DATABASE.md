@@ -38,7 +38,7 @@ Migrasi yang sudah ada membentuk kelompok tabel berikut:
 
 | Kelompok | Tabel |
 |----------|-------|
-| Akun | `roles`, `users`, `password_reset_tokens`, `sessions` |
+| Akun | `roles`, `users`, `user_profile_photos`, `password_reset_tokens`, `sessions` |
 | Referensi akademik | `prodi`, `tahun_akademik`, `tingkat`, `kelas`, `kurikulum`, `mata_kuliah`, `skim`, `kelompok_bidang` |
 | Enrolmen | `enrollment_tingkat_kelas`, `enrollment_mahasiswa_tingkat_kelas`, `enrollment_mata_kuliah`, `enrollment_kelas_mata_kuliah` |
 | Kegiatan dan status | `jenis_kegiatan`, `kategori`, `kegiatan`, `detail_kegiatan`, `anggota_kegiatan`, `timeline` |
@@ -72,6 +72,11 @@ dan waktu login. Password tidak pernah dicatat. `otp_codes` menyimpan hash
 OTP, masa berlaku, jumlah percobaan, waktu pengiriman/verifikasi, dan waktu
 konsumsi; OTP berlaku 5 menit, maksimal 3 percobaan, dan jeda kirim ulang
 60 detik.
+
+`user_profile_photos` menyimpan isi foto profil (`image_data`, MEDIUMBLOB pada
+MySQL/TiDB) dan MIME type per `id_user`. Foto profil baru dibaca dari database
+bersama; kolom `users.foto_profil` hanya dipertahankan sebagai fallback path
+untuk foto lama yang masih berada di disk `public`.
 
 ---
 

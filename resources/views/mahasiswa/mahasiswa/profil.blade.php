@@ -28,20 +28,18 @@
 
 <div class="mx-auto flex w-full max-w-7xl flex-col gap-6"
      x-data="profilMahasiswa()"
-     x-on:keydown.escape.window="close(); openPhotoModal = false">
-
-    {{-- Tombol Kembali --}}
-    <a href="{{ url('/mahasiswa/dashboard') }}"
-       class="inline-flex w-fit items-center gap-1.5 text-xs font-semibold text-[#6B7280] transition hover:text-[#111827]">
-        <svg class="size-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
-        Kembali
-    </a>
+     x-on:keydown.escape.window="close(); openPhotoModal = false; openLogoutModal = false">
 
     {{-- Judul & tombol aksi --}}
     <div class="flex flex-wrap items-center justify-between gap-4">
         <div>
             <h1 class="text-xl font-bold text-[#111827] sm:text-2xl">Profil mahasiswa</h1>
             <p class="mt-0.5 text-xs text-[#6B7280]">Informasi identitas dan status akademikmu dalam satu tempat.</p>
+            <x-mahasiswa.breadcrumb :items="[
+                ['Dashboard', 'mahasiswa.dashboard'],
+                ['Mahasiswa', 'mahasiswa.index'],
+                ['Profil Mahasiswa'],
+            ]" />
         </div>
 
         <div class="flex items-center gap-2">
@@ -51,22 +49,25 @@
                 Ubah Kata Sandi
             </button>
             @if (Route::has('logout'))
-                <form method="POST" action="{{ route('logout') }}" class="inline">
-                @csrf
-                <button type="submit"
+                <button type="button" x-on:click="openLogoutModal = true"
                         class="flex items-center gap-1.5 rounded-xl bg-[#EF4444] px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-red-600">
                     <svg class="size-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
                     Keluar
                 </button>
-                </form>
             @endif
         </div>
     </div>
 
+    @if (! empty($profileIncomplete))
+        <div role="status" class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+            Data profil mahasiswa belum terhubung ke akun ini. Beberapa informasi seperti NIM, angkatan, dan program studi belum tersedia. Silakan hubungi admin akademik untuk menyinkronkan data.
+        </div>
+    @endif
+
     {{-- Kartu foto profil --}}
     <section class="flex flex-col items-center gap-3 rounded-2xl border border-[#E5E7EB] bg-white p-6 text-center shadow-xs sm:p-8">
         <div class="relative size-20 sm:size-24">
-            <div class="flex size-full items-center justify-center overflow-hidden rounded-2xl border border-[#E5E7EB] bg-[#E0E7FF] text-2xl font-bold text-[#2563EB] shadow-xs sm:text-3xl">
+            <div class="flex size-full items-center justify-center overflow-hidden rounded-full border border-[#E5E7EB] bg-[#E0E7FF] text-2xl font-bold text-[#2563EB] shadow-xs sm:text-3xl">
                 <template x-if="previewPhoto">
                     <img :src="previewPhoto" alt="Foto profil" class="size-full object-cover">
                 </template>
@@ -103,10 +104,6 @@
                 <span class="text-xs font-medium text-[#6B7280]">Email</span>
                 <p class="mt-1 text-xs font-bold break-all text-[#111827] sm:text-sm">{{ $email }}</p>
                 <span class="mt-0.5 block text-[10px] text-[#9CA3AF]">Email mahasiswa</span>
-                <button type="button" x-on:click="bukaModalGantiEmail()"
-                        class="mt-2 text-[11px] font-semibold text-[#2563EB] hover:underline">
-                    Ubah email
-                </button>
             </div>
 
             <div class="rounded-xl border border-[#F3F4F6] bg-[#F9FAFB] p-3.5">
@@ -136,66 +133,43 @@
         </div>
     </section>
 
-    {{-- ================= MODAL: UBAH EMAIL ================= --}}
-    <div x-show="emailChangeOpen" x-cloak x-transition.opacity
-         class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
-         x-on:click.self="tutupModalGantiEmail()">
-        <div role="dialog" aria-modal="true" class="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl sm:p-6">
-            <div class="flex items-center justify-between border-b border-[#F3F4F6] pb-3">
-                <div>
-                    <h3 class="text-base font-bold text-[#111827]">Ubah email akun</h3>
-                    <p class="mt-1 text-xs text-[#6B7280]">Email baru perlu diverifikasi sebelum digunakan untuk OTP.</p>
+    {{-- ================= MODAL: KONFIRMASI KELUAR (LOGOUT) ================= --}}
+    @if (Route::has('logout'))
+        <div x-show="openLogoutModal" x-cloak x-transition.opacity
+             class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+             x-on:click.self="openLogoutModal = false">
+            <div role="alertdialog" aria-modal="true" aria-labelledby="judul-logout"
+                 class="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+                <div class="flex items-start gap-3.5">
+                    <div class="flex size-11 shrink-0 items-center justify-center rounded-full bg-red-100 text-[#EF4444]">
+                        <svg class="size-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
+                        </svg>
+                    </div>
+                    <div class="flex flex-col gap-1">
+                        <h3 id="judul-logout" class="text-base font-bold text-[#111827] sm:text-lg">Keluar dari aplikasi?</h3>
+                        <p class="text-xs leading-relaxed text-[#6B7280]">
+                            Apakah Anda yakin ingin keluar dari akun ini? Anda perlu masuk kembali untuk mengakses halaman mahasiswa.
+                        </p>
+                    </div>
                 </div>
-                <button type="button" aria-label="Tutup" x-on:click="tutupModalGantiEmail()"
-                        class="rounded-lg p-1 text-[#9CA3AF] hover:bg-gray-100">
-                    <svg class="size-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-                </button>
-            </div>
 
-            <div class="flex flex-col gap-4 py-5">
-                <template x-if="emailChangeStep === 1">
-                    <div class="flex flex-col gap-2">
-                        <label for="email-baru" class="text-xs font-semibold text-[#111827]">Email baru</label>
-                        <input id="email-baru" type="email" x-model.trim="emailBaru" autocomplete="email"
-                               placeholder="nama@contoh.ac.id"
-                               class="rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm outline-none focus:border-[#2563EB]">
-                        <p class="text-[11px] text-[#6B7280]">Kami akan mengirim kode verifikasi ke alamat ini.</p>
-                    </div>
-                </template>
-
-                <template x-if="emailChangeStep === 2">
-                    <div class="flex flex-col gap-2">
-                        <label for="email-otp" class="text-xs font-semibold text-[#111827]">Kode OTP</label>
-                        <p class="text-xs text-[#6B7280]">Masukkan kode yang dikirim ke <span class="font-semibold text-[#111827]" x-text="emailBaru"></span>. Kode berlaku 5 menit.</p>
-                        <input id="email-otp" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6"
-                               x-model="emailOtp" x-on:input="emailOtp = emailOtp.replace(/[^0-9]/g, '').slice(0, 6)"
-                               autocomplete="one-time-code" placeholder="6 digit"
-                               class="rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm tracking-widest outline-none focus:border-[#2563EB]">
-                        <button type="button" x-on:click="kirimOtpEmailBaru()" :disabled="emailChangeLoading"
-                                class="w-fit text-xs font-semibold text-[#2563EB] hover:underline disabled:opacity-50">
-                            Kirim ulang kode
+                <div class="mt-6 flex items-center justify-end gap-2 border-t border-[#F3F4F6] pt-4">
+                    <button type="button" x-on:click="openLogoutModal = false"
+                            class="rounded-xl border border-[#E5E7EB] bg-white px-4 py-2 text-xs font-semibold text-[#4B5563] transition hover:bg-gray-50">
+                        Batal
+                    </button>
+                    <form method="POST" action="{{ route('logout') }}" class="inline">
+                        @csrf
+                        <button type="submit"
+                                class="rounded-xl bg-[#EF4444] px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-red-600">
+                            Ya, Keluar
                         </button>
-                    </div>
-                </template>
-
-                <p x-show="emailChangeError" x-cloak x-text="emailChangeError"
-                   class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[11px] font-semibold text-red-700"></p>
-            </div>
-
-            <div class="flex items-center justify-end gap-2 border-t border-[#F3F4F6] pt-4">
-                <button type="button" x-on:click="tutupModalGantiEmail()"
-                        class="rounded-lg border border-[#E5E7EB] px-4 py-2 text-xs font-semibold text-[#4B5563] hover:bg-gray-50">
-                    Batal
-                </button>
-                <button type="button"
-                        x-on:click="emailChangeStep === 1 ? kirimOtpEmailBaru() : verifikasiEmailBaru()"
-                        :disabled="emailChangeLoading || (emailChangeStep === 1 ? !emailBaru : emailOtp.length !== 6)"
-                        class="rounded-lg bg-[#2563EB] px-4 py-2 text-xs font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">
-                    <span x-text="emailChangeLoading ? 'Memproses...' : (emailChangeStep === 1 ? 'Kirim kode OTP' : 'Verifikasi email')"></span>
-                </button>
+                    </form>
+                </div>
             </div>
         </div>
-    </div>
+    @endif
 
     {{-- ================= MODAL: ATUR FOTO PROFIL ================= --}}
     <div x-show="openPhotoModal" x-cloak x-transition.opacity
@@ -211,7 +185,7 @@
 
             <div class="flex flex-col items-center gap-4 py-4">
                 {{-- Bingkai canvas kotak --}}
-                <div class="relative flex size-60 cursor-grab items-center justify-center overflow-hidden rounded-2xl border border-[#E5E7EB] bg-[#F3F4F6] select-none active:cursor-grabbing sm:size-64"
+                <div class="relative flex size-60 cursor-grab items-center justify-center overflow-hidden rounded-full border border-[#E5E7EB] bg-[#F3F4F6] select-none active:cursor-grabbing sm:size-64"
                      x-on:mousedown="startDrag($event)"
                      x-on:mousemove="onDrag($event)"
                      x-on:mouseup="stopDrag()"
@@ -221,7 +195,7 @@
                      x-on:touchend="stopDrag()"
                      x-on:wheel="handleWheel($event)">
 
-                    <canvas x-ref="cropCanvas" width="300" height="300" class="size-full" x-show="imageLoaded"></canvas>
+                    <canvas x-ref="cropCanvas" width="300" height="300" class="size-full rounded-full" x-show="imageLoaded"></canvas>
 
                     <template x-if="!imageLoaded">
                         <div class="flex flex-col items-center gap-2 text-[#9CA3AF]">
@@ -454,13 +428,8 @@
             // --- Modal ---
             open: false,
             step: 1,
-            emailChangeOpen: false,
-            emailChangeStep: 1,
-            emailBaru: '',
-            emailOtp: '',
-            emailChangeLoading: false,
-            emailChangeError: '',
             openPhotoModal: false,
+            openLogoutModal: false,
             previewPhoto: null,
 
             // --- Editor foto (canvas) ---
@@ -488,11 +457,7 @@
             pesanError: '',
 
             init() {
-                try {
-                    this.previewPhoto = localStorage.getItem('user_avatar');
-                } catch (e) {
-                    this.previewPhoto = null;
-                }
+                this.previewPhoto = @js($mahasiswa->foto_profil);
             },
 
             get rules() {
@@ -519,87 +484,6 @@
                 return `${m}:${s}`;
             },
             get isOtpComplete() { return this.otp.every((d) => d !== ''); },
-
-            bukaModalGantiEmail() {
-                this.emailChangeOpen = true;
-                this.emailChangeStep = 1;
-                this.emailBaru = '';
-                this.emailOtp = '';
-                this.emailChangeError = '';
-            },
-
-            tutupModalGantiEmail() {
-                this.emailChangeOpen = false;
-                this.emailChangeStep = 1;
-                this.emailOtp = '';
-                this.emailChangeError = '';
-            },
-
-            async kirimOtpEmailBaru() {
-                if (this.emailChangeLoading) return;
-
-                this.emailChangeLoading = true;
-                this.emailChangeError = '';
-
-                try {
-                    const response = await fetch('/api/v1/profil/ganti-email/kirim-otp', {
-                        method: 'POST',
-                        credentials: 'same-origin',
-                        headers: {
-                            Accept: 'application/json',
-                            'Content-Type': 'application/json',
-                            'X-CSRF-TOKEN': @js(csrf_token()),
-                        },
-                        body: JSON.stringify({ email: this.emailBaru }),
-                    });
-                    const data = await response.json().catch(() => ({}));
-
-                    if (! response.ok) {
-                        this.emailChangeError = data.message || data.errors?.email?.[0] || data.errors?.otp?.[0] || 'Kode OTP gagal dikirim.';
-                        return;
-                    }
-
-                    this.emailChangeStep = 2;
-                    this.emailOtp = '';
-                } catch (error) {
-                    this.emailChangeError = 'Tidak dapat menghubungi server. Periksa koneksi Anda.';
-                } finally {
-                    this.emailChangeLoading = false;
-                }
-            },
-
-            async verifikasiEmailBaru() {
-                if (this.emailChangeLoading || this.emailOtp.length !== 6) return;
-
-                this.emailChangeLoading = true;
-                this.emailChangeError = '';
-
-                try {
-                    const response = await fetch('/api/v1/profil/ganti-email/verifikasi', {
-                        method: 'POST',
-                        credentials: 'same-origin',
-                        headers: {
-                            Accept: 'application/json',
-                            'Content-Type': 'application/json',
-                            'X-CSRF-TOKEN': @js(csrf_token()),
-                        },
-                        body: JSON.stringify({ otp: this.emailOtp }),
-                    });
-                    const data = await response.json().catch(() => ({}));
-
-                    if (! response.ok) {
-                        this.emailChangeError = data.message || data.errors?.otp?.[0] || 'Verifikasi email gagal.';
-                        return;
-                    }
-
-                    alert(data.message || 'Email akun berhasil diperbarui.');
-                    window.location.reload();
-                } catch (error) {
-                    this.emailChangeError = 'Tidak dapat menghubungi server. Periksa koneksi Anda.';
-                } finally {
-                    this.emailChangeLoading = false;
-                }
-            },
 
             startTimer() {
                 this.timer = 300;
@@ -891,26 +775,51 @@
                 ctx.drawImage(this.imgObj, x, y, w, h);
             },
 
-            savePhoto() {
+            async savePhoto() {
                 const canvas = this.$refs.cropCanvas;
                 if (!canvas || !this.imageLoaded) return;
 
                 const out = document.createElement('canvas');
                 out.width = 300;
                 out.height = 300;
-                out.getContext('2d').drawImage(canvas, 0, 0, 300, 300);
+                const ctx = out.getContext('2d');
+                ctx.beginPath();
+                ctx.arc(150, 150, 150, 0, Math.PI * 2);
+                ctx.closePath();
+                ctx.clip();
+                ctx.drawImage(canvas, 0, 0, 300, 300);
 
-                const dataUrl = out.toDataURL('image/png');
-                this.previewPhoto = dataUrl;
-                try {
-                    localStorage.setItem('user_avatar', dataUrl);
-                } catch (e) {
-                    // penyimpanan penuh atau diblokir: foto tetap tampil untuk sesi ini
+                const blob = await new Promise((resolve) => out.toBlob(resolve, 'image/png'));
+                if (!blob) return;
+
+                const form = new FormData();
+                form.append('foto', blob, 'foto-profil.png');
+
+                const response = await fetch(@js(route('mahasiswa.profil.foto')), {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: {
+                        Accept: 'application/json',
+                        'X-CSRF-TOKEN': @js(csrf_token()),
+                    },
+                    body: form,
+                });
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok) {
+                    alert(data.message || 'Foto profil gagal disimpan.');
+                    return;
                 }
-                window.dispatchEvent(new CustomEvent('avatar-updated', { detail: dataUrl }));
+
+                const photoUrl = data.data?.foto_profil;
+                if (!photoUrl) {
+                    alert('Foto berhasil diunggah, tetapi alamat foto tidak tersedia. Muat ulang halaman untuk memeriksa profil.');
+                    return;
+                }
+                this.previewPhoto = photoUrl;
 
                 this.openPhotoModal = false;
                 this.resetCropState();
+                window.location.reload();
             },
         };
     }

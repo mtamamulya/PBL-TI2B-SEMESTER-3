@@ -7,8 +7,7 @@
     $dosen = $asal === 'dosen';
     $pengajuanId = (int) ($id ?? request()->route('id') ?? 1);
     $pengaju = auth()->user()->dosen->nama ?? auth()->user()->email ?? 'Dosen';
-    $peninjau = $dosen ? 'Admin' : 'Kuwat Santoso';
-    $judulKeputusan = $dosen ? 'Keputusan Admin' : 'Keputusan Anda';
+    $judulKeputusan = $dosen ? 'Keputusan Peninjau' : 'Keputusan Anda';
     $cardClass = 'flex flex-col gap-4 rounded-lg border border-gray-200 bg-white p-4';
 @endphp
 
@@ -27,7 +26,7 @@
     </div>
 
     <div class="grid grid-cols-1 gap-5 rounded-lg bg-white p-4.5 shadow-sm lg:grid-cols-2 lg:items-start"
-         x-data="tinjauan(@js($pengaju), @js($peninjau), @js($pengajuanId), @js($dosen))">
+         x-data="tinjauan(@js($pengaju), @js($pengajuanId), @js($dosen))">
 
         {{-- KOLOM KIRI: RIWAYAT STATUS (TIMELINE DARI DATABASE) --}}
         <section class="{{ $cardClass }}" aria-labelledby="h-riwayat">
@@ -35,7 +34,8 @@
 
             <p x-show="loading" class="py-4 text-sm text-gray-500">Memuat riwayat status...</p>
 
-            <ol x-show="!loading" x-cloak>
+            @include('dosen._galat-muat', ['aksi' => 'ambilTimeline()'])
+            <ol x-show="!loading && !galatMuat" x-cloak>
                 <template x-for="(r, idx) in riwayat" :key="r.id_timeline || idx">
                     <li class="flex gap-3">
                         <div class="flex flex-col items-center">
@@ -53,7 +53,7 @@
                                 <span x-show="idx === riwayat.length - 1" class="rounded-full bg-lime-100 px-2 py-0.5 text-xs text-lime-700">Status saat ini</span>
                             </div>
                             <p class="mt-1" x-text="r.waktu"></p>
-                            <p x-text="`Oleh ${r.oleh}`"></p>
+                            <p x-show="r.oleh" x-text="`Oleh ${r.oleh}`"></p>
 
                             <template x-if="r.catatan">
                                 <p class="mt-2 rounded-md px-3 py-2.5 text-xs" :class="gaya[r.tipe].catatanBg" x-text="r.catatan"></p>
@@ -65,9 +65,9 @@
         </section>
 
         {{-- KOLOM KANAN: DETAIL, CATATAN REVISI & AJUKAN ULANG --}}
-        <div class="flex flex-col gap-5">
+        <div x-show="!loading && !galatMuat" x-cloak class="flex flex-col gap-5">
 
-            {{-- JIKA STATUS DIREVISI: TAMPILKAN CATATAN ADMIN --}}
+            {{-- JIKA STATUS DIREVISI: TAMPILKAN CATATAN PENINJAU --}}
             <template x-if="isDosen && !loading && ['Diterima', 'Selesai'].includes(statusSekarang)">
                 <a href="{{ route('pengajuan.dosen.surat', $pengajuanId) }}" target="_blank" rel="noopener"
                    class="justify-self-start rounded-lg bg-brand px-4 py-2 text-white">Buka Surat</a>
@@ -129,6 +129,8 @@
                     <div class="col-span-2 flex flex-col gap-2"><dt>Nama kegiatan</dt><dd class="font-medium" x-text="info.nama || '-'"></dd></div>
                     <div class="flex flex-col gap-2"><dt>Jenis kegiatan</dt><dd class="font-medium">Kegiatan Dosen</dd></div>
                     <div class="flex flex-col gap-2"><dt>Kategori</dt><dd class="font-medium" x-text="info.kategori || '-'"></dd></div>
+                    <div x-show="info.skim" class="flex flex-col gap-2"><dt>Skim</dt><dd x-text="info.skim"></dd></div>
+                    <div x-show="info.bidang" class="flex flex-col gap-2"><dt>Kelompok bidang</dt><dd x-text="info.bidang"></dd></div>
                     <div class="col-span-2 flex flex-col gap-2"><dt>Diajukan oleh</dt><dd class="font-medium" x-text="pengaju"></dd></div>
                 </dl>
             </section>
@@ -140,19 +142,19 @@
 @push('scripts')
 <script>
     document.addEventListener('alpine:init', () => {
-        Alpine.data('tinjauan', (pengaju, peninjau, pengajuanId, isDosen) => ({
+        Alpine.data('tinjauan', (pengaju, pengajuanId, isDosen) => ({
             pengaju,
-            peninjau,
             isDosen,
             loading: true,
             submitting: false,
-            statusSekarang: 'Diajukan',
+            statusSekarang: null,
+            galatMuat: '',
             catatanRevisiTerakhir: '',
             catatanPerbaikan: '',
             galat: '',
             kembali: false,
             riwayat: [],
-            info: { nama: '', kategori: '' },
+            info: { nama: '', kategori: '', skim: '', bidang: '' },
 
             warnaStatus: {
                 Draft:    'border-gray-200 bg-gray-100 text-gray-700',
@@ -188,7 +190,10 @@
 
             ambilTimeline() {
                 this.loading = true;
-                fetch(`/api/v1/dosen/pengajuan/${pengajuanId}/timeline`, {
+                this.galatMuat = '';
+                this.statusSekarang = null;
+                this.catatanRevisiTerakhir = '';
+                return fetch(`/api/v1/dosen/pengajuan/${pengajuanId}/timeline`, {
                     headers: {
                         'Accept': 'application/json',
                         'X-Requested-With': 'XMLHttpRequest'
@@ -196,43 +201,50 @@
                     credentials: 'same-origin'
                 })
                 .then(res => {
-                    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                    if (!res.ok) throw res;
                     return res.json();
                 })
                 .then(res => {
-                    if (res.status === 'success' && res.data) {
-                        this.info.nama = res.data.nama_kegiatan;
-                        this.info.kategori = res.data.kategori?.nama_kategori || 'Umum';
-                        this.statusSekarang = this.formatStatus(res.data.status_terkini);
+                    if (res.status !== 'success' || !Array.isArray(res.data?.riwayat_tahapan) ||
+                        !Object.hasOwn(res.data, 'status_terkini')) throw new Error();
+                    this.info.nama = res.data.nama_kegiatan;
+                    this.info.skim = res.data.skim;
+                    this.info.bidang = res.data.kelompok_bidang;
+                    this.info.kategori = res.data.kategori?.nama_kategori || 'Umum';
+                    this.statusSekarang = this.formatStatus(res.data.status_terkini);
 
-                        this.riwayat = (res.data.riwayat_tahapan || []).map(item => {
-                            const judul = this.formatStatus(item.status);
-                            const tgl = item.tanggal_status
-                                ? new Date(item.tanggal_status).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) + ' · ' +
-                                  new Date(item.tanggal_status).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }).replace(':', '.')
-                                : '-';
+                    this.riwayat = res.data.riwayat_tahapan.map(item => {
+                        const judul = this.formatStatus(item.status);
+                        const tgl = item.tanggal_status
+                            ? new Date(item.tanggal_status).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) + ' · ' +
+                              new Date(item.tanggal_status).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }).replace(':', '.')
+                            : '-';
 
-                            if (judul === 'Direvisi' && item.catatan_revisi) {
-                                this.catatanRevisiTerakhir = item.catatan_revisi;
-                            }
+                        if (judul === 'Direvisi' && item.catatan_revisi) {
+                            this.catatanRevisiTerakhir = item.catatan_revisi;
+                        }
 
-                            return {
-                                id_timeline: item.id_timeline,
-                                judul: judul,
-                                tipe: this.tipeWarna(judul),
-                                waktu: tgl,
-                                oleh: judul === 'Diajukan' ? this.pengaju : this.peninjau,
-                                catatan: item.catatan_revisi
-                            };
-                        });
-                    }
+                        return {
+                            id_timeline: item.id_timeline,
+                            judul: judul,
+                            tipe: this.tipeWarna(judul),
+                            waktu: tgl,
+                            oleh: judul === 'Diajukan' ? this.pengaju : item.peran_peninjau,
+                            catatan: item.catatan_revisi
+                        };
+                    });
                 })
-                .catch(err => console.error('Gagal mengambil timeline:', err))
+                .catch(err => {
+                    this.statusSekarang = null;
+                    this.galatMuat = [401, 419].includes(err.status)
+                        ? 'Sesi berakhir. Silakan masuk kembali.'
+                        : err.status === 404 ? 'Pengajuan tidak ditemukan.' : 'Riwayat pengajuan gagal dimuat.';
+                })
                 .finally(() => { this.loading = false; });
             },
 
             kirimPengajuan() {
-                if (this.submitting) return;
+                if (this.submitting || this.loading || this.galatMuat || !['Draft', 'Direvisi'].includes(this.statusSekarang)) return;
                 const aksi = this.statusSekarang === 'Direvisi' ? 'ajukan-ulang' : 'ajukan';
                 this.galat = '';
                 this.submitting = true;

@@ -52,8 +52,15 @@ class MahasiswaController extends Controller
             ], 404);
         }
 
-        $mhsModel = Mahasiswa::with('user')->find($id);
-        $fotoProfil = $mhsModel && $mhsModel->user ? $mhsModel->user->foto_profil : ($row['foto'] ?? null);
+        $mhsModel = Mahasiswa::with('user.fotoProfilTersimpan:id_user')->find($id);
+        $fotoProfil = $mhsModel && $mhsModel->user
+            ? $mhsModel->user->urlFotoProfil()
+            : ($row['foto'] ?? null);
+        $fotoUrl = ! is_string($fotoProfil) || $fotoProfil === ''
+            ? null
+            : (str_starts_with($fotoProfil, 'http://') || str_starts_with($fotoProfil, 'https://') || str_starts_with($fotoProfil, '/')
+                ? $fotoProfil
+                : Storage::disk('public')->url($fotoProfil));
 
         $mahasiswa = [
             'id' => $row['id'],
@@ -88,7 +95,7 @@ class MahasiswaController extends Controller
             'identity' => $identity,
             'history' => $history,
             'kegiatan' => $kegiatan,
-            'fotoUrl' => ! empty($fotoProfil) ? Storage::disk('public')->url($fotoProfil) : null,
+            'fotoUrl' => $fotoUrl,
         ], 200);
     }
 

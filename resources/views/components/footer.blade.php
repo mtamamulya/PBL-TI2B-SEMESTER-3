@@ -2,6 +2,7 @@
     $A = 'https://api.builder.io/api/v1/image/assets/TEMP/';
 
     $profil = \App\Support\ProfilProdiLanding::ambil();
+    $kodeProdi = $profil['kode_prodi'];
     $logoFooter = \App\Support\ProfilProdiLanding::logoFooter($profil);
 
     $email = is_string($profil['email'] ?? null) ? trim($profil['email']) : '';
@@ -15,9 +16,22 @@
         ['key' => 'facebook',  'label' => 'Facebook',  'url' => $profil['facebook'] ?? null],
     ], fn ($item) => is_string($item['url']) && trim($item['url']) !== '');
 
+    # Quick Links > Tentang TRK, Dosen, Kurikulum, Kabar TRK, Prestasi, Fasilitas, dan Layanan
+    # Layanan > Daftar, Masuk, WhatsApp, Lihat di Peta, Hubungi Email
     $footerCols = [
-        'Quick Links' => ['Portfolio', 'Blogs', 'About', 'Press', 'Careers'],
-        'Services' => ['UX/UI Design', 'App Development', 'Web Development', 'Quality Assurance', 'Machine Learning'],
+        'Quick Links' => [
+            ['label' => 'Tentang '.$kodeProdi, 'url' => "#tentang"],
+            ['label' => 'Dosen', 'url' => "#dosen"],
+            ['label' => 'Kurikulum', 'url' => "#kurikulum"],
+            ['label' => 'Kabar '.$kodeProdi, 'url' => route('publik.berita.index')],
+            ['label' => 'Prestasi', 'url' => route('publik.prestasi.index')],
+            ['label' => 'Fasilitas', 'url' => "#fasilitas"]
+        ],
+        'Services' => [
+            ['label' => 'Daftar', 'url' => "https://pmb.polines.ac.id"],
+            ['label' => 'Masuk', 'url' => route('login')],
+            ['label' => 'Lihat di Peta', 'url' => "https://www.google.com/maps/place/Politeknik+Negeri+Semarang+(POLINES)/@-7.052481,110.4342498,653m/data=!3m1!1e3!4m6!3m5!1s0x2e708c0396ceec97:0x10b388f0c8411e72!8m2!3d-7.0526424!4d110.4344203!16s%2Fg%2F1232j0qr"]
+        ]
     ];
 @endphp
 
@@ -36,7 +50,7 @@
 
                     <div class="flex items-center gap-2 sm:gap-2.5">
                         <img src="{{ $logoFooter }}"
-                             alt="Logo TRK"
+                             alt="Logo {{ $kodeProdi }}"
                              onerror="this.onerror=null;this.src='{{ asset('images/logo_trk remove.png') }}';"
                              class="h-[36px] w-auto sm:h-[42px] md:h-[46px] object-contain">
                         <div class="flex flex-col font-['Plus_Jakarta_Sans',sans-serif] font-extrabold uppercase leading-[1.08] tracking-tight text-white">
@@ -78,7 +92,7 @@
                         <div class="text-sm font-bold text-white sm:text-base">{{ $heading }}</div>
                         <div class="flex flex-col gap-1.5 sm:gap-2">
                             @foreach ($items as $item)
-                                <a href="#" class="text-xs text-[#CBD5E1] transition-colors hover:text-white sm:text-sm">{{ $item }}</a>
+                                <a href={{ $item['url'] }} class="text-xs text-[#CBD5E1] transition-colors hover:text-white sm:text-sm">{{ $item['label'] }}</a>
                             @endforeach
                         </div>
                     </div>
@@ -120,7 +134,7 @@
         {{-- Divider & Bottom Copyright (statis) --}}
         <div class="mt-6 border-t border-white/15 pt-4 sm:mt-7">
             <div class="flex flex-col items-center justify-between gap-2.5 text-[11px] text-[#A0AEC0] sm:text-xs md:flex-row">
-                <span>&copy; 2026 Teknologi Rekayasa Komputer POLINES. All rights reserved</span>
+                <span>&copy; 2026 {{ $profil['nama_prodi'] }} POLINES. All rights reserved</span>
                 <span class="flex flex-wrap items-center justify-center gap-2 md:gap-3">
                     <a href="#" class="hover:text-white transition-colors">Terms &amp; Conditions</a>
                     <span>|</span>

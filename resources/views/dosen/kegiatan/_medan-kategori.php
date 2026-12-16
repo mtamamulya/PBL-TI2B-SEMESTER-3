@@ -18,7 +18,7 @@
  *       'catatan' = (opsional) tulisan kecil di bawah isian
  */
 
-return [
+$bawaan = [
     'Lomba' => [
         'penyelenggara' => ['label' => 'Penyelenggara lomba', 'placeholder' => 'Nama penyelenggara lomba'],
         'medan' => [
@@ -73,3 +73,5 @@ return [
     ],
 
 ];
+
+return $bawaan;

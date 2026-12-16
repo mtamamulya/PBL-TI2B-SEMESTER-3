@@ -40,7 +40,7 @@
 
             <div class="grid grid-cols-1 gap-4.5 md:grid-cols-2">
                 <div class="flex flex-col gap-2">
-                    <label for="kategori" class="{{ $labelClass }}">Kategori penelitian</label>
+                    <label for="kategori" class="{{ $labelClass }}">Kategori penelitian <span class="text-red-500" aria-label="wajib">*</span></label>
                     <input id="kategori" name="kategori" type="text" list="daftar-kategori" required
                            x-model="kategori" x-on:input="sinkronIdKategori()"
                            placeholder="Contoh: Penelitian (sesuai master kategori)" class="{{ $inputClass }}">
@@ -60,20 +60,20 @@
             </div>
 
             <div class="flex flex-col gap-2">
-                <label for="judul" class="{{ $labelClass }}">Judul penelitian</label>
+                <label for="judul" class="{{ $labelClass }}">Judul penelitian <span class="text-red-500" aria-label="wajib">*</span></label>
                 <input id="judul" name="judul" type="text" required x-model="judul"
                        placeholder="Deteksi hoaks dengan machine learning" class="{{ $inputClass }}">
             </div>
 
             <div class="flex flex-col gap-2">
-                <label for="afiliasi" class="{{ $labelClass }}">Afiliasi</label>
+                <label for="afiliasi" class="{{ $labelClass }}">Afiliasi <span class="text-red-500" aria-label="wajib">*</span></label>
                 <input id="afiliasi" name="afiliasi" type="text" required x-model="afiliasi"
                        placeholder="Program Studi / Jurusan / Perguruan Tinggi" class="{{ $inputClass }}">
             </div>
 
             <div class="grid grid-cols-1 gap-4.5 md:grid-cols-2">
                 <div class="flex flex-col gap-2">
-                    <label for="skim" class="{{ $labelClass }}">Skim</label>
+                    <label for="skim" class="{{ $labelClass }}">Skim <span class="text-red-500" aria-label="wajib">*</span></label>
                     <div class="relative">
                         <select id="skim" name="skim" required x-model="skim" class="{{ $selectClass }}">
                             <option value="">Pilih skim</option>
@@ -92,7 +92,7 @@
                 </div>
 
                 <div class="flex flex-col gap-2">
-                    <label for="bidang" class="{{ $labelClass }}">Kelompok bidang</label>
+                    <label for="bidang" class="{{ $labelClass }}">Kelompok bidang <span class="text-red-500" aria-label="wajib">*</span></label>
                     <div class="relative">
                         <select id="bidang" name="kelompok_bidang" required x-model="bidang" class="{{ $selectClass }}">
                             <option value="">Pilih kelompok bidang</option>
@@ -141,30 +141,30 @@
                     </div>
                 </div>
                 <div class="flex flex-col gap-2">
-                    <label for="tahunKe" class="{{ $labelClass }}">Tahun pelaksanaan ke-</label>
+                    <label for="tahunKe" class="{{ $labelClass }}">Tahun pelaksanaan ke- <span class="text-red-500" aria-label="wajib">*</span></label>
                     <input id="tahunKe" name="tahun_pelaksanaan_ke" type="number" min="1" required x-model="tahunKe"
                            placeholder="1" class="{{ $inputClass }}">
                 </div>
                 <div class="flex flex-col gap-2">
-                    <label for="lama" class="{{ $labelClass }}">Lama kegiatan (tahun)</label>
+                    <label for="lama" class="{{ $labelClass }}">Lama kegiatan (tahun) <span class="text-red-500" aria-label="wajib">*</span></label>
                     <input id="lama" name="lama_kegiatan" type="number" min="1" required x-model="lama"
                            placeholder="1" class="{{ $inputClass }}">
                 </div>
             </div>
 
             <div class="flex flex-col gap-2">
-                <label for="lokasi" class="{{ $labelClass }}">Lokasi</label>
+                <label for="lokasi" class="{{ $labelClass }}">Lokasi <span class="text-red-500" aria-label="wajib">*</span></label>
                 <input id="lokasi" name="lokasi" type="text" required x-model="lokasi"
                        placeholder="Kota / kabupaten lokasi kegiatan" class="{{ $inputClass }}">
             </div>
 
             <div class="grid grid-cols-1 gap-4.5 md:grid-cols-2">
                 <div class="flex flex-col gap-2">
-                    <label for="noSk" class="{{ $labelClass }}">Nomor SK penugasan</label>
+                    <label for="noSk" class="{{ $labelClass }}">Nomor SK penugasan <span class="text-red-500" aria-label="wajib">*</span></label>
                     <input id="noSk" name="nomor_sk" type="text" required x-model="nomorSk" placeholder="Nomor SK" class="{{ $inputClass }}">
                 </div>
                 <div class="flex flex-col gap-2">
-                    <label for="tglSk" class="{{ $labelClass }}">Tanggal SK penugasan</label>
+                    <label for="tglSk" class="{{ $labelClass }}">Tanggal SK penugasan <span class="text-red-500" aria-label="wajib">*</span></label>
                     <input id="tglSk" name="tanggal_sk" type="date" required x-model="tanggalSk" class="{{ $inputClass }}">
                 </div>
             </div>
