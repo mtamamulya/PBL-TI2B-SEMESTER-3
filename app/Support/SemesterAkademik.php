@@ -23,6 +23,14 @@ class SemesterAkademik
         return ['jenis' => strtolower($m[1]), 'tahun_awal' => (int) $m[2]];
     }
 
+    /** Kunci kronologis lintas angkatan. Label lama yang tidak dikenali ditempatkan terakhir. */
+    public static function urutan(string $label): int
+    {
+        $periode = self::parse($label);
+
+        return $periode ? self::semester(0, $periode) : -1;
+    }
+
     /** Semester ke-n (1 = Ganjil tahun masuk). Nilai kurang dari 1 berarti belum masuk. $ta = hasil parse(). */
     public static function semester(int $tahunMasuk, array $ta): int
     {

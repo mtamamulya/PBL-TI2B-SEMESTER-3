@@ -4,6 +4,7 @@ namespace App\BackendKel1\TahunAkademik;
 
 use App\Http\Controllers\Controller;
 use App\Models\TahunAkademik;
+use App\Support\SemesterAkademik;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -17,9 +18,12 @@ class TahunAkademikController extends Controller
     public function index(): JsonResponse
     {
         $rows = TahunAkademik::query()
-            ->orderByDesc('status')
-            ->orderByDesc('id_tahun_akademik')
             ->get()
+            ->sortByDesc(fn (TahunAkademik $ta) => [
+                (bool) $ta->status,
+                SemesterAkademik::urutan($ta->tahun_akademik),
+                $ta->getKey(),
+            ])
             ->map(fn (TahunAkademik $ta) => $this->formatItem($ta))
             ->values()
             ->all();
