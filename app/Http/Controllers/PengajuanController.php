@@ -24,6 +24,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class PengajuanController extends Controller
 {
@@ -36,6 +37,11 @@ class PengajuanController extends Controller
     private const EDITABLE = ['Diajukan', 'Direview', 'Perlu revisi', 'Direvisi'];
 
     private const LOMBA_LEVELS = ['Kabupaten', 'Provinsi', 'Nasional', 'Internasional'];
+
+    private const KEPESERTAAN_OPTIONS = [
+        ['nilai' => 'Individu', 'label' => 'Individu'],
+        ['nilai' => 'Tim', 'label' => 'Tim'],
+    ];
 
     private function canUseExternalApi(): bool
     {
@@ -179,7 +185,7 @@ class PengajuanController extends Controller
                     'tingkat' => $kegiatan->nilaiIsian('tingkat_kejuaraan') ?? '—',
                     'penyelenggara' => $kegiatan->nilaiIsian('penyelenggara') ?? '—',
                     'file_name' => $kegiatan->dokumen->first()?->nama_file,
-                    'members' => $kegiatan->nilaiIsian('anggota') ? json_decode($kegiatan->nilaiIsian('anggota'), true) : [],
+                    'members' => $kegiatan->nilaiIsian('anggota') ? json_decode((string) $kegiatan->nilaiIsian('anggota'), true) : [],
                     'documents' => $kegiatan->dokumen->map(fn ($document) => [
                         'name' => $document->nama_file,
                         'type' => $document->tipe_dokumen,
@@ -404,6 +410,83 @@ class PengajuanController extends Controller
             ->values();
     }
 
+    private function normalizeTautanChoices(array $rawChoices): array
+    {
+        return collect($rawChoices)
+            ->map(function ($row) {
+                if (! is_array($row)) {
+                    return null;
+                }
+
+                $id = trim((string) ($row['nilai'] ?? $row['id_jenis_dokumen'] ?? $row['id_jenis'] ?? $row['id'] ?? ''));
+                $label = trim((string) ($row['label'] ?? $row['nama_jenis_dokumen'] ?? $row['nama_jenis'] ?? $row['nama'] ?? ''));
+
+                if ($id === '' || $label === '' || strcasecmp($label, 'Surat hasil') === 0) {
+                    return null;
+                }
+
+                return [
+                    'nilai' => $id,
+                    'label' => $label,
+                ];
+            })
+            ->filter()
+            ->unique('nilai')
+            ->values()
+            ->all();
+    }
+
+    private function tautanDocumentChoices(): array
+    {
+        $fallback = [
+            ['nilai' => '1', 'label' => 'Sertifikat'],
+            ['nilai' => '2', 'label' => 'Dokumentasi Kegiatan'],
+            ['nilai' => '3', 'label' => 'Surat Tugas'],
+            ['nilai' => '4', 'label' => 'Dokumen Pendukung'],
+        ];
+
+        if ($this->canUseExternalApi()) {
+            try {
+                $res = ApiClient::pengguna()->get('/jenis-dokumen', ['per_page' => 100]);
+                $rows = $res['data'] ?? [];
+                if (isset($rows['data']) && is_array($rows['data'])) {
+                    $rows = $rows['data'];
+                }
+
+                $normalized = $this->normalizeTautanChoices(is_array($rows) ? $rows : []);
+                if ($normalized !== []) {
+                    return $normalized;
+                }
+            } catch (ApiException $e) {
+                if ($e->getStatusCode() === 401) {
+                    throw $e;
+                }
+            }
+        }
+
+        if (! Schema::hasTable('jenis_dokumen')) {
+            return $fallback;
+        }
+
+        $kolomId = Schema::hasColumn('jenis_dokumen', 'id_jenis_dokumen') ? 'id_jenis_dokumen' : 'id';
+        $kolomNama = Schema::hasColumn('jenis_dokumen', 'nama_jenis_dokumen')
+            ? 'nama_jenis_dokumen'
+            : (Schema::hasColumn('jenis_dokumen', 'nama_jenis') ? 'nama_jenis' : 'nama');
+
+        $rows = DB::table('jenis_dokumen')
+            ->orderBy($kolomId)
+            ->get([$kolomId, $kolomNama])
+            ->map(fn ($row) => [
+                'nilai' => (string) $row->{$kolomId},
+                'label' => (string) ($row->{$kolomNama} ?? ''),
+            ])
+            ->all();
+
+        $normalized = $this->normalizeTautanChoices($rows);
+
+        return $normalized !== [] ? $normalized : $fallback;
+    }
+
     private function localDynamicCategories(?string $targetRole = null, bool $onlySurat = false): Collection
     {
         $rows = DB::table('kategori')
@@ -418,15 +501,36 @@ class PengajuanController extends Controller
             ->get()
             ->groupBy('id_kategori');
 
-        $categories = $rows->map(function ($row) use ($isianByKategori) {
+        $hasPilihanColumn = Schema::hasColumn('isian_kategori', 'pilihan');
+        $docChoices = $this->tautanDocumentChoices();
+
+        $categories = $rows->map(function ($row) use ($isianByKategori, $hasPilihanColumn, $docChoices) {
             $isian = ($isianByKategori->get($row->id_kategori) ?? collect())
-                ->map(fn ($i) => [
-                    'id_isian_kategori' => (int) $i->id_isian_kategori,
-                    'input' => $i->input,
-                    'jenis_input' => $i->jenis_input ?? 'teks',
-                    'wajib' => in_array(mb_strtoupper((string) ($i->aturan ?? '')), ['NOT NULL', 'WAJIB', 'REQUIRED'], true),
-                    'jumlah_isian' => $i->jumlah_isian,
-                ])
+                ->map(function ($i) use ($hasPilihanColumn, $docChoices) {
+                    $jenisInput = $i->jenis_input ?? 'teks';
+                    $pilihan = null;
+
+                    if ($hasPilihanColumn && filled($i->pilihan ?? null)) {
+                        $decoded = json_decode((string) $i->pilihan, true);
+                        if (is_array($decoded)) {
+                            $pilihan = $decoded;
+                        }
+                    }
+
+                    if ($jenisInput === 'kepesertaan' && empty($pilihan)) {
+                        $pilihan = self::KEPESERTAAN_OPTIONS;
+                    }
+
+                    return [
+                        'id_isian_kategori' => (int) $i->id_isian_kategori,
+                        'input' => $i->input,
+                        'jenis_input' => $jenisInput,
+                        'wajib' => in_array(mb_strtoupper((string) ($i->aturan ?? '')), ['NOT NULL', 'WAJIB', 'REQUIRED'], true),
+                        'jumlah_isian' => $i->jumlah_isian,
+                        'pilihan' => $pilihan,
+                        'jenis_dokumen_pilihan' => $jenisInput === 'tautan' ? $docChoices : null,
+                    ];
+                })
                 ->values()
                 ->all();
 
@@ -447,7 +551,7 @@ class PengajuanController extends Controller
     private function dynamicCategories(?string $targetRole = null, bool $onlySurat = false): Collection
     {
         $useApi = $this->canUseExternalApi();
-        $cacheKey = sprintf('pengajuan.categories.v2.%s.%d.%d', $targetRole ?? 'all', (int) $onlySurat, (int) $useApi);
+        $cacheKey = sprintf('pengajuan.categories.v3.%s.%d.%d', $targetRole ?? 'all', (int) $onlySurat, (int) $useApi);
         $usedLocalFallback = false;
 
         $categories = Cache::remember($cacheKey, now()->addMinutes(10), function () use ($targetRole, $onlySurat, $useApi, &$usedLocalFallback) {
@@ -483,7 +587,10 @@ class PengajuanController extends Controller
 
                 $roleFiltered = $this->filterCategoriesByRole($categories, $targetRole, false)
                     ->map(function (array $category) use (&$usedLocalFallback) {
-                        if (is_array($category['isian']) && $category['kebutuhan'] !== null) {
+                        $hasMissingTautanOptions = is_array($category['isian']) && collect($category['isian'])
+                            ->contains(fn ($f) => is_array($f) && ($f['jenis_input'] ?? '') === 'tautan' && ! array_key_exists('jenis_dokumen_pilihan', $f));
+
+                        if (is_array($category['isian']) && $category['kebutuhan'] !== null && ! $hasMissingTautanOptions) {
                             return $category;
                         }
 
@@ -527,7 +634,9 @@ class PengajuanController extends Controller
 
     private function withFormFields(Collection $categories): Collection
     {
-        return $categories->map(function (array $category) {
+        $docChoices = null;
+
+        return $categories->map(function (array $category) use (&$docChoices) {
             $fields = [];
             $fieldIndexes = [];
             $isLomba = mb_strtolower(trim((string) ($category['nama_kategori'] ?? ''))) === 'lomba';
@@ -549,6 +658,19 @@ class PengajuanController extends Controller
                         fn (string $level) => ['nilai' => $level, 'label' => $level],
                         self::LOMBA_LEVELS
                     );
+                }
+
+                if (($field['jenis_input'] ?? null) === 'tautan') {
+                    $normalized = $this->normalizeTautanChoices((array) ($field['jenis_dokumen_pilihan'] ?? []));
+                    if ($normalized === []) {
+                        $docChoices ??= $this->tautanDocumentChoices();
+                        $normalized = $docChoices;
+                    }
+                    $field['jenis_dokumen_pilihan'] = $normalized;
+                }
+
+                if (($field['jenis_input'] ?? null) === 'kepesertaan' && empty($field['pilihan'])) {
+                    $field['pilihan'] = self::KEPESERTAAN_OPTIONS;
                 }
 
                 $isRepeatable = (int) ($field['jumlah_isian'] ?? 1) === 0;
@@ -624,6 +746,7 @@ class PengajuanController extends Controller
             'anggota tim' => 'Anggota Tim',
             'deskripsi' => 'Deskripsi Kegiatan',
             'kelompok bidang' => 'Kelompok Bidang',
+            'kepesertaan' => 'Kepesertaan',
             default => mb_convert_case($identity, MB_CASE_TITLE, 'UTF-8'),
         };
     }
@@ -710,6 +833,7 @@ class PengajuanController extends Controller
                             'id_user' => $m['id_user'],
                             'nim' => $m['nim'],
                             'nama' => $m['nama'],
+                            'tipe' => 'Mahasiswa',
                             'label' => "{$m['nama']} ({$m['nim']})",
                         ])
                         ->values();
@@ -736,6 +860,7 @@ class PengajuanController extends Controller
                     'id_user' => (int) $m->id_user,
                     'nim' => (string) $m->nim,
                     'nama' => (string) $m->nama,
+                    'tipe' => 'Mahasiswa',
                     'label' => "{$m->nama} ({$m->nim})",
                 ])
                 ->values();
@@ -746,10 +871,82 @@ class PengajuanController extends Controller
             ->values();
     }
 
+    private function dosenParticipantOptions(): Collection
+    {
+        $currentUserId = (int) (Auth::id() ?? 0);
+        $useApi = $this->canUseExternalApi();
+
+        $allDosen = Cache::remember('pengajuan.dosen_participants.'.((int) $useApi), now()->addMinutes(10), function () use ($useApi) {
+            if ($useApi) {
+                try {
+                    $res = ApiClient::pengguna()->get('/dosen', ['per_page' => 200]);
+                    $rows = $res['data'] ?? [];
+                    if (isset($rows['data']) && is_array($rows['data'])) {
+                        $rows = $rows['data'];
+                    }
+
+                    $mapped = collect($rows)
+                        ->map(fn (array $d) => [
+                            'id_user' => (int) ($d['id_user'] ?? ($d['user']['id_user'] ?? 0)),
+                            'nim' => (string) ($d['nidn'] ?? $d['nip'] ?? ''),
+                            'nama' => (string) ($d['nama'] ?? ''),
+                        ])
+                        ->filter(fn (array $d) => $d['id_user'] > 0 && $d['nama'] !== '')
+                        ->sortBy('nama')
+                        ->map(fn (array $d) => [
+                            'id_user' => $d['id_user'],
+                            'nim' => $d['nim'],
+                            'nama' => $d['nama'],
+                            'tipe' => 'Dosen',
+                            'label' => $d['nim'] !== '' ? "{$d['nama']} (Dosen - {$d['nim']})" : "{$d['nama']} (Dosen)",
+                        ])
+                        ->values();
+
+                    if ($mapped->isNotEmpty()) {
+                        return $mapped;
+                    }
+                } catch (\Throwable) {
+                }
+            }
+
+            if (! Schema::hasTable('dosen') || ! Schema::hasColumn('dosen', 'id_user')) {
+                return collect();
+            }
+
+            $idCol = Schema::hasColumn('dosen', 'nidn') ? 'nidn' : (Schema::hasColumn('dosen', 'nip') ? 'nip' : null);
+            $select = ['id_user', 'nama'];
+            if ($idCol) {
+                $select[] = $idCol;
+            }
+
+            return DB::table('dosen')
+                ->whereNotNull('id_user')
+                ->orderBy('nama')
+                ->select($select)
+                ->get()
+                ->map(function ($d) use ($idCol) {
+                    $kode = $idCol ? (string) ($d->{$idCol} ?? '') : '';
+
+                    return [
+                        'id_user' => (int) $d->id_user,
+                        'nim' => $kode,
+                        'nama' => (string) $d->nama,
+                        'tipe' => 'Dosen',
+                        'label' => $kode !== '' ? "{$d->nama} (Dosen - {$kode})" : "{$d->nama} (Dosen)",
+                    ];
+                })
+                ->values();
+        });
+
+        return $allDosen
+            ->when($currentUserId > 0, fn (Collection $list) => $list->filter(fn (array $d) => $d['id_user'] !== $currentUserId))
+            ->values();
+    }
+
     private function savedTeamData(int $idKegiatan): array
     {
         if (! Schema::hasTable('anggota_kegiatan')) {
-            return ['participation' => 'Individu', 'member_ids' => []];
+            return ['participation' => 'Individu', 'member_ids' => [], 'member_roles' => []];
         }
 
         $currentUserId = (int) (Auth::id() ?? 0);
@@ -759,21 +956,30 @@ class PengajuanController extends Controller
             ->get();
 
         if ($rows->isEmpty()) {
-            return ['participation' => 'Individu', 'member_ids' => []];
+            return ['participation' => 'Individu', 'member_ids' => [], 'member_roles' => []];
         }
 
-        $memberIds = $rows
+        $memberRows = $rows
             ->filter(fn ($r) => (int) $r->id_user !== $currentUserId && mb_strtolower((string) $r->peran) !== 'ketua')
+            ->values();
+
+        $memberIds = $memberRows
             ->pluck('id_user')
             ->map(fn ($id) => (int) $id)
             ->values()
             ->all();
+
+        $memberRoles = [];
+        foreach ($memberRows as $row) {
+            $memberRoles[(string) ((int) $row->id_user)] = (string) ($row->peran ?: 'Anggota');
+        }
 
         $hasTeam = $memberIds !== [] || $rows->contains(fn ($r) => mb_strtolower((string) $r->peran) === 'ketua');
 
         return [
             'participation' => $hasTeam ? 'Tim' : 'Individu',
             'member_ids' => $memberIds,
+            'member_roles' => $memberRoles,
         ];
     }
 
@@ -803,7 +1009,6 @@ class PengajuanController extends Controller
 
     public function create()
     {
-
         @set_time_limit(120);
 
         return view('mahasiswa.pengajuan.create', [
@@ -811,6 +1016,7 @@ class PengajuanController extends Controller
             'advisors' => $this->advisorOptions(),
             'categoriesData' => $this->dynamicCategories('mahasiswa', onlySurat: true),
             'mahasiswaList' => $this->mahasiswaOptions(),
+            'dosenList' => $this->dosenParticipantOptions(),
             'documentTypes' => $this->documentTypeOptions(),
         ]);
     }
@@ -824,6 +1030,7 @@ class PengajuanController extends Controller
             'advisors' => $this->advisorOptions(),
             'categoriesData' => $this->dynamicCategories('mahasiswa', onlySurat: false),
             'mahasiswaList' => $this->mahasiswaOptions(),
+            'dosenList' => $this->dosenParticipantOptions(),
             'documentTypes' => $this->documentTypeOptions(),
             'isActivityHistory' => true,
         ]);
@@ -896,12 +1103,18 @@ class PengajuanController extends Controller
                     abort_unless(in_array($status, self::EDITABLE, true), 403, 'Pengajuan dengan status '.$status.' tidak dapat diedit.');
 
                     $anggota = collect($apiData['anggota'] ?? []);
-                    $memberIds = $anggota
+                    $memberRows = $anggota
                         ->filter(fn (array $r) => (int) ($r['id_user'] ?? 0) !== $currentUserId && mb_strtolower((string) ($r['peran'] ?? '')) !== 'ketua')
+                        ->values();
+                    $memberIds = $memberRows
                         ->pluck('id_user')
                         ->map(fn ($uid) => (int) $uid)
                         ->values()
                         ->all();
+                    $memberRoles = [];
+                    foreach ($memberRows as $r) {
+                        $memberRoles[(string) ((int) ($r['id_user'] ?? 0))] = (string) ($r['peran'] ?? 'Anggota');
+                    }
                     $hasTeam = $memberIds !== [] || $anggota->contains(fn (array $r) => mb_strtolower((string) ($r['peran'] ?? '')) === 'ketua');
 
                     $detailValues = [];
@@ -934,6 +1147,7 @@ class PengajuanController extends Controller
                             'title' => (string) ($apiData['nama_kegiatan'] ?? ''),
                             'participation' => $hasTeam ? 'Tim' : 'Individu',
                             'member_ids' => $memberIds,
+                            'member_roles' => $memberRoles,
                             'detail' => $detailValues,
                         ],
                         'documents' => collect($apiData['dokumen'] ?? [])
@@ -952,6 +1166,7 @@ class PengajuanController extends Controller
                         'advisors' => $this->advisorOptions(),
                         'categoriesData' => $this->dynamicCategories($role, onlySurat: ! $isActivityHistory),
                         'mahasiswaList' => $this->mahasiswaOptions(),
+                        'dosenList' => $this->dosenParticipantOptions(),
                         'documentTypes' => collect($this->documentTypeOptions())
                             ->concat(collect($item['documents'] ?? [])->pluck('type'))
                             ->filter()
@@ -999,6 +1214,7 @@ class PengajuanController extends Controller
                     'title' => $kegiatan->nama_kegiatan,
                     'participation' => $teamData['participation'],
                     'member_ids' => $teamData['member_ids'],
+                    'member_roles' => $teamData['member_roles'] ?? [],
                     'detail' => $this->savedDetailValues($id),
                 ],
                 'documents' => $kegiatan->dokumen->map(fn ($doc) => [
@@ -1013,6 +1229,7 @@ class PengajuanController extends Controller
                 'advisors' => $this->advisorOptions(),
                 'categoriesData' => $this->dynamicCategories($role, onlySurat: ! $isActivityHistory),
                 'mahasiswaList' => $this->mahasiswaOptions(),
+                'dosenList' => $this->dosenParticipantOptions(),
                 'documentTypes' => collect($this->documentTypeOptions())
                     ->concat(collect($item['documents'] ?? [])->pluck('type'))
                     ->filter()
@@ -1030,6 +1247,7 @@ class PengajuanController extends Controller
             'advisors' => $this->advisorOptions(),
             'categoriesData' => $this->dynamicCategories($role, onlySurat: true),
             'mahasiswaList' => $this->mahasiswaOptions(),
+            'dosenList' => $this->dosenParticipantOptions(),
             'documentTypes' => collect($this->documentTypeOptions())
                 ->concat(collect($item['documents'] ?? [])->pluck('type'))
                 ->filter()
@@ -1144,7 +1362,6 @@ class PengajuanController extends Controller
                 $apiPengajuanDetail = ApiClient::pengguna()->get('/pengajuan-mahasiswa/'.$id)['data'] ?? null;
             }
         } catch (\Throwable) {
-            // Fallback ke database lokal
         }
 
         if (is_array($apiKegiatan) && ! empty($apiKegiatan['timeline'])) {
@@ -1266,7 +1483,6 @@ class PengajuanController extends Controller
                     ->all();
             }
         } catch (\Throwable) {
-            // Fallback to the already-loaded database relation.
         }
 
         $resultDocuments = [];
@@ -1282,18 +1498,25 @@ class PengajuanController extends Controller
                 ];
             }
         } catch (\Throwable) {
-            // A 403 before completion means the result is not available yet.
         }
 
         $item = $kegiatan->toArray();
+        $docChoiceMap = collect($this->tautanDocumentChoices())->pluck('label', 'nilai')->all();
 
         $detailFields = $detailRows
-            ->map(function ($d) {
+            ->map(function ($d) use ($docChoiceMap) {
                 $nilai = $d->isian;
                 if ($d->jenis_input === 'dosen' && is_numeric($nilai)) {
                     $nilai = DB::table('dosen')->where('id_dosen', (int) $nilai)->value('nama') ?? $nilai;
                 } elseif ($d->jenis_input === 'berkas' && filled($nilai)) {
                     $nilai = str_starts_with((string) $nilai, 'http') ? $nilai : asset('storage/'.$nilai);
+                } elseif ($d->jenis_input === 'tautan' && is_string($nilai) && str_starts_with(trim($nilai), '{')) {
+                    $decoded = json_decode($nilai, true);
+                    if (is_array($decoded)) {
+                        $docLabel = $docChoiceMap[(string) ($decoded['id_jenis_dokumen'] ?? '')] ?? 'Tautan';
+                        $url = (string) ($decoded['url'] ?? '');
+                        $nilai = $url !== '' ? "{$docLabel}: {$url}" : $docLabel;
+                    }
                 }
 
                 return [
@@ -1316,6 +1539,7 @@ class PengajuanController extends Controller
         } elseif (Schema::hasTable('anggota_kegiatan')) {
             $teamMembers = DB::table('anggota_kegiatan')
                 ->leftJoin('mahasiswa', 'anggota_kegiatan.id_user', '=', 'mahasiswa.id_user')
+                ->leftJoin('dosen', 'anggota_kegiatan.id_user', '=', 'dosen.id_user')
                 ->leftJoin('users', 'anggota_kegiatan.id_user', '=', 'users.id_user')
                 ->where('anggota_kegiatan.id_kegiatan', $id)
                 ->orderBy('anggota_kegiatan.id_anggota_kegiatan')
@@ -1323,11 +1547,12 @@ class PengajuanController extends Controller
                     'anggota_kegiatan.peran',
                     'mahasiswa.nama as nama_mhs',
                     'mahasiswa.nim',
+                    'dosen.nama as nama_dosen',
                     'users.email'
                 )
                 ->get()
                 ->map(fn ($m) => [
-                    'nama' => $m->nama_mhs ?? $m->email ?? '-',
+                    'nama' => $m->nama_mhs ?? $m->nama_dosen ?? $m->email ?? '-',
                     'nim' => $m->nim ?? '-',
                     'peran' => ucfirst((string) ($m->peran ?? 'Anggota')),
                 ])
@@ -1471,6 +1696,7 @@ class PengajuanController extends Controller
     {
         if ($request->filled('id_kategori')) {
             $validated = $this->validateDynamicSubmission($request, isUpdate: false);
+            $allDocuments = array_merge($validated['documents'] ?? [], $validated['tautan_documents'] ?? []);
 
             if ($this->canUseExternalApi() && empty($validated['kategori_api']['_local_fallback'])) {
                 $berkasApi = $this->extractFlatDetailFiles($request);
@@ -1484,8 +1710,9 @@ class PengajuanController extends Controller
                         'nama_kegiatan' => $validated['title'],
                         'participation' => $validated['participation'],
                         'member_ids' => $validated['member_ids'],
+                        'member_roles' => $validated['member_roles'] ?? [],
                         'detail' => $detailTeks,
-                        'documents' => $validated['documents'] ?? [],
+                        'documents' => $allDocuments,
                         'tanpa_timeline' => 1,
                     ], $berkasApi);
 
@@ -1511,8 +1738,8 @@ class PengajuanController extends Controller
             ]);
 
             $this->syncDetailKegiatan((int) $kegiatan->id_kegiatan, $validated['detail']);
-            $this->syncDokumenKegiatan((int) $kegiatan->id_kegiatan, $validated['documents'] ?? []);
-            $this->syncAnggotaKegiatan((int) $kegiatan->id_kegiatan, $validated['participation'], $validated['member_ids']);
+            $this->syncDokumenKegiatan((int) $kegiatan->id_kegiatan, $allDocuments);
+            $this->syncAnggotaKegiatan((int) $kegiatan->id_kegiatan, $validated['participation'], $validated['member_ids'], $validated['member_roles'] ?? []);
 
             return redirect()->route('kegiatan.index')
                 ->with('success', 'Kegiatan berhasil ditambahkan ke riwayat.');
@@ -1616,6 +1843,19 @@ class PengajuanController extends Controller
         if ($isDosenRoute && $kategoriApi) {
             $kategoriApi = $this->denganMasterRiset($kategoriApi);
         }
+
+        $kepesertaanIsian = collect($kategoriApi['isian'] ?? [])
+            ->first(fn ($item) => is_array($item) && ($item['jenis_input'] ?? '') === 'kepesertaan');
+
+        $effectiveParticipation = (string) $request->input('participation', 'Individu');
+        if (is_array($kepesertaanIsian)) {
+            $rawKepesertaan = trim((string) data_get($request->input('detail', []), (string) $kepesertaanIsian['id_isian_kategori'], ''));
+            if ($rawKepesertaan !== '') {
+                $effectiveParticipation = strcasecmp($rawKepesertaan, 'Tim') === 0 ? 'Tim' : 'Individu';
+            }
+        }
+        $isTim = strcasecmp($effectiveParticipation, 'Tim') === 0;
+
         $rules = [
             'id_kategori' => ['required', 'integer', function ($attr, $value, $fail) use ($request, $kategoriApi, $isDosenRoute) {
                 if (empty($kategoriApi)) {
@@ -1654,9 +1894,14 @@ class PengajuanController extends Controller
             }],
             'title' => ['nullable', 'string', 'max:255'],
             'participation' => ['nullable', Rule::in(['Individu', 'Tim'])],
-            'member_ids' => ['exclude_unless:participation,Tim', 'required', 'array', 'min:1'],
-            'member_ids.*' => ['required', 'integer', 'distinct', 'exists:users,id_user', Rule::notIn([(int) (Auth::id() ?? 0)])],
+            'member_ids' => $isTim ? ['required', 'array', 'min:1'] : ['nullable', 'array'],
+            'member_ids.*' => $isTim
+                ? ['required', 'integer', 'distinct', 'exists:users,id_user', Rule::notIn([(int) (Auth::id() ?? 0)])]
+                : ['nullable'],
+            'member_roles' => ['nullable', 'array'],
+            'member_roles.*' => ['nullable', 'string', 'max:100'],
             'detail' => ['nullable', 'array'],
+            'detail_tautan' => ['nullable', 'array'],
             'detail_files.*' => [
                 'nullable',
                 function (string $attribute, mixed $value, \Closure $fail) {
@@ -1691,9 +1936,9 @@ class PengajuanController extends Controller
         $messages = [
             'id_kategori.required' => 'Kategori kegiatan wajib dipilih.',
             'title.required' => 'Nama / judul kegiatan wajib diisi.',
-            'member_ids.required' => 'Tambahkan minimal satu teman mahasiswa jika memilih kepesertaan Tim.',
-            'member_ids.min' => 'Tambahkan minimal satu teman mahasiswa jika memilih kepesertaan Tim.',
-            'member_ids.*.distinct' => 'Anggota tim yang dipilih tidak boleh duplikat.',
+            'member_ids.required' => 'Tambahkan minimal satu anggota kegiatan jika memilih kepesertaan Tim.',
+            'member_ids.min' => 'Tambahkan minimal satu anggota kegiatan jika memilih kepesertaan Tim.',
+            'member_ids.*.distinct' => 'Anggota kegiatan yang dipilih tidak boleh duplikat.',
             'member_ids.*.not_in' => 'Anda otomatis tercatat sebagai Ketua Tim, tidak perlu memilih diri sendiri.',
         ];
         $isLombaCategory = mb_strtolower(trim((string) ($kategoriApi['nama_kategori'] ?? ''))) === 'lomba';
@@ -1708,12 +1953,24 @@ class PengajuanController extends Controller
 
             $jenisInput = $isian['jenis_input'] ?? 'teks';
             $wajib = $this->fieldRequired($isian) || ($isLombaCategory && $identity === 'level');
-            if ($identity === 'anggota tim' && $request->input('participation') !== 'Tim') {
+            if ($identity === 'anggota tim' && ! $isTim) {
                 $wajib = false;
             }
             $isMultiple = empty($isian['jumlah_isian']);
 
-            if ($jenisInput === 'berkas') {
+            if ($jenisInput === 'berkas' || $jenisInput === 'tautan') {
+                continue;
+            }
+
+            if ($jenisInput === 'kepesertaan') {
+                $allowedKepesertaan = collect($isian['pilihan'] ?? self::KEPESERTAAN_OPTIONS)
+                    ->pluck('nilai')
+                    ->filter(fn ($v) => is_string($v) && $v !== '')
+                    ->all();
+                $rules["detail.{$idIsian}"] = [$wajib ? 'required' : 'nullable', 'string', Rule::in($allowedKepesertaan ?: ['Individu', 'Tim'])];
+                $messages["detail.{$idIsian}.required"] = "{$label} wajib dipilih.";
+                $messages["detail.{$idIsian}.in"] = 'Pilih jenis kepesertaan yang tersedia (Individu atau Tim).';
+
                 continue;
             }
 
@@ -1750,6 +2007,92 @@ class PengajuanController extends Controller
         $validated = $request->validate($rules, $messages);
 
         $detail = $validated['detail'] ?? [];
+        $tautanErrors = [];
+        $tautanDocuments = [];
+
+        foreach ($kategoriApi['isian'] ?? [] as $isian) {
+            if (($isian['jenis_input'] ?? '') !== 'tautan') {
+                continue;
+            }
+
+            $idIsian = $isian['id_isian_kategori'];
+            $label = (string) ($isian['input'] ?? 'Link Dokumentasi');
+            $wajib = $this->fieldRequired($isian);
+            $isMultiple = empty($isian['jumlah_isian']);
+            $normalizedChoices = $this->normalizeTautanChoices((array) ($isian['jenis_dokumen_pilihan'] ?? []));
+            $choices = collect($normalizedChoices !== [] ? $normalizedChoices : $this->tautanDocumentChoices());
+            $choiceLabelMap = $choices->pluck('label', 'nilai')->mapWithKeys(fn ($v, $k) => [(string) $k => (string) $v])->all();
+            $allowedDocIds = array_map('strval', array_keys($choiceLabelMap));
+
+            $rawInput = data_get($request->input('detail_tautan', []), (string) $idIsian);
+            $rows = [];
+            if (is_array($rawInput)) {
+                $rows = $isMultiple
+                    ? array_values($rawInput)
+                    : [is_array($rawInput[0] ?? null) ? $rawInput[0] : $rawInput];
+            }
+
+            $validJsonEntries = [];
+            foreach ($rows as $idx => $row) {
+                if (! is_array($row)) {
+                    continue;
+                }
+                $idJenis = trim((string) ($row['id_jenis_dokumen'] ?? ''));
+                $url = trim((string) ($row['url'] ?? ''));
+
+                if ($url === '' && (! $wajib || count($rows) > 1)) {
+                    continue;
+                }
+
+                $errorPrefix = $isMultiple ? "detail_tautan.{$idIsian}.{$idx}" : "detail_tautan.{$idIsian}";
+                $isValidDocId = $allowedDocIds === []
+                    || in_array($idJenis, $allowedDocIds, true)
+                    || ($this->canUseExternalApi() && ctype_digit($idJenis) && (int) $idJenis > 0);
+
+                if ($idJenis === '') {
+                    $tautanErrors["{$errorPrefix}.id_jenis_dokumen"] = "Pilih jenis dokumen untuk {$label}.";
+                } elseif (! $isValidDocId) {
+                    $tautanErrors["{$errorPrefix}.id_jenis_dokumen"] = "Jenis dokumen pada {$label} tidak valid.";
+                }
+
+                if ($url === '') {
+                    $tautanErrors["{$errorPrefix}.url"] = "Tautan URL untuk {$label} wajib diisi.";
+                } elseif (filter_var($url, FILTER_VALIDATE_URL) === false) {
+                    $tautanErrors["{$errorPrefix}.url"] = "Format tautan URL pada {$label} tidak valid.";
+                }
+
+                if ($idJenis !== '' && $isValidDocId && $url !== '' && filter_var($url, FILTER_VALIDATE_URL) !== false) {
+                    $payloadObj = [
+                        'id_jenis_dokumen' => $idJenis,
+                        'url' => $url,
+                    ];
+                    $validJsonEntries[] = json_encode($payloadObj, JSON_UNESCAPED_SLASHES);
+
+                    $docLabel = $choiceLabelMap[$idJenis] ?? $label;
+                    $tautanDocuments[] = [
+                        'id_jenis_dokumen' => (int) $idJenis,
+                        'name' => $docLabel,
+                        'type' => $docLabel,
+                        'url' => $url,
+                    ];
+                }
+            }
+
+            if ($wajib && $validJsonEntries === [] && ! array_key_exists("detail_tautan.{$idIsian}.url", $tautanErrors) && ! array_key_exists("detail_tautan.{$idIsian}.0.url", $tautanErrors)) {
+                $tautanErrors["detail_tautan.{$idIsian}"] = "{$label} wajib diisi minimal satu tautan.";
+            }
+
+            if ($validJsonEntries !== []) {
+                $detail[$idIsian] = $isMultiple ? $validJsonEntries : $validJsonEntries[0];
+            } else {
+                unset($detail[$idIsian]);
+            }
+        }
+
+        if ($tautanErrors !== []) {
+            throw ValidationException::withMessages($tautanErrors);
+        }
+
         $validated['uploaded_paths'] = [];
         if ($isDosenRoute) {
             foreach ($kategoriApi['isian'] ?? [] as $field) {
@@ -1770,12 +2113,22 @@ class PengajuanController extends Controller
             $detail = $this->storeDetailFiles($request, $detail, $validated['uploaded_paths']);
         }
 
-        $validated['participation'] = $request->input('participation', 'Individu');
-        $validated['member_ids'] = $validated['participation'] === 'Tim'
+        $validated['participation'] = $isTim ? 'Tim' : 'Individu';
+        $validated['member_ids'] = $isTim
             ? array_values(array_unique(array_map('intval', $request->input('member_ids', []))))
             : [];
+        $rawMemberRoles = $request->input('member_roles', []);
+        $memberRoles = [];
+        if ($isTim && is_array($rawMemberRoles)) {
+            foreach ($validated['member_ids'] as $memberId) {
+                $roleLabel = trim((string) ($rawMemberRoles[$memberId] ?? $rawMemberRoles[(string) $memberId] ?? 'Anggota'));
+                $memberRoles[$memberId] = $roleLabel !== '' ? $roleLabel : 'Anggota';
+            }
+        }
+        $validated['member_roles'] = $memberRoles;
         $validated['detail'] = $detail;
         $validated['documents'] = $this->normalizeDocumentNames($validated['documents'] ?? []);
+        $validated['tautan_documents'] = $tautanDocuments;
         $validated['kategori_api'] = $kategoriApi;
 
         $resolvedTitle = trim((string) ($validated['title'] ?? ''));
@@ -1880,30 +2233,44 @@ class PengajuanController extends Controller
             }
 
             $tipeDokumen = $doc['type'] ?? 'Dokumentasi';
-            $idJenisDokumen = null;
+            $idJenisDokumen = isset($doc['id_jenis_dokumen']) && is_numeric($doc['id_jenis_dokumen'])
+                ? (int) $doc['id_jenis_dokumen']
+                : null;
 
             if (Schema::hasTable('jenis_dokumen') && Schema::hasColumn('dokumen', 'id_jenis_dokumen')) {
+                $kolomId = Schema::hasColumn('jenis_dokumen', 'id_jenis_dokumen') ? 'id_jenis_dokumen' : 'id';
                 $kolomNama = Schema::hasColumn('jenis_dokumen', 'nama_jenis_dokumen')
                     ? 'nama_jenis_dokumen'
                     : (Schema::hasColumn('jenis_dokumen', 'nama_jenis') ? 'nama_jenis' : 'nama');
 
-                $jenis = DB::table('jenis_dokumen')->where($kolomNama, $tipeDokumen)->first();
-
-                if ($jenis) {
-                    $idJenisDokumen = $jenis->id_jenis_dokumen ?? $jenis->id;
-                } else {
-                    $insertJenis = [$kolomNama => $tipeDokumen];
-                    if (Schema::hasColumn('jenis_dokumen', 'created_at')) {
-                        $insertJenis['created_at'] = now();
-                        $insertJenis['updated_at'] = now();
+                if ($idJenisDokumen !== null) {
+                    $existingById = DB::table('jenis_dokumen')->where($kolomId, $idJenisDokumen)->first();
+                    if (! $existingById) {
+                        $idJenisDokumen = null;
+                    } elseif (empty($doc['type']) && ! empty($existingById->{$kolomNama})) {
+                        $tipeDokumen = (string) $existingById->{$kolomNama};
                     }
-                    $idJenisDokumen = DB::table('jenis_dokumen')->insertGetId($insertJenis);
+                }
+
+                if ($idJenisDokumen === null) {
+                    $jenis = DB::table('jenis_dokumen')->where($kolomNama, $tipeDokumen)->first();
+
+                    if ($jenis) {
+                        $idJenisDokumen = $jenis->id_jenis_dokumen ?? $jenis->id;
+                    } else {
+                        $insertJenis = [$kolomNama => $tipeDokumen];
+                        if (Schema::hasColumn('jenis_dokumen', 'created_at')) {
+                            $insertJenis['created_at'] = now();
+                            $insertJenis['updated_at'] = now();
+                        }
+                        $idJenisDokumen = DB::table('jenis_dokumen')->insertGetId($insertJenis);
+                    }
                 }
             }
 
             $payload = [
                 'id_kegiatan' => $idKegiatan,
-                'nama_file' => $doc['name'],
+                'nama_file' => $doc['name'] ?? $tipeDokumen,
                 'tipe_dokumen' => $tipeDokumen,
                 'link_dokumen' => $doc['url'],
                 'created_at' => now(),
@@ -1918,7 +2285,7 @@ class PengajuanController extends Controller
         }
     }
 
-    private function syncAnggotaKegiatan(int $idKegiatan, string $participation, array $memberIds): void
+    private function syncAnggotaKegiatan(int $idKegiatan, string $participation, array $memberIds, array $memberRoles = []): void
     {
         if (! Schema::hasTable('anggota_kegiatan')) {
             return;
@@ -1926,7 +2293,7 @@ class PengajuanController extends Controller
 
         DB::table('anggota_kegiatan')->where('id_kegiatan', $idKegiatan)->delete();
 
-        if ($participation !== 'Tim') {
+        if (strcasecmp($participation, 'Tim') !== 0) {
             return;
         }
 
@@ -1948,10 +2315,12 @@ class PengajuanController extends Controller
         }
 
         foreach ($uniqueMembers as $memberUserId) {
+            $peran = trim((string) ($memberRoles[$memberUserId] ?? $memberRoles[(string) $memberUserId] ?? 'Anggota'));
+
             DB::table('anggota_kegiatan')->insert([
                 'id_kegiatan' => $idKegiatan,
                 'id_user' => $memberUserId,
-                'peran' => 'Anggota',
+                'peran' => $peran !== '' ? $peran : 'Anggota',
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
@@ -1963,6 +2332,7 @@ class PengajuanController extends Controller
         if ($request->filled('id_kategori')) {
             $validated = $this->validateDynamicSubmission($request, isUpdate: false);
             $kategoriApi = $validated['kategori_api'];
+            $allDocuments = array_merge($validated['documents'] ?? [], $validated['tautan_documents'] ?? []);
 
             $idUser = auth()->id()
                 ?? DB::table('users')->value('id_user');
@@ -1983,8 +2353,8 @@ class PengajuanController extends Controller
                 ]);
 
                 $this->syncDetailKegiatan((int) $kegiatan->id_kegiatan, $validated['detail']);
-                $this->syncDokumenKegiatan((int) $kegiatan->id_kegiatan, $validated['documents'] ?? []);
-                $this->syncAnggotaKegiatan((int) $kegiatan->id_kegiatan, $validated['participation'], $validated['member_ids']);
+                $this->syncDokumenKegiatan((int) $kegiatan->id_kegiatan, $allDocuments);
+                $this->syncAnggotaKegiatan((int) $kegiatan->id_kegiatan, $validated['participation'], $validated['member_ids'], $validated['member_roles'] ?? []);
 
                 return redirect()->route($showRoute, $kegiatan->id_kegiatan)
                     ->with('success', 'Pengajuan berhasil dikirim.');
@@ -2000,8 +2370,9 @@ class PengajuanController extends Controller
                 'nama_kegiatan' => $validated['title'],
                 'participation' => $validated['participation'],
                 'member_ids' => $validated['member_ids'],
+                'member_roles' => $validated['member_roles'] ?? [],
                 'detail' => $detailTeks,
-                'documents' => $validated['documents'] ?? [],
+                'documents' => $allDocuments,
             ];
 
             try {
@@ -2023,7 +2394,6 @@ class PengajuanController extends Controller
             }
         }
 
-        // Fallback ke session saat pengujian tanpa id_kategori
         $data = $this->validated($request);
         $documents = $data['documents'] ?? [];
         unset($data['documents']);
@@ -2067,6 +2437,7 @@ class PengajuanController extends Controller
             abort_unless(in_array($status, self::EDITABLE, true), 403, 'Pengajuan dengan status '.$status.' tidak dapat diedit.');
 
             $validated = $this->validateDynamicSubmission($request, isUpdate: true);
+            $allDocuments = array_merge($validated['documents'] ?? [], $validated['tautan_documents'] ?? []);
             $showRoute = $isActivityHistory
                 ? 'kegiatan.index'
                 : (request()->routeIs('pengajuan.dosen.*') ? 'pengajuan.dosen.show' : 'pengajuan.show');
@@ -2078,8 +2449,8 @@ class PengajuanController extends Controller
                 ]);
 
                 $this->syncDetailKegiatan($id, $validated['detail']);
-                $this->syncDokumenKegiatan($id, $validated['documents'] ?? []);
-                $this->syncAnggotaKegiatan($id, $validated['participation'], $validated['member_ids']);
+                $this->syncDokumenKegiatan($id, $allDocuments);
+                $this->syncAnggotaKegiatan($id, $validated['participation'], $validated['member_ids'], $validated['member_roles'] ?? []);
 
                 if (in_array(strtolower(trim((string) $status)), ['perlu revisi', 'direvisi'], true)) {
                     DB::table('timeline')->insert([
@@ -2111,8 +2482,9 @@ class PengajuanController extends Controller
                 'nama_kegiatan' => $validated['title'],
                 'participation' => $validated['participation'],
                 'member_ids' => $validated['member_ids'],
+                'member_roles' => $validated['member_roles'] ?? [],
                 'detail' => $detailTeks,
-                'documents' => $validated['documents'] ?? [],
+                'documents' => $allDocuments,
             ];
 
             try {
@@ -2174,6 +2546,7 @@ class PengajuanController extends Controller
         abort_unless(in_array($status, self::EDITABLE, true), 403, 'Kegiatan dengan status '.$status.' tidak dapat diedit.');
 
         $validated = $this->validateDynamicSubmission($request, isUpdate: true);
+        $allDocuments = array_merge($validated['documents'] ?? [], $validated['tautan_documents'] ?? []);
         $berkasApi = $this->extractFlatDetailFiles($request);
         $detailTeks = collect($validated['detail'])
             ->reject(fn ($value, $idIsian) => isset($request->file('detail_files', [])[$idIsian]))
@@ -2185,8 +2558,9 @@ class PengajuanController extends Controller
                 'nama_kegiatan' => $validated['title'],
                 'participation' => $validated['participation'],
                 'member_ids' => $validated['member_ids'],
+                'member_roles' => $validated['member_roles'] ?? [],
                 'detail' => $detailTeks,
-                'documents' => $validated['documents'] ?? [],
+                'documents' => $allDocuments,
             ], $berkasApi);
 
             return redirect()->route('kegiatan.index')
