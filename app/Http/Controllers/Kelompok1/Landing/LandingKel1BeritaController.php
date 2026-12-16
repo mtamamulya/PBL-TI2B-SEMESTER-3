@@ -109,7 +109,7 @@ class LandingKel1BeritaController extends Controller
                             'id' => $t['id_berita'],
                             'slug' => (string) $t['id_berita'],
                             'judul' => $t['judul_berita'] ?? 'Tanpa Judul',
-                            'gambar' => ! empty($t['sampul']) ? asset('storage/'.$t['sampul']) : null,
+                            'gambar' => $t['sampul_url'] ?? (! empty($t['sampul']) ? asset('storage/'.$t['sampul']) : null),
                             'tanggal_ringkas' => $tgl ? $tgl->translatedFormat('d M Y') : '-',
                         ];
                     })->all();
@@ -239,7 +239,7 @@ class LandingKel1BeritaController extends Controller
             'timestamp' => $tgl->timestamp,
             'dilihat' => 0,
             'waktu_baca' => $waktuBaca,
-            'gambar' => ! empty($b['sampul']) ? asset('storage/'.$b['sampul']) : null,
+            'gambar' => $b['sampul_url'] ?? (! empty($b['sampul']) ? asset('storage/'.$b['sampul']) : null),
             'paragraf' => $paragraf,
             'ringkasan' => $ringkasan,
             'isi_html' => $isiHtml,
