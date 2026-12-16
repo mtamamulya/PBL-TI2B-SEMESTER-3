@@ -5121,6 +5121,9 @@ components:
                   input: {type: string, nullable: true}
                   jenis_input: {type: string, nullable: true}
                   isian: {type: string, nullable: true}
+                  nilai_tampil:
+                    type: string
+                    description: Nama dosen untuk isian bertipe dosen yang menyimpan ID. Jika ID tidak ditemukan, bernilai "Dosen tidak ditemukan". Jika properti ini tidak ada, gunakan isian.
             anggota:
               type: array
               items:
@@ -5366,6 +5369,9 @@ components:
                 properties:
                   input: {type: string}
                   isian: {type: string}
+                  nilai_tampil:
+                    type: string
+                    description: Nama dosen untuk isian bertipe dosen yang menyimpan ID. Jika ID tidak ditemukan, bernilai "Dosen tidak ditemukan". Jika properti ini tidak ada, gunakan isian.
             anggota:
               type: array
               items:

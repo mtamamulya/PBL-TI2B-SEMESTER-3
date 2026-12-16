@@ -41,7 +41,7 @@ final class SuratPersetujuan
             }
 
             $kunci = strtolower($nama);
-            $nilai = $item['isian'] ?? '-';
+            $nilai = $item['nilai_tampil'] ?? $item['isian'] ?? '-';
             $labelAsli[$kunci] ??= $nama;
             $isianMap[$kunci][] = is_array($nilai) ? implode(', ', $nilai) : (string) $nilai;
         }
