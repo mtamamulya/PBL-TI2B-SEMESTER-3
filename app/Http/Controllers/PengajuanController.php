@@ -2250,7 +2250,8 @@ class PengajuanController extends Controller
                         ? Carbon::parse($apiData['tanggal_sk'])->locale('id')->translatedFormat('j F Y')
                         : Carbon::now()->locale('id')->translatedFormat('j F Y');
 
-                    $template = $apiData['kategori']['template_surat']
+                    $template = ($apiData['kategori']['isi_surat'] ?? null)
+                        ?: ($apiData['kategori']['template_surat'] ?? null)
                         ?: "Dengan hormat,\n\nBerdasarkan pengajuan kegiatan mahasiswa Program Studi Teknologi Rekayasa Komputer, dengan ini Ketua Program Studi menerangkan dan menyetujui pelaksanaan kegiatan berikut:\n\nNama : [NAMA_PENGAJU]\nNIM / Identitas : [IDENTITAS]\nNama Kegiatan : [NAMA_KEGIATAN]\nTanggal : [TANGGAL]\nLokasi : [LOKASI]\n\nDemikian surat ini diterbitkan agar dapat dipergunakan sebagaimana mestinya. Atas perhatian dan kerja samanya, kami ucapkan terima kasih.";
 
                     $pemetaan = [
@@ -2352,7 +2353,8 @@ class PengajuanController extends Controller
             ? Carbon::parse($kegiatan->tanggal_sk)->locale('id')->translatedFormat('j F Y')
             : Carbon::now()->locale('id')->translatedFormat('j F Y');
 
-        $template = $kegiatan->kategori?->template_surat
+        $template = $kegiatan->kategori?->isi_surat
+            ?: $kegiatan->kategori?->template_surat
             ?: "Dengan hormat,\n\nBerdasarkan pengajuan kegiatan mahasiswa Program Studi Teknologi Rekayasa Komputer, dengan ini Ketua Program Studi menerangkan dan menyetujui pelaksanaan kegiatan berikut:\n\nNama : [NAMA_PENGAJU]\nNIM / Identitas : [IDENTITAS]\nNama Kegiatan : [NAMA_KEGIATAN]\nTanggal : [TANGGAL]\nLokasi : [LOKASI]\n\nDemikian surat ini diterbitkan agar dapat dipergunakan sebagaimana mestinya. Atas perhatian dan kerja samanya, kami ucapkan terima kasih.";
 
         $pemetaan = [
