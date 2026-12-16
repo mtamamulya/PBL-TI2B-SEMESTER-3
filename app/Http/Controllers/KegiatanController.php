@@ -2,15 +2,22 @@
 
 namespace App\Http\Controllers;
 
+use App\BackendKel1\KategoriKegiatan\PilihanBaku;
+use App\Models\IsianKategori;
+use App\Models\JenisDokumen;
 use App\Models\Kategori;
 use App\Models\Kegiatan;
+use App\Models\Skim;
 use App\Support\ApiClient;
 use App\Support\ApiException;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class KegiatanController extends Controller
@@ -157,9 +164,41 @@ class KegiatanController extends Controller
             && in_array($kegiatan->statusTerkini?->status, [null, 'diajukan', 'direview', 'direvisi'], true);
     }
 
-    private function editableFields(Kegiatan $kegiatan)
+    private function editableFields(Kegiatan $kegiatan, bool $draft): Collection
     {
-        return $kegiatan->kategori->isianKategori->filter(fn ($field) => $field->jumlah_isian === 1 && in_array($field->jenis_input, ['teks', 'angka', 'rupiah', 'tanggal'], true));
+        $types = ['teks', 'angka', 'rupiah', 'tanggal'];
+        if ($draft) {
+            $types = [...$types, 'paragraf', ...array_keys(PilihanBaku::MASTER), ...array_keys(PilihanBaku::DAFTAR)];
+        }
+
+        return $kegiatan->kategori->isianKategori->filter(fn ($field) => in_array($field->jenis_input, $types, true)
+            && ($field->jumlah_isian === 1 || ($draft && $kegiatan->detail->where('id_isian_kategori', $field->getKey())->count() <= 1)));
+    }
+
+    private function pilihanDraft(Kegiatan $kegiatan, Collection $fields): array
+    {
+        $pilihan = [];
+        foreach ($fields->pluck('jenis_input')->unique() as $tipe) {
+            if ($tipe !== 'skim') {
+                $pilihan[$tipe] = PilihanBaku::opsi($tipe);
+
+                continue;
+            }
+
+            $kategori = strtolower(trim($kegiatan->kategori->nama_kategori));
+            $skim = DB::table('skim');
+            if (str_starts_with($kategori, 'pengabdian')) {
+                Skim::untukPengabdian($skim);
+            } elseif ($kategori === 'penelitian') {
+                Schema::hasColumn('skim', 'ranah')
+                    ? $skim->where('ranah', 'penelitian')
+                    : $skim->where('nama_skim', 'not like', 'Pengabdian%');
+            }
+            $pilihan[$tipe] = $skim->orderBy('nama_skim')->get()
+                ->map(fn ($row) => ['nilai' => (string) $row->id_skim, 'label' => $row->nama_skim])->all();
+        }
+
+        return $pilihan;
     }
 
     public function edit(int $id)
@@ -170,54 +209,98 @@ class KegiatanController extends Controller
             return redirect()->route('pengajuan.edit', $id);
         }
 
+        $draft = request()->routeIs('dosen.kegiatan.edit') && request('asal') === 'pengajuan';
+        abort_if($draft && $kegiatan->statusTerkini, 403);
+        $fields = $this->editableFields($kegiatan, $draft);
+
         return view('dosen.kegiatan.edit', [
             'kegiatan' => $kegiatan,
-            'fields' => $this->editableFields($kegiatan),
+            'draft' => $draft,
+            'fields' => $fields,
+            'pilihan' => $draft ? $this->pilihanDraft($kegiatan, $fields) : [],
             'isStudent' => request()->routeIs('kegiatan.*'),
         ]);
     }
 
     public function update(Request $request, int $id)
     {
-        DB::transaction(function () use ($request, $id) {
-            $kegiatan = Kegiatan::with(['kategori.isianKategori', 'detail'])->lockForUpdate()->findOrFail($id);
-            abort_unless($this->canEdit($kegiatan), 403);
-            abort_unless(
-                ! $request->routeIs('kegiatan.*') || $kegiatan->statusTerkini?->status !== 'direvisi',
-                403,
-                'Pengajuan revisi harus diperbarui melalui formulir pengajuan.'
-            );
+        $draft = $request->routeIs('dosen.kegiatan.update') && $request->input('asal') === 'pengajuan';
+        $paths = [];
+        try {
+            DB::transaction(function () use ($request, $id, $draft, &$paths) {
+                $kegiatan = Kegiatan::with(['kategori.isianKategori', 'detail'])->lockForUpdate()->findOrFail($id);
+                abort_unless($this->canEdit($kegiatan), 403);
+                abort_if($draft && $kegiatan->statusTerkini, 403);
+                abort_unless(
+                    ! $request->routeIs('kegiatan.*') || $kegiatan->statusTerkini?->status !== 'direvisi',
+                    403,
+                    'Pengajuan revisi harus diperbarui melalui formulir pengajuan.'
+                );
 
-            $rules = ['nama_kegiatan' => ['required', 'string', 'max:255']];
-            $fields = $this->editableFields($kegiatan);
-            foreach ($fields as $field) {
-                $rules['detail.'.$field->getKey()] = ['sometimes', $field->aturan === 'NOT NULL' ? 'required' : 'nullable', match ($field->jenis_input) {
-                    'angka', 'rupiah' => 'numeric',
-                    'tanggal' => 'date_format:Y-m-d',
-                    default => 'string',
-                }];
-            }
-            $data = $request->validate($rules);
-            $kegiatan->update(['nama_kegiatan' => $data['nama_kegiatan']]);
-            foreach ($fields as $field) {
-                $key = $field->getKey();
-                if (! array_key_exists($key, $data['detail'] ?? [])) {
-                    continue;
+                $rules = ['nama_kegiatan' => ['required', 'string', 'max:255']];
+                $fields = $this->editableFields($kegiatan, $draft);
+                $pilihan = $draft ? $this->pilihanDraft($kegiatan, $fields) : [];
+                foreach ($fields as $field) {
+                    $rules['detail.'.$field->getKey()] = ['sometimes', ! $draft && $field->aturan === 'NOT NULL' ? 'required' : 'nullable', match ($field->jenis_input) {
+                        'angka', 'rupiah' => 'numeric',
+                        'tanggal' => 'date_format:Y-m-d',
+                        default => isset($pilihan[$field->jenis_input])
+                            ? Rule::in(array_column($pilihan[$field->jenis_input], 'nilai'))
+                            : 'string',
+                    }];
                 }
-                $answer = $kegiatan->detail->firstWhere('id_isian_kategori', $key);
-                $value = $data['detail'][$key];
-                if ($value === null) {
-                    if ($answer?->dokumen()->exists()) {
-                        throw ValidationException::withMessages(['detail.'.$key => 'Isian yang terhubung ke dokumen tidak bisa dikosongkan.']);
-                    }
-                    if ($answer) {
-                        $answer->delete();
-                    }
-                } elseif (! $answer || $answer->isian !== (string) $value) {
-                    $kegiatan->detail()->updateOrCreate(['id_isian_kategori' => $key], ['isian' => (string) $value]);
+                if ($draft) {
+                    $files = $kegiatan->kategori->isianKategori->whereIn('jenis_input', ['berkas', 'file'])->keyBy('id_isian_kategori');
+                    $fileRules = ['nullable', 'file', 'mimes:pdf,doc,docx,jpg,jpeg,png', 'max:5120'];
+                    $rules['detail_files'] = $files->isEmpty() ? ['prohibited'] : ['array:'.$files->keys()->implode(',')];
+                    $rules['detail_files.*'] = $fileRules;
+                    $rules['lampiran'] = $fileRules;
                 }
+                $data = $request->validate($rules);
+                $kegiatan->nama_kegiatan = $data['nama_kegiatan'];
+                foreach ($fields as $field) {
+                    $key = $field->getKey();
+                    if (! array_key_exists($key, $data['detail'] ?? [])) {
+                        continue;
+                    }
+                    $answer = $kegiatan->detail->firstWhere('id_isian_kategori', $key);
+                    $value = $data['detail'][$key];
+                    if (in_array($field->jenis_input, ['skim', 'kelompok_bidang'], true)) {
+                        $kegiatan->{'id_'.$field->jenis_input} = $value;
+                    }
+                    if ($value === null) {
+                        if ($answer?->dokumen()->exists()) {
+                            throw ValidationException::withMessages(['detail.'.$key => 'Isian yang terhubung ke dokumen tidak bisa dikosongkan.']);
+                        }
+                        if ($answer) {
+                            $answer->delete();
+                        }
+                    } elseif (! $answer || $answer->isian !== (string) $value) {
+                        $kegiatan->detail()->updateOrCreate(['id_isian_kategori' => $key], ['isian' => (string) $value]);
+                    }
+                }
+                $kegiatan->save();
+                if ($draft) {
+                    foreach ($data['detail_files'] ?? [] as $key => $file) {
+                        if ($file) {
+                            $this->simpanBerkasDraft($kegiatan, $file, $paths, $files[$key]);
+                        }
+                    }
+                    if (isset($data['lampiran'])) {
+                        $this->simpanBerkasDraft($kegiatan, $data['lampiran'], $paths);
+                    }
+                }
+            });
+        } catch (\Throwable $error) {
+            if ($paths) {
+                Storage::disk('public')->delete($paths);
             }
-        });
+            throw $error;
+        }
+
+        if ($draft) {
+            return redirect()->route('pengajuan.dosen.show', $id)->with('success', 'Draft berhasil disimpan.');
+        }
 
         $destination = $request->routeIs('kegiatan.*')
             ? 'kegiatan.index'
@@ -225,6 +308,40 @@ class KegiatanController extends Controller
 
         return redirect()->route($destination, $destination === 'kegiatan.index' ? [] : [$id])
             ->with('success', 'Perubahan kegiatan berhasil disimpan.');
+    }
+
+    private function simpanBerkasDraft(Kegiatan $kegiatan, UploadedFile $file, array &$paths, ?IsianKategori $field = null): void
+    {
+        $path = $file->store('lampiran-isian', 'public');
+        abort_unless($path, 500, 'Gagal menyimpan berkas.');
+        $paths[] = $path;
+
+        $detail = null;
+        if ($field) {
+            $key = ['id_isian_kategori' => $field->getKey()];
+            $detail = $field->jumlah_isian === 1
+                ? $kegiatan->detail()->updateOrCreate($key, ['isian' => $path])
+                : $kegiatan->detail()->create($key + ['isian' => $path]);
+        }
+        $dokumen = $detail ? $detail->dokumen()->lockForUpdate()->first() : null;
+        abort_if($dokumen?->buktiHistory()->exists(), 403);
+        $values = [
+            'nama_file' => $file->getClientOriginalName(),
+            'tipe_dokumen' => $file->getMimeType(),
+            'link_dokumen' => Storage::disk('public')->url($path),
+        ];
+        if ($dokumen) {
+            $dokumen->update($values);
+
+            return;
+        }
+
+        $jenis = JenisDokumen::firstOrCreate(['nama_jenis_dokumen' => 'Dokumen Pendukung']);
+        $kegiatan->dokumen()->create($values + [
+            'id_jenis_dokumen' => $jenis->getKey(),
+            'id_detail_kegiatan' => $detail?->getKey(),
+            'is_lampiran' => ! $field && $kegiatan->kategori->lampiran_peserta,
+        ]);
     }
 
     public function gantiLampiran(Request $request, int $id, int $dokumenId)
