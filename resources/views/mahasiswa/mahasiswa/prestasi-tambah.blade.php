@@ -60,7 +60,7 @@
     </div>
 
     {{-- ================= FORMULIR ================= --}}
-    <form method="POST" action="{{ $urlSimpan }}" enctype="multipart/form-data" novalidate
+    <form method="POST" action="{{ $urlSimpan }}" novalidate
           x-data="formPrestasi(@js([
               'sumber'          => $v('sumber', 'mandiri'),
               'kegiatan'        => $v('kegiatan'),
@@ -400,21 +400,6 @@
                 {!! $galat('dokumen') !!}
             </div>
 
-            <div class="flex flex-col gap-2 rounded-lg border border-dashed border-blue-200 bg-blue-50/50 p-4">
-                <label for="foto-prestasi" class="{{ $label }}">Foto dokumentasi (opsional)</label>
-                <input id="foto-prestasi" name="foto[]" type="file" accept="image/jpeg,image/png,image/webp" multiple
-                       class="block w-full text-sm text-gray-700 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-100 file:px-3 file:py-2 file:font-medium file:text-brand">
-                <p class="{{ $hint }}">JPG, PNG, atau WebP; maksimal 4 MB per foto dan 5 bukti secara keseluruhan.</p>
-                {!! $galat('foto') !!}
-                @foreach ($errors->getMessages() as $field => $pesanList)
-                    @if (str_starts_with($field, 'foto.'))
-                        @foreach ($pesanList as $pesan)
-                            <p class="text-xs text-red-600">{{ $pesan }}</p>
-                        @endforeach
-                    @endif
-                @endforeach
-            </div>
-
             {{-- Dokumen tersimpan dan tautan baru ditampilkan dalam satu daftar. --}}
             <div x-show="dokLama.length + docs.length > 0" x-cloak class="overflow-hidden rounded-lg border border-gray-200 bg-white text-sm text-gray-900">
                 <div class="hidden grid-cols-[minmax(0,1fr)_170px_64px] bg-gray-100 text-xs font-medium text-gray-700 sm:grid">
@@ -695,8 +680,7 @@
                     this.galatDok = 'Tautan tersebut sudah ditambahkan.';
                     return;
                 }
-                const photoCount = document.getElementById('foto-prestasi')?.files.length || 0;
-                if (this.docs.length + this.dokLama.length + photoCount >= this.maxDok) {
+                if (this.docs.length + this.dokLama.length >= this.maxDok) {
                     this.galatDok = 'Maksimal ' + this.maxDok + ' dokumen.';
                     return;
                 }
@@ -728,13 +712,12 @@
                     valid = false;
                 }
 
-                const photoCount = document.getElementById('foto-prestasi')?.files.length || 0;
-                if (this.dokLama.length + this.docs.length + photoCount === 0) {
-                    this.galatDok = 'Tambahkan minimal satu tautan atau foto bukti prestasi.';
+                if (this.dokLama.length + this.docs.length === 0) {
+                    this.galatDok = 'Tambahkan minimal satu tautan bukti prestasi.';
                     valid = false;
                 }
 
-                if (this.dokLama.length + this.docs.length + photoCount > this.maxDok) {
+                if (this.dokLama.length + this.docs.length > this.maxDok) {
                     this.galatDok = 'Maksimal ' + this.maxDok + ' bukti prestasi.';
                     valid = false;
                 }

@@ -95,6 +95,7 @@ class PrestasiController extends Controller
             'tanggal_mulai' => 'required|date',
             'tanggal_selesai' => 'required|date|after_or_equal:tanggal_mulai',
             'bentuk' => 'required|in:Individu,Tim',
+            'foto' => 'prohibited',
             'dokumen' => 'required|array|min:1|max:5',
             'dokumen.*.jenis' => 'required|string',
             'dokumen.*.url' => [
@@ -239,6 +240,7 @@ class PrestasiController extends Controller
             'tanggal_mulai' => 'required|date',
             'tanggal_selesai' => 'required|date|after_or_equal:tanggal_mulai',
             'bentuk' => 'required|in:Individu,Tim',
+            'foto' => 'prohibited',
             'dokumen' => 'nullable|array|max:5',
             'dokumen.*.jenis' => 'required_with:dokumen.*.url|string',
             'dokumen.*.url' => [
