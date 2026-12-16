@@ -295,7 +295,8 @@ class IntegrasiKelompok3Test extends TestCase
         $kelompok = DB::table('kelompok_bidang')->insertGetId([
             'nama_kelompok_bidang' => 'Teknologi Informasi',
         ], 'id_kelompok_bidang');
-        $sebelumnya = $this->activity();
+        Dosen::create(['id_user' => $this->other->getKey(), 'nip' => '987654321', 'nama' => 'Dosen lain']);
+        $sebelumnya = $this->activity($this->other);
         DB::table('isian_kategori')->where('id_isian_kategori', $this->field)->update(['input' => 'Tanggal mulai']);
         $fields = ['Tanggal mulai' => $this->field];
         foreach ([

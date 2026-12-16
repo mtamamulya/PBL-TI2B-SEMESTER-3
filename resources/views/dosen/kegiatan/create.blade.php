@@ -183,7 +183,7 @@
                                                    x-on:input="jawabanAdmin[f.id_isian_kategori][index] = $event.target.value = $event.target.value.replace(/\D/g, '').replace(/\B(?=(\d{3})+(?!\d))/g, '.')"
                                                    class="{{ $inputClass }}">
                                         </template>
-                                        <template x-if="!f.pilihan?.length && f.jenis_input !== 'paragraf' && f.jenis_input !== 'ranah' && f.jenis_input !== 'rupiah'">
+                                        <template x-if="!f.pilihan?.length && !['paragraf', 'ranah', 'rupiah', 'skim', 'penelitian_sebelumnya'].includes(f.jenis_input)">
                                             <input :id="`isian-admin-${f.id_isian_kategori}-${index}`"
                                                    :name="Number(f.jumlah_isian) === 0 ? `detail[${f.input}][]` : `detail[${f.input}]`"
                                                    :type="f.jenis_input === 'angka' ? 'number' : (f.jenis_input === 'tanggal' ? 'date' : 'text')"

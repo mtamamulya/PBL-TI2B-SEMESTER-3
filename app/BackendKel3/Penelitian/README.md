@@ -36,7 +36,9 @@ Contoh: `GET /api/v1/dosen/penelitian?tahun=2026&status=diajukan&per_page=20`.
 
 Backend memakai tabel bersama `kegiatan`, `detail_kegiatan`, `anggota_kegiatan`, `dokumen`, dan `timeline`. Pemilik otomatis berasal dari akun yang login. Kategori harus berawalan `Penelitian`; setiap jawaban harus terdaftar pada kategori tersebut. Simpan jawaban, anggota, dan kegiatan dalam transaksi; tanggal mulai/selesai dibaca dari isian dinamis. Pemilik dapat mengubah draft atau kegiatan yang direvisi, sedangkan anggota hanya dapat membaca. Status tanpa timeline dikembalikan sebagai `draft`.
 
-Pilihan kategori tersedia melalui `GET /api/v1/kategori-kegiatan?jenis=Kegiatan%20Dosen`; definisi form tersedia melalui `GET /api/v1/dosen/kategori/{id}/isian`. Pengajuan, perubahan status, dan pengelolaan lampiran memakai endpoint bersama modul Pengajuan dan Dokumen, bukan endpoint khusus penelitian.
+Pilihan kategori tersedia melalui `GET /api/v1/kategori-kegiatan?jenis=Kegiatan%20Dosen`; definisi form tersedia melalui `GET /api/v1/dosen/kategori/{id}/isian`. Isian `Penelitian sebelumnya` menampilkan semua kegiatan kategori Penelitian pada jenis Kegiatan Dosen, lintas akun, tanpa membuka detail kegiatan lain. Pengajuan menerima pilihan dari daftar yang sama. Pengajuan, perubahan status, dan pengelolaan lampiran memakai endpoint bersama modul Pengajuan dan Dokumen, bukan endpoint khusus penelitian.
+
+Kategori bawaan Penelitian menyediakan nama kegiatan, afiliasi, tahun penyelenggaraan, tanggal mulai/selesai, skim, ranah, kelompok bidang, penelitian sebelumnya, tahun pelaksanaan, lama kegiatan, lokasi, mitra, nomor/tanggal SK penugasan, rincian dana, dan in kind. Untuk menyiapkan atau memperbarui definisi kategori di database lokal, jalankan `php artisan db:seed --class=MasterRisetDosenSeeder`. Seeder ini aman dijalankan berulang kali.
 
 Tes fitur ada di `tests/Feature/BackendKel3/IntegrasiKelompok3Test.php`, termasuk simpan/baca/update/hapus, filter, kategori/isian silang, dan batas akses antardosen. Jalankan `php artisan test tests/Feature/BackendKel3/IntegrasiKelompok3Test.php --filter=penelitian`.
 

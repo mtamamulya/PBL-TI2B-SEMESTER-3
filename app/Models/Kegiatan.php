@@ -80,6 +80,13 @@ class Kegiatan extends Model implements Workflowable
             ->orWhereHas('anggota', fn (Builder $q) => $q->where('id_user', $user->getKey())));
     }
 
+    public function scopePenelitianDosen(Builder $query): Builder
+    {
+        return $query->whereHas('kategori', fn (Builder $kategori) => $kategori
+            ->where('nama_kategori', 'like', 'Penelitian%')
+            ->whereHas('jenisKegiatan', fn (Builder $jenis) => $jenis->where('nama_jenis_kegiatan', 'Kegiatan Dosen')));
+    }
+
     public function scopePengajuanAktif(Builder $query): Builder
     {
         return $query->whereHas('statusTerkini', fn (Builder $status) => $status

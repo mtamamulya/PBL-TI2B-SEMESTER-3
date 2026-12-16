@@ -96,8 +96,7 @@ class KategoriKegiatanController extends Controller
             }
 
             if ($field['jenis_input'] === 'penelitian_sebelumnya') {
-                $field['pilihan'] = Kegiatan::untukUser($request->user())
-                    ->whereHas('kategori', fn ($query) => $query->where('nama_kategori', 'like', 'Penelitian%'))
+                $field['pilihan'] = Kegiatan::penelitianDosen()
                     ->orderByDesc('id_kegiatan')
                     ->get(['id_kegiatan', 'nama_kegiatan'])
                     ->map(fn (Kegiatan $kegiatan) => [

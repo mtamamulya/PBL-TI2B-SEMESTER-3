@@ -3,6 +3,7 @@
 namespace Tests\Feature\BackendKel3;
 
 use App\Models\Dosen;
+use App\Models\Kegiatan;
 use App\Models\User;
 use Database\Seeders\MasterRisetDosenSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -72,6 +73,49 @@ class PengabdianTest extends TestCase
         $this->actingAs($dosen->user)->get('/dosen/kegiatan/create')->assertOk()->assertSee($dosen->nama);
         $master = $this->withHeader('Origin', 'http://localhost')->getJson('/api/v1/kategori-kegiatan?jenis=Kegiatan+Dosen')
             ->assertOk()->assertJsonCount(2, 'data')->json('data');
+        $idPenelitian = (int) collect($master)->firstWhere('nama_kategori', 'Penelitian')['id_kategori'];
+        foreach ([
+            'Nama kegiatan' => 'teks',
+            'Afiliasi' => 'teks',
+            'Tahun penyelenggaraan' => 'angka',
+            'Tanggal mulai' => 'tanggal',
+            'Tanggal selesai' => 'tanggal',
+            'Skim' => 'skim',
+            'Ranah' => 'ranah',
+            'Kelompok bidang' => 'kelompok_bidang',
+            'Penelitian sebelumnya' => 'penelitian_sebelumnya',
+            'Tahun pelaksanaan ke-' => 'angka',
+            'Lama kegiatan' => 'angka',
+            'Lokasi' => 'teks',
+            'Mitra' => 'teks',
+            'Nomor SK penugasan' => 'teks',
+            'Tanggal SK penugasan' => 'tanggal',
+            'Dana DIKTI' => 'rupiah',
+            'Dana perguruan tinggi' => 'rupiah',
+            'Dana institusi lain' => 'rupiah',
+            'In kind' => 'teks',
+        ] as $input => $jenisInput) {
+            $this->assertDatabaseHas('isian_kategori', [
+                'id_kategori' => $idPenelitian,
+                'input' => $input,
+                'jenis_input' => $jenisInput,
+            ]);
+        }
+
+        $previous = Kegiatan::create([
+            'id_user' => $dosen->user->getKey(),
+            'id_kategori' => $idPenelitian,
+            'nama_kegiatan' => 'Riset terdahulu',
+        ]);
+        $isian = $this->actingAs($dosen->user, 'sanctum')
+            ->getJson('/api/v1/kategori-kegiatan/'.$idPenelitian)
+            ->assertOk()
+            ->json('data.isian');
+        $fieldSebelumnya = collect($isian)->firstWhere('input', 'Penelitian sebelumnya');
+        $this->assertSame([
+            ['nilai' => (string) $previous->getKey(), 'label' => 'Riset terdahulu'],
+        ], $fieldSebelumnya['pilihan']);
+
         foreach (['Pengabdian' => 'Pengabdian Kemitraan Masyarakat', 'Penelitian' => 'Penelitian Terapan'] as $kategori => $skim) {
             $id = $this->actingAs($dosen->user, 'sanctum')->postJson('/api/v1/dosen/'.strtolower($kategori), [
                 'id_kategori' => collect($master)->firstWhere('nama_kategori', $kategori)['id_kategori'], 'nama_kegiatan' => 'Uji form', 'penyelenggara' => 'TRK',
