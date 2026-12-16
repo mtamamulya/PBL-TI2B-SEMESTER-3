@@ -36,8 +36,8 @@
     $heroSlides = [
         ['img' => 'images/slides/PBL.jpeg', 'title' => 'Pembelajaran Based-Learning (PBL)', 'text' => 'Mahasiswa '.$namaProdi.' mengimplementasikan Kecerdasan Buatan dengan meciptakan Alat Pendeteksi Suhu & Kelembapan dan Program monitoring berbasis website  yang bekerjasama dengan Rumah Sakit Nasional Diponegoro (RSND).'],
         ['img' => 'images/slides/KKL.jpg', 'title' => 'Kuliah Kerja Lapangan (KKL)', 'text' => 'Mahasiswa '.$namaProdi.' melaksanakan Kuliah Kerja Lapangan (KKL) dengan mengunjungi AirNav Indonesia Kantor Cabang Denpasar untuk mempelajari sistem navigasi penerbangan dan teknologi komunikasi udara berbasis industri.'],
-        ['img' => 'images/slides/tefa.jpg', 'title' => 'Teaching Factory (TeFa)', 'text' => 'Mahasiswa '.$namaProdi.' melaksanakan kegiatan Teaching Factory (TeFa) melalui praktik langsung pengembangan perangkat lunak dan manajemen sistem jaringan untuk mempersiapkan keterampilan teknis yang siap kerja di industri.'],
-        ['img' => 'images/slides/magang.jpg', 'title' => 'Magang Industri', 'text' => 'Mahasiswa '.$namaProdi.' melaksanakan kegiatan Magang di Paragon Technology and Innovation untuk mendapatkan pengalaman kerja nyata dan mengimplementasikan solusi teknologi dalam mendukung inovasi perusahaan.'],
+        ['img' => 'images/slides/tefa polines.webp', 'title' => 'Teaching Factory (TeFa)', 'text' => 'Mahasiswa '.$namaProdi.' melaksanakan kegiatan Teaching Factory (TeFa) melalui praktik langsung pengembangan perangkat lunak dan manajemen sistem jaringan untuk mempersiapkan keterampilan teknis yang siap kerja di industri.'],
+        ['img' => 'images/slides/magang polines.jpeg', 'title' => 'Magang Industri', 'text' => 'Mahasiswa '.$namaProdi.' melaksanakan kegiatan Magang di Paragon Technology and Innovation untuk mendapatkan pengalaman kerja nyata dan mengimplementasikan solusi teknologi dalam mendukung inovasi perusahaan.'],
     ];
 
     $lecturers = [
@@ -187,7 +187,7 @@
                 {{-- Header Judul --}}
                 <div class="mb-12 flex flex-col items-center text-center md:mb-16">
                     <h2 class="text-3xl font-bold text-[#27F] md:text-5xl">Tentang {{ $kodeProdi }}</h2>
-                    <p class="mt-2.5 text-xs font-semibold text-gray-500 md:text-sm">{{ $jenjangProdi }} {{ $namaProdi }} Â·
+                    <p class="mt-2.5 text-xs font-semibold text-gray-500 md:text-sm">{{ $jenjangProdi }} {{ $namaProdi }} ·
                         Politeknik Negeri Semarang</p>
                     <div class="mt-3 h-1 w-12 rounded-full bg-[#FFD121]"></div>
                 </div>
