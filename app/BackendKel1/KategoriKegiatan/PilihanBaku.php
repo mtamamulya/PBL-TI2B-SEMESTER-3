@@ -30,7 +30,7 @@ final class PilihanBaku
             'label' => 'Pilihan: Tingkat kejuaraan',
             'tabel' => 'prestasi',
             'kolom' => 'tingkat_kejuaraan',
-            'cadangan' => ['kabupaten/kota', 'provinsi', 'nasional', 'internasional'],
+            'cadangan' => ['kabupaten/kota', 'provinsi', 'nasional', 'internasional', 'internal', 'tidak berlaku'],
         ],
         'jenis_prestasi' => [
             'label' => 'Pilihan: Jenis prestasi',

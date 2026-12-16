@@ -48,6 +48,7 @@ class KaprodiPrestasiTest extends TestCase
             'id_prodi' => 1,
             'jenis_prestasi' => 'Juara 1 Nasional',
             'bidang_lomba' => 'Web Development',
+            'tingkat_kejuaraan' => 'nasional',
             'capaian' => 'Juara 1',
             'catatan' => 'Tim TRK',
             'kegiatan' => [
@@ -147,6 +148,8 @@ class KaprodiPrestasiTest extends TestCase
 
         $response->assertOk();
         $response->assertViewIs('kaprodi.prestasi-detail');
+        $response->assertSeeText('Tingkat Prestasi')->assertSeeText('Capaian / Penghargaan');
+        $this->assertSame('Nasional', $response->viewData('prestasi')['tingkat']);
         $response->assertViewHas(['prestasi', 'modelAsli']);
 
         $prestasi = $response->viewData('prestasi');

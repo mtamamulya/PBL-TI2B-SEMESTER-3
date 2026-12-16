@@ -139,7 +139,7 @@
             </div>
 
             @foreach ([
-                ['tingkat', 'Tingkat', 'Semua tingkat', ['Kabupaten/Kota', 'Provinsi', 'Nasional', 'Internasional']],
+                ['tingkat', 'Tingkat', 'Semua tingkat', $tingkatList],
                 ['jenis', 'Jenis', 'Semua jenis', ['Akademik', 'Nonakademik']],
                 ['tahun', 'Tahun', 'Semua tahun', range(now()->year, now()->year - 9)],
             ] as [$id, $judul, $placeholder, $pilihan])

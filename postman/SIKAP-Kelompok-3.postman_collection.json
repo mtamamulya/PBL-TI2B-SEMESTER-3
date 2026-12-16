@@ -2485,10 +2485,10 @@
               ],
               "query": []
             },
-            "description": "Kirim formulir lengkap termasuk minimal satu tautan bukti. Untuk sumber kegiatan, isi id_kegiatan.",
+            "description": "Kirim formulir lengkap termasuk minimal satu tautan bukti. Untuk sumber kegiatan, isi id_kegiatan. Gunakan internal untuk lingkup institusi atau tidak berlaku untuk prestasi tanpa tingkatan. Capaian wajib diisi sesuai bukti (maksimal 100 karakter), misalnya Best Paper atau Penerima Hibah.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"sumber\": \"mandiri\",\n  \"nama_prestasi\": \"Lomba Inovasi\",\n  \"penyelenggara\": \"Politeknik\",\n  \"tingkat\": \"nasional\",\n  \"jenis\": \"akademik\",\n  \"tanggal_mulai\": \"2026-12-14\",\n  \"tanggal_selesai\": \"2026-12-14\",\n  \"capaian\": \"Juara 1\",\n  \"bentuk\": \"individu\",\n  \"dokumen\": [\n    {\n      \"jenis\": \"Sertifikat\",\n      \"tautan\": \"https://example.org/bukti.pdf\"\n    }\n  ]\n}",
+              "raw": "{\n  \"sumber\": \"mandiri\",\n  \"nama_prestasi\": \"Anugerah Inovasi\",\n  \"penyelenggara\": \"Politeknik\",\n  \"tingkat\": \"tidak berlaku\",\n  \"jenis\": \"akademik\",\n  \"tanggal_mulai\": \"2026-12-14\",\n  \"tanggal_selesai\": \"2026-12-14\",\n  \"capaian\": \"Inovator Terbaik\",\n  \"bentuk\": \"individu\",\n  \"dokumen\": [\n    {\n      \"jenis\": \"Sertifikat\",\n      \"tautan\": \"https://example.org/bukti.pdf\"\n    }\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2624,7 +2624,7 @@
               ],
               "query": []
             },
-            "description": "Kirim formulir lengkap termasuk minimal satu tautan bukti. Untuk sumber kegiatan, isi id_kegiatan.",
+            "description": "Kirim formulir lengkap termasuk minimal satu tautan bukti. Untuk sumber kegiatan, isi id_kegiatan. Gunakan internal untuk lingkup institusi atau tidak berlaku untuk prestasi tanpa tingkatan. Capaian wajib diisi sesuai bukti (maksimal 100 karakter), misalnya Best Paper atau Penerima Hibah.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"sumber\": \"mandiri\",\n  \"nama_prestasi\": \"Lomba Inovasi\",\n  \"penyelenggara\": \"Politeknik\",\n  \"tingkat\": \"nasional\",\n  \"jenis\": \"akademik\",\n  \"tanggal_mulai\": \"2026-12-14\",\n  \"tanggal_selesai\": \"2026-12-14\",\n  \"capaian\": \"Juara 1\",\n  \"bentuk\": \"individu\",\n  \"dokumen\": [\n    {\n      \"jenis\": \"Sertifikat\",\n      \"tautan\": \"https://example.org/bukti.pdf\"\n    }\n  ]\n}",
@@ -2679,7 +2679,7 @@
               ],
               "query": []
             },
-            "description": "Kirim formulir lengkap termasuk minimal satu tautan bukti. Untuk sumber kegiatan, isi id_kegiatan.",
+            "description": "Kirim formulir lengkap termasuk minimal satu tautan bukti. Untuk sumber kegiatan, isi id_kegiatan. Gunakan internal untuk lingkup institusi atau tidak berlaku untuk prestasi tanpa tingkatan. Capaian wajib diisi sesuai bukti (maksimal 100 karakter), misalnya Best Paper atau Penerima Hibah.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"sumber\": \"mandiri\",\n  \"nama_prestasi\": \"Lomba Inovasi\",\n  \"penyelenggara\": \"Politeknik\",\n  \"tingkat\": \"nasional\",\n  \"jenis\": \"akademik\",\n  \"tanggal_mulai\": \"2026-12-14\",\n  \"tanggal_selesai\": \"2026-12-14\",\n  \"capaian\": \"Juara 1\",\n  \"bentuk\": \"individu\",\n  \"dokumen\": [\n    {\n      \"jenis\": \"Sertifikat\",\n      \"tautan\": \"https://example.org/bukti.pdf\"\n    }\n  ]\n}",
