@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Kelompok1\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Support\ApiException;
 use App\Support\PanggilApiWeb;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -17,10 +18,15 @@ class AdminTinjauPengajuanController extends Controller
 
     private const TOKEN_NOMOR = '@@NOMOR_SURAT@@';
 
+    private const STATUS_TERKUNCI = ['diterima', 'selesai'];
+
     public function show(string $id)
     {
         $hasil = $this->apiGet("/admin/pengajuan/{$id}");
         $p = $hasil['data'] ?? [];
+
+        $statusMentah = (string) ($p['status'] ?? 'diajukan');
+        $status = $this->labelStatus($statusMentah);
 
         $status = $this->labelStatus($p['status'] ?? 'diajukan');
         $nomorSurat = $p['nomor_sk'] ?? null;
@@ -60,6 +66,7 @@ class AdminTinjauPengajuanController extends Controller
             'id' => (string) ($p['id_kegiatan'] ?? $id),
             'judul' => $p['nama_kegiatan'] ?? '-',
             'status' => $status,
+            'keputusanTerkunci' => in_array($statusMentah, self::STATUS_TERKUNCI, true),
             'info' => $info,
             'anggota' => $anggota,
             'dokumen' => $dokumen,
@@ -91,32 +98,42 @@ class AdminTinjauPengajuanController extends Controller
             'nomor_surat.max' => 'Nomor surat maksimal 100 karakter',
         ]);
 
-        // Konversi indeks checkbox [0, 1, ...] dari form Blade menjadi id_dokumen asli dari API
-        $lampiranIds = [];
-        if ($data['aksi'] === 'setujui' && ! empty($data['lampiran'])) {
-            $detail = $this->apiGet("/admin/pengajuan/{$id}")['data'] ?? [];
-            $daftarDokumen = $detail['dokumen'] ?? [];
+        try {
+          // Konversi indeks checkbox [0, 1, ...] dari form Blade menjadi id_dokumen asli dari API
+          $lampiranIds = [];
+          if ($data['aksi'] === 'setujui' && ! empty($data['lampiran'])) {
+              $detail = $this->apiGet("/admin/pengajuan/{$id}")['data'] ?? [];
+              $daftarDokumen = $detail['dokumen'] ?? [];
 
-            foreach (array_unique(array_map('intval', $data['lampiran'])) as $idx) {
-                if (isset($daftarDokumen[$idx]['id_dokumen'])) {
-                    $lampiranIds[] = (int) $daftarDokumen[$idx]['id_dokumen'];
-                }
-            }
-        }
+              foreach (array_unique(array_map('intval', $data['lampiran'])) as $idx) {
+                  if (isset($daftarDokumen[$idx]['id_dokumen'])) {
+                      $lampiranIds[] = (int) $daftarDokumen[$idx]['id_dokumen'];
+                  }
+              }
+          }
 
-        $payload = [
-            'aksi' => $data['aksi'],
-            'nomor_sk' => $data['aksi'] === 'setujui' ? trim((string) $data['nomor_surat']) : null,
-            'tanggal_sk' => $data['aksi'] === 'setujui' ? now()->toDateString() : null,
-            'catatan_revisi' => $data['aksi'] !== 'setujui' ? trim((string) $data['catatan']) : null,
-            'lampiran' => $lampiranIds,
-        ];
+          $payload = [
+              'aksi' => $data['aksi'],
+              'nomor_sk' => $data['aksi'] === 'setujui' ? trim((string) $data['nomor_surat']) : null,
+              'tanggal_sk' => $data['aksi'] === 'setujui' ? now()->toDateString() : null,
+              'catatan_revisi' => $data['aksi'] !== 'setujui' ? trim((string) $data['catatan']) : null,
+              'lampiran' => $lampiranIds,
+          ];
 
-        $respons = $this->apiPost("/admin/pengajuan/{$id}/keputusan", $payload);
+          $respons = $this->apiPost("/admin/pengajuan/{$id}/keputusan", $payload);
+      } catch (ApiException $e) {
+          if ($e->getStatusCode() === 409) {
+              return redirect()
+                  ->route('admin.pengajuan.show', $id)
+                  ->with('error', $e->getMessage());
+          }
 
-        return redirect()
-            ->route('admin.pengajuan.show', $id)
-            ->with('success', $respons['message'] ?? 'Keputusan pengajuan berhasil disimpan.');
+          throw $e;
+      }
+
+      return redirect()
+          ->route('admin.pengajuan.show', $id)
+          ->with('success', $respons['message'] ?? 'Keputusan pengajuan berhasil disimpan.');
     }
 
     private function susunInfo(array $p): array

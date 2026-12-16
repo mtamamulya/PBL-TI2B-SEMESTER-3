@@ -57,6 +57,10 @@
         <div class="rounded-md border border-[#D6EDB5] bg-[#E6F3D3] px-4 py-3 text-sm text-[#4C7D08]" role="status" data-success-banner>{{ session('success') }}</div>
     @endif
 
+    @if (session('error'))
+        <div class="rounded-md border border-[#FAA8A8] bg-[#FFF0F0] px-4 py-3 text-sm text-[#C00]" role="alert" data-error-banner>{{ session('error') }}</div>
+    @endif
+
     <div class="grid items-stretch gap-3 rounded-lg bg-white p-4 pb-6 shadow-sm lg:grid-cols-2">
 
         {{-- KOLOM KIRI --}}
@@ -158,8 +162,9 @@
                     <div class="flex flex-col gap-2">
                         <label for="catatan" class="text-base font-medium text-[#2E2E2E]">Catatan revisi</label>
                         <textarea id="catatan" name="catatan" maxlength="1000"
+                                  @disabled($keputusanTerkunci ?? false)
                                   placeholder="Wajib diisi jika meminta revisi atau menolak"
-                                  class="h-20 resize-none {{ $input }}">{{ old('catatan', $catatan) }}</textarea>
+                                  class="h-20 resize-none {{ $input }} disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500">{{ old('catatan', $catatan) }}</textarea>          
                         @error('catatan')
                             <p class="text-sm text-[#F00]">{{ $message }}</p>
                         @enderror
@@ -169,9 +174,10 @@
                     <div class="flex flex-col gap-2">
                         <label for="nomor_surat" class="text-base font-medium text-[#2E2E2E]">Nomor surat</label>
                         <input id="nomor_surat" name="nomor_surat" type="text" maxlength="100"
+                               @disabled($keputusanTerkunci ?? false)
                                value="{{ old('nomor_surat', $nomorSurat) }}"
                                placeholder="Contoh: 123/PL4.5/KP/2026 (wajib diisi jika menyetujui)"
-                               class="{{ $input }}">
+                               class="{{ $input }} disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500">
                         @error('nomor_surat')
                             <p class="text-sm text-[#F00]">{{ $message }}</p>
                         @enderror
@@ -216,23 +222,31 @@
                                 </div>
                             </div>
                         </button>
-                        <p class="text-xs text-[#A8A8A8]">Nomor surat otomatis memperbarui isi pratinjau surat saat Anda mengetik.</p>
+                        @unless ($keputusanTerkunci ?? false)
+                            <p class="text-xs text-[#A8A8A8]">Nomor surat otomatis memperbarui isi pratinjau surat saat Anda mengetik.</p>
+                        @endunless
                     </div>
 
-                    <div class="flex flex-col gap-3">
-                        <button type="submit" name="aksi" value="setujui"
-                                class="rounded-md border border-[#2277FF] px-4 py-2 text-lg font-medium text-[#2277FF] shadow-[0_1px_2px_rgba(0,0,0,0.12)] hover:bg-[#EEF4FF]">
-                            Setujui
-                        </button>
-                        <button type="submit" name="aksi" value="revisi"
-                                class="rounded-md border border-[#FAD4A8] px-4 py-2 text-lg font-medium text-[#F80] shadow-[0_1px_2px_rgba(0,0,0,0.12)] hover:bg-[#FFF6EC]">
-                            Minta revisi
-                        </button>
-                        <button type="submit" name="aksi" value="tolak"
-                                class="rounded-md border border-[#FAA8A8] px-4 py-2 text-lg font-medium text-[#F00] shadow-[0_1px_2px_rgba(0,0,0,0.12)] hover:bg-[#FFF0F0]">
-                            Tolak
-                        </button>
-                    </div>
+                    @if ($keputusanTerkunci ?? false)
+                        <div class="rounded-md border border-[#D6EDB5] bg-[#F4FAEB] px-4 py-3 text-sm font-medium text-[#4C7D08]" role="status" data-locked-notice>
+                            Pengajuan sudah disetujui Kaprodi. Keputusan tidak dapat diubah.
+                        </div>
+                    @else
+                        <div class="flex flex-col gap-3">
+                            <button type="submit" name="aksi" value="setujui"
+                                    class="rounded-md border border-[#2277FF] px-4 py-2 text-lg font-medium text-[#2277FF] shadow-[0_1px_2px_rgba(0,0,0,0.12)] hover:bg-[#EEF4FF]">
+                                Setujui
+                            </button>
+                            <button type="submit" name="aksi" value="revisi"
+                                    class="rounded-md border border-[#FAD4A8] px-4 py-2 text-lg font-medium text-[#F80] shadow-[0_1px_2px_rgba(0,0,0,0.12)] hover:bg-[#FFF6EC]">
+                                Minta revisi
+                            </button>
+                            <button type="submit" name="aksi" value="tolak"
+                                    class="rounded-md border border-[#FAA8A8] px-4 py-2 text-lg font-medium text-[#F00] shadow-[0_1px_2px_rgba(0,0,0,0.12)] hover:bg-[#FFF0F0]">
+                                Tolak
+                            </button>
+                        </div>
+                    @endif
                 </form>
             </section>
 
