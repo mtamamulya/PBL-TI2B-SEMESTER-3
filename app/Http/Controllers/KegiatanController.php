@@ -64,7 +64,7 @@ class KegiatanController extends Controller
                 'capaian' => $k->nilaiIsian('posisi_dalam_kegiatan') ?? '—',
                 'tingkat' => ucfirst($k->nilaiIsian('tingkat_kejuaraan') ?? '—'),
                 'penyelenggara' => $k->nilaiIsian('penyelenggara') ?? '—',
-                'jenis' => $k->prestasi->first()?->jenis_prestasi ?? '—',
+                'jenis' => $k->prestasi->first()?->jenis_prestasi ?? $k->nilaiIsian('jenis_prestasi') ?? '—',
                 'bentuk' => $k->nilaiIsian('bentuk_partisipasi') ?? ($k->anggota_count > 1 ? 'Tim' : 'Individu'),
                 'detail_url' => $isDosen ? route('dosen.kegiatan.show', $k->getKey()) : route('kegiatan.show', $k->getKey()),
                 'edit_url' => $isDosen

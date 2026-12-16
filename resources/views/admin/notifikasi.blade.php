@@ -5,6 +5,10 @@
 @section('content')
     @php
         $prefixAktif = $prefix ?? 'admin';
+        $mahasiswaAktif = $prefixAktif === 'mahasiswa';
+        $kelasFilterNotifikasi = $mahasiswaAktif
+            ? 'flex w-full min-w-0 flex-nowrap gap-2 overflow-x-auto overscroll-x-contain pb-2 student-notification-filters'
+            : 'flex flex-wrap gap-2';
         $konfig = [
             'csrf' => csrf_token(),
             'aksiDiizinkan' => ($apiError ?? null) === null,
@@ -22,7 +26,11 @@
         <div class="flex max-w-[1152px] flex-wrap items-end justify-between gap-3">
             <div>
                 <h1 class="mt-[6px] text-[32px] font-bold leading-10 tracking-[-0.3px]">Notifikasi</h1>
-                <x-admin.breadcrumb :items="[['Dashboard', $prefixAktif.'.dashboard'], ['Notifikasi']]" />
+                @if ($mahasiswaAktif)
+                    <x-mahasiswa.breadcrumb :items="[['Dashboard', 'mahasiswa.dashboard'], ['Notifikasi']]" />
+                @else
+                    <x-admin.breadcrumb :items="[['Dashboard', $prefixAktif.'.dashboard'], ['Notifikasi']]" />
+                @endif
             </div>
 
             <button type="button" x-on:click="tandaiSemua()" :disabled="!aksiDiizinkan || belumDibaca === 0 || sedangMenandaiSemua || aksiBerjalan > 0"
@@ -46,11 +54,11 @@
 
         <div class="mt-6 flex max-w-[1152px] flex-col gap-5">
             {{-- Filter --}}
-            <div role="group" aria-label="Filter notifikasi" class="flex flex-wrap gap-2">
+            <div role="group" aria-label="Filter notifikasi" class="{{ $kelasFilterNotifikasi }}">
                 <template x-for="c in chip" :key="c.kunci">
                     <button type="button" x-on:click="filter = c.kunci" :aria-pressed="filter === c.kunci"
                             :class="filter === c.kunci ? 'border-[#226CFF] bg-[#226CFF] font-semibold text-white' : 'border-gray-300 bg-white font-medium text-gray-700 hover:bg-gray-50'"
-                            class="flex min-h-10 cursor-pointer items-center gap-2 rounded-full border px-4 text-sm transition-colors">
+                            class="flex min-h-10 cursor-pointer items-center gap-2 rounded-full border px-4 text-sm transition-colors {{ $mahasiswaAktif ? 'shrink-0 whitespace-nowrap' : '' }}">
                         <span x-text="c.label"></span>
                         <span :class="filter === c.kunci ? 'bg-white/25 text-white' : 'bg-gray-100 text-gray-700'"
                               class="flex h-[22px] min-w-[22px] items-center justify-center rounded-full px-1.5 text-xs font-semibold"
