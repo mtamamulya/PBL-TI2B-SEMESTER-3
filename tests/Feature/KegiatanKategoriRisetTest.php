@@ -27,41 +27,21 @@ class KegiatanKategoriRisetTest extends TestCase
         foreach (['dosen.kegiatan.create'] as $route) {
             $this->get(route($route))->assertOk()
                 ->assertSee('/api/v1/kategori-kegiatan?', false)
+                ->assertSee('/api/v1/kategori-kegiatan/${encodeURIComponent(id)}', false)
+                ->assertSee('x-for="f in isianAdminTampil"', false)
+                ->assertDontSee('Isian tambahan kategori', false)
+                ->assertSee('md:grid-cols-2', false)
                 ->assertSee('name="id_kategori"', false);
         }
     }
 
-    public function test_category_fields_are_defined_for_both_and_are_well_formed(): void
+    public function test_research_and_community_service_fields_are_admin_defined(): void
     {
         $medan = require resource_path('views/dosen/kegiatan/_medan-kategori.php');
-        $tipeSah = ['pilihan', 'radio', 'teks', 'angka', 'tanggal', 'rupiah', 'turunan'];
-
         foreach (['Penelitian', 'Pengabdian'] as $kategori) {
             $this->assertArrayHasKey($kategori, $medan);
-            $nama = array_column($medan[$kategori]['medan'], 'nama');
-            $this->assertSame(array_unique($nama), $nama, "$kategori: nama isian harus unik");
-            foreach ($kategori === 'Pengabdian' ? [] : ['skim', 'ranah', 'kelompok_bidang', 'nomor_sk', 'tanggal_sk', 'dana_dikti', 'in_kind', 'mitra'] as $wajibAda) {
-                $this->assertContains($wajibAda, $nama, "$kategori: isian $wajibAda hilang");
-            }
+            $this->assertSame([], $medan[$kategori]['medan']);
         }
-
-        foreach ($medan as $kategori => $isi) {
-            foreach ($isi['medan'] as $f) {
-                $this->assertContains($f['tipe'], $tipeSah, "$kategori/{$f['nama']}: tipe tidak dikenal");
-                if (in_array($f['tipe'], ['pilihan', 'radio'], true)) {
-                    $this->assertNotEmpty($f['opsi'], "$kategori/{$f['nama']}: opsi kosong");
-                }
-                if ($f['tipe'] === 'turunan') {
-                    $this->assertContains($f['dari'], array_column($isi['medan'], 'nama'), "$kategori/{$f['nama']}: sumber turunan tidak ada");
-                    $this->assertNotEmpty($f['peta']);
-                }
-            }
-        }
-
-        // Ranah mengikuti skim: setiap skim punya ranah
-        $skim = $medan['Penelitian']['medan'][0]['opsi'];
-        $peta = $medan['Penelitian']['medan'][1]['peta'];
-        $this->assertSame($skim, array_keys($peta));
     }
 
     public function test_sidebar_no_longer_has_penelitian_and_pengabdian_menus(): void

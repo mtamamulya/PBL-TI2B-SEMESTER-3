@@ -14,6 +14,18 @@ final class PilihanBaku
 {
     /** Sumber pilihan dari kolom ENUM tabel di database. */
     public const DAFTAR = [
+        'skim' => [
+            'label' => 'Pilihan: Skim',
+            'tabel' => 'skim',
+            'kolom' => 'nama_skim',
+            'cadangan' => [],
+        ],
+        'kelompok_bidang' => [
+            'label' => 'Pilihan: Kelompok bidang',
+            'tabel' => 'kelompok_bidang',
+            'kolom' => 'nama_kelompok_bidang',
+            'cadangan' => [],
+        ],
         'tingkat_kejuaraan' => [
             'label' => 'Pilihan: Tingkat kejuaraan',
             'tabel' => 'prestasi',
@@ -68,8 +80,10 @@ final class PilihanBaku
         'teks' => 'Teks pendek',
         'paragraf' => 'Teks panjang',
         'angka' => 'Angka',
+        'rupiah' => 'Nominal rupiah',
         'tanggal' => 'Tanggal',
         'berkas' => 'Unggah berkas',
+        'ranah' => 'Ranah (otomatis dari skim)',
     ];
 
     /** Semua nilai jenis_input yang sah. */
@@ -78,7 +92,8 @@ final class PilihanBaku
         return array_merge(
             array_keys(self::BIASA),
             array_keys(self::DAFTAR),
-            array_keys(self::MASTER)
+            array_keys(self::MASTER),
+            ['penelitian_sebelumnya']
         );
     }
 
@@ -173,6 +188,13 @@ final class PilihanBaku
                 'pilihan' => self::opsi($nilai),
             ];
         }
+
+        $out[] = [
+            'nilai' => 'penelitian_sebelumnya',
+            'label' => 'Pilihan: Penelitian sebelumnya',
+            'baku' => true,
+            'pilihan' => [],
+        ];
 
         return $out;
     }
