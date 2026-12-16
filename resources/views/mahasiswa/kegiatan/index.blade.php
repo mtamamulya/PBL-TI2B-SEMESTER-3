@@ -369,12 +369,12 @@
                     <div class="rounded-md border border-gray-300 bg-white p-4">
                         <h4 class="mb-3 text-sm font-semibold text-gray-900">Informasi kegiatan</h4>
                         <div class="flex flex-col gap-2 text-xs">
-                            <div class="flex justify-between"><span class="text-gray-500">Capaian</span><span class="font-medium text-gray-900" x-text="activeItem?.capaian || 'Juara 2'"></span></div>
-                            <div class="flex justify-between"><span class="text-gray-500">Tingkat</span><span class="font-medium text-gray-900" x-text="activeItem?.tingkat || 'Nasional'"></span></div>
-                            <div class="flex justify-between"><span class="text-gray-500">Jenis</span><span class="font-medium text-gray-900">Akademik</span></div>
-                            <div class="flex justify-between"><span class="text-gray-500">Bentuk</span><span class="font-medium text-gray-900">Tim</span></div>
+                            <div class="flex justify-between"><span class="text-gray-500">Capaian</span><span class="font-medium text-gray-900" x-text="activeItem?.capaian || '—'"></span></div>
+                            <div class="flex justify-between"><span class="text-gray-500">Tingkat</span><span class="font-medium text-gray-900" x-text="activeItem?.tingkat || '—'"></span></div>
+                            <div class="flex justify-between"><span class="text-gray-500">Jenis</span><span class="font-medium text-gray-900" x-text="activeItem?.jenis || '—'"></span></div>
+                            <div class="flex justify-between"><span class="text-gray-500">Bentuk</span><span class="font-medium text-gray-900" x-text="activeItem?.bentuk || '—'"></span></div>
                             <div class="flex justify-between"><span class="text-gray-500">Kategori</span><span class="font-medium text-gray-900" x-text="activeItem?.type"></span></div>
-                            <div class="flex justify-between"><span class="text-gray-500">Penyelenggara</span><span class="text-right font-medium text-gray-900" x-text="activeItem?.penyelenggara || 'Forum Inovasi Teknologi'"></span></div>
+                            <div class="flex justify-between"><span class="text-gray-500">Penyelenggara</span><span class="text-right font-medium text-gray-900" x-text="activeItem?.penyelenggara || '—'"></span></div>
                             <div class="flex justify-between"><span class="text-gray-500">Tanggal</span><span class="font-medium text-gray-900" x-text="activeItem?.date"></span></div>
                             <div class="flex justify-between"><span class="text-gray-500">Kegiatan terkait</span><span class="text-right font-medium text-gray-900" x-text="activeItem?.name"></span></div>
                         </div>

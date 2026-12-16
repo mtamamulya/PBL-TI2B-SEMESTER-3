@@ -31,7 +31,7 @@
     $dateInput = 'h-10 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm outline-none focus:border-brand';
 @endphp
 
-<div class="flex flex-col gap-6 px-3 py-5 sm:px-5 sm:py-6 lg:px-8 lg:py-7">
+<div class="flex flex-col gap-4 px-3 py-5 sm:gap-6 sm:px-5 sm:py-6 lg:px-8 lg:py-7">
     {{-- Judul halaman (Style Halaman Dosen) --}}
     <div class="flex flex-col gap-1.5">
         <h1 class="text-3xl font-bold tracking-tight text-gray-900">Kegiatan Mahasiswa</h1>
@@ -44,18 +44,18 @@
     </div>
 
     {{-- Kartu ringkasan (Style Halaman Dosen) --}}
-    <div class="flex flex-wrap gap-6">
+    <div class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4 lg:gap-6">
         @foreach ($cards as [$label, $value, $url])
-            <div class="flex min-h-41 min-w-0 flex-[1_1_220px] flex-col justify-between rounded-lg bg-white p-3 shadow-sm">
+            <div class="flex min-h-[120px] min-w-0 flex-col justify-between rounded-lg bg-white p-3 shadow-sm sm:min-h-41 sm:p-4">
                 <div class="flex items-start justify-between gap-2">
-                    <span class="text-xl font-medium text-gray-900">{{ $label }}</span>
+                    <span class="text-sm font-medium text-gray-900 sm:text-xl">{{ $label }}</span>
                     <a href="{{ $url }}" aria-label="Lihat {{ $label }}" class="flex rounded-full text-gray-900 hover:text-brand">
                         <svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <circle cx="12" cy="12" r="9.5"/><path d="M9 15l6-6M10 9h5v5"/>
                         </svg>
                     </a>
                 </div>
-                <div class="text-5xl leading-none font-bold text-gray-900">{{ $value }}</div>
+                <div class="text-4xl leading-none font-bold text-gray-900 sm:text-5xl">{{ $value }}</div>
             </div>
         @endforeach
     </div>
