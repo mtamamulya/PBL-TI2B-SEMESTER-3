@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers\Kelompok1\AdminKaprodi;
 
+use App\BackendKel1\ProfilProdi\SlideshowProdi;
 use App\Http\Controllers\Controller;
 use App\Models\FasilitasProdi;
+use App\Repositories\KetuaProdi;
 use App\Support\ApiClient;
 use App\Support\ApiException;
 use App\Support\PanggilApiWeb;
@@ -39,7 +41,10 @@ class AdminKaprodiProfilProdiController extends Controller
 
         $ketua = $dummy ? [] : ($this->apiGet('/prodi/profil/ketua')['data'] ?? []);
 
-        return view('admin.profil-prodi', compact('ketua', 'profil', 'prefix', 'layout', 'dummy', 'fasilitasProdi'));
+        $slides = ! $dummy && Schema::hasTable('slideshow_prodi') && KetuaProdi::profil()
+            ? SlideshowProdi::daftar(true) : null;
+
+        return view('admin.profil-prodi', compact('ketua', 'profil', 'prefix', 'layout', 'dummy', 'fasilitasProdi', 'slides'));
     }
 
     public function simpanKetua(Request $request): JsonResponse
