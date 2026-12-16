@@ -195,6 +195,11 @@
                     Tambah Mata Kuliah
                 </button>
             </div>
+            <p x-cloak x-show="!loading.opsi && filter.angkatan && opsi.id_kurikulum === null" role="status"
+               class="mx-6 mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                Kurikulum untuk angkatan <strong x-text="filter.angkatan"></strong> belum ditetapkan.
+                Tetapkan melalui menu Kurikulum sebelum menambah mata kuliah. Paket lama tetap tersimpan.
+            </p>
 
             {{-- State Memuat Paket --}}
             <div x-show="loading.paket" class="flex items-center justify-center gap-2.5 rounded-lg border border-[#E8E8EC] bg-[#FAFAFB] py-12 text-sm text-[#6B6B72]" role="status">
@@ -223,7 +228,7 @@
                         <template x-if="paketList.length === 0">
                             <tr>
                                 <td colspan="7" class="border border-[#00002F]/15 px-4 py-10 text-center text-sm text-[#71717A]">
-                                    Belum ada paket mata kuliah untuk <strong class="text-[#111]" x-text="labelKonteksAktif()"></strong>. Klik <strong>+ Tambah Mata Kuliah</strong> untuk memulai penetapan.
+                                    Belum ada paket mata kuliah untuk <strong class="text-[#111]" x-text="labelKonteksAktif()"></strong>. <span x-show="opsi.mata_kuliah.length">Klik <strong>+ Tambah Mata Kuliah</strong> untuk memulai penetapan.</span>
                                 </td>
                             </tr>
                         </template>
@@ -1294,6 +1299,7 @@ function penetapanPengajaranApp(cfg) {
                 const data = res.data || {};
                 this.opsi.periode = Array.isArray(data.periode) ? data.periode : [];
                 this.opsi.angkatan = Array.isArray(data.angkatan) ? data.angkatan : [];
+                this.opsi.id_kurikulum = data.id_kurikulum;
                 this.opsi.mata_kuliah = Array.isArray(data.mata_kuliah) ? data.mata_kuliah : [];
                 this.opsi.kelas = Array.isArray(data.kelas) ? data.kelas : [];
                 this.opsi.dosen = Array.isArray(data.dosen) ? data.dosen : [];
@@ -1316,6 +1322,7 @@ function penetapanPengajaranApp(cfg) {
                     const res2 = await this.requestJson(this.baseUrl + '/opsi?' + p2.toString());
                     if (versi !== this.versi.opsi) return false;
                     const d2 = res2.data || {};
+                    this.opsi.id_kurikulum = d2.id_kurikulum;
                     this.opsi.mata_kuliah = Array.isArray(d2.mata_kuliah) ? d2.mata_kuliah : [];
                     this.opsi.kelas = Array.isArray(d2.kelas) ? d2.kelas : [];
                     this.opsi.dosen = Array.isArray(d2.dosen) ? d2.dosen : [];
@@ -1323,6 +1330,7 @@ function penetapanPengajaranApp(cfg) {
                 return true;
             } catch (err) {
                 if (versi !== this.versi.opsi) return false;
+                this.opsi.id_kurikulum = undefined;
                 this.opsi.mata_kuliah = [];
                 this.opsi.kelas = [];
                 this.opsi.dosen = [];

@@ -2,10 +2,13 @@
 
 namespace Tests\Feature\BackendKel3;
 
+use App\Models\Prestasi;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class PrestasiDosenTest extends TestCase
@@ -78,5 +81,45 @@ class PrestasiDosenTest extends TestCase
         $this->actingAs($owner, 'sanctum')->deleteJson($url)->assertOk();
         $this->assertDatabaseMissing('prestasi', ['id_prestasi' => $id]);
         $this->assertDatabaseMissing('bukti_prestasi', ['id_prestasi' => $id]);
+    }
+
+    public function test_dosen_can_upload_and_retain_photo_proof(): void
+    {
+        Storage::fake('public');
+        $dosen = User::where('email', 'dosen@trk.ac.id')->firstOrFail();
+        $this->actingAs($dosen, 'sanctum');
+        $input = [
+            'sumber' => 'mandiri',
+            'bentuk' => 'Individu',
+            'nama_prestasi' => 'Lomba dengan Foto',
+            'jenis' => 'Non-akademik',
+            'tingkat' => 'Provinsi',
+            'penyelenggara' => 'TRK',
+            'tanggal_mulai' => '2026-11-10',
+            'tanggal_selesai' => '2026-11-11',
+            'capaian' => 'Juara 1',
+            'foto' => [UploadedFile::fake()->image('dokumentasi.png')],
+        ];
+
+        $id = $this->withHeader('Accept', 'application/json')
+            ->post(self::API, $input)
+            ->assertCreated()
+            ->json('data.id_prestasi');
+        $bukti = Prestasi::findOrFail($id)->buktiPrestasi()->sole();
+        Storage::disk('public')->assertExists($bukti->link);
+
+        $this->getJson(self::API.'/'.$id)
+            ->assertOk()
+            ->assertJsonPath('data.bukti_prestasi.0.foto_url', Storage::disk('public')->url($bukti->link));
+
+        $input['foto'] = [];
+        $input['foto_pertahankan'] = [$bukti->getKey()];
+        $this->withHeader('Accept', 'application/json')
+            ->post(self::API.'/'.$id, $input + ['_method' => 'PUT'])
+            ->assertOk();
+        Storage::disk('public')->assertExists($bukti->link);
+
+        $this->deleteJson(self::API.'/'.$id)->assertOk();
+        Storage::disk('public')->assertMissing($bukti->link);
     }
 }

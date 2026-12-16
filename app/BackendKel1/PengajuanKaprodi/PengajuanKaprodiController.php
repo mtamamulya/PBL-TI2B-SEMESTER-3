@@ -85,7 +85,7 @@ class PengajuanKaprodiController extends Controller
 
         $k = $this->cariUntukKaprodi($id);
         if (! $k) {
-            return ApiResponse::gagal('Pengajuan kegiatan tidak ditemukan.');
+            return ApiResponse::gagal('Pengajuan kegiatan tidak ditemukan.', 404);
         }
 
         return ApiResponse::ok(PengajuanAdminController::bentuk($k, true));
@@ -99,7 +99,7 @@ class PengajuanKaprodiController extends Controller
 
         $k = $this->cariUntukKaprodi($id);
         if (! $k) {
-            return ApiResponse::gagal('Pengajuan kegiatan tidak ditemukan.');
+            return ApiResponse::gagal('Pengajuan kegiatan tidak ditemukan.', 404);
         }
 
         if ($k->statusTerkini?->status !== 'direview') {

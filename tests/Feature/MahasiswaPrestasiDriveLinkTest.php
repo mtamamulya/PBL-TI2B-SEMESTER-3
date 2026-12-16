@@ -5,7 +5,9 @@ namespace Tests\Feature;
 use App\Models\Prestasi;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class MahasiswaPrestasiDriveLinkTest extends TestCase
@@ -50,7 +52,7 @@ class MahasiswaPrestasiDriveLinkTest extends TestCase
         ];
     }
 
-    public function test_prestasi_form_uses_drive_links_instead_of_file_uploads(): void
+    public function test_prestasi_form_accepts_drive_links_and_photo_uploads(): void
     {
         $this->get(route('mahasiswa.prestasi.tambah'))
             ->assertOk()
@@ -63,7 +65,38 @@ class MahasiswaPrestasiDriveLinkTest extends TestCase
             ->assertSee('Kategori Dokumen')
             ->assertSee('Tautan Dokumen')
             ->assertSee('Tambah Tautan Dokumen')
-            ->assertDontSee('type="file"', false);
+            ->assertSee('name="foto[]"', false)
+            ->assertSee('type="file"', false);
+    }
+
+    public function test_prestasi_can_use_and_retain_uploaded_photos_as_proof(): void
+    {
+        Storage::fake('public');
+        $this->post(route('mahasiswa.prestasi.simpan'), array_merge(
+            $this->dataPrestasi([]),
+            ['foto' => [UploadedFile::fake()->image('dokumentasi.jpg')]]
+        ))->assertRedirect(route('mahasiswa.prestasi'))
+            ->assertSessionHasNoErrors();
+
+        $prestasi = Prestasi::query()->sole();
+        $bukti = $prestasi->buktiPrestasi()->sole();
+        Storage::disk('public')->assertExists($bukti->link);
+
+        $this->get(route('mahasiswa.prestasi.edit', $prestasi->getKey()))
+            ->assertOk()
+            ->assertSee('dokumentasi.jpg');
+
+        $this->put(route('mahasiswa.prestasi.update', $prestasi->getKey()), array_merge(
+            $this->dataPrestasi([]),
+            ['dokumen_pertahankan' => [$bukti->getKey()]]
+        ))->assertRedirect(route('mahasiswa.prestasi'))
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('bukti_prestasi', [
+            'id_bukti_prestasi' => $bukti->getKey(),
+            'id_prestasi' => $prestasi->getKey(),
+        ]);
+        Storage::disk('public')->assertExists($bukti->link);
     }
 
     public function test_prestasi_accepts_a_custom_capaian(): void

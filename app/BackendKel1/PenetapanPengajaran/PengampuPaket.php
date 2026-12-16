@@ -2,6 +2,7 @@
 
 namespace App\BackendKel1\PenetapanPengajaran;
 
+use App\BackendKel1\Kurikulum\KurikulumAngkatan;
 use App\Support\SemesterAkademik;
 use Illuminate\Support\Facades\DB;
 
@@ -12,7 +13,7 @@ final class PengampuPaket
     {
         $label = DB::table('tahun_akademik')->where('id_tahun_akademik', $periode)->value('tahun_akademik');
         $term = SemesterAkademik::parse((string) $label);
-        if (! $term || ! DB::table('prodi')->where('id_prodi', $prodi)->where('kode_prodi', 'TRK')->exists()) {
+        if (! $term || $prodi !== KurikulumAngkatan::prodiProfil()) {
             return;
         }
 

@@ -26,6 +26,31 @@ class ProfilProdiApiTest extends TestCase
         return $this->actingAs($user, 'sanctum');
     }
 
+    public function test_ketua_privat_dan_tanda_tangan_nonaktif_hanya_saat_nomor_berubah(): void
+    {
+        $url = '/api/v1/prodi/profil/ketua';
+        $data = ['nama_kaprodi' => 'Ketua Uji', 'nip_kaprodi' => '001 234'];
+        $this->getJson($url)->assertUnauthorized();
+        $this->sebagai(3)->getJson($url)->assertForbidden();
+        $this->sebagai(4)->getJson($url)->assertForbidden();
+        $this->sebagai(2)->putJson($url, $data)->assertForbidden();
+        $ketua = auth('sanctum')->user();
+        $ketua->update(['tanda_tangan_path' => 'lama.png']);
+        $this->sebagai(1)->putJson($url, $data)->assertUnprocessable();
+        $this->buatProdi();
+        $this->putJson($url, [])->assertJsonValidationErrors(['nama_kaprodi', 'nip_kaprodi']);
+        $this->putJson($url, ['nip_kaprodi' => '1A'])->assertJsonValidationErrors('nip_kaprodi');
+        $this->putJson($url, $data)->assertOk()->assertJsonPath('data.nip_berubah', false);
+        $this->getJson('/api/v1/prodi/profil')->assertOk()->assertDontSee('001 234')->assertDontSee('Ketua Uji');
+        $this->sebagai(2)->getJson($url)->assertOk()->assertJsonPath('data.nip', '001 234');
+        $data = ['nama_kaprodi' => 'Dr. Ketua Uji', 'nip_kaprodi' => '001234'];
+        $this->sebagai(1)->putJson($url, $data)->assertOk()->assertJsonPath('data.nip_berubah', false);
+        $this->assertSame('lama.png', $ketua->fresh()->tanda_tangan_path);
+        $data['nip_kaprodi'] = '001235';
+        $this->putJson($url, $data)->assertOk()->assertJsonPath('data.nip_berubah', true);
+        $this->assertNull($ketua->fresh()->tanda_tangan_path);
+    }
+
     private function buatProdi(): void
     {
         DB::table('prodi')->insert([
