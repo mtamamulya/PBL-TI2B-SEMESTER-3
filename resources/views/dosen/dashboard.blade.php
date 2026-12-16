@@ -41,7 +41,12 @@
     <section class="flex flex-col gap-5 rounded-lg bg-white p-4 shadow-sm">
         <h2 class="text-xl font-medium">Kegiatan Saya Per Tahun</h2>
 
-        <div class="flex gap-2">
+        <ul class="sr-only">
+            @foreach ($perTahun as $tahun => $jumlah)
+                <li>{{ $tahun }} — {{ $jumlah }} kegiatan</li>
+            @endforeach
+        </ul>
+        <div class="flex gap-2" aria-hidden="true">
             {{-- Angka sumbu Y --}}
             <div class="relative h-70 w-7 shrink-0" aria-hidden="true">
                 @foreach ($ticks as $t)
@@ -101,7 +106,7 @@
                     <tr class="bg-gray-100 text-left">
                         <th scope="col" class="border-b border-gray-300 px-2 py-2.5 font-medium">Nama Kegiatan</th>
                         <th scope="col" class="border-b border-gray-300 px-2 py-2.5 font-medium">Jenis</th>
-                        <th scope="col" class="border-b border-gray-300 px-2 py-2.5 font-medium">Tanggal Diajukan</th>
+                        <th scope="col" class="border-b border-gray-300 px-2 py-2.5 font-medium">Pembaruan Terakhir</th>
                         <th scope="col" class="border-b border-gray-300 px-2 py-2.5 font-medium">Aksi</th>
                     </tr>
                 </thead>
