@@ -610,4 +610,23 @@ class DashboardNotifikasiTest extends TestCase
         $this->assertSame(['Hari ini', 'Kemarin'], array_column($data, 'g'));
         $this->assertSame(['00.30', '23.30'], array_column($data, 'time'));
     }
+
+    public function test_daftar_web_dan_api_mengutamakan_id_terbaru_pada_detik_yang_sama(): void
+    {
+        $dosen = $this->dosen('Dosen Riwayat');
+        $kegiatan = $this->kegiatan($dosen, 'Pengabdian', 'Seminar');
+        $waktu = now();
+        $ids = [];
+        for ($i = 0; $i < 51; $i++) {
+            $ids[] = $this->tambahStatus($kegiatan, 'direview', $waktu)->getKey();
+        }
+
+        $terbaru = array_reverse($ids);
+        $this->actingAs($dosen);
+        $api = $this->getJson(self::NOTIFIKASI)->assertOk()->json('data');
+        $web = $this->get('/notifikasi')->assertOk()->viewData('notifikasi');
+        $this->assertSame(array_slice($terbaru, 0, 30), array_column($api, 'id_timeline'));
+        $this->assertSame(array_slice($terbaru, 0, 50), array_column($web, 'id'));
+        $this->assertSame(count($web), Timeline::jumlahBelumDibaca($dosen));
+    }
 }
