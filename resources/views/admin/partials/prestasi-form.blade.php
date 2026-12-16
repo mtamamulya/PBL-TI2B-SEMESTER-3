@@ -29,13 +29,10 @@
     $dokumenLama = $prestasi['dokumen'] ?? [];
     $dokumenInput = old('dokumen', []);
     $dokumenInput = is_array($dokumenInput) ? array_values($dokumenInput) : [];
-    // $urlUploadGambar = \Illuminate\Support\Facades\Route::has($prefix.'.prestasi.upload-gambar')
-    // ? route($prefix.'.prestasi.upload-gambar')
-    // : '';
 @endphp
 
 {{-- ================= FORMULIR ================= --}}
-<form method="POST" action="{{ $action }}" novalidate
+<form method="POST" action="{{ $action }}" enctype="multipart/form-data" novalidate
               x-data="formPrestasi(@js([
                   'sumber'          => $v('sumber', 'mandiri'),
                   'kegiatan'        => $v('kegiatan'),
@@ -646,7 +643,7 @@
                         <span class="{{ $numCls }}">3</span>
                         <div>
                             <h2 class="text-[16px] font-bold text-[#111827]">Bukti prestasi {!! $wajib !!}</h2>
-                            <p class="{{ $hint }}">Tempel tautan Google Drive atau OneDrive, pilih jenisnya, lalu klik Tambah. Maksimal 5 dokumen.</p>
+                            <p class="{{ $hint }}">Tambahkan tautan Google Drive atau OneDrive, atau unggah foto. Maksimal 5 bukti.</p>
                         </div>
                     </div>
 
@@ -698,6 +695,55 @@
                         @endforeach
                         {!! $galat('dokumen') !!}
                     </div>
+                    </div>
+
+                    <div class="overflow-hidden rounded-lg border border-[#E5E7EB]">
+                        <div class="bg-[#071E38] px-4 py-2.5 text-white">
+                            <h3 class="text-sm font-semibold">Foto Dokumentasi Prestasi</h3>
+                        </div>
+                        <div class="flex flex-col gap-3 p-4">
+                            <label for="foto-prestasi" class="flex cursor-pointer flex-col items-center gap-2 rounded-lg border border-dashed border-[#AAC8F8] bg-[#F9FAFB] px-4 py-6 text-center transition-colors hover:bg-[#EFF6FF]">
+                                <svg class="text-[#2277FF]" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"/><path d="M7 9l5 -5l5 5"/><path d="M12 4l0 12"/></svg>
+                                <span class="text-sm font-semibold text-[#2277FF]">Pilih foto prestasi dari perangkat</span>
+                                <span class="{{ $hint }}">JPG, PNG, atau WebP &bull; Maksimal 4 MB per foto &bull; Maksimal 5 bukti keseluruhan</span>
+                                <input id="foto-prestasi" name="foto[]" type="file" accept="image/jpeg,image/png,image/webp" multiple class="sr-only"
+                                       x-on:change="pilihFoto($event)">
+                            </label>
+
+                            <div x-show="fotoPreview.length > 0" x-cloak class="grid gap-3 sm:grid-cols-2">
+                                <template x-for="foto in fotoPreview" x-bind:key="foto.url">
+                                    <div class="flex min-w-0 items-center gap-3 rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] p-2.5">
+                                        <img x-bind:src="foto.url" alt="Pratinjau foto prestasi" class="size-16 shrink-0 rounded-md object-cover">
+                                        <div class="min-w-0">
+                                            <p class="text-xs font-semibold text-[#111827]">Pratinjau Foto</p>
+                                            <p class="truncate text-xs text-[#6B7280]" x-text="foto.nama"></p>
+                                        </div>
+                                    </div>
+                                </template>
+                            </div>
+
+                            <div x-show="fotoLama.length > 0" x-cloak class="grid gap-3 sm:grid-cols-2">
+                                <template x-for="foto in fotoLama" x-bind:key="'foto-lama-' + foto.id">
+                                    <div class="flex min-w-0 items-center gap-3 rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] p-2.5">
+                                        <img x-bind:src="foto.url" alt="Foto prestasi tersimpan" class="size-16 shrink-0 rounded-md object-cover">
+                                        <div class="min-w-0">
+                                            <p class="text-xs font-semibold text-[#111827]">Foto Tersimpan</p>
+                                            <p class="truncate text-xs text-[#6B7280]" x-text="foto.nama || foto.url"></p>
+                                        </div>
+                                    </div>
+                                </template>
+                            </div>
+
+                            <p class="{{ $hint }}">Biarkan kosong jika tidak ingin menambahkan foto. Foto dapat dihapus dari daftar bukti di bawah.</p>
+                            {!! $galat('foto') !!}
+                            @foreach ($errors->getMessages() as $field => $pesanList)
+                                @if (str_starts_with($field, 'foto.'))
+                                    @foreach ($pesanList as $pesan)
+                                        <p class="text-xs text-[#FF3F3F]">{{ $pesan }}</p>
+                                    @endforeach
+                                @endif
+                            @endforeach
+                        </div>
                     </div>
 
                     {{-- Dokumen tersimpan dan tautan baru ditampilkan dalam satu daftar. --}}
@@ -1073,6 +1119,7 @@
             // ----- Dokumen (tautan) -----
             maxDok: 5,
             dokLama: (cfg.dokumenLama || []).map(d => ({ ...d })),
+            fotoPreview: [],
             dihapus: [],
             docs: (cfg.dokumenInput || []).map((d, i) => ({
                     id: i + 1,
@@ -1086,6 +1133,21 @@
             jenisBaru: '',
             galatDok: '',
 
+            get fotoLama() {
+                return this.dokLama.filter(d => this.isFoto(d.url));
+            },
+
+            isFoto(url) {
+                return /\.(jpe?g|png|webp)(?:[?#].*)?$/i.test(String(url || ''));
+            },
+
+            pilihFoto(event) {
+                this.fotoPreview.forEach(foto => URL.revokeObjectURL(foto.url));
+                this.fotoPreview = Array.from(event.target.files || []).map(file => ({
+                    nama: file.name,
+                    url: URL.createObjectURL(file),
+                }));
+            },
 
             kunciDariKegiatan(field) {
                 if (this.sumber !== 'sebelumnya' || !this.idKegiatan) {
@@ -1306,7 +1368,8 @@
                     this.galatDok = 'Tautan tersebut sudah ditambahkan.';
                     return;
                 }
-                if (this.docs.length + this.dokLama.length >= this.maxDok) {
+                const photoCount = document.getElementById('foto-prestasi')?.files.length || 0;
+                if (this.docs.length + this.dokLama.length + photoCount >= this.maxDok) {
                     this.galatDok = 'Maksimal ' + this.maxDok + ' dokumen.';
                     return;
                 }
@@ -1377,8 +1440,14 @@
                     }
                 }
 
-                if (this.dokLama.length + this.docs.length === 0) {
-                    this.galatDok = 'Tambahkan minimal satu tautan bukti prestasi.';
+                const photoCount = document.getElementById('foto-prestasi')?.files.length || 0;
+                if (this.dokLama.length + this.docs.length + photoCount === 0) {
+                    this.galatDok = 'Tambahkan minimal satu tautan atau foto bukti prestasi.';
+                    valid = false;
+                }
+
+                if (this.dokLama.length + this.docs.length + photoCount > this.maxDok) {
+                    this.galatDok = 'Maksimal ' + this.maxDok + ' bukti prestasi.';
                     valid = false;
                 }
 

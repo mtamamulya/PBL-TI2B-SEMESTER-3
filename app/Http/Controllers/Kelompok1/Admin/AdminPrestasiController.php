@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Support\ApiClient;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\View\View;
 
 /**
@@ -56,7 +57,7 @@ class AdminPrestasiController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        ApiClient::pengguna()->post(self::API, $this->payload($request));
+        ApiClient::pengguna()->post(self::API, $this->payload($request), $this->berkas($request));
 
         return redirect()->route('admin.prestasi')
             ->with('success', 'Prestasi berhasil ditambahkan.');
@@ -75,7 +76,7 @@ class AdminPrestasiController extends Controller
 
     public function update(Request $request, int $id): RedirectResponse
     {
-        ApiClient::pengguna()->put(self::API.'/'.$id, $this->payload($request));
+        ApiClient::pengguna()->put(self::API.'/'.$id, $this->payload($request), $this->berkas($request));
 
         return redirect()->route('admin.prestasi')
             ->with('success', 'Prestasi berhasil diperbarui.');
@@ -102,6 +103,26 @@ class AdminPrestasiController extends Controller
      */
     private function payload(Request $request): array
     {
-        return $request->except(['_token', '_method']);
+        return $request->except(['_token', '_method', 'foto']);
+    }
+
+    /**
+     * @return array<string, UploadedFile>
+     */
+    private function berkas(Request $request): array
+    {
+        $photos = $request->file('foto', []);
+        if (! is_array($photos)) {
+            $photos = [$photos];
+        }
+
+        $files = [];
+        foreach ($photos as $index => $photo) {
+            if ($photo instanceof UploadedFile) {
+                $files["foto[$index]"] = $photo;
+            }
+        }
+
+        return $files;
     }
 }
