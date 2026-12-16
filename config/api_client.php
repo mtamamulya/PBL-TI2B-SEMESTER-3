@@ -11,6 +11,9 @@ return [
     */
     'base_url' => env('API_BASE_URL'),
 
+    // Hanya URL loopback atau kosong. Set API_INTERNAL=false untuk server lokal terpisah.
+    'internal' => (bool) env('API_INTERNAL', env('APP_ENV') === 'local'),
+
     'timeout' => (int) env('API_TIMEOUT', 10),
 
     /*

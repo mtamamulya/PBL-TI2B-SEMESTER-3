@@ -8,7 +8,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 
 /**
- * Jalur tunggal web memanggil API lewat HTTP sungguhan.
+ * Klien API web untuk rute internal dan server HTTP terpisah.
  *
  * Contoh di controller:
  *   $hasil = ApiClient::pengguna()->get('/kurikulum', ['per_page' => 50]);
@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\Http;
  */
 class ApiClient
 {
-    private function __construct(private readonly ?string $token) {}
+    private function __construct(private readonly ?string $token, private readonly bool $pengguna = false) {}
 
     /** Mode satu aplikasi: web dan API menggunakan deployment Laravel yang sama. */
     public static function satuAplikasi(): bool
@@ -34,7 +34,7 @@ class ApiClient
     {
         $token = session('api_token');
 
-        return new self(is_string($token) && $token !== '' ? $token : null);
+        return new self(is_string($token) && $token !== '' ? $token : null, true);
     }
 
     /** Atas nama layanan (API_SERVICE_TOKEN), tanpa konteks pengguna. */
@@ -57,17 +57,26 @@ class ApiClient
         return $this->kirim('get', $path, $query);
     }
 
-    public function pdf(string $path): string
+    public function berkas(string $path, array $query = [], string $accept = 'application/json'): Response
     {
+        if (ApiLokal::aktif(config('api_client.base_url'))) {
+            return ApiLokal::kirim('get', $path, $query, [], $this->token, $this->pengguna);
+        }
+
         try {
-            $response = Http::baseUrl($this->urlDasar())
+            return Http::baseUrl($this->urlDasar())
                 ->withToken($this->token ?? '')
-                ->accept('application/pdf, application/json')
+                ->accept($accept)->withoutRedirecting()
                 ->timeout((int) config('api_client.timeout', 10))
-                ->get($path);
+                ->get($path, $query);
         } catch (ConnectionException $e) {
             throw new ApiException(503, 'Layanan API tidak dapat dihubungi.', [], $e);
         }
+    }
+
+    public function pdf(string $path): string
+    {
+        $response = $this->berkas($path, [], 'application/pdf, application/json');
         $this->urai($response);
         abort_unless(str_starts_with($response->body(), '%PDF-'), 502, 'Respons API bukan PDF.');
 
@@ -108,6 +117,10 @@ class ApiClient
 
     private function kirim(string $metode, string $path, array $data = [], array $berkas = []): array
     {
+        if (ApiLokal::aktif(config('api_client.base_url'))) {
+            return $this->urai(ApiLokal::kirim($metode, $path, $data, $berkas, $this->token, $this->pengguna));
+        }
+
         $permintaan = Http::baseUrl($this->urlDasar())
             ->acceptJson()
             ->timeout((int) config('api_client.timeout', 10));

@@ -65,6 +65,7 @@ Route::get('/kurikulum', [LandingKel1KurikulumController::class, 'index'])->name
 Route::get('/fasilitas', [LandingKel1FasilitasController::class, 'index'])->name('fasilitas');
 Route::get('/fasilitas/foto/{foto}', [FasilitasProdiController::class, 'tampilkanFoto'])->whereNumber('foto')->name('fasilitas.foto');
 Route::get('/kabar', [LandingKel1BeritaController::class, 'index'])->name('publik.berita.index');
+Route::get('/kabar/{id}/sampul', [LandingKel1BeritaController::class, 'sampul'])->whereNumber('id')->name('publik.berita.sampul');
 Route::get('/kabar/{slug}', [LandingKel1BeritaController::class, 'show'])->name('publik.berita.show');
 Route::get('/prestasi-trk', [LandingKel1PrestasiController::class, 'index'])->name('publik.prestasi.index');
 Route::get('/prestasi-trk/{prestasi}', [LandingKel1PrestasiController::class, 'show'])
