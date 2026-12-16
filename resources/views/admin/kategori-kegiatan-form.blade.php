@@ -642,7 +642,8 @@
         });
         const json = await res.json().catch(() => ({}));
         if (!res.ok) {
-            throw new Error(json.errors ? Object.values(json.errors)[0][0] : (json.message || 'Terjadi kesalahan.'));
+           const pesanError = json.errors ? Object.values(json.errors).flat()[0] : null;
+throw new Error(pesanError || json.message || 'Terjadi kesalahan.');
         }
         return json;
     }
