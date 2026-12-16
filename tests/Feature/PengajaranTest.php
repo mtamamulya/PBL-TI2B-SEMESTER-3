@@ -233,6 +233,32 @@ class PengajaranTest extends TestCase
             ->assertJsonPath('data.daftarKelas', ['2A']);
     }
 
+    public function test_pengganti_melihat_kelas_dan_pertemuannya_tanpa_mengubah_dokumen_pengampu(): void
+    {
+        $utama = $this->dosen();
+        $pengganti = $this->dosen('Pengganti');
+        $kelas = $this->ampu($utama, $this->rombel(), $this->matkul());
+        $url = self::API.'/'.$kelas->getKey();
+        foreach ([[6, 7], [2, 2]] as [$awal, $akhir]) {
+            $kelas->pengganti()->create(['id_dosen' => $pengganti->getKey(), 'pertemuan_mulai' => $awal, 'pertemuan_sampai' => $akhir]);
+        }
+        $kelas->pengganti()->create(['id_dosen' => $this->dosen('Lain')->getKey(), 'pertemuan_mulai' => 9, 'pertemuan_sampai' => 10]);
+
+        $this->sebagai($utama)->getJson($url)->assertOk()->assertJsonPath('data.detail.peran', 'utama');
+        $this->sebagai($pengganti)->getJson(self::API)->assertOk()
+            ->assertJsonCount(1, 'data.pengajaran')
+            ->assertJsonPath('data.pengajaran.0.peran', 'pengganti')
+            ->assertJsonPath('data.pengajaran.0.id', $kelas->getKey());
+        $this->getJson($url)->assertOk()
+            ->assertJsonPath('data.detail.dosen', $utama->nama)
+            ->assertJsonPath('data.detail.pertemuan_pengganti', ['2', '6–7']);
+        $this->putJson($url, ['dokumen' => []])->assertNotFound();
+
+        $kelas->pengganti()->where('id_dosen', $pengganti->getKey())->delete();
+        $this->getJson(self::API)->assertOk()->assertJsonCount(0, 'data.pengajaran');
+        $this->getJson($url)->assertNotFound();
+    }
+
     public function test_form_options_return_lecturer_name_and_document_types(): void
     {
         $dosen = $this->dosen();

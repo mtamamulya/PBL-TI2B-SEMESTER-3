@@ -8,6 +8,7 @@ use App\Models\EnrollmentKelasMataKuliah;
 use App\Models\JenisDokumen;
 use App\Models\Kurikulum;
 use App\Models\Pengajaran;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -36,8 +37,7 @@ class DosenPengajaranController extends Controller
             return response()->json(['message' => 'Akun ini bukan akun dosen atau belum login.'], 403);
         }
 
-        $pengajaran = EnrollmentKelasMataKuliah::with(self::RELASI)
-            ->where('id_dosen', $dosen->id_dosen)
+        $pengajaran = $this->pengajaranDosen($dosen->id_dosen)
             ->get()
             ->map(fn (EnrollmentKelasMataKuliah $item) => $this->baris($item))
             ->sortByDesc('tahun')
@@ -85,7 +85,7 @@ class DosenPengajaranController extends Controller
     public function show(Request $request, int $id)
     {
         try {
-            $item = $this->milikDosen($request, $id);
+            $item = $this->pengajaranDosen($this->dosenLogin($request)->id_dosen)->findOrFail($id);
 
             return response()->json([
                 'status' => 'success',
@@ -144,6 +144,15 @@ class DosenPengajaranController extends Controller
         return $dosen;
     }
 
+    /** Akses baca mencakup penugasan pengganti, sedangkan perubahan dokumen hanya untuk pengampu utama. */
+    private function pengajaranDosen(int $idDosen): Builder
+    {
+        return EnrollmentKelasMataKuliah::with(self::RELASI)
+            ->with(['pengganti' => fn ($q) => $q->where('id_dosen', $idDosen)->orderBy('pertemuan_mulai')])
+            ->where(fn ($q) => $q->where('id_dosen', $idDosen)
+                ->orWhereHas('pengganti', fn ($g) => $g->where('id_dosen', $idDosen)));
+    }
+
     private function milikDosen(Request $request, int $id): EnrollmentKelasMataKuliah
     {
         $dosen = $this->dosenLogin($request);
@@ -175,6 +184,7 @@ class DosenPengajaranController extends Controller
 
         return [
             'id' => $item->getKey(),
+            'peran' => $item->pengganti->isEmpty() ? 'utama' : 'pengganti',
             'matkul' => $item->enrollmentMataKuliah->mataKuliah->nama_mk,
             'kelas' => $this->namaKelas($item),
             'tahun' => $ta['tahun'],
@@ -203,7 +213,11 @@ class DosenPengajaranController extends Controller
             'kelas' => 'Kelas '.$this->namaKelas($item),
             'kurikulum' => $namaKurikulum,
             'matkul' => $mk->nama_mk,
-            'dosen' => $item->dosen->nama.' (akun Anda)',
+            'peran' => $item->pengganti->isEmpty() ? 'utama' : 'pengganti',
+            'pertemuan_pengganti' => $item->pengganti->map(fn ($g) => $g->pertemuan_mulai === $g->pertemuan_sampai
+                ? (string) $g->pertemuan_mulai
+                : $g->pertemuan_mulai.'–'.$g->pertemuan_sampai)->all(),
+            'dosen' => $item->dosen->nama.($item->pengganti->isEmpty() ? ' (akun Anda)' : ''),
             'kode' => $mk->kode_mk,
             'sks' => $mk->sks_teori + $mk->sks_praktik,
             'dosen_lengkap' => $item->dosen->nama,

@@ -225,6 +225,11 @@
                     ]);
 
                     const [opsi, data] = await Promise.all([pengajaranData(resOpsi), pengajaranData(resDetail)]);
+                    if (data.detail?.peran === 'pengganti') {
+                        this.loadFailed = true;
+                        this.errorMessage = 'Hanya dosen utama yang dapat mengubah dokumen pengajaran.';
+                        return;
+                    }
                     if (!Array.isArray(opsi.jenis_dokumen) || !data.detail || !Array.isArray(data.dokumen)) {
                         throw new Error();
                     }
