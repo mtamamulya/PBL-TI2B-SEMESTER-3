@@ -575,4 +575,23 @@ class DashboardNotifikasiTest extends TestCase
         $this->assertDatabaseCount('notifikasi_dibaca', 501);
         $this->assertSame(0, Timeline::jumlahBelumDibaca($dosen));
     }
+
+    public function test_keluar_dari_tim_menghapus_kegiatan_dan_notifikasi_dari_ringkasan_anggota(): void
+    {
+        $pemilik = $this->dosen('Dosen Pemilik');
+        $anggota = $this->dosen('Dosen Anggota');
+        $kegiatan = $this->kegiatan($pemilik, 'Penelitian', 'Kolaborasi', 'diajukan');
+        $this->jadikanAnggota($kegiatan, $anggota);
+        $this->sebagai($anggota);
+        $this->getJson(self::NOTIFIKASI)->assertOk()
+            ->assertJsonPath('data.0.jenis', 'tim')
+            ->assertJsonPath('data.0.judul', 'Anda tergabung dalam tim kegiatan');
+
+        $kegiatan->anggota()->where('id_user', $anggota->getKey())->delete();
+        $this->getJson(self::DASHBOARD)->assertOk()->assertJsonPath('data.ringkasan.total_kegiatan', 0);
+        $this->getJson(self::NOTIFIKASI)->assertOk()->assertJsonCount(0, 'data');
+        $this->postJson(self::NOTIFIKASI.'/'.$this->idTimeline($kegiatan).'/baca')->assertNotFound();
+        $this->postJson(self::NOTIFIKASI.'/baca-semua')->assertOk()->assertJsonPath('data.jumlah_ditandai', 0);
+        $this->assertSame(1, Timeline::jumlahBelumDibaca($pemilik));
+    }
 }
