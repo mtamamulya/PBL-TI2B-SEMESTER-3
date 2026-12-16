@@ -7,6 +7,7 @@
 @section('title', 'Tambah Kegiatan')
 
 @php
+    $isKaprodi = request()->routeIs('kaprodi.*');
     $card   = 'flex flex-col gap-4 rounded-lg border border-black/[0.06] bg-white p-4';
     $label  = 'text-base font-medium text-[#0A0A0A]';
     $field  = 'h-10 w-full rounded-lg border border-[#E8E8EC] bg-white px-3 text-base text-[#2E2E2E] outline-none placeholder:text-[#A8A8A8] focus:border-[#2277FF]';
@@ -19,10 +20,14 @@
 <main class="flex flex-col gap-8 px-4 py-8 sm:px-6">
     <div class="flex flex-col gap-2">
         <h1 class="text-[32px] font-bold leading-[38px] tracking-[-0.2px]">Tambah Kegiatan</h1>
-        <p class="text-xl font-medium leading-[30px] tracking-[-0.15px] text-[#A8A8A8] sm:text-2xl">Dashboard / Kegiatan / Tambah</p>
+        <x-admin.breadcrumb :items="[
+            ['Dashboard', $isKaprodi ? 'kaprodi.dashboard' : 'admin.dashboard'],
+            ['Kegiatan', $isKaprodi ? 'kaprodi.kegiatan.index' : 'admin.kegiatan.index'],
+            ['Tambah'],
+        ]" />
     </div>
 
-    <form method="POST" action="{{ route(request()->routeIs('kaprodi.*') ? 'kaprodi.kegiatan.store' : 'admin.kegiatan.store') }}" enctype="multipart/form-data" class="flex flex-col gap-6 rounded-lg bg-white p-4 shadow-sm sm:p-6" novalidate>
+    <form method="POST" action="{{ route($isKaprodi ? 'kaprodi.kegiatan.store' : 'admin.kegiatan.store') }}" enctype="multipart/form-data" class="flex flex-col gap-6 rounded-lg bg-white p-4 shadow-sm sm:p-6" novalidate>
         @csrf
         <input type="hidden" name="isian_dinamis" value="1">
 
