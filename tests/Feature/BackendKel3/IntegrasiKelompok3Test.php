@@ -37,7 +37,7 @@ class IntegrasiKelompok3Test extends TestCase
         $this->other = User::create(['id_role' => $role, 'email' => 'other@test.local', 'password' => 'password', 'status' => 1]);
         Dosen::create(['id_user' => $this->owner->getKey(), 'nip' => '123456789', 'nama' => 'Pemilik']);
         $jenis = DB::table('jenis_kegiatan')->insertGetId(['nama_jenis_kegiatan' => 'Kegiatan Dosen'], 'id_jenis_kegiatan');
-        $this->category = DB::table('kategori')->insertGetId(['id_jenis_kegiatan' => $jenis, 'nama_kategori' => 'Penelitian', 'isi_surat' => 'Surat untuk kegiatan'], 'id_kategori');
+        $this->category = DB::table('kategori')->insertGetId(['id_jenis_kegiatan' => $jenis, 'nama_kategori' => 'Penelitian', 'kebutuhan' => 'surat', 'isi_surat' => 'Surat untuk kegiatan'], 'id_kategori');
         $this->field = DB::table('isian_kategori')->insertGetId(['id_kategori' => $this->category, 'input' => 'tanggal_mulai', 'jenis_input' => 'tanggal', 'jumlah_isian' => 1], 'id_isian_kategori');
     }
 
@@ -110,6 +110,40 @@ class IntegrasiKelompok3Test extends TestCase
             ->assertJsonPath('data.riwayat_tahapan.0.tanggal_status', now()->addMinute()->toIso8601String())
             ->assertJsonPath('data.riwayat_tahapan.4.status', 'diterima')
             ->assertJsonPath('data.riwayat_tahapan.4.peran_peninjau', null);
+    }
+
+    public function test_form_surat_dosen_menyaring_dan_menolak_kategori_kegiatan_langsung(): void
+    {
+        $langsung = DB::table('kategori')->insertGetId([
+            'id_jenis_kegiatan' => DB::table('kategori')->where('id_kategori', $this->category)->value('id_jenis_kegiatan'),
+            'nama_kategori' => 'Kegiatan langsung',
+            'kebutuhan' => 'kegiatan',
+            'isi_surat' => 'Template lama',
+        ], 'id_kategori');
+
+        $this->actingAs($this->owner)->get(route('pengajuan.dosen.create'))
+            ->assertOk()
+            ->assertViewHas('categoriesData', fn ($items) => $items->pluck('id_kategori')->all() === [$this->category]);
+
+        $this->post(route('pengajuan.dosen.store'), [
+            'id_kategori' => $langsung,
+            'title' => 'Tidak untuk ditinjau',
+            'lampiran' => UploadedFile::fake()->create('proposal.pdf', 12, 'application/pdf'),
+        ])->assertSessionHasErrors('id_kategori');
+        $this->assertDatabaseCount('kegiatan', 0);
+        $this->assertDatabaseCount('dokumen', 0);
+    }
+
+    public function test_api_pengajuan_dosen_menolak_kategori_kegiatan_meski_ada_template(): void
+    {
+        DB::table('kategori')->where('id_kategori', $this->category)->update(['kebutuhan' => 'kegiatan']);
+        $kegiatan = $this->activity();
+        $url = '/api/v1/dosen/pengajuan/'.$kegiatan->getKey();
+        $this->actingAs($this->owner, 'sanctum')
+            ->postJson($url.'/dokumen', ['link_dokumen' => 'https://example.org/proposal.pdf'])->assertCreated();
+
+        $this->postJson($url.'/ajukan')->assertUnprocessable()->assertJsonValidationErrors('id_kategori');
+        $this->assertDatabaseMissing('timeline', ['id_kegiatan' => $kegiatan->getKey()]);
     }
 
     public function test_login_pengajuan_review_admin_kaprodi_sampai_unduh_surat(): void
