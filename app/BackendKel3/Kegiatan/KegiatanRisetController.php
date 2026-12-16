@@ -551,15 +551,27 @@ abstract class KegiatanRisetController extends Controller
                 }
 
                 $aliases = [
+                    'lama_kegiatan' => 'lama_kegiatan_tahun',
                     'lama_kegiatan_tahun' => 'lama_kegiatan',
+                    'nomor_sk' => 'nomor_sk_penugasan',
                     'nomor_sk_penugasan' => 'nomor_sk',
+                    'tanggal_sk' => 'tanggal_sk_penugasan',
                     'tanggal_sk_penugasan' => 'tanggal_sk',
+                    'dana_perguruan_tinggi' => 'dana_pt',
+                    'dana_pt' => 'dana_perguruan_tinggi',
                     'jumlah_dana_rp' => 'jumlah_dana',
                 ];
                 $namaCari = $aliases[$namaNormal] ?? $namaNormal;
                 $field = $fields->first(fn ($candidate) => $this->normalisasiInputKategori($candidate->input) === $namaNormal
                     || $this->normalisasiInputKategori($candidate->input) === $namaCari);
                 if (! $field) {
+                    if (in_array($namaNormal, [
+                        'skim', 'kelompok_bidang', 'penelitian_sebelumnya',
+                        'nomor_sk', 'nomor_sk_penugasan', 'tanggal_sk', 'tanggal_sk_penugasan',
+                    ], true)) {
+                        continue;
+                    }
+
                     throw ValidationException::withMessages(["detail.$key" => 'Isian belum tersedia pada kategori ini. Perbarui definisi kategori terlebih dahulu.']);
                 }
                 $jawaban = is_array($value) && array_is_list($value) ? $value : [$value];

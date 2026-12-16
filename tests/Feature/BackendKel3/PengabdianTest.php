@@ -264,21 +264,28 @@ class PengabdianTest extends TestCase
             ]);
         }
 
-        $konfigurasi = require resource_path('views/dosen/kegiatan/_medan-kategori.php');
-        $medan = collect($konfigurasi[$nama]['medan'] ?? []);
-
+        $isian = $this->actingAs($dosen->user, 'sanctum')
+            ->getJson("/api/v1/kategori-kegiatan/{$kategori}")
+            ->assertOk()
+            ->json('data.isian');
         $this->assertSame(
-            ['Tahun pelaksanaan ke-', 'Pengabdian sebelumnya (opsional)', 'Mitra Tambahan'],
-            $medan->pluck('nama')->all()
+            ['Afiliasi', 'Tahun pelaksanaan ke-', 'Pengabdian sebelumnya (opsional)', 'Mitra Tambahan'],
+            array_column($isian, 'input')
         );
-        $this->assertSame([true, false, false], $medan->pluck('wajib')->all());
+        $this->assertSame([true, true, false, false], array_column($isian, 'wajib'));
 
-        // payload yang sama bentuknya dengan yang dikirim form
-        $detail = $medan->mapWithKeys(fn ($m) => [$m['nama'] => $m['tipe'] === 'angka' ? '1' : 'Contoh isi'])->all();
+        $detail = collect($isian)
+            ->reject(fn ($field) => $field['input'] === 'Afiliasi')
+            ->map(fn ($field) => [
+                'id_isian_kategori' => $field['id_isian_kategori'],
+                'isian' => $field['jenis_input'] === 'angka' ? '1' : 'Contoh isi',
+            ])
+            ->values()
+            ->all();
 
         $this->actingAs($dosen->user, 'sanctum')
             ->postJson('/api/v1/dosen/pengabdian', [
-                'kategori' => $nama,
+                'id_kategori' => $kategori,
                 'nama_kegiatan' => 'Pelatihan Isian Admin',
                 'penyelenggara' => 'Politeknik Negeri Semarang',
                 'tanggal_mulai' => '2026-11-18',

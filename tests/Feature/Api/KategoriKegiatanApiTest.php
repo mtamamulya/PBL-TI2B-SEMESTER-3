@@ -239,7 +239,7 @@ class KategoriKegiatanApiTest extends TestCase
             'nama_kategori' => 'Penelitian',
             'kebutuhan' => 'kegiatan',
         ], 'id_kategori');
-        DB::table('skim')->insert(['nama_skim' => 'Penelitian Dasar']);
+        $idSkim = DB::table('skim')->insertGetId(['nama_skim' => 'Penelitian Dasar'], 'id_skim');
         DB::table('kelompok_bidang')->insert(['nama_kelompok_bidang' => 'Teknologi Informasi']);
         DB::table('isian_kategori')->insert([
             ['id_kategori' => $idKategori, 'input' => 'Skim', 'jenis_input' => 'skim'],
@@ -254,7 +254,8 @@ class KategoriKegiatanApiTest extends TestCase
 
         $this->actingAs($user, 'sanctum')->getJson(self::API.'/'.$idKategori)
             ->assertOk()
-            ->assertJsonPath('data.isian.0.pilihan.0.nilai', 'Penelitian Dasar')
+            ->assertJsonPath('data.isian.0.pilihan.0.nilai', (string) $idSkim)
+            ->assertJsonPath('data.isian.0.pilihan.0.label', 'Penelitian Dasar')
             ->assertJsonPath('data.isian.1.pilihan.0.label', 'Teknologi Informasi')
             ->assertJsonPath('data.isian.2.pilihan.0.nilai', (string) $previous->getKey())
             ->assertJsonPath('data.isian.2.pilihan.0.label', 'Riset terdahulu');
