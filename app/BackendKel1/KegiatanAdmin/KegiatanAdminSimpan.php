@@ -27,7 +27,6 @@ class KegiatanAdminSimpan
 {
     public const JENIS = ['Kegiatan Dosen', 'Kegiatan Mahasiswa', 'Kegiatan Prodi'];
 
-    /** Isian kategori yang diisi dari form; yang tidak ada pada kategorinya dilaporkan sebagai peringatan. */
     private const ISIAN_FORM = ['penyelenggara', 'tanggal_mulai', 'tanggal_selesai'];
 
     /** Kunci berbentuk "dokumen[0][nama]" (dari multipart / ApiClient) diubah menjadi larik bersarang. */
@@ -57,6 +56,10 @@ class KegiatanAdminSimpan
             'dokumen' => ['prohibited'],
             'detail' => ['sometimes', 'array'],
             'detail.*' => ['array'],
+            'detail_jenis_dokumen' => ['sometimes', 'array'],
+            'detail_jenis_dokumen.*' => ['array'],
+            'anggota_tim' => ['sometimes', 'array'],
+            'anggota_tim.*' => ['required', 'string', 'max:30', PesertaKegiatan::FORMAT],
         ] : [
             'anggota' => ['required', 'array', 'min:1'],
             'anggota.*' => ['required', 'string', 'regex:/^(dosen|mahasiswa):\d+$/i'],
@@ -89,18 +92,96 @@ class KegiatanAdminSimpan
                 if ($dinamis && ($kategori->kebutuhan !== 'kegiatan' || ! in_array($jenis, self::JENIS, true))) {
                     throw ValidationException::withMessages(['id_kategori' => 'Pilih kategori yang tersedia untuk Langsung kegiatan.']);
                 }
+
+                $detailMentah = is_array($d['detail'] ?? null) ? $d['detail'] : [];
+                $jenisDokMentah = is_array($d['detail_jenis_dokumen'] ?? null) ? $d['detail_jenis_dokumen'] : [];
+                $anggotaTimMentah = array_values(array_filter(
+                    is_array($d['anggota_tim'] ?? null) ? $d['anggota_tim'] : [],
+                    fn ($v) => is_string($v) && trim($v) !== ''
+                ));
+
+                $dokumenIsian = [];
+                $fields = null;
+
                 if ($dinamis) {
                     $ketua = $this->pemilikDariForm($jenis, $d['pemilik'] ?? null);
                     $pemilik = $ketua ?? (int) $pembuat->getKey();
                     $dokumen = [];
-                    [$fields, $jawaban, $peserta] = IsianKegiatanAdmin::validasi($kategori, $d['detail'] ?? []);
+
+                    [$fields, $jawaban, $peserta] = IsianKegiatanAdmin::validasi($kategori, $detailMentah);
+
+                    $fieldKepesertaan = $fields->first(fn (array $field) => $field['jenis_input'] === 'kepesertaan'
+                        || strcasecmp(trim($field['input']), 'Kepesertaan') === 0);
+                    $barisKepesertaan = $fieldKepesertaan ? ($jawaban[$fieldKepesertaan['id']] ?? []) : [];
+                    $nilaiKepesertaan = is_array($barisKepesertaan) && $barisKepesertaan !== []
+                        ? strtolower(trim((string) reset($barisKepesertaan)))
+                        : null;
+
+                    if ($fieldKepesertaan && $nilaiKepesertaan !== 'tim') {
+                        $anggotaTimMentah = [];
+                    }
+
+                    if ($fieldKepesertaan && $nilaiKepesertaan === 'tim') {
+                        $isianPeserta = $fields->filter(fn (array $field) => PesertaKegiatan::isian($jenis, $field));
+                        $adaPeserta = $anggotaTimMentah !== [] || $isianPeserta->contains(fn ($f, $id) => ! empty($jawaban[$id]));
+                        if (! $adaPeserta) {
+                            $targetGalat = $isianPeserta->isNotEmpty()
+                                ? 'detail.'.$isianPeserta->keys()->first()
+                                : 'anggota_tim';
+                            throw ValidationException::withMessages([
+                                $targetGalat => 'Pilih minimal satu anggota kegiatan untuk kepesertaan Tim.',
+                            ]);
+                        }
+                    }
+
+                    $dokumenFields = $fields->filter(fn (array $field) => in_array($field['jenis_input'], ['tautan', 'berkas'], true));
+                    foreach ($dokumenFields as $idField => $field) {
+                        $barisIsian = $jawaban[$idField] ?? [];
+                        $barisJenis = is_array($jenisDokMentah[$idField] ?? null) ? $jenisDokMentah[$idField] : [];
+
+                        foreach ($barisJenis as $idx => $idJenisDok) {
+                            if (($idJenisDok !== null && $idJenisDok !== '') && ! array_key_exists($idx, $barisIsian)) {
+                                throw ValidationException::withMessages([
+                                    "detail.$idField.$idx" => "{$field['input']} wajib diisi jika jenis dokumen dipilih.",
+                                ]);
+                            }
+                        }
+
+                        foreach ($barisIsian as $idx => $nilai) {
+                            $idJenisDok = $barisJenis[$idx] ?? null;
+                            $masterJenis = ($idJenisDok !== null && $idJenisDok !== '' && ctype_digit((string) $idJenisDok))
+                                ? JenisDokumen::query()->find((int) $idJenisDok)
+                                : null;
+
+                            if (! $masterJenis) {
+                                throw ValidationException::withMessages([
+                                    "detail_jenis_dokumen.$idField.$idx" => "Jenis dokumen wajib dipilih untuk {$field['input']}.",
+                                ]);
+                            }
+
+                            $dokumenIsian[$idField][$idx] = [
+                                'label_isian' => $field['input'],
+                                'jenis_input' => $field['jenis_input'],
+                                'id_jenis_dokumen' => (int) $masterJenis->id_jenis_dokumen,
+                                'nama_jenis_dokumen' => (string) $masterJenis->nama_jenis_dokumen,
+                            ];
+                        }
+                    }
+
+                    if ($anggotaTimMentah !== []) {
+                        [$idPesertaTim] = PesertaKegiatan::pilih($jenis, $anggotaTimMentah, 'anggota_tim');
+                        $peserta = array_values(array_unique(array_merge($peserta, $idPesertaTim)));
+                    }
+
                     $anggota = $ketua === null ? $peserta : array_values(array_unique([$ketua, ...$peserta]));
                 } else {
                     $anggota = $this->anggota($d['anggota']);
                     $pemilik = $this->pemilik($jenis, $anggota, $pembuat);
                     $ketua = $pemilik;
                     $dokumen = $this->dokumen($d['dokumen'] ?? []);
+                    $jawaban = [];
                 }
+
                 $k = Kegiatan::query()->create([
                     'id_kategori' => $kategori->id_kategori,
                     'id_user' => $pemilik,
@@ -128,26 +209,78 @@ class KegiatanAdminSimpan
                     ]);
                 }
 
-                if ($dinamis) {
+                if ($dinamis && $fields !== null) {
+                    $petaDokumen = [];
+                    foreach ($dokumenIsian as $idField => $barisDok) {
+                        foreach ($barisDok as $idxDok => $itemDok) {
+                            $petaDokumen[$idField][$idxDok] = $itemDok;
+                        }
+                    }
+
                     foreach ($jawaban as $idIsian => $baris) {
-                        foreach ($baris as $nilai) {
+                        $jumlahIsian = (int) data_get($fields, "$idIsian.jumlah_isian", 1);
+
+                        foreach ($baris as $idxBaris => $nilai) {
+                            $infoDok = $petaDokumen[$idIsian][$idxBaris] ?? null;
+                            $pathBerkas = null;
+
                             if ($nilai instanceof UploadedFile) {
-                                $nilai = $nilai->store('lampiran-isian', 'public');
-                                if ($nilai === false) {
+                                $namaAsli = $nilai->getClientOriginalName();
+                                $ekstensi = strtolower($nilai->getClientOriginalExtension());
+                                $path = $nilai->store('lampiran-isian', 'public');
+                                if ($path === false) {
                                     throw ValidationException::withMessages(["detail.$idIsian" => 'Berkas tidak dapat disimpan. Coba unggah lagi.']);
                                 }
-                                $tersimpan[] = $nilai;
+                                $tersimpan[] = $path;
+                                $pathBerkas = $path;
+
+                                $nilaiTampil = $infoDok
+                                    ? $infoDok['nama_jenis_dokumen'].': '.$namaAsli
+                                    : $path;
+                            } else {
+                                $nilaiStr = (string) $nilai;
+                                $nilaiTampil = ($infoDok && $infoDok['jenis_input'] === 'tautan')
+                                    ? $infoDok['nama_jenis_dokumen'].': '.$nilaiStr
+                                    : $nilaiStr;
                             }
-                            $detail = [
+
+                            $detailData = [
                                 'id_kegiatan' => $k->id_kegiatan,
                                 'id_isian_kategori' => $idIsian,
-                                'isian' => (string) $nilai,
+                                'isian' => $nilaiTampil,
                             ];
-                            if ($fields[$idIsian]['jumlah_isian'] === 0) {
-                                // Master memakai 0 untuk isian berulang; model umum memperlakukan 0 sebagai batas literal.
-                                DB::table('detail_kegiatan')->insert($detail + ['created_at' => now(), 'updated_at' => now()]);
+
+                            if ($jumlahIsian === 0) {
+                                $idDetail = DB::table('detail_kegiatan')->insertGetId(
+                                    $detailData + ['created_at' => now(), 'updated_at' => now()]
+                                );
                             } else {
-                                DetailKegiatan::query()->create($detail);
+                                $detailModel = DetailKegiatan::query()->create($detailData);
+                                $idDetail = $detailModel->getKey();
+                            }
+
+                            if ($infoDok) {
+                                if ($pathBerkas !== null) {
+                                    Dokumen::query()->create([
+                                        'id_jenis_dokumen' => $infoDok['id_jenis_dokumen'],
+                                        'id_kegiatan' => $k->id_kegiatan,
+                                        'id_detail_kegiatan' => $idDetail,
+                                        'nama_file' => $namaAsli,
+                                        'tipe_dokumen' => $ekstensi ?: 'berkas',
+                                        'link_dokumen' => $pathBerkas,
+                                        'is_lampiran' => false,
+                                    ]);
+                                } elseif ($infoDok['jenis_input'] === 'tautan') {
+                                    Dokumen::query()->create([
+                                        'id_jenis_dokumen' => $infoDok['id_jenis_dokumen'],
+                                        'id_kegiatan' => $k->id_kegiatan,
+                                        'id_detail_kegiatan' => $idDetail,
+                                        'nama_file' => $infoDok['label_isian'],
+                                        'tipe_dokumen' => 'tautan',
+                                        'link_dokumen' => (string) $nilai,
+                                        'is_lampiran' => false,
+                                    ]);
+                                }
                             }
                         }
                     }
@@ -263,7 +396,6 @@ class KegiatanAdminSimpan
 
         $role = $jenis === 'Kegiatan Dosen' ? 3 : 4;
         $cocok = User::query()->whereIn('id_user', $anggota)->where('id_role', $role)->pluck('id_user')->all();
-        // pemilik = anggota pertama (urutan form) yang berperan sesuai jenis kegiatan
         foreach ($anggota as $idUser) {
             if (in_array($idUser, $cocok, true)) {
                 return (int) $idUser;
