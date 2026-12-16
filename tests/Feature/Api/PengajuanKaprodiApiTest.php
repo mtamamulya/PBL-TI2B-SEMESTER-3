@@ -118,8 +118,9 @@ class PengajuanKaprodiApiTest extends TestCase
         ])->assertUnprocessable()->assertJsonValidationErrors('tanda_tangan');
         $this->assertSame('direview', $k->fresh()->statusTerkini->status);
 
+        $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGAAAAAEAAH2FzhVAAAAAElFTkSuQmCC');
         $path = 'kaprodi/tanda-tangan/uji.png';
-        Storage::disk('local')->put($path, 'gambar uji');
+        Storage::disk('local')->put($path, $png);
         $kaprodi->update(['tanda_tangan_path' => $path]);
         $this->postJson(self::API.'/'.$k->id_kegiatan.'/keputusan', [
             'aksi' => 'setujui',
@@ -142,6 +143,11 @@ class PengajuanKaprodiApiTest extends TestCase
             'status' => 'diterima',
         ]);
 
+        // Pastikan link_dokumen tersimpan sebagai path relatif (bukan hardcoded domain lokal)
+        $dokumenSurat = $k->fresh()->dokumen()->first();
+        $this->assertNotNull($dokumenSurat);
+        $this->assertSame('/surat-hasil/'.$dokumenSurat->getKey(), $dokumenSurat->link_dokumen);
+
         $snap = app(SuratPersetujuanStore::class)->find((string) $k->getKey());
         $this->assertSame(['nama' => 'Dr. Ketua Uji', 'nip' => '001 222'], $snap['kaprodi']);
         KetuaProdi::simpan(['nama_kaprodi' => 'Ketua Baru', 'nip_kaprodi' => '003']);
@@ -150,7 +156,13 @@ class PengajuanKaprodiApiTest extends TestCase
             ->assertJsonPath('data.penandatangan.nama', 'Dr. Ketua Uji')
             ->assertJsonPath('data.penandatangan.nip', '001 222');
         Storage::disk('local')->delete($path);
-        $this->assertSame('gambar uji', app(SuratPersetujuanStore::class)->gambar((string) $k->getKey(), $snap));
+        $this->assertSame($png, app(SuratPersetujuanStore::class)->gambar((string) $k->getKey(), $snap));
+
+        // Pastikan PDF tetap bisa dirender ulang dari database meski file lokal di laptop lain tidak ada
+        Storage::fake('local');
+        $this->actingAs($kaprodi)->get('/surat-hasil/'.$dokumenSurat->getKey())
+            ->assertOk()
+            ->assertHeader('Content-Type', 'application/pdf');
 
         // Tidak bisa disetujui ulang jika sudah diterima
         $this->sebagai()->postJson(self::API.'/'.$k->id_kegiatan.'/keputusan', [
@@ -216,6 +228,6 @@ class PengajuanKaprodiApiTest extends TestCase
         Kategori::where('id_kategori', $k->id_kategori)->update(['kebutuhan' => 'kegiatan']);
 
         $this->sebagai()->getJson(self::API)->assertOk()->assertJsonPath('meta.total', 0);
-        $this->sebagai()->getJson(self::API.'/'.$k->id_kegiatan)->assertNotFound();
+        $this->sebagai()->getJson(self::API.'/'.$k->id_egiatan)->assertNotFound();
     }
 }
