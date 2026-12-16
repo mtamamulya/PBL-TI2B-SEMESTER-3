@@ -237,4 +237,56 @@ class PengabdianTest extends TestCase
 
         $this->assertDatabaseHas('kegiatan', ['id_kegiatan' => $id, 'nama_kegiatan' => 'Judul Baru']);
     }
+
+    public function test_form_kegiatan_pengabdian_mengikuti_isian_admin(): void
+    {
+        $dosen = $this->buatDosen();
+        $jenis = DB::table('jenis_kegiatan')->where('nama_jenis_kegiatan', 'Kegiatan Dosen')->value('id_jenis_kegiatan')
+            ?? DB::table('jenis_kegiatan')->insertGetId(['nama_jenis_kegiatan' => 'Kegiatan Dosen'], 'id_jenis_kegiatan');
+        $nama = 'Pengabdian Admin Tes';
+        $kategori = DB::table('kategori')->insertGetId([
+            'id_jenis_kegiatan' => $jenis,
+            'nama_kategori' => $nama,
+        ], 'id_kategori');
+
+        foreach ([
+            ['Afiliasi', 'teks', 'NOT NULL'],
+            ['Tahun pelaksanaan ke-', 'angka', 'NOT NULL'],
+            ['Pengabdian sebelumnya (opsional)', 'teks', 'NULL'],
+            ['Mitra Tambahan', 'teks', 'NULL'],
+        ] as [$input, $jenisInput, $aturan]) {
+            DB::table('isian_kategori')->insert([
+                'id_kategori' => $kategori,
+                'input' => $input,
+                'jenis_input' => $jenisInput,
+                'aturan' => $aturan,
+                'jumlah_isian' => 1,
+            ]);
+        }
+
+        $konfigurasi = require resource_path('views/dosen/kegiatan/_medan-kategori.php');
+        $medan = collect($konfigurasi[$nama]['medan'] ?? []);
+
+        $this->assertSame(
+            ['Tahun pelaksanaan ke-', 'Pengabdian sebelumnya (opsional)', 'Mitra Tambahan'],
+            $medan->pluck('nama')->all()
+        );
+        $this->assertSame([true, false, false], $medan->pluck('wajib')->all());
+
+        // payload yang sama bentuknya dengan yang dikirim form
+        $detail = $medan->mapWithKeys(fn ($m) => [$m['nama'] => $m['tipe'] === 'angka' ? '1' : 'Contoh isi'])->all();
+
+        $this->actingAs($dosen->user, 'sanctum')
+            ->postJson('/api/v1/dosen/pengabdian', [
+                'kategori' => $nama,
+                'nama_kegiatan' => 'Pelatihan Isian Admin',
+                'penyelenggara' => 'Politeknik Negeri Semarang',
+                'tanggal_mulai' => '2026-11-18',
+                'tanggal_selesai' => '2026-11-20',
+                'detail' => $detail,
+            ])
+            ->assertStatus(201);
+
+        $this->assertDatabaseHas('detail_kegiatan', ['isian' => 'Contoh isi']);
+    }
 }
