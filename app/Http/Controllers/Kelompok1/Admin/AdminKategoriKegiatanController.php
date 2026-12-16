@@ -5,12 +5,15 @@ namespace App\Http\Controllers\Kelompok1\Admin;
 use App\Http\Controllers\Controller;
 use App\Support\ApiClient;
 use App\Support\ApiException;
+use App\Support\PanggilApiWeb;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 
 class AdminKategoriKegiatanController extends Controller
 {
+    use PanggilApiWeb;
+
     private const JENIS_FORM = ['Kegiatan Mahasiswa', 'Kegiatan Dosen', 'Kegiatan Prodi'];
 
     public function index()
@@ -46,6 +49,7 @@ class AdminKategoriKegiatanController extends Controller
     public function create()
     {
         return view('admin.kategori-kegiatan-form', [
+            'ketua' => $this->apiGet('/prodi/profil/ketua')['data'] ?? [],
             'row' => null,
             'jenis' => self::JENIS_FORM,
             'tipeIsian' => $this->daftarTipeIsian(),
@@ -72,6 +76,7 @@ class AdminKategoriKegiatanController extends Controller
         }
 
         return view('admin.kategori-kegiatan-form', [
+            'ketua' => $this->apiGet('/prodi/profil/ketua')['data'] ?? [],
             'row' => $item,
             'jenis' => self::JENIS_FORM,
             'tipeIsian' => $this->daftarTipeIsian(),

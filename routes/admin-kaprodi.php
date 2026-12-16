@@ -224,6 +224,7 @@ Route::prefix('admin')->middleware(AdminOnly::class)->group(function () use ($ru
         Route::patch('/{fasilitas}/foto/{foto}/utama', 'jadikanUtama')->whereNumber(['fasilitas', 'foto'])->name('foto.utama');
         Route::delete('/{fasilitas}/foto/{foto}', 'hapusFoto')->whereNumber(['fasilitas', 'foto'])->name('foto.destroy');
     });
+    Route::put('/prodi/profil/ketua', [AdminKaprodiProfilProdiController::class, 'simpanKetua'])->name('admin.prodi.profil.ketua.update');
     Route::put('/prodi/profil', [AdminKaprodiProfilProdiController::class, 'update'])->name('admin.prodi.profil.update');
     Route::post('/prodi/profil/logo', [AdminKaprodiProfilProdiController::class, 'unggahLogo'])->name('admin.prodi.profil.logo.store');
     Route::delete('/prodi/profil/logo/{jenis}', [AdminKaprodiProfilProdiController::class, 'hapusLogo'])

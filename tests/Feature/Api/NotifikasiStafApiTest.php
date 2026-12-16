@@ -491,6 +491,10 @@ class NotifikasiStafApiTest extends TestCase
             $this->assertSame((int) $admin->getKey(), (int) DB::table('timeline')->where('id_kegiatan', $idKegiatan)->orderByDesc('id_timeline')->value('id_user'));
         }
         Storage::fake('local');
+        DB::table('prodi')->insert([
+            'kode_prodi' => 'TRK', 'nama_prodi' => 'Prodi Uji', 'jenjang' => 'D4',
+            'nama_kaprodi' => 'Dr. Ketua Uji', 'nip_kaprodi' => '001 222',
+        ]);
         $path = 'kaprodi/tanda-tangan/uji.png';
         Storage::disk('local')->put($path, 'gambar uji');
         $kaprodi->update(['tanda_tangan_path' => $path]);

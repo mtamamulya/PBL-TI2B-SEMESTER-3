@@ -52,7 +52,9 @@ class KaprodiPengajuanController extends Controller
             $ttdUrl = $ttdAktif ? route('kaprodi.tanda-tangan.gambar') : null;
         }
 
-        [$namaKaprodi, $nipKaprodi] = $this->identitasKaprodi($snap, $sudahTtd);
+        $ketua = $p['penandatangan'] ?? ($sudahTtd ? $snap['kaprodi'] : null);
+        $namaKaprodi = $ketua['nama'] ?? 'Belum tersedia';
+        $nipKaprodi = $ketua['nip'] ?? '-';
 
         $info = $this->susunInfo($p);
         $anggota = $this->susunAnggota($p);
@@ -97,6 +99,7 @@ class KaprodiPengajuanController extends Controller
             'ttdUrl' => $ttdUrl,
             'ttdAktif' => $ttdAktif,
             'sudahTtd' => $sudahTtd,
+            'identitasLengkap' => filled($ketua['nama'] ?? null) && filled($ketua['nip'] ?? null),
             'bisaTtd' => $bisaTtd,
         ]);
     }
@@ -318,22 +321,5 @@ class KaprodiPengajuanController extends Controller
         $teks = strtr($template, array_map('strval', $pemetaan));
 
         return nl2br(e($teks));
-    }
-
-    private function identitasKaprodi(?array $snap, bool $sudahTtd): array
-    {
-        $dariSnap = [$snap['kaprodi']['nama'] ?? 'Nama Kaprodi', $snap['kaprodi']['nip'] ?? '-'];
-        if ($sudahTtd) {
-            return $dariSnap;
-        }
-
-        $s = session('kaprodi');
-        $s = is_array($s) ? $s : [];
-        $nip = $s['nip'] ?? null;
-
-        return [
-            $s['nama'] ?? $dariSnap[0],
-            ($nip && $nip !== '-') ? $nip : $dariSnap[1],
-        ];
     }
 }
