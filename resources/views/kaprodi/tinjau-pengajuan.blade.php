@@ -516,12 +516,20 @@
     }
 
     /* ---------------- Konfirmasi sebelum tanda tangan ---------------- */
-    $('form-keputusan')?.addEventListener('submit', (e) => {
-        if (e.submitter && e.submitter.value === 'setujui') {
-            if (!confirm('Tanda tangan Anda akan ditempelkan pada surat dan surat langsung tersedia bagi pengaju. Lanjutkan?')) {
-                e.preventDefault();
-            }
-        }
+    const keputusan = $('form-keputusan');
+    let disetujui = false;
+    keputusan?.addEventListener('submit', async e => {
+        const tombol = e.submitter || document.activeElement;
+        if (tombol?.value !== 'setujui' || disetujui) return;
+        e.preventDefault();
+        if (!await Kel1Dialog.tanya('Tanda tangani dan setujui surat?',
+            'Tanda tangan Anda akan ditempelkan pada surat. Surat langsung tersedia bagi pengaju.',
+            'Tanda tangani & setujui', 'setuju')) return;
+
+        // Kirim lewat tombol asli agar nilai aksi=setujui tetap masuk ke server.
+        disetujui = true;
+        tombol.click();
+        disetujui = false;
     });
 
     /* ---------------- Modal unggah tanda tangan ---------------- */

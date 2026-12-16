@@ -29,7 +29,7 @@ class NotifikasiStaf
     {
         $akunId = auth()->id();
         $token = session('api_token');
-        if (! in_array($peran, self::PERAN, true) || $akunId === null || ! is_string($token) || $token === '') {
+        if (! in_array($peran, self::PERAN, true) || $akunId === null || ((! is_string($token) || $token === '') && ! ApiLokal::aktif(config('api_client.base_url')))) {
             return null;
         }
 

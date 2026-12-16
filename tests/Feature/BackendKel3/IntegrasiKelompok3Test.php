@@ -618,15 +618,19 @@ class IntegrasiKelompok3Test extends TestCase
         $form = ['judul' => 'Draf riset', 'isi' => '', 'status' => 'draft', 'id_prestasi' => $prestasi->getKey()];
         $id = $this->post($base, $form, ['Accept' => 'application/json'])->assertCreated()->json('data.id_berita');
         $url = "$base/$id";
+        $this->getJson($url)->assertOk()->assertJsonPath('data.sampul_url', null);
         $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=');
         $this->post($url, ['_method' => 'PATCH', 'foto' => UploadedFile::fake()->createWithContent('sampul.png', $png)],
             ['Accept' => 'application/json'])->assertOk();
-        $sampul = $this->getJson($url)->assertOk()->json('data.sampul');
-        Storage::disk('public')->assertExists(str_replace('/storage/', '', $sampul));
-        $this->get("/berita/$id/edit")->assertOk()->assertSee("formBerita($id)", false);
+        $sampul = route('berita.sampul', ['berita' => $id], false);
+        $this->getJson($url)->assertOk()->assertJsonPath('data.sampul_url', $sampul);
+        $this->get($sampul)->assertOk()->assertContent($png);
+        $this->get("/berita/$id/edit")->assertOk()->assertSee("formBerita($id)", false)
+            ->assertSee('Ganti sampul')->assertSee('Batalkan pilihan');
         $form = array_merge($form, ['_method' => 'PATCH', 'isi' => 'Isi berita baru', 'judul' => 'Judul baru']);
         $this->post($url, $form)->assertOk();
         $this->getJson($url)->assertOk()->assertJsonPath('data.judul_berita', 'Judul baru')->assertJsonPath('data.isi_berita', 'Isi berita baru');
+        $this->get($sampul)->assertOk()->assertContent($png);
         $form['status'] = 'diajukan';
         $this->post($url, $form)->assertOk();
         $admin = User::factory()->create(['status' => true, 'id_role' => DB::table('roles')->insertGetId(['nama_role' => 'admin'], 'id_role')]);
@@ -634,10 +638,34 @@ class IntegrasiKelompok3Test extends TestCase
         app('auth')->forgetGuards();
         $this->actingAs($this->owner, 'web')->getJson($url)->assertOk()->assertJsonPath('data.catatan_revisi', 'Perjelas capaian');
         $form['isi'] = 'Capaian telah diperjelas';
+        $form['sampul'] = UploadedFile::fake()->image('revisi.jpg', 40, 30);
+        $revisi = $form['sampul']->get();
         $this->post($url, $form)->assertOk();
         $this->getJson($url)->assertOk()->assertJsonPath('data.status', 'diajukan')->assertJsonPath('data.isi_berita', $form['isi']);
+        $this->get($sampul)->assertOk()->assertHeader('Content-Type', 'image/jpeg')->assertContent($revisi);
         $this->assertDatabaseCount('berita', 1);
-        $this->assertDatabaseHas('berita', ['id_berita' => $id, 'id_prestasi' => $prestasi->getKey(), 'sampul' => $sampul, 'tanggal_publish' => null]);
+        $this->assertDatabaseHas('berita', ['id_berita' => $id, 'id_prestasi' => $prestasi->getKey(), 'sampul' => null, 'tanggal_publish' => null]);
+        $this->actingAs($admin, 'sanctum')->patchJson("/api/v1/berita/$id/tinjau", ['aksi' => 'terima'])->assertOk();
+        app('auth')->forgetGuards();
+        $this->getJson('/api/v1/berita')->assertOk()->assertJsonPath('data.0.sampul_url', $sampul);
+        $this->getJson("/api/v1/berita/$id")->assertOk()->assertJsonPath('data.sampul_url', $sampul);
+        $this->get($sampul)->assertOk()->assertContent($revisi);
+    }
+
+    public function test_sampul_draf_dosen_tersimpan_sejak_dibuat_dan_tidak_terganti_jika_file_tidak_valid(): void
+    {
+        $this->actingAs($this->owner, 'web');
+        $base = '/api/v1/dosen/berita';
+        $foto = UploadedFile::fake()->image('sampul.jpg');
+        $isi = $foto->get();
+        $id = $this->post($base, ['judul' => 'Inovasi', 'status' => 'draft', 'sampul' => $foto],
+            ['Accept' => 'application/json'])->assertCreated()->json('data.id_berita');
+        $url = route('berita.sampul', ['berita' => $id], false);
+        $this->get($url)->assertOk()->assertContent($isi);
+        $this->post("$base/$id", ['_method' => 'PATCH', 'sampul' => UploadedFile::fake()->image('besar.jpg')->size(2049)],
+            ['Accept' => 'application/json'])->assertUnprocessable()->assertJsonValidationErrors('sampul');
+        $this->get($url)->assertOk()->assertContent($isi);
+        $this->actingAs($this->other, 'web')->get($url)->assertNotFound();
     }
 
     public function test_berita_draft_dapat_diubah_dan_diajukan_tanpa_menerbitkan_sendiri(): void

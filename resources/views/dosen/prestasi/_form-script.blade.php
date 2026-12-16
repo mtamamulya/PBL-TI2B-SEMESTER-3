@@ -66,7 +66,7 @@
             },
             hapus(i) { this.anggota.splice(i, 1); },
             tambahDokumen() {
-                if (this.dokumen.length + this.fotoLama.length + (this.$refs.photos?.files.length || 0) >= 5) {
+                if (this.dokumen.length + this.fotoLama.length >= 5) {
                     this.errorBukti = 'Maksimal 5 bukti prestasi.';
                     return;
                 }
@@ -81,8 +81,7 @@
                 this.menyimpan = true; this.error = '';
                 const dokumenTerisi = this.dokumen.filter(d => d.jenis.trim() && d.tautan.trim());
                 const dokumenTidakLengkap = this.dokumen.some(d => Boolean(d.jenis.trim()) !== Boolean(d.tautan.trim()));
-                const fotoBaru = Array.from(this.$refs.photos?.files || []);
-                const jumlahBukti = dokumenTerisi.length + this.fotoLama.length + fotoBaru.length;
+                const jumlahBukti = dokumenTerisi.length + this.fotoLama.length;
                 if (dokumenTidakLengkap) {
                     this.errorBukti = 'Lengkapi jenis dan tautan pada setiap dokumen, atau kosongkan keduanya.';
                     this.menyimpan = false;
@@ -90,7 +89,7 @@
                 }
                 if (jumlahBukti === 0 || jumlahBukti > 5) {
                     this.errorBukti = jumlahBukti === 0
-                        ? 'Tambahkan minimal satu tautan atau foto bukti prestasi.'
+                        ? 'Tambahkan minimal satu tautan bukti prestasi.'
                         : 'Maksimal 5 bukti prestasi.';
                     this.menyimpan = false;
                     return;
@@ -103,7 +102,7 @@
                         jenis: this.jenis, tanggal_mulai: this.mulai, tanggal_selesai: this.selesai,
                         capaian: this.capaian, kategori: this.kategori, bentuk: this.bentuk,
                         lokasi: this.lokasi, deskripsi: this.deskripsi, anggota: this.anggota,
-                        dokumen: dokumenTerisi, foto: fotoBaru,
+                        dokumen: dokumenTerisi,
                         foto_pertahankan: this.fotoLama.map(f => f.id)
                     });
                     window.location.assign(@js(route('prestasi.index')));

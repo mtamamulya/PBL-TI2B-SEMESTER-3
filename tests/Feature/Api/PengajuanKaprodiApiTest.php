@@ -3,6 +3,8 @@
 namespace Tests\Feature\Api;
 
 use App\BackendKel1\PengajuanKaprodi\SuratHasilService;
+use App\Models\DetailKegiatan;
+use App\Models\IsianKategori;
 use App\Models\JenisKegiatan;
 use App\Models\Kategori;
 use App\Models\Kegiatan;
@@ -11,9 +13,12 @@ use App\Models\Timeline;
 use App\Models\User;
 use App\Repositories\KetuaProdi;
 use App\Repositories\SuratPersetujuanStore;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class PengajuanKaprodiApiTest extends TestCase
@@ -108,9 +113,106 @@ class PengajuanKaprodiApiTest extends TestCase
             ->assertJsonPath('data.0.nama_kegiatan', 'Menunggu TTD Kaprodi');
     }
 
+    public function test_gd_tidak_aktif_mencegah_persetujuan(): void
+    {
+        $k = $this->buatPengajuan('direview', 'Uji GD');
+        if (extension_loaded('gd')) {
+            $this->partialMock(SuratHasilService::class)->shouldReceive('gdTersedia')->once()->andReturn(false);
+        }
+        $res = $this->sebagai()->postJson(self::API.'/'.$k->getKey().'/keputusan', ['aksi' => 'setujui']);
+        $res->assertStatus(503)->assertJsonValidationErrors('aksi');
+        $this->assertStringContainsString('GD', $res->json('errors.aksi.0'));
+        $this->assertSame('direview', $k->fresh()->statusTerkini->status);
+        $this->assertDatabaseMissing('tanda_tangan_surat', ['id_kegiatan' => $k->getKey()]);
+    }
+
+    public static function kegagalanPdf(): array
+    {
+        return ['render' => [false], 'simpan' => [true]];
+    }
+
+    #[DataProvider('kegagalanPdf')]
+    public function test_pdf_gagal_membatalkan_persetujuan_dan_tanda_tangan(bool $gagalSimpan): void
+    {
+        $k = $this->buatPengajuan('direview', 'Uji PDF');
+        $kaprodi = $this->pengguna('kaprodi');
+        Storage::fake('local');
+        $path = 'kaprodi/tanda-tangan/uji.png';
+        Storage::disk('local')->put($path, 'uji');
+        $kaprodi->update(['tanda_tangan_path' => $path]);
+        DB::table('prodi')->insert([
+            'kode_prodi' => 'TRK', 'nama_prodi' => 'Prodi Uji', 'jenjang' => 'D4',
+            'nama_kaprodi' => 'Dr. Ketua Uji', 'nip_kaprodi' => '001 222',
+        ]);
+        if ($gagalSimpan) {
+            Pdf::shouldReceive('loadView->setPaper->output')->andReturn('%PDF-1.4');
+            $disk = \Mockery::mock(Storage::disk('local'))->makePartial();
+            $disk->shouldReceive('put')->once()->with(SuratHasilService::path($k->getKey()), '%PDF-1.4')->andReturn(false);
+            Storage::set('local', $disk);
+        } else {
+            Pdf::shouldReceive('loadView')->once()->andThrow(new \RuntimeException('detail internal PDF'));
+        }
+        $res = $this->actingAs($kaprodi, 'sanctum')->postJson(self::API.'/'.$k->getKey().'/keputusan', ['aksi' => 'setujui']);
+        $res->assertStatus(503)->assertJsonValidationErrors('aksi')->assertDontSee('detail internal PDF');
+        $this->assertSame('direview', $k->fresh()->statusTerkini->status);
+        $this->assertDatabaseMissing('tanda_tangan_surat', ['id_kegiatan' => $k->getKey()]);
+        $this->assertDatabaseMissing('dokumen', ['id_kegiatan' => $k->getKey()]);
+        Storage::disk('local')->assertMissing(SuratHasilService::path($k->getKey()));
+    }
+
+    public function test_kegagalan_pdf_kembali_ke_banner_tinjau(): void
+    {
+        // Http::fake hanya menangani permintaan HTTP, bukan pemanggilan rute internal.
+        config(['api_client.base_url' => 'https://uji.invalid/api/v1']);
+        DB::table('roles')->insertOrIgnore(['id_role' => 2, 'nama_role' => 'kaprodi']);
+        $kaprodi = $this->pengguna('kaprodi');
+        $kaprodi->update(['status' => true]);
+        $pesan = 'PDF surat gagal dibuat atau disimpan.';
+        Http::preventStrayRequests();
+        Http::fake(['https://uji.invalid/api/v1/kaprodi/pengajuan/123/keputusan' => Http::response([
+            'success' => false, 'errors' => ['aksi' => [$pesan]],
+        ], 503)]);
+        $this->actingAs($kaprodi)->withSession(['api_token' => 'uji'])
+            ->post(route('kaprodi.pengajuan.keputusan', 123), ['aksi' => 'setujui'])
+            ->assertRedirect(route('kaprodi.pengajuan.show', 123))
+            ->assertSessionHasErrors(['aksi' => $pesan]);
+        Http::assertSentCount(1);
+    }
+
+    public function test_pratinjau_admin_dan_kaprodi_memakai_tanggal_indonesia(): void
+    {
+        Storage::fake('local');
+        config(['api_client.base_url' => 'https://uji.invalid/api/v1']);
+        Http::fake(['*' => Http::response(['data' => [
+            'tanggal_mulai' => '2026-12-25', 'tanggal_sk' => '2026-12-16',
+            'template_surat' => '[TANGGAL] / [JADWAL_UJI] / [TANGGAL_SURAT]',
+            'isian' => [
+                ['input' => 'Tanggal', 'jenis_input' => 'tanggal', 'isian' => '2026-12-25'],
+                ['input' => 'Jadwal Uji', 'jenis_input' => 'tanggal', 'isian' => '2027-01-04'],
+            ],
+        ]])]);
+        foreach ([1 => 'admin', 2 => 'kaprodi'] as $id => $role) {
+            DB::table('roles')->insertOrIgnore(['id_role' => $id, 'nama_role' => $role]);
+            $user = $this->pengguna($role);
+            $user->update(['status' => true]);
+            $this->actingAs($user)->withSession(['api_token' => 'uji'])
+                ->get(route($role.'.pengajuan.show', 123))->assertOk()
+                ->assertSee('25 Desember 2026 / 4 Januari 2027 / 16 Desember 2026');
+        }
+    }
+
     public function test_kaprodi_can_approve_and_sign_submission(): void
     {
         $k = $this->buatPengajuan('direview', 'Kompetisi Nasional');
+        $k->kategori->update(['isi_surat' => 'Surat tugas [NOMOR_SURAT] pada [TANGGAL], uji [JADWAL_UJI]']);
+        foreach (['Tanggal' => '2026-12-25', 'Jadwal Uji' => '2027-01-04'] as $label => $nilai) {
+            $field = IsianKategori::create(['id_kategori' => $k->id_kategori, 'input' => $label, 'jenis_input' => 'tanggal']);
+            DetailKegiatan::create(['id_kegiatan' => $k->getKey(), 'id_isian_kategori' => $field->getKey(), 'isian' => $nilai]);
+        }
+        $teksPdf = null;
+        view()->composer('surat.hasil-pdf', function ($view) use (&$teksPdf) {
+            $teksPdf = $view->getData()['isiSurat'];
+        });
 
         Storage::fake('local');
         $kaprodi = $this->pengguna('kaprodi');
@@ -145,6 +247,7 @@ class PengajuanKaprodiApiTest extends TestCase
         ]);
 
         // Pastikan link_dokumen tersimpan sebagai path relatif (bukan hardcoded domain lokal)
+        $this->assertStringContainsString('pada 25 Desember 2026, uji 4 Januari 2027', $teksPdf);
         $dokumenSurat = $k->fresh()->dokumen()->first();
         $this->assertNotNull($dokumenSurat);
         $this->assertSame('/surat-hasil/'.$dokumenSurat->getKey(), $dokumenSurat->link_dokumen);

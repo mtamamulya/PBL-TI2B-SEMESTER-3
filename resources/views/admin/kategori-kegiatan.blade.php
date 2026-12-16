@@ -295,10 +295,6 @@
         const r = cariBaris(id).data();
         if (!r) return;
         idHapus = id;
-        if (typeof modalHapus.showModal !== 'function') {          // cadangan untuk browser lama
-            if (confirm(`Hapus kategori "${r.name}"?`)) prosesHapus();
-            return;
-        }
         $('modalHapusNama').textContent = `"${r.name}"`;
         $('modalHapusError').hidden = true;
         modalHapus.showModal();                                    // fokus awal di tombol Batal; Esc menutup modal

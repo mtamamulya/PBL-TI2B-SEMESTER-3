@@ -25,6 +25,11 @@ class SuratHasilService
 
     public function __construct(private SuratPersetujuanStore $store) {}
 
+    public function gdTersedia(): bool
+    {
+        return extension_loaded('gd') && function_exists('imagecreatefrompng') && function_exists('imagepng');
+    }
+
     /** Lokasi file di disk `local`. Satu surat per kegiatan, jadi namanya tetap. */
     public static function path(int|string $idKegiatan): string
     {
@@ -109,18 +114,22 @@ class SuratHasilService
         );
         $dokumen->update(['link_dokumen' => self::tautan($dokumen->getKey())]);
 
-        Storage::disk('local')->put(self::path($idKegiatan), $pdf);
-
         BuktiHistory::firstOrCreate([
             'id_dokumen' => $dokumen->getKey(),
             'id_timeline' => $timeline->getKey(),
         ]);
+
+        if (! Storage::disk('local')->put(self::path($idKegiatan), $pdf)) {
+            throw new RuntimeException('PDF surat gagal ditulis ke penyimpanan privat.');
+        }
 
         return $dokumen;
     }
 
     private function renderPdf(array $data, array $snap, string $png): string
     {
+        abort_unless($this->gdTersedia(), 503, 'Ekstensi GD pada PHP belum aktif. Hubungi pengelola server.');
+
         $info = SuratPersetujuan::info($data);
         $judul = (string) ($data['nama_kegiatan'] ?? '-');
         $tanggalSurat = SuratPersetujuan::tanggalIndo($data['tanggal_sk'] ?? null);
@@ -145,7 +154,7 @@ class SuratHasilService
         $logoPath = public_path('images/logo.png');
         $logo = is_file($logoPath) ? 'data:image/png;base64,'.base64_encode((string) file_get_contents($logoPath)) : null;
 
-        return Pdf::loadView('surat.hasil-pdf', [
+        $pdf = Pdf::loadView('surat.hasil-pdf', [
             'judul' => $judul,
             'nomor' => $nomor,
             'tanggalSurat' => $tanggalSurat ?? '-',
@@ -159,5 +168,11 @@ class SuratHasilService
             'lampiranDokumen' => $lampiranDokumen,
             'jumlahLampiran' => ($adaLampiran ? 1 : 0) + count($lampiranDokumen),
         ])->setPaper('a4')->output();
+
+        if (! str_starts_with($pdf, '%PDF-')) {
+            throw new RuntimeException('Hasil pembuatan PDF surat tidak valid.');
+        }
+
+        return $pdf;
     }
 }

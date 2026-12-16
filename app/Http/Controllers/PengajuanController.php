@@ -1486,9 +1486,10 @@ class PengajuanController extends Controller
         }
 
         $resultDocuments = [];
+        $resultError = null;
         try {
-            $hasilApi = $this->apiGet('kegiatan/'.$id.'/dokumen-hasil')['data'] ?? [];
-            if (is_array($hasilApi) && isset($hasilApi[0])) {
+            $hasilApi = $statusLabel === 'Selesai' ? ($this->apiGet('kegiatan/'.$id.'/dokumen-hasil')['data'] ?? []) : [];
+            if (isset($hasilApi[0])) {
                 $hasil = $hasilApi[0];
                 $resultDocuments[] = [
                     'name' => $hasil['nama_file'] ?? 'Dokumen hasil',
@@ -1497,7 +1498,11 @@ class PengajuanController extends Controller
                     'preview_url' => $hasil['link_preview'] ?? $hasil['url'] ?? $hasil['link_dokumen'] ?? null,
                 ];
             }
-        } catch (\Throwable) {
+        } catch (ApiException $e) {
+            if (in_array($e->getStatusCode(), [401, 403], true)) {
+                throw $e;
+            }
+            $resultError = 'Dokumen hasil gagal dimuat. Silakan muat ulang halaman.';
         }
 
         $item = $kegiatan->toArray();
@@ -1559,7 +1564,7 @@ class PengajuanController extends Controller
                 ->all();
         }
 
-        return view('mahasiswa.pengajuan.show', compact('row', 'steps', 'student', 'files', 'resultDocuments', 'item', 'detailFields', 'teamMembers'));
+        return view('mahasiswa.pengajuan.show', compact('row', 'steps', 'student', 'files', 'resultDocuments', 'resultError', 'item', 'detailFields', 'teamMembers'));
     }
 
     public function destroy(int $id)
@@ -2607,8 +2612,21 @@ class PengajuanController extends Controller
                         }
                     }
 
-                    $rawMulai = $apiData['tanggal_mulai'] ?? ($isianMap['tanggal mulai'] ?? null);
-                    $rawSelesai = $apiData['tanggal_selesai'] ?? ($isianMap['tanggal selesai'] ?? null);
+                    $pickTanggal = function (array $keys) use ($isianMap): ?string {
+                        foreach ($keys as $key) {
+                            $val = trim((string) ($isianMap[$key] ?? ''));
+                            if ($val !== '' && $val !== '-') {
+                                return $val;
+                            }
+                        }
+
+                        return null;
+                    };
+
+                    $rawMulai = $kegiatan->tanggal_mulai
+                        ?? $pickTanggal(['tanggal mulai', 'tanggal', 'tanggal kegiatan', 'tanggal pelaksanaan', 'tgl kegiatan', 'tgl mulai']);
+                    $rawSelesai = $kegiatan->tanggal_selesai
+                        ?? $pickTanggal(['tanggal selesai', 'tanggal akhir', 'tgl selesai']);
                     $mulai = $rawMulai ? Carbon::parse($rawMulai)->locale('id')->translatedFormat('j F Y') : '-';
                     $selesai = $rawSelesai ? Carbon::parse($rawSelesai)->locale('id')->translatedFormat('j F Y') : null;
                     $tanggal = ($selesai && $selesai !== $mulai) ? "{$mulai} s.d. {$selesai}" : $mulai;
@@ -2710,8 +2728,21 @@ class PengajuanController extends Controller
             }
         }
 
-        $rawMulai = $kegiatan->tanggal_mulai ?? ($isianMap['tanggal mulai'] ?? null);
-        $rawSelesai = $kegiatan->tanggal_selesai ?? ($isianMap['tanggal selesai'] ?? null);
+        $pickTanggal = function (array $keys) use ($isianMap): ?string {
+            foreach ($keys as $key) {
+                $val = trim((string) ($isianMap[$key] ?? ''));
+                if ($val !== '' && $val !== '-') {
+                    return $val;
+                }
+            }
+
+            return null;
+        };
+
+        $rawMulai = $kegiatan->tanggal_mulai
+            ?? $pickTanggal(['tanggal mulai', 'tanggal', 'tanggal kegiatan', 'tanggal pelaksanaan', 'tgl kegiatan', 'tgl mulai']);
+        $rawSelesai = $kegiatan->tanggal_selesai
+            ?? $pickTanggal(['tanggal selesai', 'tanggal akhir', 'tgl selesai']);
         $mulai = $rawMulai ? Carbon::parse($rawMulai)->locale('id')->translatedFormat('j F Y') : '-';
         $selesai = $rawSelesai ? Carbon::parse($rawSelesai)->locale('id')->translatedFormat('j F Y') : null;
         $tanggal = ($selesai && $selesai !== $mulai) ? "{$mulai} s.d. {$selesai}" : $mulai;

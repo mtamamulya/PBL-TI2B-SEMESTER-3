@@ -52,7 +52,7 @@ class MahasiswaPrestasiDriveLinkTest extends TestCase
         ];
     }
 
-    public function test_prestasi_form_accepts_drive_links_and_photo_uploads(): void
+    public function test_prestasi_form_accepts_links_without_photo_uploads(): void
     {
         $this->get(route('mahasiswa.prestasi.tambah'))
             ->assertOk()
@@ -65,22 +65,27 @@ class MahasiswaPrestasiDriveLinkTest extends TestCase
             ->assertSee('Kategori Dokumen')
             ->assertSee('Tautan Dokumen')
             ->assertSee('Tambah Tautan Dokumen')
-            ->assertSee('name="foto[]"', false)
-            ->assertSee('type="file"', false);
+            ->assertDontSee('name="foto[]"', false)
+            ->assertDontSee('type="file"', false);
     }
 
-    public function test_prestasi_can_use_and_retain_uploaded_photos_as_proof(): void
+    public function test_prestasi_rejects_new_uploads_and_retains_legacy_photos(): void
     {
         Storage::fake('public');
         $this->post(route('mahasiswa.prestasi.simpan'), array_merge(
             $this->dataPrestasi([]),
             ['foto' => [UploadedFile::fake()->image('dokumentasi.jpg')]]
-        ))->assertRedirect(route('mahasiswa.prestasi'))
+        ))->assertSessionHasErrors(['foto', 'dokumen']);
+        $this->assertSame([], Storage::disk('public')->allFiles());
+
+        $this->post(route('mahasiswa.prestasi.simpan'), $this->dataPrestasi([
+            ['url' => 'https://drive.google.com/file/d/example/view', 'jenis' => 'Dokumentasi kegiatan', 'nama' => 'dokumentasi.jpg'],
+        ]))->assertRedirect(route('mahasiswa.prestasi'))
             ->assertSessionHasNoErrors();
 
         $prestasi = Prestasi::query()->sole();
         $bukti = $prestasi->buktiPrestasi()->sole();
-        Storage::disk('public')->assertExists($bukti->link);
+        $bukti->update(['link' => UploadedFile::fake()->image('dokumentasi.jpg')->store('bukti-prestasi', 'public')]);
 
         $this->get(route('mahasiswa.prestasi.edit', $prestasi->getKey()))
             ->assertOk()
@@ -97,6 +102,24 @@ class MahasiswaPrestasiDriveLinkTest extends TestCase
             'id_prestasi' => $prestasi->getKey(),
         ]);
         Storage::disk('public')->assertExists($bukti->link);
+    }
+
+    public function test_api_mahasiswa_menolak_foto_meski_sudah_ada_tautan(): void
+    {
+        $this->actingAs(User::firstOrFail(), 'sanctum');
+        $payload = $this->dataPrestasi([
+            ['url' => 'https://1drv.ms/example', 'jenis' => 'Dokumentasi kegiatan'],
+        ]);
+        $api = '/api/v1/mahasiswa/prestasi';
+        $id = $this->postJson($api, $payload)->assertCreated()->json('id_prestasi');
+
+        $payload['foto'] = [UploadedFile::fake()->image('dokumentasi.jpg')];
+        $this->withHeader('Accept', 'application/json')
+            ->post($api, $payload)->assertUnprocessable()->assertJsonValidationErrors('foto');
+        $this->post($api.'/'.$id, $payload + ['_method' => 'PUT'])
+            ->assertUnprocessable()->assertJsonValidationErrors('foto');
+        $this->assertDatabaseCount('prestasi', 1);
+        $this->assertDatabaseHas('bukti_prestasi', ['id_prestasi' => $id, 'link' => 'https://1drv.ms/example']);
     }
 
     public function test_api_mahasiswa_menerima_tingkat_nonlomba(): void

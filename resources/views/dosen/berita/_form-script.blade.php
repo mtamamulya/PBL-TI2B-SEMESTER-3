@@ -3,6 +3,7 @@ document.addEventListener('alpine:init', () => {
     Alpine.data('formBerita', (id) => ({
         sumber: '', kategori: '', kegiatan: '', prestasi: '', judul: '', isi: '', catatan: '',
         namaFile: '', galatFile: '', error: '', loading: false, siap: false,
+        sampulLama: '', pratinjau: '', gagalMuat: false,
         kegiatanList: [], prestasiList: [], kategoriList: [],
 
         async init() {
@@ -30,7 +31,7 @@ document.addEventListener('alpine:init', () => {
                     this.kategori = String(b.id_kategori || '');
                     this.kegiatan = String(b.id_kegiatan || '');
                     this.prestasi = String(b.id_prestasi || '');
-                    this.namaFile = b.sampul ? 'Pertahankan sampul saat ini' : '';
+                    this.sampulLama = b.sampul_url || '';
                 }
                 this.siap = true;
             } catch (e) {
@@ -69,14 +70,25 @@ document.addEventListener('alpine:init', () => {
             return (div.textContent || div.innerText || '').trim().length;
         },
 
+        destroy() {
+            if (this.pratinjau) URL.revokeObjectURL(this.pratinjau);
+        },
+
+        resetPratinjau() {
+            if (this.pratinjau) URL.revokeObjectURL(this.pratinjau);
+            this.pratinjau = '';
+            this.namaFile = '';
+            this.galatFile = '';
+            this.gagalMuat = false;
+        },
+
         pilihFile(e) {
             const f = e.target.files[0];
-            this.galatFile = '';
-            if (!f) { this.namaFile = ''; return; }
+            this.resetPratinjau();
+            if (!f) return;
 
             if (f.size > 2 * 1024 * 1024) {
                 e.target.value = '';
-                this.namaFile = '';
                 this.galatFile = 'Ukuran file melebihi 2 MB.';
                 return;
             }
@@ -84,12 +96,12 @@ document.addEventListener('alpine:init', () => {
             const validTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
             if (!validTypes.includes(f.type)) {
                 e.target.value = '';
-                this.namaFile = '';
                 this.galatFile = 'Format file harus JPG, JPEG, PNG, atau WebP.';
                 return;
             }
 
             this.namaFile = f.name;
+            this.pratinjau = URL.createObjectURL(f);
         },
 
         async simpanDraft() {
@@ -150,10 +162,8 @@ document.addEventListener('alpine:init', () => {
                 formData.append('id_kategori', this.sumber === 'mandiri' ? this.kategori : '');
                 if (id) formData.append('_method', 'PATCH');
 
-                const fotoInput = document.querySelector('input[name="sampul"]');
-                if (fotoInput && fotoInput.files[0]) {
-                    formData.append('sampul', fotoInput.files[0]);
-                }
+                const sampul = this.$refs.sampul.files[0];
+                if (sampul) formData.append('sampul', sampul);
 
                 await apiBerita(id ? '/' + id : '', 'POST', formData);
 
