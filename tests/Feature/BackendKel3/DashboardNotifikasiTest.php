@@ -347,7 +347,7 @@ class DashboardNotifikasiTest extends TestCase
         $this->sebagai($a);
 
         $this->postJson(self::NOTIFIKASI.'/baca-semua')->assertOk()->assertJsonPath('data.jumlah_ditandai', 4);
-        $this->postJson(self::NOTIFIKASI.'/baca-semua')->assertOk(); // idempoten
+        $this->postJson(self::NOTIFIKASI.'/baca-semua')->assertOk()->assertJsonPath('data.jumlah_ditandai', 0);
         $this->assertDatabaseCount('notifikasi_dibaca', 4);
 
         $data = collect($this->getJson(self::NOTIFIKASI)->json('data'));
@@ -423,5 +423,210 @@ class DashboardNotifikasiTest extends TestCase
         $this->app['auth']->forgetGuards();
         $this->actingAs($a)->get('/notifikasi')->assertOk()
             ->assertViewHas('notifikasi', fn ($n) => $n[0]['time'] === '01.00' && $n[0]['g'] === 'Hari ini');
+    }
+
+    public function test_periode_terbaru_dipilih_tanpa_tahun_aktif_meski_urutan_input_terbalik(): void
+    {
+        foreach (['Genap 2025/2026', 'Ganjil 2025/2026', 'Genap 2024/2025'] as $label) {
+            DB::table('tahun_akademik')->insert(['tahun_akademik' => $label, 'status' => 0]);
+        }
+
+        $this->sebagai($this->dosen('Dosen Arsip'));
+        $this->getJson(self::DASHBOARD)->assertOk()
+            ->assertJsonPath('data.tahun_akademik', 'Genap 2025/2026');
+    }
+
+    public function test_pilihan_semester_web_dan_api_mendahului_semester_aktif(): void
+    {
+        $dosen = $this->dosen('Dosen Semester');
+        DB::table('tahun_akademik')->insert(['tahun_akademik' => 'Genap 2025/2026', 'status' => 1]);
+        $id = DB::table('tahun_akademik')->insertGetId([
+            'tahun_akademik' => 'Ganjil 2026/2027', 'status' => 0,
+        ], 'id_tahun_akademik');
+
+        $this->actingAs($dosen);
+        foreach ([$id => 'Ganjil 2026/2027', $id + 1 => 'Genap 2025/2026'] as $pilihan => $label) {
+            $query = '?tahun_akademik='.$pilihan;
+            $this->getJson(self::DASHBOARD.$query)->assertOk()->assertJsonPath('data.tahun_akademik', $label);
+            $this->get('/dosen/dashboard'.$query)->assertOk()
+                ->assertViewHas('stats', fn ($stats) => $stats[0]['keterangan'] === $label);
+        }
+    }
+
+    public function test_status_terkini_mengikuti_tanggal_lalu_id_saat_riwayat_bersamaan(): void
+    {
+        $dosen = $this->dosen('Dosen Revisi');
+        $kegiatan = $this->kegiatan($dosen, 'Penelitian', 'Uji urutan');
+        $waktu = now();
+        $this->tambahStatus($kegiatan, 'diajukan', $waktu);
+        $this->tambahStatus($kegiatan, 'direvisi', $waktu);
+        $this->tambahStatus($kegiatan, 'direview', $waktu->copy()->subDay());
+        $this->sebagai($dosen);
+        $this->getJson(self::DASHBOARD)->assertOk()
+            ->assertJsonPath('data.ringkasan.perlu_revisi', 1)
+            ->assertJsonPath('data.daftar_menunggu.0.status', 'direvisi');
+
+        $this->tambahStatus($kegiatan, 'diterima', $waktu->copy()->addSecond());
+        $this->getJson(self::DASHBOARD)->assertOk()
+            ->assertJsonPath('data.ringkasan.perlu_revisi', 0)
+            ->assertJsonCount(0, 'data.daftar_menunggu');
+    }
+
+    public function test_tabel_menunggu_menampilkan_tanggal_status_terakhir_dalam_waktu_lokal(): void
+    {
+        config(['app.display_timezone' => 'Asia/Jakarta']);
+        $dosen = $this->dosen('Dosen Waktu');
+        $kegiatan = $this->kegiatan($dosen, 'Penelitian', 'Riset malam');
+        $this->tambahStatus($kegiatan, 'diajukan', '2026-01-01 07:00:00');
+        $this->tambahStatus($kegiatan, 'direview', '2026-01-02 18:00:00');
+
+        $this->actingAs($dosen)->get('/dosen/dashboard')->assertOk()
+            ->assertSee('Pembaruan Terakhir')
+            ->assertViewHas('menunggu', fn ($rows) => $rows[0]['tanggal'] === '03 Jan 2026');
+    }
+
+    public function test_grafik_tujuh_tahun_memakai_tanggal_detail_dan_mengabaikan_tahun_di_luar_rentang(): void
+    {
+        $this->travelTo(Carbon::parse('2026-06-01'));
+        $dosen = $this->dosen('Dosen Grafik');
+        $kategori = $this->kategori('Penelitian Terapan');
+        $isian = DB::table('isian_kategori')->insertGetId([
+            'id_kategori' => $kategori->getKey(), 'input' => 'Tanggal Mulai Kegiatan', 'jenis_input' => 'tanggal',
+        ], 'id_isian_kategori');
+
+        foreach (['2019-12-31', '2020-01-01', '2025-11-12', '2027-01-01'] as $tanggal) {
+            $kegiatan = $this->kegiatan($dosen, $kategori->nama_kategori, 'Penelitian '.$tanggal);
+            DB::table('detail_kegiatan')->insert([
+                'id_kegiatan' => $kegiatan->getKey(), 'id_isian_kategori' => $isian, 'isian' => $tanggal,
+            ]);
+        }
+        $this->kegiatan($dosen, 'Pengabdian', 'Tanpa tanggal');
+        $this->sebagai($dosen);
+        $grafik = $this->getJson(self::DASHBOARD)->assertOk()
+            ->assertJsonPath('data.ringkasan.penelitian', 4)->json('data.grafik_per_tahun');
+        $this->assertSame(range(2020, 2026), array_keys($grafik));
+        $this->assertSame([1, 0, 0, 0, 0, 1, 1], array_values($grafik));
+    }
+
+    public function test_tahun_grafik_dan_tanggal_pembuatan_berganti_pada_tengah_malam_lokal(): void
+    {
+        config(['app.display_timezone' => 'Asia/Jakarta']);
+        $this->travelTo(Carbon::parse('2026-12-31 16:59:59', 'UTC'));
+        $dosen = $this->dosen('Dosen Desember');
+        $this->kegiatan($dosen, 'Penelitian', 'Sebelum tengah malam');
+        $this->travel(1)->second();
+        $this->kegiatan($dosen, 'Penelitian', 'Sesudah tengah malam');
+        $this->sebagai($dosen);
+        $grafik = $this->getJson(self::DASHBOARD)->assertOk()->json('data.grafik_per_tahun');
+        $this->assertSame(range(2021, 2027), array_keys($grafik));
+        $this->assertSame(1, $grafik[2026]);
+        $this->assertSame(1, $grafik[2027]);
+    }
+
+    public function test_grafik_menyediakan_jumlah_per_tahun_bagi_pembaca_layar(): void
+    {
+        $this->travelTo(Carbon::parse('2026-06-01'));
+        $dosen = $this->dosen('Dosen Akses');
+        $this->kegiatan($dosen, 'Penelitian', 'Riset');
+        $this->actingAs($dosen)->get('/dosen/dashboard')->assertOk()
+            ->assertSeeInOrder(['2020 — 0 kegiatan', '2025 — 0 kegiatan', '2026 — 1 kegiatan']);
+    }
+
+    public function test_baca_semua_mempertahankan_waktu_baca_pertama_dan_hanya_menghitung_sisanya(): void
+    {
+        ['a' => $a, 'k' => $k] = $this->skenario();
+        $this->sebagai($a);
+        $id = $this->idTimeline($k['p_diajukan']);
+        $this->postJson(self::NOTIFIKASI."/$id/baca")->assertOk();
+        $waktu = DB::table('notifikasi_dibaca')->value('dibaca_pada');
+        $this->travel(5)->minutes();
+
+        $this->postJson(self::NOTIFIKASI.'/baca-semua')->assertOk()->assertJsonPath('data.jumlah_ditandai', 3);
+        $this->assertDatabaseHas('notifikasi_dibaca', ['id_timeline' => $id, 'dibaca_pada' => $waktu]);
+    }
+
+    public function test_baca_semua_mengikuti_batas_usia_tiga_puluh_hari_pada_lonceng(): void
+    {
+        $this->travelTo(Carbon::parse('2026-09-15 12:00:00'));
+        $dosen = $this->dosen('Dosen Batas');
+        $kegiatan = $this->kegiatan($dosen, 'Penelitian', 'Batas baca');
+        $this->tambahStatus($kegiatan, 'diajukan', now()->subDays(30));
+        $baru = $this->tambahStatus($kegiatan, 'direview', now()->subDays(30)->addSecond());
+        $this->sebagai($dosen);
+
+        $this->assertSame(1, Timeline::jumlahBelumDibaca($dosen));
+        $this->postJson(self::NOTIFIKASI.'/baca-semua')->assertOk()->assertJsonPath('data.jumlah_ditandai', 1);
+        $this->assertDatabaseCount('notifikasi_dibaca', 1);
+        $this->assertDatabaseHas('notifikasi_dibaca', ['id_timeline' => $baru->getKey()]);
+        $this->assertSame(0, Timeline::jumlahBelumDibaca($dosen));
+    }
+
+    public function test_baca_semua_mencakup_beberapa_paket_tanpa_melewatkan_notifikasi_di_luar_halaman(): void
+    {
+        $dosen = $this->dosen('Dosen Paket');
+        $kegiatan = $this->kegiatan($dosen, 'Penelitian', 'Riwayat panjang');
+        $baris = ['id_kegiatan' => $kegiatan->getKey(), 'status' => 'direview', 'tanggal_status' => now()];
+        foreach ([200, 200, 101] as $jumlah) {
+            DB::table('timeline')->insert(array_fill(0, $jumlah, $baris));
+        }
+        $this->sebagai($dosen);
+
+        $this->postJson(self::NOTIFIKASI.'/baca-semua')->assertOk()->assertJsonPath('data.jumlah_ditandai', 501);
+        $this->assertDatabaseCount('notifikasi_dibaca', 501);
+        $this->assertSame(0, Timeline::jumlahBelumDibaca($dosen));
+    }
+
+    public function test_keluar_dari_tim_menghapus_kegiatan_dan_notifikasi_dari_ringkasan_anggota(): void
+    {
+        $pemilik = $this->dosen('Dosen Pemilik');
+        $anggota = $this->dosen('Dosen Anggota');
+        $kegiatan = $this->kegiatan($pemilik, 'Penelitian', 'Kolaborasi', 'diajukan');
+        $this->jadikanAnggota($kegiatan, $anggota);
+        $this->sebagai($anggota);
+        $this->getJson(self::NOTIFIKASI)->assertOk()
+            ->assertJsonPath('data.0.jenis', 'tim')
+            ->assertJsonPath('data.0.judul', 'Anda tergabung dalam tim kegiatan');
+
+        $kegiatan->anggota()->where('id_user', $anggota->getKey())->delete();
+        $this->getJson(self::DASHBOARD)->assertOk()->assertJsonPath('data.ringkasan.total_kegiatan', 0);
+        $this->getJson(self::NOTIFIKASI)->assertOk()->assertJsonCount(0, 'data');
+        $this->postJson(self::NOTIFIKASI.'/'.$this->idTimeline($kegiatan).'/baca')->assertNotFound();
+        $this->postJson(self::NOTIFIKASI.'/baca-semua')->assertOk()->assertJsonPath('data.jumlah_ditandai', 0);
+        $this->assertSame(1, Timeline::jumlahBelumDibaca($pemilik));
+    }
+
+    public function test_pengelompokan_hari_di_web_dan_waktu_api_mengikuti_zona_tampilan(): void
+    {
+        config(['app.display_timezone' => 'Asia/Makassar']);
+        $this->travelTo(Carbon::parse('2026-12-01 16:30:00', 'UTC'));
+        $dosen = $this->dosen('Dosen Wita');
+        $kegiatan = $this->kegiatan($dosen, 'Pengabdian', 'Pelatihan');
+        $this->tambahStatus($kegiatan, 'diajukan', now()->subHour());
+        $this->tambahStatus($kegiatan, 'direview', now());
+        $this->actingAs($dosen);
+        $this->getJson(self::NOTIFIKASI)->assertOk()
+            ->assertJsonPath('data.0.waktu', '2026-12-02T00:30:00+08:00');
+        $data = $this->get('/notifikasi')->assertOk()->viewData('notifikasi');
+        $this->assertSame(['Hari ini', 'Kemarin'], array_column($data, 'g'));
+        $this->assertSame(['00.30', '23.30'], array_column($data, 'time'));
+    }
+
+    public function test_daftar_web_dan_api_mengutamakan_id_terbaru_pada_detik_yang_sama(): void
+    {
+        $dosen = $this->dosen('Dosen Riwayat');
+        $kegiatan = $this->kegiatan($dosen, 'Pengabdian', 'Seminar');
+        $waktu = now();
+        $ids = [];
+        for ($i = 0; $i < 51; $i++) {
+            $ids[] = $this->tambahStatus($kegiatan, 'direview', $waktu)->getKey();
+        }
+
+        $terbaru = array_reverse($ids);
+        $this->actingAs($dosen);
+        $api = $this->getJson(self::NOTIFIKASI)->assertOk()->json('data');
+        $web = $this->get('/notifikasi')->assertOk()->viewData('notifikasi');
+        $this->assertSame(array_slice($terbaru, 0, 30), array_column($api, 'id_timeline'));
+        $this->assertSame(array_slice($terbaru, 0, 50), array_column($web, 'id'));
+        $this->assertSame(count($web), Timeline::jumlahBelumDibaca($dosen));
     }
 }
