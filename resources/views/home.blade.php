@@ -389,7 +389,7 @@
                         <article
                             class="relative h-[200px] overflow-hidden rounded-[12px] bg-white shadow-sm transition-transform hover:-translate-y-1">
                             @if ($n['img'])
-                                <img src="{{ asset('storage/' . $n['img']) }}" alt="{{ $n['title'] }}" loading="lazy"
+                                <img src="{{ $n['img'] }}" alt="{{ $n['title'] }}" loading="lazy"
                                     onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden'); this.nextElementSibling.classList.add('flex');"
                                     class="absolute inset-0 h-full w-full object-cover">
                             @endif

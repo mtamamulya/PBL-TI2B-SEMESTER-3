@@ -28,7 +28,7 @@
             @endif
         </div>
         @if ($item['cover'])
-            <img src="{{ asset('storage/'.$item['cover']) }}" alt="Foto sampul {{ $item['title'] }}"
+            <img src="{{ $item['cover'] }}" alt="Foto sampul {{ $item['title'] }}"
                 onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden'); this.nextElementSibling.classList.add('flex');"
                 class="max-h-[420px] w-full rounded-xl object-cover">
             <div aria-hidden="true" class="hidden h-[240px] w-full items-center justify-center rounded-xl bg-[#E4EDFB] text-[#8A8A90]">

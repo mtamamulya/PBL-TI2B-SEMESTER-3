@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Berita;
 use App\Support\BeritaContentSanitizer;
 use App\Support\PanggilApiWeb;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Storage;
 
 class BeritaController extends Controller
 {
@@ -72,7 +74,7 @@ class BeritaController extends Controller
             'category' => $item['kategori_berita'] ?? $item['kategori']['nama_kategori'] ?? '',
             'title' => (string) ($item['judul_berita'] ?? ''),
             'content' => (string) ($item['isi_berita'] ?? ''),
-            'cover' => $item['sampul'] ?? null,
+            'cover' => $item['sampul_url'] ?? $item['sampul'] ?? null,
             'status' => $status,
             'submitted_at' => $item['created_at'] ?? $item['updated_at'] ?? now()->toIso8601String(),
         ];
@@ -130,6 +132,44 @@ class BeritaController extends Controller
         return view('mahasiswa.pengajuan.berita.show', [
             'item' => $item,
             'safeContent' => app(BeritaContentSanitizer::class)->sanitize($item['content']),
+        ]);
+    }
+
+    public function sampul(Request $request, Berita $berita)
+    {
+        $user = $request->user();
+        $role = mb_strtolower((string) $user?->role?->nama_role);
+        $canView = mb_strtolower((string) $berita->status) === 'publish'
+            || ($user && (
+                (int) $berita->id_user === (int) $user->getKey()
+                || in_array($role, ['admin', 'kaprodi'], true)
+            ));
+
+        abort_unless($canView, 404);
+
+        $contents = $berita->sampul_data;
+        $mime = $berita->sampul_mime;
+
+        if ($contents === null && $berita->sampul && ! preg_match('#^https?://#i', $berita->sampul)) {
+            $path = preg_replace('#^/?storage/#', '', $berita->sampul) ?? $berita->sampul;
+            $disk = Storage::disk('public');
+            if ($disk->exists($path)) {
+                $contents = $disk->get($path);
+                $mime = $disk->mimeType($path);
+            }
+        }
+
+        if (is_resource($contents)) {
+            $contents = stream_get_contents($contents);
+        }
+        abort_unless(is_string($contents) && $contents !== '', 404);
+
+        return response($contents, 200, [
+            'Content-Type' => $mime ?: 'application/octet-stream',
+            'Content-Length' => (string) strlen($contents),
+            'Content-Disposition' => 'inline',
+            'Cache-Control' => 'no-store',
+            'X-Content-Type-Options' => 'nosniff',
         ]);
     }
 

@@ -9,6 +9,7 @@ use App\Models\Kategori;
 use App\Models\Kegiatan;
 use App\Models\User;
 use App\Support\ApiResponse;
+use App\Support\BeritaSampul;
 use App\Support\BeritaContentSanitizer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -173,7 +174,7 @@ class BeritaController extends Controller
                 },
             ],
             'cover' => [
-                $submitting && ! $berita?->sampul ? 'required' : 'nullable',
+                $submitting && ! $berita?->sampul && $berita?->sampul_data === null ? 'required' : 'nullable',
                 'image',
                 'mimes:jpg,jpeg,png,webp',
                 'max:5120',
@@ -242,7 +243,7 @@ class BeritaController extends Controller
         ];
 
         if ($request->hasFile('cover')) {
-            $attributes['sampul'] = $request->file('cover')->store('berita', 'public');
+            $attributes = array_merge($attributes, BeritaSampul::dariUpload($request->file('cover')));
         }
 
         return $attributes;
