@@ -13,12 +13,20 @@ class MasterRisetDosenSeeder extends Seeder
             $jenis = $this->id('jenis_kegiatan', 'id_jenis_kegiatan', ['nama_jenis_kegiatan' => 'Kegiatan Dosen']);
             foreach (['Penelitian', 'Pengabdian'] as $nama) {
                 $kategori = $this->id('kategori', 'id_kategori', ['id_jenis_kegiatan' => $jenis, 'nama_kategori' => $nama]);
-                foreach ([
+
+                // Isian yang dipakai Penelitian dan Pengabdian.
+                $umum = [
                     'penyelenggara' => 'teks', 'tahun_penyelenggaraan' => 'angka', 'tanggal_mulai' => 'tanggal',
                     'tanggal_selesai' => 'tanggal', 'tahun_pelaksanaan_ke' => 'angka', 'lama_kegiatan_tahun' => 'angka',
-                    'lokasi' => 'teks', 'mitra' => 'teks', 'tahun_anggaran' => 'angka', 'afiliasi' => 'teks',
+                    'lokasi' => 'teks', 'afiliasi' => 'teks',
+                ];
+                // Isian khusus Penelitian (mitra dan dana). Pengabdian tidak memakainya.
+                $khusus = $nama === 'Penelitian' ? [
+                    'mitra' => 'teks', 'tahun_anggaran' => 'angka',
                     'dana_dikti' => 'rupiah', 'dana_pt' => 'rupiah', 'dana_institusi_lain' => 'rupiah', 'in_kind' => 'rupiah',
-                ] as $input => $tipe) {
+                ] : [];
+
+                foreach ($umum + $khusus as $input => $tipe) {
                     $this->id('isian_kategori', 'id_isian_kategori', ['id_kategori' => $kategori, 'input' => $input], [
                         'jenis_input' => $tipe,
                         'aturan' => in_array($input, ['tanggal_mulai', 'tanggal_selesai', 'lokasi', 'tahun_pelaksanaan_ke', 'lama_kegiatan_tahun'], true) ? 'NOT NULL' : 'NULL',
