@@ -37,7 +37,7 @@ class IntegrasiKelompok3Test extends TestCase
         $this->other = User::create(['id_role' => $role, 'email' => 'other@test.local', 'password' => 'password', 'status' => 1]);
         Dosen::create(['id_user' => $this->owner->getKey(), 'nip' => '123456789', 'nama' => 'Pemilik']);
         $jenis = DB::table('jenis_kegiatan')->insertGetId(['nama_jenis_kegiatan' => 'Kegiatan Dosen'], 'id_jenis_kegiatan');
-        $this->category = DB::table('kategori')->insertGetId(['id_jenis_kegiatan' => $jenis, 'nama_kategori' => 'Penelitian', 'isi_surat' => 'Surat untuk kegiatan'], 'id_kategori');
+        $this->category = DB::table('kategori')->insertGetId(['id_jenis_kegiatan' => $jenis, 'nama_kategori' => 'Penelitian', 'kebutuhan' => 'surat', 'isi_surat' => 'Surat untuk kegiatan'], 'id_kategori');
         $this->field = DB::table('isian_kategori')->insertGetId(['id_kategori' => $this->category, 'input' => 'tanggal_mulai', 'jenis_input' => 'tanggal', 'jumlah_isian' => 1], 'id_isian_kategori');
     }
 
