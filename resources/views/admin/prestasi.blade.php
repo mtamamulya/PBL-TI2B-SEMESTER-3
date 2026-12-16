@@ -437,10 +437,6 @@
         var b = e.target.closest('button[data-act="hapus"]'); if (!b) return;
         var r = data.filter(function (x) { return String(x.id) === b.dataset.id; })[0];
         idHapus = b.dataset.id;
-        if (typeof modal.showModal !== 'function') {            // cadangan untuk browser lama
-            if (confirm('Hapus prestasi "' + (r ? r.nama : '') + '"?')) kirimHapus(idHapus);
-            return;
-        }
         modalNama.textContent = '"' + (r ? r.nama : '') + '"';
         modal.showModal();                                      // fokus awal di tombol Batal; Esc menutup modal
     });

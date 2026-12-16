@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Kelompok1\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Support\PanggilApiWeb;
+use App\Support\SuratPersetujuan;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -26,7 +27,7 @@ class AdminTinjauPengajuanController extends Controller
         $nomorSurat = $p['nomor_sk'] ?? null;
         $catatan = $p['catatan_revisi'] ?? null;
 
-        $info = $this->susunInfo($p);
+        $info = SuratPersetujuan::info($p);
         $anggota = $this->susunAnggota($p);
         $dokumen = $this->susunDokumen($p);
         $riwayat = $this->susunRiwayat($p);
@@ -38,9 +39,7 @@ class AdminTinjauPengajuanController extends Controller
 
         // Tanggal surat dihitung lebih dulu supaya [TANGGAL_SURAT] di isi surat
         // memakai tanggal_sk (bukan tanggal hari ini) setelah pengajuan disetujui.
-        $tanggalSurat = ! empty($p['tanggal_sk'])
-            ? Carbon::parse($p['tanggal_sk'])->locale('id')->translatedFormat('j F Y')
-            : null;
+        $tanggalSurat = SuratPersetujuan::tanggalIndo($p['tanggal_sk'] ?? null);
 
         $isiSurat = $this->buatIsiSurat($p['template_surat'] ?? null, $k, $nomorSurat, $tanggalSurat);
 
@@ -60,7 +59,7 @@ class AdminTinjauPengajuanController extends Controller
             'id' => (string) ($p['id_kegiatan'] ?? $id),
             'judul' => $p['nama_kegiatan'] ?? '-',
             'status' => $status,
-            'info' => $info,
+            'info' => SuratPersetujuan::infoTampil($info),
             'anggota' => $anggota,
             'dokumen' => $dokumen,
             'riwayat' => $riwayat,
@@ -117,54 +116,6 @@ class AdminTinjauPengajuanController extends Controller
         return redirect()
             ->route('admin.pengajuan.show', $id)
             ->with('success', $respons['message'] ?? 'Keputusan pengajuan berhasil disimpan.');
-    }
-
-    private function susunInfo(array $p): array
-    {
-        $mulai = ! empty($p['tanggal_mulai'])
-            ? Carbon::parse($p['tanggal_mulai'])->locale('id')->translatedFormat('j F Y')
-            : '-';
-        $selesai = ! empty($p['tanggal_selesai'])
-            ? Carbon::parse($p['tanggal_selesai'])->locale('id')->translatedFormat('j F Y')
-            : null;
-        $tanggal = ($selesai && $selesai !== $mulai) ? "{$mulai} s.d. {$selesai}" : $mulai;
-
-        // Kumpulkan isian per nama. Isian "lebih dari satu" muncul sebagai beberapa
-        // item dengan nama sama, jadi nilainya digabung (bukan saling menimpa).
-        $isianMap = [];   // kunci huruf kecil => nilai gabungan
-        $labelAsli = [];  // kunci huruf kecil => label asli (huruf besar/kecil dipertahankan)
-        foreach (($p['isian'] ?? []) as $item) {
-            $nama = trim((string) ($item['input'] ?? ''));
-            if ($nama === '') {
-                continue;
-            }
-
-            $kunci = strtolower($nama);
-            $nilai = $item['isian'] ?? '-';
-            $labelAsli[$kunci] ??= $nama;
-            $isianMap[$kunci][] = is_array($nilai) ? implode(', ', $nilai) : (string) $nilai;
-        }
-        $isianMap = array_map(fn (array $v) => implode(', ', $v), $isianMap);
-
-        $rows = [
-            ['Pengaju', $p['pengaju']['nama'] ?? '-'],
-            ['NIM/NIP', $p['pengaju']['identitas'] ?? '-'],
-            ['Kategori', $p['kategori'] ?? '-'],
-            ['Jenis', $p['jenis'] ?? '-'],
-            ['Penyelenggara', $isianMap['penyelenggara'] ?? '-'],
-            ['Lokasi', $isianMap['lokasi'] ?? ($isianMap['penyelenggara'] ?? '-')],
-            ['Tanggal', $tanggal],
-        ];
-
-        // Tambahkan isian dinamis lainnya, memakai label asli (bukan versi huruf kecil)
-        $sudahAda = ['penyelenggara', 'lokasi', 'tanggal_mulai', 'tanggal_selesai'];
-        foreach ($isianMap as $kunci => $nilai) {
-            if (! in_array($kunci, $sudahAda, true)) {
-                $rows[] = [$labelAsli[$kunci], $nilai];
-            }
-        }
-
-        return $rows;
     }
 
     private function susunAnggota(array $p): array
@@ -235,7 +186,7 @@ class AdminTinjauPengajuanController extends Controller
             return e('Kategori ini tidak memiliki template surat balasan.');
         }
 
-        $isi = nl2br(e($this->isiTeks($template, $k, self::TOKEN_NOMOR, $tanggalSurat)));
+        $isi = nl2br(e(SuratPersetujuan::isiTeks($template, $k['info'], $k['judul'], self::TOKEN_NOMOR, $tanggalSurat)));
         $nomor = trim((string) $nomorSurat);
         $tampil = $nomor !== '' ? e($nomor) : '[nomor surat belum diisi]';
 
@@ -244,31 +195,5 @@ class AdminTinjauPengajuanController extends Controller
             '<span class="js-nomor-surat">'.$tampil.'</span>',
             $isi
         );
-    }
-
-    private function isiTeks(string $template, array $k, string $nomor, ?string $tanggalSurat = null): string
-    {
-        $infoMap = collect($k['info'])->mapWithKeys(fn ($r) => [$r[0] => $r[1]]);
-
-        $pemetaan = [
-            '[NAMA_PENGAJU]' => $infoMap['Pengaju'] ?? '-',
-            '[IDENTITAS]' => $infoMap['NIM/NIP'] ?? '-',
-            '[NAMA_KEGIATAN]' => $k['judul'],
-            '[TANGGAL]' => $infoMap['Tanggal'] ?? '-',
-            '[LOKASI]' => $infoMap['Lokasi'] ?? ($infoMap['Penyelenggara'] ?? '-'),
-            '[TANGGAL_SURAT]' => $tanggalSurat ?? Carbon::now()->locale('id')->translatedFormat('j F Y'),
-            '[NOMOR_SURAT]' => $nomor,
-        ];
-
-        // Hubungkan semua isian kategori dinamis ke variabel [NAMA_ISIAN].
-        // Aturan penamaan sama dengan jadiVar() di JavaScript form kategori.
-        foreach ($infoMap as $label => $nilai) {
-            $kunci = '['.trim(strtoupper(preg_replace('/[^A-Za-z0-9]+/', '_', (string) $label)), '_').']';
-            $pemetaan[$kunci] ??= $nilai;
-        }
-
-        // strtr() tidak memindai ulang hasil penggantian, jadi teks seperti "[LOKASI]"
-        // yang diketik pengaju di salah satu isian tidak ikut diganti lagi.
-        return strtr($template, array_map('strval', $pemetaan));
     }
 }

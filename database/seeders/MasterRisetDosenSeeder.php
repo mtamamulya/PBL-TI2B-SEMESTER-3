@@ -43,13 +43,7 @@ class MasterRisetDosenSeeder extends Seeder
                         'tahun_pelaksanaan_ke' => ['angka', true],
                         'lama_kegiatan_tahun' => ['angka', true],
                         'lokasi' => ['teks', true],
-                        'mitra' => ['teks', false],
-                        'tahun_anggaran' => ['angka', false],
                         'afiliasi' => ['teks', false],
-                        'dana_dikti' => ['rupiah', false],
-                        'dana_pt' => ['rupiah', false],
-                        'dana_institusi_lain' => ['rupiah', false],
-                        'in_kind' => ['rupiah', false],
                     ];
 
                 foreach ($isian as $input => [$tipe, $wajib]) {

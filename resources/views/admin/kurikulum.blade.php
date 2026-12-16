@@ -380,14 +380,14 @@
     }
     function closeForm() { modal.classList.add('hidden'); modal.classList.remove('flex'); }
 
-    function save() {
+    async function save() {
         if (busy) return;
         var name = $('fName').value.trim(), desc = $('fDesc').value.trim(), year = $('fYear').value.trim();
         if (!name || !year) { showError('Nama kurikulum dan tahun terbit wajib diisi.'); return; }
         if (!/^\d{4}$/.test(year)) { showError('Tahun terbit harus 4 angka, mis. 2026.'); return; }
 
         var fd = new FormData();
-        if (!siapkanAngkatan(fd, name)) return;
+        if (!await siapkanAngkatan(fd, name)) return;
         fd.append('name', name); fd.append('description', desc); fd.append('year', year);
         var file = $('fPdf').files[0];
         if (file) fd.append('pdf', file);
@@ -417,10 +417,6 @@
 
     function bukaHapus(row) {
         idHapus = row.id;
-        if (typeof modalHapus.showModal !== 'function') {          // cadangan untuk browser lama
-            if (confirm('Hapus ' + row.name + '?')) prosesHapus();
-            return;
-        }
         $('modalHapusNama').textContent = '"' + row.name + '"';
         $('modalHapusError').hidden = true;
         modalHapus.showModal();                                    // fokus awal di tombol Batal; Esc menutup modal
@@ -472,14 +468,14 @@
             request('PATCH', url + '/status').then(function (json) {
                 cariBaris(row.id).data(json.data).draw(false);
                 pindahJikaHalamanKosong();                         // mis. filter "Aktif" lalu baris dinonaktifkan
-            }).catch(function (err) { alert(err.message); });
+            }).catch(function (err) { Kel1Dialog.gagal(err.message); });
         } else if (b.dataset.act === 'edit') {
             openForm(row);
         } else if (b.dataset.act === 'delete') {
             bukaHapus(row);
         } else if (b.dataset.act === 'pdf') {
             if (row.pdf_url) window.open(row.pdf_url, '_blank', 'noopener');
-            else alert('Dokumen PDF belum diunggah. Klik Edit untuk mengunggahnya.');
+            else Kel1Dialog.info('Dokumen PDF belum tersedia', 'Klik Edit untuk mengunggah dokumen kurikulum.');
         }
     });
 })();

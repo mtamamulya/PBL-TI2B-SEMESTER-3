@@ -121,7 +121,8 @@ class PengabdianTest extends TestCase
                 'id_kategori' => collect($master)->firstWhere('nama_kategori', $kategori)['id_kategori'], 'nama_kegiatan' => 'Uji form', 'penyelenggara' => 'TRK',
                 'tanggal_mulai' => '2026-11-25', 'tanggal_selesai' => '2026-11-26',
                 'detail' => ['skim' => $skim, 'kelompok_bidang' => 'Pendidikan', 'lokasi' => 'Semarang',
-                    'tahun_pelaksanaan_ke' => 1, 'lama_kegiatan' => 1, 'dana_perguruan_tinggi' => 10000],
+                    'tahun_pelaksanaan_ke' => 1, 'lama_kegiatan' => 1]
+                    + ($kategori === 'Penelitian' ? ['dana_perguruan_tinggi' => 10000] : []),
                 'dokumen' => [['nama' => 'Proposal', 'jenis' => 'Surat Tugas', 'tautan' => 'https://example.org/proposal']],
             ])->assertCreated()->json('data.id_kegiatan');
             $this->assertDatabaseHas('dokumen', ['id_kegiatan' => $id, 'nama_file' => 'Proposal']);

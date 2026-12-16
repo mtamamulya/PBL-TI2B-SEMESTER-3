@@ -20,7 +20,7 @@ openapi: 3.0.3
 
 info:
   title: API SIKAP / TRK - Kelompok 1
-  version: 1.1.0
+  version: 1.1.1
   description: |
     Kontrak API Kelompok 1 untuk landing page, Admin, Kaprodi, dan layanan lintas peran
     yang diimplementasikan di BackendKel1. Gunakan token sesuai peran pada setiap operasi.
@@ -29,6 +29,12 @@ info:
     ## Panduan integrasi
     - **Kurikulum** — gunakan `GET /kurikulum/opsi-angkatan` untuk melihat penetapan per prodi.
       Perubahan tahun terbit tidak memindahkan angkatan. Periksa penetapan sebelum menambah paket pengajaran.
+    - **Mata kuliah mahasiswa** — gunakan `GET /mata-kuliah` untuk katalog kurikulum per prodi,
+      angkatan, dan semester. Untuk paket yang ditetapkan Admin atau Kaprodi pada periode tertentu,
+      gunakan `GET /penetapan-pengajaran/mahasiswa` dengan token mahasiswa dan `id_tahun_akademik`.
+    - **Slideshow** — ambil daftar aktif dari `GET /prodi/slideshow`, lalu muat gambar melalui
+      `foto_url`. Admin dan Kaprodi dapat meninjau semua slide melalui `GET /prodi/slideshow/staf`.
+      Hanya Admin yang dapat mengelola slide. Pertahankan 1–5 slide aktif.
     - **Kegiatan** — ambil kategori langsung dengan `GET /kategori-kegiatan?kebutuhan=kegiatan`,
       baca detail kategori, lalu kirim jawaban ke `POST /admin/kegiatan`. Kategori surat melalui pengajuan.
     - **Prestasi** — kirim tautan melalui JSON atau unggah foto dengan multipart/form-data.
@@ -1204,11 +1210,21 @@ paths:
   /mata-kuliah:
     get:
       tags: [Mata Kuliah]
-      summary: Daftar mata kuliah (berhalaman)
+      summary: Katalog mata kuliah berdasarkan kurikulum atau angkatan
       description: |
-        Publik. Contoh `GET /mata-kuliah?kode_prodi=TRK&angkatan=2025&semester=3`.
-        Sesuaikan kode dengan data prodi. Jika angkatan belum dipetakan, respons 200 berisi daftar kosong.
+        Publik. Gunakan kode prodi dari penempatan mahasiswa dan tahun masuk sebagai angkatan.
+        Contoh untuk prodi TI angkatan 2025 (sesuaikan kode dengan data di server tujuan)
+
+        - Seluruh semester: `GET /mata-kuliah?kode_prodi=TI&angkatan=2025&per_page=100`
+        - Semester 3: `GET /mata-kuliah?kode_prodi=TI&angkatan=2025&semester=3&per_page=100`
+
+        Pemanggil menentukan nomor semester. Parameter `tahun_akademik` tidak memfilter katalog.
+        Hasil mengikuti kurikulum yang dipetakan ke angkatan, terlepas dari penetapan paket pengajaran.
         Untuk menelusuri kurikulum tertentu secara langsung, gunakan `id_kurikulum` tanpa `angkatan`.
+
+        Jika `meta.total` bernilai 0, periksa pemetaan angkatan, lalu coba tanpa filter `semester`
+        dan `q`. Kode prodi yang tidak terdaftar menghasilkan 422. Untuk menghitung total SKS,
+        jumlahkan `sks_teori` dan `sks_praktik` tiap mata kuliah sampai halaman `meta.last_page`.
       parameters:
         - name: kode_prodi
           in: query
@@ -1241,6 +1257,22 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/MataKuliahListResponse'
+              examples:
+                satuHasil:
+                  summary: Contoh satu mata kuliah semester 3
+                  value:
+                    success: true
+                    message: Data berhasil diambil
+                    data:
+                      - {id_mk: 15, id_kurikulum: 3, semester: 3, kode_mk: "432-241-301", nama_mk: Pancasila, sks_teori: 2, sks_praktik: 0, jam_teori: 0, jam_praktek: 0}
+                    meta: {current_page: 1, per_page: 100, total: 1, last_page: 1}
+                kosong:
+                  summary: Angkatan belum dipetakan atau filter tidak cocok
+                  value:
+                    success: true
+                    message: Data berhasil diambil
+                    data: []
+                    meta: {current_page: 1, per_page: 100, total: 0, last_page: 1}
         '422':
           $ref: '#/components/responses/ValidasiGagal'
 
@@ -3354,6 +3386,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/GalatValidasi'
+        '503':
+          description: |
+            GD pada PHP tidak tersedia atau pembuatan maupun penyimpanan PDF gagal.
+            Persetujuan dibatalkan. Tampilkan pesan dari `errors.aksi[0]` pada halaman tinjau.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GalatUmum'
 
   /prestasi:
     get:
@@ -4070,6 +4110,11 @@ paths:
         dikurangi tingkat kelas pada periode tersebut ditambah satu. Contoh untuk 2026/2027
         tingkat 2, sistem mengambil paket angkatan 2025. Jika tingkat belum tersedia atau label
         periode tidak terbaca, sistem menggunakan tahun masuk mahasiswa.
+
+        Contoh `GET /penetapan-pengajaran/mahasiswa?id_tahun_akademik=8` dengan ID periode yang valid.
+        Hasil berisi paket aktif untuk periode dan angkatan tersebut, diurutkan menurut kode mata kuliah.
+        Jika belum ada paket aktif, `data` berupa daftar kosong meskipun katalog kurikulum sudah terisi.
+        `id_dosen_utama` dan `nama_dosen_utama` menunjukkan pengampu utama paket dan dapat bernilai null.
       security:
         - bearerAuth: []
       parameters:
@@ -5121,6 +5166,9 @@ components:
                   input: {type: string, nullable: true}
                   jenis_input: {type: string, nullable: true}
                   isian: {type: string, nullable: true}
+                  nilai_tampil:
+                    type: string
+                    description: Nama dosen untuk isian bertipe dosen yang menyimpan ID. Jika ID tidak ditemukan, bernilai "Dosen tidak ditemukan". Jika properti ini tidak ada, gunakan isian.
             anggota:
               type: array
               items:
@@ -5366,6 +5414,9 @@ components:
                 properties:
                   input: {type: string}
                   isian: {type: string}
+                  nilai_tampil:
+                    type: string
+                    description: Nama dosen untuk isian bertipe dosen yang menyimpan ID. Jika ID tidak ditemukan, bernilai "Dosen tidak ditemukan". Jika properti ini tidak ada, gunakan isian.
             anggota:
               type: array
               items:

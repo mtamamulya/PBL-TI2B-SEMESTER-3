@@ -35,7 +35,7 @@
                 const lama = nip.defaultValue.replaceAll(' ', '');
                 const ganti = lama && lama !== nip.value.replaceAll(' ', '');
                 const peringatan = ganti ? '\n\nNIP berubah. Tanda tangan lama akan dinonaktifkan dan Kaprodi harus mengunggah tanda tangan baru.' : '';
-                if (!confirm('Identitas ini akan digunakan untuk surat berikutnya. Surat yang sudah ditandatangani tetap sama.' + peringatan + '\n\nSimpan data Ketua Prodi?')) return;
+                if (!await Kel1Dialog.tanya('Simpan data Ketua Prodi?', 'Identitas ini akan digunakan untuk surat berikutnya. Surat yang sudah ditandatangani tetap sama.' + peringatan, 'Simpan')) return;
                 clearTimeout(timer);
                 pesan.textContent = '';
                 tombol.disabled = nama.readOnly = nip.readOnly = true;
