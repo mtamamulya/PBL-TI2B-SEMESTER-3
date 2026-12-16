@@ -59,6 +59,33 @@ class PengajuanDokumenDetailTest extends TestCase
         ]);
     }
 
+    public function test_surat_menggunakan_isi_surat_kategori_saat_template_surat_kosong(): void
+    {
+        $user = User::factory()->create([
+            'id_role' => Role::query()->firstOrCreate(['id_role' => 4], ['nama_role' => 'mahasiswa'])->getKey(),
+        ]);
+        $jenis = JenisKegiatan::query()->firstOrCreate(['nama_jenis_kegiatan' => 'Kegiatan Mahasiswa']);
+        $kategori = Kategori::create([
+            'id_jenis_kegiatan' => $jenis->getKey(),
+            'nama_kategori' => 'Lomba Template',
+            'isi_surat' => 'Persetujuan untuk [NAMA_KEGIATAN].',
+        ]);
+        $kegiatan = Kegiatan::create([
+            'id_kategori' => $kategori->getKey(),
+            'id_user' => $user->getKey(),
+            'nama_kegiatan' => 'Kompetisi Template',
+        ]);
+        Timeline::create(['id_kegiatan' => $kegiatan->getKey(), 'status' => 'diterima', 'tanggal_status' => now()]);
+
+        $this->assertNull($kategori->template_surat);
+
+        $this->actingAs($user)
+            ->get(route('pengajuan.surat', $kegiatan))
+            ->assertOk()
+            ->assertSee('Persetujuan untuk Kompetisi Template.')
+            ->assertDontSee('Dengan hormat');
+    }
+
     public function test_detail_menampilkan_lampiran_dan_dokumen_hasil_terbaru_saat_selesai(): void
     {
         [$user, $kegiatan] = $this->kegiatan('selesai');
