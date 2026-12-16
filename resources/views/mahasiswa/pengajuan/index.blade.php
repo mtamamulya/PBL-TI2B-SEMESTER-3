@@ -72,10 +72,10 @@
             </a>
         </div>
 
-        <form method="GET" action="{{ route('pengajuan.index') }}" class="flex flex-wrap items-end gap-4 xl:flex-nowrap">
-            <label class="flex w-full min-w-0 flex-col gap-2 text-sm font-medium text-gray-700 md:min-w-[260px] md:flex-1">
+        <form method="GET" action="{{ route('pengajuan.index') }}" class="mahasiswa-mobile-filter-grid flex flex-wrap items-end gap-4 xl:flex-nowrap">
+            <label class="mahasiswa-filter-search flex w-full min-w-0 flex-col gap-2 text-sm font-medium text-gray-700 md:min-w-[260px] md:flex-1">
                 Cari pengajuan
-                <div class="flex min-h-[42px] items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 focus-within:border-brand">
+                <div class="mahasiswa-filter-control flex min-h-[42px] items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 focus-within:border-brand">
                     <input name="q" value="{{ $q }}" data-live-search placeholder="Cari jenis atau judul pengajuan" class="min-w-0 flex-1 bg-transparent text-sm font-normal text-gray-900 outline-none placeholder:text-gray-400">
                     <i aria-hidden="true" class="ti ti-search text-base text-gray-400"></i>
                 </div>
@@ -93,7 +93,7 @@
                      }
                  }"
                  @click.outside="open = false" @keydown.escape="open = false"
-                 class="relative flex w-full flex-col gap-2 text-sm font-medium text-gray-700 sm:w-[200px] sm:shrink-0">
+                 class="mahasiswa-filter-dropdown relative flex w-full flex-col gap-2 text-sm font-medium text-gray-700 sm:w-[200px] sm:shrink-0">
                 Status
                 <input type="hidden" name="status" x-ref="status" :value="value">
                 <button type="button" @click="open = !open"
@@ -106,7 +106,7 @@
                      x-transition:enter="transition ease-out duration-100"
                      x-transition:enter-start="opacity-0 scale-95"
                      x-transition:enter-end="opacity-100 scale-100"
-                     class="absolute left-0 top-full z-30 mt-2 flex w-full min-w-[200px] flex-col gap-0.5 rounded-lg border border-gray-300 bg-white p-1.5 shadow-sm">
+                     class="mahasiswa-filter-menu absolute left-0 top-full z-30 mt-2 flex w-full min-w-[200px] flex-col gap-0.5 rounded-lg border border-gray-300 bg-white p-1.5 shadow-sm">
                     <template x-for="o in options" :key="o">
                         <button type="button" @click="pick(o)"
                                 :class="value === o ? 'bg-blue-100 font-medium text-brand' : 'text-gray-900 hover:bg-gray-100'"
@@ -116,13 +116,13 @@
             </div>
 
             {{-- RENTANG TANGGAL --}}
-            <div x-data="{ open: false }" @click.outside="open = false" class="relative flex w-full flex-col gap-2 text-sm font-medium text-gray-700 sm:w-[260px] sm:shrink-0">
+            <div x-data="{ open: false }" @click.outside="open = false" class="mahasiswa-filter-date relative flex w-full flex-col gap-2 text-sm font-medium text-gray-700 sm:w-[260px] sm:shrink-0">
                 Rentang tanggal
                 <button type="button" @click="open = !open" class="flex min-h-[42px] w-full items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 text-left">
                     <span class="min-w-0 flex-1 truncate text-sm font-normal {{ $from || $to ? 'text-gray-900' : 'text-gray-400' }}">{{ $rangeLabel }}</span>
                     <i class="ti ti-calendar text-base text-gray-400"></i>
                 </button>
-                <div x-show="open" x-cloak class="absolute left-0 top-full z-30 mt-2 flex w-full min-w-[260px] flex-col gap-3 rounded-lg border border-gray-300 bg-white p-4 shadow-sm sm:w-[320px]">
+                <div x-show="open" x-cloak class="mahasiswa-filter-date-menu absolute left-0 top-full z-30 mt-2 flex w-full min-w-[260px] flex-col gap-3 rounded-lg border border-gray-300 bg-white p-4 shadow-sm sm:w-[320px]">
                     <label class="flex flex-col gap-1.5 text-sm font-medium text-gray-700">Dari
                         <input type="date" name="from" x-ref="from" value="{{ $from }}" class="{{ $dateInput }}">
                     </label>
@@ -136,7 +136,7 @@
                 </div>
             </div>
 
-            <a href="{{ route('pengajuan.index') }}" class="flex h-[42px] w-full items-center justify-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-medium text-brand hover:bg-gray-50 sm:w-auto sm:shrink-0">Reset</a>
+            <a href="{{ route('pengajuan.index') }}" class="mahasiswa-filter-reset flex h-[42px] w-full items-center justify-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-medium text-brand hover:bg-gray-50 sm:w-auto sm:shrink-0">Reset</a>
         </form>
 
         {{-- Tampilan Mobile --}}
