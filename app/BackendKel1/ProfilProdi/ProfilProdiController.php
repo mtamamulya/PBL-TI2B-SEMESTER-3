@@ -9,6 +9,7 @@ use App\Support\ProfilProdi;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -84,7 +85,12 @@ class ProfilProdiController extends Controller
             DB::table('prodi')->where('id_prodi', $baris->id_prodi)->update($simpan);
         } else {
             $simpan['created_at'] = now();
-            DB::table('prodi')->insert($simpan);
+            DB::transaction(function () use ($simpan) {
+                $id = DB::table('prodi')->insertGetId($simpan, 'id_prodi');
+                if (Schema::hasTable('slideshow_prodi')) {
+                    SlideshowProdi::isiAwal((object) ['id_prodi' => $id, 'nama_prodi' => $simpan['nama_prodi']]);
+                }
+            });
         }
 
         return ApiResponse::ok(self::bentuk($this->baris()), 'Profil prodi berhasil disimpan.');
