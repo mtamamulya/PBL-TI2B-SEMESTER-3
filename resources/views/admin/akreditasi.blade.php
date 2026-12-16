@@ -478,12 +478,6 @@
 
     function bukaKonfirmasi(aksi, row) {
         var v = VARIAN[aksi];
-        if (typeof kd.showModal !== 'function') {                      // cadangan untuk browser lama
-            if (confirm(v.judul + ' ' + namaAkreditasi(row))) {
-                kirimAksi(aksi, row).then(function (json) { muatUlang(json, aksi === 'aktif'); }).catch(function (err) { alert(err.message); });
-            }
-            return;
-        }
         konf = { aksi: aksi, row: row };
         $('kIkon').className = 'modal-ikon' + (v.amber ? ' amber' : '');
         $('kIkon').innerHTML = icon(v.paths, 24);

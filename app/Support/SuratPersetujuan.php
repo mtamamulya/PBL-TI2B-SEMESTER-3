@@ -6,7 +6,7 @@ use Carbon\Carbon;
 
 /**
  * Aturan merangkai isi surat persetujuan dari template kategori + data pengajuan.
- * Dipakai bersama oleh pembuat PDF surat final (sisi API). Aturannya sama dengan pratinjau di controller web
+ * Dipakai bersama oleh pratinjau Admin, Kaprodi, dan pembuat PDF surat final
  * (variabel: [NAMA_PENGAJU] [IDENTITAS] [NAMA_KEGIATAN] [TANGGAL] [LOKASI] [TANGGAL_SURAT] [NOMOR_SURAT]
  * dan [NAMA_ISIAN] untuk isian dinamis kategori).
  */
@@ -28,10 +28,6 @@ final class SuratPersetujuan
      */
     public static function info(array $p): array
     {
-        $mulai = self::tanggalIndo($p['tanggal_mulai'] ?? null) ?? '-';
-        $selesai = self::tanggalIndo($p['tanggal_selesai'] ?? null);
-        $tanggal = ($selesai && $selesai !== $mulai) ? "{$mulai} s.d. {$selesai}" : $mulai;
-
         $isianMap = [];
         $labelAsli = [];
         foreach (($p['isian'] ?? []) as $item) {
@@ -41,11 +37,29 @@ final class SuratPersetujuan
             }
 
             $kunci = strtolower($nama);
-            $nilai = $item['nilai_tampil'] ?? $item['isian'] ?? '-';
+            $kunciTanggal = preg_replace('/[\s_-]+/', '_', $kunci);
+            $bawaan = in_array($kunciTanggal, ['tanggal', 'tanggal_mulai', 'tanggal_selesai'], true);
+            if ($bawaan) {
+                $kunci = $kunciTanggal;
+            }
+            $tipe = $item['jenis_input'] ?? null;
+            $tanggal = in_array($tipe, ['tanggal', 'date'], true) || ($tipe === null && $bawaan);
             $labelAsli[$kunci] ??= $nama;
-            $isianMap[$kunci][] = is_array($nilai) ? implode(', ', $nilai) : (string) $nilai;
+            foreach ((array) ($item['nilai_tampil'] ?? $item['isian'] ?? '-') as $nilai) {
+                $nilai = (string) $nilai;
+                if ($tanggal && preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', trim($nilai), $bagian)
+                    && checkdate((int) $bagian[2], (int) $bagian[3], (int) $bagian[1])) {
+                    $nilai = self::tanggalIndo($bagian[0]);
+                }
+                $isianMap[$kunci][] = $nilai;
+            }
         }
         $isianMap = array_map(fn (array $v) => implode(', ', $v), $isianMap);
+
+        // Pengajuan lama dapat menyimpan tanggal hanya pada isian kategori.
+        $mulai = self::tanggalIndo($p['tanggal_mulai'] ?? null) ?? $isianMap['tanggal_mulai'] ?? $isianMap['tanggal'] ?? null;
+        $selesai = self::tanggalIndo($p['tanggal_selesai'] ?? null) ?? $isianMap['tanggal_selesai'] ?? null;
+        $tanggal = $mulai && $selesai && $selesai !== $mulai ? "{$mulai} s.d. {$selesai}" : ($mulai ?: $selesai ?: '-');
 
         $rows = [
             ['Pengaju', $p['pengaju']['nama'] ?? '-'],
@@ -55,6 +69,8 @@ final class SuratPersetujuan
             ['Penyelenggara', $isianMap['penyelenggara'] ?? '-'],
             ['Lokasi', $isianMap['lokasi'] ?? ($isianMap['penyelenggara'] ?? '-')],
             ['Tanggal', $tanggal],
+            ['Tanggal Mulai', $mulai ?: '-'],
+            ['Tanggal Selesai', $selesai ?: '-'],
         ];
 
         $sudahAda = ['penyelenggara', 'lokasi', 'tanggal', 'tanggal_mulai', 'tanggal_selesai'];
@@ -65,6 +81,12 @@ final class SuratPersetujuan
         }
 
         return $rows;
+    }
+
+    /** Tanggal awal dan akhir sudah terangkum dalam baris Tanggal di panel informasi. */
+    public static function infoTampil(array $info): array
+    {
+        return array_values(array_filter($info, fn ($row) => ! in_array($row[0], ['Tanggal Mulai', 'Tanggal Selesai'], true)));
     }
 
     /** Ganti semua variabel pada template menjadi teks biasa (belum di-escape). */

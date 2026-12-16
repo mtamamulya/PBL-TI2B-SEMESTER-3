@@ -68,7 +68,7 @@
         }
     }
 
-    function siapkanAngkatan(fd, nama) {
+    async function siapkanAngkatan(fd, nama) {
         if (!siap) return false;
         const dipilih = [], pindah = {}, perubahan = [];
         for (const cek of pilihan.querySelectorAll('input:checked')) {
@@ -82,8 +82,8 @@
         if (lepas.length) perubahan.push('Tanpa kurikulum setelah dilepas: ' + lepas.join(', '));
         const mundur = dipilih.filter(th => !awal.includes(th) && th < Number($('fYear').value));
         if (mundur.length) perubahan.push('Angkatan sebelum tahun terbit: ' + mundur.join(', '));
-        if (perubahan.length && !confirm(perubahan.join('\n') +
-            '\n\nKatalog dan riwayat yang ditampilkan kepada mahasiswa dapat berubah. Paket dan pengampu lama tetap tersimpan.\n\nSimpan perubahan?')) return false;
+        if (perubahan.length && !await Kel1Dialog.tanya('Simpan perubahan angkatan?', perubahan.join('\n') +
+            '\n\nKatalog dan riwayat yang ditampilkan kepada mahasiswa dapat berubah. Paket dan pengampu lama tetap tersimpan.', 'Simpan perubahan')) return false;
         fd.append('angkatan', JSON.stringify(dipilih));
         fd.append('angkatan_awal', JSON.stringify(awal));
         if (Object.keys(pindah).length) {

@@ -27,7 +27,7 @@ function form(setuju) {
     ];
     const fn = runInNewContext(src + '\n({muatAngkatan, siapkanAngkatan})', {
         $: id => fields[id], document: { createElement: elemen }, URL_BASE: '/kurikulum',
-        request: async () => ({data}), confirm: () => setuju, showError: assert.fail,
+        request: async () => ({data}), Kel1Dialog: {tanya: async () => setuju}, showError: assert.fail,
     });
     return {...fn, fields, rows: () => fields.pilihanAngkatan.children};
 }
@@ -37,7 +37,7 @@ test('tambah opsional, angkatan milik kurikulum lain terkunci', async () => {
     await f.muatAngkatan(null);
     assert.equal(f.rows()[1].children[0].children[0].disabled, true);
     const fd = new FormData();
-    assert.equal(f.siapkanAngkatan(fd, 'Baru'), true);
+    assert.equal(await f.siapkanAngkatan(fd, 'Baru'), true);
     assert.equal(fd.get('angkatan'), '[]');
 });
 
@@ -48,7 +48,7 @@ test('pemindahan dan pelepasan hanya diteruskan setelah konfirmasi', async () =>
         f.rows()[1].children[1].click();
         f.rows()[2].children[0].children[0].checked = false;
         const fd = new FormData();
-        assert.equal(f.siapkanAngkatan(fd, 'Baru'), setuju);
+        assert.equal(await f.siapkanAngkatan(fd, 'Baru'), setuju);
         assert.equal(fd.get('pindah_dari'), setuju ? '{"2025":2}' : null);
         assert.equal(fd.get('angkatan_awal'), setuju ? '[2024]' : null);
         assert.equal(fd.get('angkatan'), setuju ? '[2025]' : null);

@@ -335,10 +335,6 @@
             idStatus = b.dataset.id;
             var nonaktifkan = !!r && r.status === 'aktif';
             var nama = r ? r.nama : '';
-            if (typeof modal.showModal !== 'function') {            // cadangan untuk browser lama
-                if (URL_STATUS && confirm((nonaktifkan ? 'Nonaktifkan' : 'Aktifkan') + ' dosen "' + nama + '"?')) kirimStatus(idStatus);
-                return;
-            }
             modal.dataset.mode = nonaktifkan ? 'nonaktif' : 'aktif';
             $('modalStatusJudul').textContent = nonaktifkan ? 'Nonaktifkan dosen?' : 'Aktifkan dosen?';
             $('modalStatusNama').textContent = '"' + nama + '"';
