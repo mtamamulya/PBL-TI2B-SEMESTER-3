@@ -2607,8 +2607,21 @@ class PengajuanController extends Controller
                         }
                     }
 
-                    $rawMulai = $apiData['tanggal_mulai'] ?? ($isianMap['tanggal mulai'] ?? null);
-                    $rawSelesai = $apiData['tanggal_selesai'] ?? ($isianMap['tanggal selesai'] ?? null);
+                    $pickTanggal = function (array $keys) use ($isianMap): ?string {
+                        foreach ($keys as $key) {
+                            $val = trim((string) ($isianMap[$key] ?? ''));
+                            if ($val !== '' && $val !== '-') {
+                                return $val;
+                            }
+                        }
+
+                        return null;
+                    };
+
+                    $rawMulai = $kegiatan->tanggal_mulai
+                        ?? $pickTanggal(['tanggal mulai', 'tanggal', 'tanggal kegiatan', 'tanggal pelaksanaan', 'tgl kegiatan', 'tgl mulai']);
+                    $rawSelesai = $kegiatan->tanggal_selesai
+                        ?? $pickTanggal(['tanggal selesai', 'tanggal akhir', 'tgl selesai']);
                     $mulai = $rawMulai ? Carbon::parse($rawMulai)->locale('id')->translatedFormat('j F Y') : '-';
                     $selesai = $rawSelesai ? Carbon::parse($rawSelesai)->locale('id')->translatedFormat('j F Y') : null;
                     $tanggal = ($selesai && $selesai !== $mulai) ? "{$mulai} s.d. {$selesai}" : $mulai;
@@ -2710,8 +2723,21 @@ class PengajuanController extends Controller
             }
         }
 
-        $rawMulai = $kegiatan->tanggal_mulai ?? ($isianMap['tanggal mulai'] ?? null);
-        $rawSelesai = $kegiatan->tanggal_selesai ?? ($isianMap['tanggal selesai'] ?? null);
+        $pickTanggal = function (array $keys) use ($isianMap): ?string {
+            foreach ($keys as $key) {
+                $val = trim((string) ($isianMap[$key] ?? ''));
+                if ($val !== '' && $val !== '-') {
+                    return $val;
+                }
+            }
+
+            return null;
+        };
+
+        $rawMulai = $kegiatan->tanggal_mulai
+            ?? $pickTanggal(['tanggal mulai', 'tanggal', 'tanggal kegiatan', 'tanggal pelaksanaan', 'tgl kegiatan', 'tgl mulai']);
+        $rawSelesai = $kegiatan->tanggal_selesai
+            ?? $pickTanggal(['tanggal selesai', 'tanggal akhir', 'tgl selesai']);
         $mulai = $rawMulai ? Carbon::parse($rawMulai)->locale('id')->translatedFormat('j F Y') : '-';
         $selesai = $rawSelesai ? Carbon::parse($rawSelesai)->locale('id')->translatedFormat('j F Y') : null;
         $tanggal = ($selesai && $selesai !== $mulai) ? "{$mulai} s.d. {$selesai}" : $mulai;
