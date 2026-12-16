@@ -27,7 +27,6 @@ class KegiatanAdminSimpan
 {
     public const JENIS = ['Kegiatan Dosen', 'Kegiatan Mahasiswa', 'Kegiatan Prodi'];
 
-    /** Isian kategori yang diisi dari form; yang tidak ada pada kategorinya dilaporkan sebagai peringatan. */
     private const ISIAN_FORM = ['penyelenggara', 'tanggal_mulai', 'tanggal_selesai'];
 
     /** Kunci berbentuk "dokumen[0][nama]" (dari multipart / ApiClient) diubah menjadi larik bersarang. */
@@ -57,6 +56,10 @@ class KegiatanAdminSimpan
             'dokumen' => ['prohibited'],
             'detail' => ['sometimes', 'array'],
             'detail.*' => ['array'],
+            'detail_jenis_dokumen' => ['sometimes', 'array'],
+            'detail_jenis_dokumen.*' => ['array'],
+            'anggota_tim' => ['sometimes', 'array'],
+            'anggota_tim.*' => ['required', 'string', 'max:30', PesertaKegiatan::FORMAT],
         ] : [
             'anggota' => ['required', 'array', 'min:1'],
             'anggota.*' => ['required', 'string', 'regex:/^(dosen|mahasiswa):\d+$/i'],
@@ -93,13 +96,19 @@ class KegiatanAdminSimpan
                     $ketua = $this->pemilikDariForm($jenis, $d['pemilik'] ?? null);
                     $pemilik = $ketua ?? (int) $pembuat->getKey();
                     $dokumen = [];
-                    [$fields, $jawaban, $peserta] = IsianKegiatanAdmin::validasi($kategori, $d['detail'] ?? []);
+                    [$fields, $jawaban, $peserta, $dokumenIsian] = IsianKegiatanAdmin::validasi(
+                        $kategori,
+                        $d['detail'] ?? [],
+                        $d['detail_jenis_dokumen'] ?? [],
+                        $d['anggota_tim'] ?? []
+                    );
                     $anggota = $ketua === null ? $peserta : array_values(array_unique([$ketua, ...$peserta]));
                 } else {
                     $anggota = $this->anggota($d['anggota']);
                     $pemilik = $this->pemilik($jenis, $anggota, $pembuat);
                     $ketua = $pemilik;
                     $dokumen = $this->dokumen($d['dokumen'] ?? []);
+                    $dokumenIsian = [];
                 }
                 $k = Kegiatan::query()->create([
                     'id_kategori' => $kategori->id_kategori,
@@ -129,22 +138,60 @@ class KegiatanAdminSimpan
                 }
 
                 if ($dinamis) {
+                    $petaDokumen = [];
+                    foreach ($dokumenIsian as $itemDok) {
+                        $petaDokumen[$itemDok['id_isian']][$itemDok['baris']] = $itemDok;
+                    }
+
                     foreach ($jawaban as $idIsian => $baris) {
-                        foreach ($baris as $nilai) {
+                        foreach ($baris as $idxBaris => $nilai) {
+                            $infoDok = $petaDokumen[$idIsian][$idxBaris] ?? null;
+
                             if ($nilai instanceof UploadedFile) {
-                                $nilai = $nilai->store('lampiran-isian', 'public');
-                                if ($nilai === false) {
+                                $namaAsli = $nilai->getClientOriginalName();
+                                $ekstensi = strtolower($nilai->getClientOriginalExtension());
+                                $path = $nilai->store('lampiran-isian', 'public');
+                                if ($path === false) {
                                     throw ValidationException::withMessages(["detail.$idIsian" => 'Berkas tidak dapat disimpan. Coba unggah lagi.']);
                                 }
-                                $tersimpan[] = $nilai;
+                                $tersimpan[] = $path;
+
+                                if ($infoDok) {
+                                    Dokumen::query()->create([
+                                        'id_jenis_dokumen' => $infoDok['id_jenis_dokumen'],
+                                        'id_kegiatan' => $k->id_kegiatan,
+                                        'nama_file' => $namaAsli,
+                                        'tipe_dokumen' => $ekstensi ?: 'berkas',
+                                        'link_dokumen' => $path,
+                                        'is_lampiran' => false,
+                                    ]);
+                                    $nilaiTampil = $infoDok['nama_jenis_dokumen'].': '.$namaAsli;
+                                } else {
+                                    $nilaiTampil = $path;
+                                }
+                            } else {
+                                $nilaiStr = (string) $nilai;
+                                if ($infoDok && $infoDok['jenis_input'] === 'tautan') {
+                                    Dokumen::query()->create([
+                                        'id_jenis_dokumen' => $infoDok['id_jenis_dokumen'],
+                                        'id_kegiatan' => $k->id_kegiatan,
+                                        'nama_file' => $infoDok['label_isian'],
+                                        'tipe_dokumen' => 'tautan',
+                                        'link_dokumen' => $nilaiStr,
+                                        'is_lampiran' => false,
+                                    ]);
+                                    $nilaiTampil = $infoDok['nama_jenis_dokumen'].': '.$nilaiStr;
+                                } else {
+                                    $nilaiTampil = $nilaiStr;
+                                }
                             }
+
                             $detail = [
                                 'id_kegiatan' => $k->id_kegiatan,
                                 'id_isian_kategori' => $idIsian,
-                                'isian' => (string) $nilai,
+                                'isian' => $nilaiTampil,
                             ];
                             if ($fields[$idIsian]['jumlah_isian'] === 0) {
-                                // Master memakai 0 untuk isian berulang; model umum memperlakukan 0 sebagai batas literal.
                                 DB::table('detail_kegiatan')->insert($detail + ['created_at' => now(), 'updated_at' => now()]);
                             } else {
                                 DetailKegiatan::query()->create($detail);
@@ -263,7 +310,6 @@ class KegiatanAdminSimpan
 
         $role = $jenis === 'Kegiatan Dosen' ? 3 : 4;
         $cocok = User::query()->whereIn('id_user', $anggota)->where('id_role', $role)->pluck('id_user')->all();
-        // pemilik = anggota pertama (urutan form) yang berperan sesuai jenis kegiatan
         foreach ($anggota as $idUser) {
             if (in_array($idUser, $cocok, true)) {
                 return (int) $idUser;

@@ -3,6 +3,7 @@
 namespace App\BackendKel1\KegiatanAdmin;
 
 use App\BackendKel1\KategoriKegiatan\PilihanBaku;
+use App\Models\JenisDokumen;
 use App\Models\Kategori;
 use App\Models\KelompokBidang;
 use App\Models\Skim;
@@ -29,7 +30,7 @@ final class IsianKegiatanAdmin
     }
 
     /** Dipanggil di dalam transaksi simpan setelah kategori dikunci. */
-    public static function validasi(Kategori $kategori, array $jawaban): array
+    public static function validasi(Kategori $kategori, array $jawaban, array $jenisDokumen = [], array $anggotaTim = []): array
     {
         $fields = $kategori->isianKategori()->orderBy('id_isian_kategori')->lockForUpdate()->get()
             ->map(fn ($field) => [
@@ -51,9 +52,24 @@ final class IsianKegiatanAdmin
 
         $jenis = $kategori->jenisKegiatan?->nama_jenis_kegiatan ?? '';
         $isianPeserta = $fields->filter(fn (array $field) => PesertaKegiatan::isian($jenis, $field));
+
+        $fieldKepesertaan = $fields->first(fn (array $field) => $field['jenis_input'] === 'kepesertaan'
+            || strcasecmp(trim($field['input']), 'Kepesertaan') === 0);
+        $nilaiKepesertaan = $fieldKepesertaan
+            ? strtolower(trim((string) (reset($jawaban[$fieldKepesertaan['id']] ?? []) ?: '')))
+            : null;
+
+        if ($fieldKepesertaan && $nilaiKepesertaan !== 'tim') {
+            foreach ($isianPeserta as $id => $field) {
+                $jawaban[$id] = [];
+            }
+            $anggotaTim = [];
+        }
+
         foreach ($fields as $id => $field) {
             $key = "detail.$id";
-            $rules[$key] = [$field['wajib'] ? 'required' : 'sometimes', 'array'];
+            $isPesertaDanBukanTim = $isianPeserta->has($id) && $fieldKepesertaan && $nilaiKepesertaan !== 'tim';
+            $rules[$key] = [($field['wajib'] && ! $isPesertaDanBukanTim) ? 'required' : 'sometimes', 'array'];
             if ($isianPeserta->has($id)) {
                 $rules["$key.*"] = ['required', 'string', 'max:30', PesertaKegiatan::FORMAT];
             } else {
@@ -65,7 +81,63 @@ final class IsianKegiatanAdmin
             $attributes[$key] = $attributes["$key.*"] = $field['input'];
         }
 
-        Validator::make(['detail' => $jawaban], $rules, [], $attributes)->validate();
+        if ($anggotaTim !== []) {
+            $rules['anggota_tim'] = ['array'];
+            $rules['anggota_tim.*'] = ['required', 'string', 'max:30', PesertaKegiatan::FORMAT];
+            $attributes['anggota_tim'] = $attributes['anggota_tim.*'] = 'Anggota Kegiatan';
+        }
+
+        Validator::make(['detail' => $jawaban, 'anggota_tim' => $anggotaTim], $rules, [], $attributes)->validate();
+
+        if ($fieldKepesertaan && $nilaiKepesertaan === 'tim') {
+            $adaPeserta = $anggotaTim !== [] || $isianPeserta->contains(fn ($f, $id) => ! empty($jawaban[$id]));
+            if (! $adaPeserta) {
+                $targetGalat = $isianPeserta->isNotEmpty()
+                    ? 'detail.'.$isianPeserta->keys()->first()
+                    : 'anggota_tim';
+                throw ValidationException::withMessages([
+                    $targetGalat => 'Pilih minimal satu anggota kegiatan untuk kepesertaan Tim.',
+                ]);
+            }
+        }
+
+        $dokumenIsian = [];
+        $dokumenFields = $fields->filter(fn (array $field) => in_array($field['jenis_input'], ['tautan', 'berkas'], true));
+        foreach ($dokumenFields as $id => $field) {
+            $barisIsian = $jawaban[$id] ?? [];
+            $barisJenis = is_array($jenisDokumen[$id] ?? null) ? $jenisDokumen[$id] : [];
+
+            foreach ($barisJenis as $idx => $idJenisDok) {
+                if (($idJenisDok !== null && $idJenisDok !== '') && ! array_key_exists($idx, $barisIsian)) {
+                    throw ValidationException::withMessages([
+                        "detail.$id.$idx" => "{$field['input']} wajib diisi jika jenis dokumen dipilih.",
+                    ]);
+                }
+            }
+
+            foreach ($barisIsian as $idx => $nilai) {
+                $idJenisDok = $barisJenis[$idx] ?? null;
+                $masterJenis = ($idJenisDok !== null && $idJenisDok !== '' && ctype_digit((string) $idJenisDok))
+                    ? JenisDokumen::query()->find((int) $idJenisDok)
+                    : null;
+
+                if (! $masterJenis) {
+                    throw ValidationException::withMessages([
+                        "detail_jenis_dokumen.$id.$idx" => "Jenis dokumen wajib dipilih untuk {$field['input']}.",
+                    ]);
+                }
+
+                $dokumenIsian[] = [
+                    'id_isian' => $id,
+                    'baris' => $idx,
+                    'label_isian' => $field['input'],
+                    'jenis_input' => $field['jenis_input'],
+                    'nilai' => $nilai,
+                    'id_jenis_dokumen' => (int) $masterJenis->id_jenis_dokumen,
+                    'nama_jenis_dokumen' => (string) $masterJenis->nama_jenis_dokumen,
+                ];
+            }
+        }
 
         $tanggal = $fields->where('jenis_input', 'tanggal')->keyBy('input');
         $awal = $tanggal['tanggal_mulai']['id'] ?? null;
@@ -85,7 +157,12 @@ final class IsianKegiatanAdmin
             $jawaban[$id] = [$ringkasan];
         }
 
-        return [$fields, $jawaban, array_values(array_unique($peserta))];
+        if ($anggotaTim !== []) {
+            [$idPesertaTim] = PesertaKegiatan::pilih($jenis, $anggotaTim, 'anggota_tim');
+            $peserta = array_merge($peserta, $idPesertaTim);
+        }
+
+        return [$fields, $jawaban, array_values(array_unique($peserta)), $dokumenIsian];
     }
 
     private static function aturanNilai(array $field): array
@@ -100,6 +177,7 @@ final class IsianKegiatanAdmin
             'angka' => ['numeric'],
             'rupiah' => ['numeric', 'min:0'],
             'tanggal' => ['date_format:Y-m-d'],
+            'tautan' => ['url', 'max:2048'],
             'berkas' => ['file', 'mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx,txt', 'max:5120'],
             default => ['string', 'max:10000'],
         };
