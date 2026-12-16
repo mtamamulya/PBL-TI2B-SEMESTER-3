@@ -187,7 +187,7 @@
                 {{-- Header Judul --}}
                 <div class="mb-12 flex flex-col items-center text-center md:mb-16">
                     <h2 class="text-3xl font-bold text-[#27F] md:text-5xl">Tentang {{ $kodeProdi }}</h2>
-                    <p class="mt-2.5 text-xs font-semibold text-gray-500 md:text-sm">{{ $jenjangProdi }} {{ $namaProdi }} Â·
+                    <p class="mt-2.5 text-xs font-semibold text-gray-500 md:text-sm">{{ $jenjangProdi }} {{ $namaProdi }} ·
                         Politeknik Negeri Semarang</p>
                     <div class="mt-3 h-1 w-12 rounded-full bg-[#FFD121]"></div>
                 </div>
@@ -427,7 +427,7 @@
         class="scroll-mt-16 md:scroll-mt-[70px] border-b-[8px] border-[#FFD121] bg-white px-5 py-8 md:py-10">
         <div class="mx-auto flex max-w-[1000px] flex-col items-center gap-5 md:gap-6">
             <x-section-header title="Prestasi"
-                :subtitle="'Capaian mahasiswa '.$namaProdi.' Â· Politeknik Negeri Semarang'" />
+                :subtitle="'Capaian mahasiswa '.$namaProdi.' · Politeknik Negeri Semarang'" />
 
             {{-- Jarak padding dalam kotak statistik dikurangi --}}
             <div class="grid w-full grid-cols-3 rounded-xl bg-[#CDDEF9] py-3 font-['Poppins',sans-serif] shadow-sm">
@@ -466,7 +466,7 @@
                                 {{ $a['title'] }}
                             </div>
                             <div class="truncate text-[9px] font-medium">
-                                {{ $a['badge'] }}{{ $a['sub'] ? ' Â· ' . $a['sub'] : '' }}
+                                {{ $a['badge'] }}{{ $a['sub'] ? ' · ' . $a['sub'] : '' }}
                             </div>
                             @if ($a['catatan'])
                                 <div class="line-clamp-2 text-[9px] leading-3">{{ $a['catatan'] }}</div>
@@ -620,7 +620,7 @@
         class="scroll-mt-16 md:scroll-mt-[70px] border-t-[8px] border-[#FFD121] bg-[#F2F6FD] px-5 py-8 md:py-10">
         <div class="mx-auto flex max-w-[850px] flex-col gap-4">
             <x-section-header title="Layanan"
-                :subtitle="'Pusat layanan terpadu '.$namaProdi.' Â· Politeknik Negeri Semarang'" />
+                :subtitle="'Pusat layanan terpadu '.$namaProdi.' · Politeknik Negeri Semarang'" />
 
             {{-- Banner Kuning --}}
             <div

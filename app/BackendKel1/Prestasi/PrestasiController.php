@@ -98,7 +98,7 @@ class PrestasiController extends Controller
             'created_by' => $k->created_by,
             'id_kegiatan' => $k->id_kegiatan,
             'id_prodi' => $k->id_prodi,
-            'nama_lomba' => $formData['nama_lomba'] ?? $k->nama_lomba,
+            'nama_lomba' => $k->nama_lomba ?: ($formData['nama_lomba'] ?? null),
             'jenis_prestasi' => $k->jenis_prestasi,
             'bidang_lomba' => $k->bidang_lomba,
             'capaian' => $k->capaian,
