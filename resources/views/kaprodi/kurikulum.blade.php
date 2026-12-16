@@ -259,7 +259,10 @@
         return fetch(url, opts).then(function (res) {
             return res.json().catch(function () { return {}; }).then(function (json) {
                 if (!res.ok) {
-                    var msg = Object.values(json.errors || {}).flat()[0] || json.message || 'Terjadi kesalahan, coba lagi.';
+                    var pesanValidasi = Object.values(json.errors || {}).reduce(function (pesan, daftar) {
+                        return pesan || (Array.isArray(daftar) ? daftar[0] : '');
+                    }, '');
+                    var msg = pesanValidasi || json.message || 'Terjadi kesalahan, coba lagi.';
                     throw new Error(msg);
                 }
                 return json;

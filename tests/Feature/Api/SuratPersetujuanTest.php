@@ -53,6 +53,7 @@ class SuratPersetujuanTest extends TestCase
     {
         $d = $this->data();
         $d['tanggal_selesai'] = '2026-03-10';
+        $d['isian'][] = ['input' => 'Tanggal', 'isian' => '2026-03-10'];
         $info = array_column(SuratPersetujuan::info($d), 1, 0);
 
         $this->assertSame('10 Maret 2026', $info['Tanggal']);

@@ -57,7 +57,7 @@ final class SuratPersetujuan
             ['Tanggal', $tanggal],
         ];
 
-        $sudahAda = ['penyelenggara', 'lokasi', 'tanggal_mulai', 'tanggal_selesai'];
+        $sudahAda = ['penyelenggara', 'lokasi', 'tanggal', 'tanggal_mulai', 'tanggal_selesai'];
         foreach ($isianMap as $kunci => $nilai) {
             if (! in_array($kunci, $sudahAda, true)) {
                 $rows[] = [$labelAsli[$kunci], $nilai];

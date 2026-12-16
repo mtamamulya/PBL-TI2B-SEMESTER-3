@@ -7,6 +7,7 @@ use App\Models\User;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -424,7 +425,7 @@ class KegiatanWebTest extends TestCase
             ->push(['data' => [$surat, $langsung]])]);
 
         // Tidak perlu data kandidat peserta untuk menguji pilihan kategori.
-        \Illuminate\Support\Facades\DB::pretend(function () {
+        DB::pretend(function () {
             $this->admin()->get(route('admin.kegiatan.create'))->assertOk()
                 ->assertSee('Penelitian (Butuh surat)')
                 ->assertSee('Tambah kategori langsung');
