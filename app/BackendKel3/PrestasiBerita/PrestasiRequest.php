@@ -2,6 +2,7 @@
 
 namespace App\BackendKel3\PrestasiBerita;
 
+use App\Support\TingkatPrestasi;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -30,7 +31,7 @@ class PrestasiRequest extends FormRequest
             'id_kegiatan' => ['nullable', 'required_if:sumber,kegiatan', 'integer', 'exists:kegiatan,id_kegiatan'],
             'nama_prestasi' => ["{$required}", 'string', 'max:255'],
             'penyelenggara' => ["{$required}", 'string', 'max:150'],
-            'tingkat' => ["{$required}", Rule::in(['kabupaten/kota', 'provinsi', 'nasional', 'internasional'])],
+            'tingkat' => ["{$required}", Rule::in(array_keys(TingkatPrestasi::OPSI))],
             'jenis' => ["{$required}", Rule::in(['akademik', 'non-akademik'])],
             'tanggal_mulai' => ["{$required}", 'date'],
             'tanggal_selesai' => ["{$required}", 'date', 'after_or_equal:tanggal_mulai'],
@@ -46,8 +47,7 @@ class PrestasiRequest extends FormRequest
             'dokumen' => ['nullable', 'array', 'max:5'],
             'dokumen.*.jenis' => ["{$required}", 'string', 'max:100'],
             'dokumen.*.tautan' => ["{$required}", 'url:http,https', 'max:2048'],
-            'foto' => ['nullable', 'array', 'max:5'],
-            'foto.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
+            'foto' => ['prohibited'],
             'foto_pertahankan' => ['nullable', 'array', 'max:5'],
             'foto_pertahankan.*' => ['integer'],
         ];
@@ -59,7 +59,7 @@ class PrestasiRequest extends FormRequest
             'sumber.required' => 'Sumber prestasi wajib dipilih.',
             'nama_prestasi.required' => 'Nama prestasi wajib diisi.',
             'penyelenggara.required' => 'Penyelenggara wajib diisi.',
-            'tingkat.required' => 'Tingkat kejuaraan wajib dipilih.',
+            'tingkat.required' => 'Tingkat prestasi wajib dipilih.',
             'jenis.required' => 'Jenis prestasi wajib dipilih.',
             'tanggal_mulai.required' => 'Tanggal mulai wajib diisi.',
             'tanggal_selesai.required' => 'Tanggal selesai wajib diisi.',
@@ -67,9 +67,7 @@ class PrestasiRequest extends FormRequest
             'capaian.required' => 'Capaian wajib diisi.',
             'bentuk.required' => 'Bentuk partisipasi wajib dipilih.',
             'dokumen.*.tautan.url' => 'Tautan dokumen harus URL valid (http/https).',
-            'foto.*.image' => 'Lampiran harus berupa foto.',
-            'foto.*.mimes' => 'Foto harus berformat JPG, PNG, atau WebP.',
-            'foto.*.max' => 'Ukuran setiap foto maksimal 4 MB.',
+            'foto.prohibited' => 'Gunakan tautan untuk bukti prestasi. Unggah foto dari perangkat tidak tersedia.',
         ];
     }
 }

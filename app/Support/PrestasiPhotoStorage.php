@@ -2,50 +2,12 @@
 
 namespace App\Support;
 
-use App\Models\JenisDokumen;
 use App\Models\Prestasi;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use RuntimeException;
-use Throwable;
 
 class PrestasiPhotoStorage
 {
-    public static function store(Prestasi $prestasi, array $photos): array
-    {
-        $paths = [];
-
-        try {
-            foreach ($photos as $photo) {
-                if (! $photo instanceof UploadedFile) {
-                    continue;
-                }
-
-                $path = $photo->store('bukti-prestasi', 'public');
-                if (! is_string($path) || $path === '') {
-                    throw new RuntimeException('Foto prestasi gagal disimpan.');
-                }
-
-                $paths[] = $path;
-                $jenis = JenisDokumen::firstOrCreate([
-                    'nama_jenis_dokumen' => 'Dokumentasi kegiatan',
-                ]);
-
-                $prestasi->buktiPrestasi()->create([
-                    'id_jenis_dokumen' => $jenis->getKey(),
-                    'link' => $path,
-                    'nama_file' => mb_substr($photo->getClientOriginalName(), 0, 255),
-                ]);
-            }
-        } catch (Throwable $exception) {
-            Storage::disk('public')->delete($paths);
-            throw $exception;
-        }
-
-        return $paths;
-    }
-
     public static function localPaths(Prestasi $prestasi): array
     {
         return $prestasi->buktiPrestasi()

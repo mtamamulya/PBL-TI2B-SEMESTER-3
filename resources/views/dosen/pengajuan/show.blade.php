@@ -35,6 +35,9 @@
             <p x-show="loading" class="py-4 text-sm text-gray-500">Memuat riwayat status...</p>
 
             @include('dosen._galat-muat', ['aksi' => 'ambilTimeline()'])
+            <p x-show="!loading && !galatMuat && statusSekarang === 'Draft' && !riwayat.length" x-cloak class="text-sm text-gray-600">
+                Draft belum diajukan. Riwayat akan muncul setelah pengajuan dikirim ke admin.
+            </p>
             <ol x-show="!loading && !galatMuat" x-cloak>
                 <template x-for="(r, idx) in riwayat" :key="r.id_timeline || idx">
                     <li class="flex gap-3">
@@ -89,7 +92,14 @@
 
             <template x-if="isDosen && !loading && statusSekarang === 'Draft'">
                 <section class="{{ $cardClass }}">
-                    <button type="button" @click="kirimPengajuan()" :disabled="submitting" class="rounded-lg bg-brand px-4 py-2 text-white">Ajukan ke admin</button>
+                    @if (session('success'))
+                        <p role="status" class="text-sm text-green-700">{{ session('success') }}</p>
+                    @endif
+                    <div class="flex flex-col gap-3 sm:flex-row">
+                        <a href="{{ route('dosen.kegiatan.edit', [$pengajuanId, 'asal' => 'pengajuan']) }}"
+                           class="flex-1 rounded-lg border border-brand px-4 py-2 text-center text-brand hover:bg-blue-50">Edit Draft</a>
+                        <button type="button" @click="kirimPengajuan()" :disabled="submitting" class="flex-1 rounded-lg bg-brand px-4 py-2 text-white disabled:opacity-50">Ajukan ke admin</button>
+                    </div>
                     <p x-show="galat" x-text="galat" role="alert" class="text-sm text-red-600"></p>
                 </section>
             </template>

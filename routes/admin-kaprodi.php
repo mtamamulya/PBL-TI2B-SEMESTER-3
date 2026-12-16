@@ -1,6 +1,7 @@
 <?php
 
 use App\BackendKel1\ProfilProdi\FasilitasProdiController;
+use App\BackendKel1\ProfilProdi\SlideshowController;
 use App\Http\Controllers\AdminAuthController;
 use App\Http\Controllers\Kelompok1\Admin\AdminAkreditasiController;
 // ---------- Controller Publik & Landing ----------
@@ -64,6 +65,7 @@ Route::get('/kurikulum', [LandingKel1KurikulumController::class, 'index'])->name
 Route::get('/fasilitas', [LandingKel1FasilitasController::class, 'index'])->name('fasilitas');
 Route::get('/fasilitas/foto/{foto}', [FasilitasProdiController::class, 'tampilkanFoto'])->whereNumber('foto')->name('fasilitas.foto');
 Route::get('/kabar', [LandingKel1BeritaController::class, 'index'])->name('publik.berita.index');
+Route::get('/kabar/{id}/sampul', [LandingKel1BeritaController::class, 'sampul'])->whereNumber('id')->name('publik.berita.sampul');
 Route::get('/kabar/{slug}', [LandingKel1BeritaController::class, 'show'])->name('publik.berita.show');
 Route::get('/prestasi-trk', [LandingKel1PrestasiController::class, 'index'])->name('publik.prestasi.index');
 Route::get('/prestasi-trk/{prestasi}', [LandingKel1PrestasiController::class, 'show'])
@@ -218,6 +220,13 @@ Route::prefix('admin')->middleware(AdminOnly::class)->group(function () use ($ru
 
     // Profil Prodi
     Route::get('/prodi/profil', [AdminKaprodiProfilProdiController::class, 'index'])->name('admin.prodi.profil');
+    Route::prefix('prodi/slideshow')->name('admin.prodi.slideshow.')->controller(SlideshowController::class)->group(function () {
+        Route::get('/{id}/foto', 'fotoStaf')->whereNumber('id')->name('foto');
+        Route::post('/', 'store')->name('store');
+        Route::put('/{id}', 'update')->whereNumber('id')->name('update');
+        Route::patch('/{id}/urutan', 'geser')->whereNumber('id')->name('geser');
+        Route::delete('/{id}', 'destroy')->whereNumber('id')->name('destroy');
+    });
     Route::prefix('prodi/fasilitas')->name('admin.prodi.fasilitas.')->controller(FasilitasProdiController::class)->group(function () {
         Route::post('/', 'store')->name('store');
         Route::put('/{fasilitas}', 'update')->whereNumber('fasilitas')->name('update');
@@ -406,6 +415,7 @@ Route::prefix('kaprodi')->middleware(KaprodiOnly::class)->group(function () use 
 
     // Profil Prodi
     Route::get('/prodi/profil', [AdminKaprodiProfilProdiController::class, 'index'])->name('kaprodi.prodi.profil');
+    Route::get('/prodi/slideshow/{id}/foto', [SlideshowController::class, 'fotoStaf'])->whereNumber('id')->name('kaprodi.prodi.slideshow.foto');
     Route::get('/akreditasi', [AdminAkreditasiController::class, 'index'])->name('kaprodi.akreditasi');
 
     Route::delete('/kegiatan/dosen/{id}', [AdminKaprodiKegiatanHapusController::class, 'dosen'])->name('kaprodi.kegiatan.dosen.destroy');

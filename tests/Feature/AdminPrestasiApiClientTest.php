@@ -6,6 +6,7 @@ use App\Http\Controllers\Kelompok1\Admin\AdminPrestasiController;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 /** Menguji kontrak web -> ApiClient tanpa mengakses database nyata. */
@@ -86,22 +87,20 @@ class AdminPrestasiApiClientTest extends TestCase
             && ! isset($sent['_token']));
     }
 
-    public function test_store_meneruskan_foto_sebagai_berkas_multipart(): void
+    public function test_store_menolak_foto_sebelum_meneruskan_ke_api(): void
     {
-        Http::fake([
-            '*' => Http::response(['success' => true, 'message' => 'Prestasi berhasil ditambahkan.'], 201),
+        Http::fake();
+        $request = Request::create('/admin/prestasi', 'POST', [], [], [
+            'foto' => [UploadedFile::fake()->image('dokumentasi.jpg')],
         ]);
-        $photo = UploadedFile::fake()->image('dokumentasi.jpg');
-        $request = Request::create('/admin/prestasi', 'POST', [
-            '_token' => 'csrf-web',
-            'nama_lomba' => 'Prestasi dengan foto',
-        ], [], ['foto' => [$photo]]);
 
-        (new AdminPrestasiController)->store($request);
-
-        Http::assertSent(fn ($sent) => $sent->method() === 'POST'
-            && str_contains($sent->body(), 'name="foto[0]"')
-            && str_contains($sent->body(), 'filename="dokumentasi.jpg"'));
+        try {
+            (new AdminPrestasiController)->store($request);
+            $this->fail('Unggahan foto seharusnya ditolak.');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('foto', $e->errors());
+        }
+        Http::assertNothingSent();
     }
 
     public function test_update_mengirim_put_tanpa_method_spoofing(): void

@@ -3,8 +3,10 @@
 namespace App\BackendKel2\Prestasi;
 
 use App\Http\Controllers\Controller;
+use App\Support\TingkatPrestasi;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class PrestasiController extends Controller
 {
@@ -46,13 +48,7 @@ class PrestasiController extends Controller
             ->groupBy('id_prestasi');
 
         $data = $prestasiList->map(function ($row) use ($buktiMap) {
-            $tingkatLabel = match (strtolower((string) $row->tingkat_kejuaraan)) {
-                'kabupaten/kota' => 'Kabupaten/Kota',
-                'provinsi' => 'Provinsi',
-                'nasional' => 'Nasional',
-                'internasional' => 'Internasional',
-                default => ucfirst((string) $row->tingkat_kejuaraan),
-            };
+            $tingkatLabel = TingkatPrestasi::label($row->tingkat_kejuaraan);
 
             $jenisLabel = strtolower((string) $row->jenis_prestasi) === 'non-akademik'
                 ? 'Nonakademik'
@@ -93,12 +89,13 @@ class PrestasiController extends Controller
             'nama_lomba' => 'required|string|max:255',
             'penyelenggara' => 'required|string|max:150',
             'lokasi' => 'required|string|max:150',
-            'tingkat' => 'required|in:Internal,Kabupaten/Kota,Provinsi,Nasional,Internasional',
+            'tingkat' => ['required', Rule::in(TingkatPrestasi::pilihan())],
             'capaian' => 'required|string|max:100',
             'jenis' => 'required|in:Akademik,Nonakademik',
             'tanggal_mulai' => 'required|date',
             'tanggal_selesai' => 'required|date|after_or_equal:tanggal_mulai',
             'bentuk' => 'required|in:Individu,Tim',
+            'foto' => 'prohibited',
             'dokumen' => 'required|array|min:1|max:5',
             'dokumen.*.jenis' => 'required|string',
             'dokumen.*.url' => [
@@ -237,12 +234,13 @@ class PrestasiController extends Controller
             'nama_lomba' => 'required|string|max:255',
             'penyelenggara' => 'required|string|max:150',
             'lokasi' => 'required|string|max:150',
-            'tingkat' => 'required|in:Internal,Kabupaten/Kota,Provinsi,Nasional,Internasional',
+            'tingkat' => ['required', Rule::in(TingkatPrestasi::pilihan())],
             'capaian' => 'required|string|max:100',
             'jenis' => 'required|in:Akademik,Nonakademik',
             'tanggal_mulai' => 'required|date',
             'tanggal_selesai' => 'required|date|after_or_equal:tanggal_mulai',
             'bentuk' => 'required|in:Individu,Tim',
+            'foto' => 'prohibited',
             'dokumen' => 'nullable|array|max:5',
             'dokumen.*.jenis' => 'required_with:dokumen.*.url|string',
             'dokumen.*.url' => [

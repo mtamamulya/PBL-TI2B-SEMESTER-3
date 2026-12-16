@@ -111,12 +111,12 @@ class Kegiatan extends Model implements Workflowable
         $kegiatan = DB::table('kegiatan')->select($columns);
         foreach (['tanggal_mulai', 'tanggal_selesai'] as $input) {
             $aliases = $input === 'tanggal_mulai'
-                ? ['tanggal mulai', 'start date']
-                : ['tanggal selesai', 'end date'];
+                ? ['tanggal mulai', 'tanggal mulai kegiatan', 'tanggal mulai pelaksanaan', 'tanggal pelaksanaan', 'tanggal kegiatan', 'waktu mulai', 'start date']
+                : ['tanggal selesai', 'tanggal selesai kegiatan', 'tanggal selesai pelaksanaan', 'waktu selesai', 'end date'];
             $tanggal = DB::table('detail_kegiatan as d')
                 ->join('isian_kategori as i', 'i.id_isian_kategori', '=', 'd.id_isian_kategori')
                 ->whereColumn('d.id_kegiatan', 'kegiatan.id_kegiatan')
-                ->whereRaw("LOWER(REPLACE(REPLACE(TRIM(i.input), '_', ' '), '-', ' ')) IN (?, ?)", $aliases)
+                ->whereIn(DB::raw("LOWER(REPLACE(REPLACE(TRIM(i.input), '_', ' '), '-', ' '))"), $aliases)
                 ->whereNotNull('d.isian')
                 ->whereRaw("TRIM(d.isian) <> ''")
                 ->orderBy('d.id_detail_kegiatan')->limit(1)->select('d.isian');
@@ -133,11 +133,14 @@ class Kegiatan extends Model implements Workflowable
 
     private function tanggalDetail(string $input): ?Carbon
     {
-        $nilai = array_key_exists($input, $this->attributes)
-            ? $this->attributes[$input]
-            : $this->nilaiIsian($input);
+        $nilai = $this->nilaiIsian($input);
+        if (! is_string($nilai) || trim($nilai) === '') {
+            $nilai = $this->attributes[$input] ?? null;
+        }
 
-        return $nilai && Carbon::hasFormat($nilai, 'Y-m-d') ? Carbon::createFromFormat('!Y-m-d', $nilai) : null;
+        return is_string($nilai) && Carbon::hasFormat($nilai, 'Y-m-d')
+            ? Carbon::createFromFormat('!Y-m-d', $nilai)
+            : null;
     }
 
     public function getTanggalMulaiAttribute(): ?Carbon
@@ -198,13 +201,23 @@ class Kegiatan extends Model implements Workflowable
     {
         $identitas = mb_strtolower(trim(preg_replace('/[\s_-]+/u', ' ', $input) ?? $input));
         $identitas = trim(preg_replace('/\s*\((?:optional|opsional)\)\s*$/u', '', $identitas) ?? $identitas);
+        $kata = trim(preg_replace('/[^\pL\pN]+/u', ' ', $identitas) ?? $identitas);
 
-        return match ($identitas) {
-            'organizer', 'nama penyelenggara', 'nama perusahaan', 'perusahaan / penyelenggara', 'company / organizer', 'tempat magang' => 'penyelenggara',
-            'start date' => 'tanggal mulai',
-            'end date' => 'tanggal selesai',
-            default => $identitas,
-        };
+        if (preg_match('/\b(penyelenggara|organizer|organiser|perusahaan|instansi|organisasi|tempat magang)\b/u', $kata) === 1) {
+            return 'penyelenggara';
+        }
+
+        if (preg_match('/\b(selesai|berakhir|akhir|end)\b/u', $kata) === 1
+            && preg_match('/\b(tanggal|waktu|date|end)\b/u', $kata) === 1) {
+            return 'tanggal selesai';
+        }
+
+        if (preg_match('/\b(mulai|awal|start|pelaksanaan|kegiatan)\b/u', $kata) === 1
+            && preg_match('/\b(tanggal|waktu|date|start)\b/u', $kata) === 1) {
+            return 'tanggal mulai';
+        }
+
+        return $kata;
     }
 
     public function dokumen(): HasMany

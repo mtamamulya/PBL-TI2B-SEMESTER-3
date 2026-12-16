@@ -82,7 +82,11 @@
                     </table>
                 </div>
 
-                <p class="text-[15px] text-gray-400">Dosen pengampu terisi otomatis dari akun yang login.</p>
+                <p x-show="p.peran === 'pengganti'" class="rounded-lg bg-blue-50 p-3 text-sm text-brand">
+                    Anda bertugas sebagai dosen pengganti pada pertemuan
+                    <span class="font-semibold" x-text="p.pertemuan_pengganti?.join(', ')"></span>.
+                    Anda dan dosen utama dapat mengelola dokumen pendukung kelas ini.
+                </p>
             </section>
 
             {{-- Ringkasan --}}

@@ -32,7 +32,7 @@
 @endphp
 
 {{-- ================= FORMULIR ================= --}}
-<form method="POST" action="{{ $action }}" enctype="multipart/form-data" novalidate
+<form method="POST" action="{{ $action }}" novalidate
               x-data="formPrestasi(@js([
                   'sumber'          => $v('sumber', 'mandiri'),
                   'kegiatan'        => $v('kegiatan'),
@@ -49,6 +49,7 @@
                   'lokasi' => $v('lokasi'),
                   'dosen' => $v('dosen'),
                   'tingkat' => $v('tingkat'),
+                  'tingkatOptions' => $tingkatList,
                   'tanggalMulai' => $v('tanggal_mulai'),
                   'tanggalSelesai' => $v('tanggal_selesai'),
                   'idUser'          => $v('id_user'),
@@ -179,7 +180,7 @@
                         <div class="flex flex-col gap-1 {{ $hint }}">
                             <p>Aktif jika memilih 'Dari kegiatan sebelumnya'. Tidak wajib untuk prestasi mandiri.</p>
                             <p>Contoh pilihan: KMIPN VIII 2026 • Lomba</p>
-                            <p>Nama lomba dan penyelenggara dapat diambil dari kegiatan terpilih, lalu dilengkapi sesuai sertifikat.</p>
+                            <p>Nama prestasi dan penyelenggara dapat diambil dari kegiatan terpilih, lalu dilengkapi sesuai sertifikat.</p>
                         </div>
                     </div>
             </section>
@@ -190,7 +191,7 @@
                         <span class="{{ $numCls }}">2</span>
                         <div>
                             <h2 class="text-[16px] font-bold text-[#111827]">Informasi prestasi</h2>
-                            <p class="{{ $hint }}">Isikan nama lomba dan capaian sesuai dokumen bukti.</p>
+                            <p class="{{ $hint }}">Isikan nama prestasi dan capaian sesuai dokumen bukti.</p>
                         </div>
                     </div>
 
@@ -232,7 +233,7 @@
                     </div>
 
                     <div class="flex flex-col gap-1.5">
-                        <label for="nama_lomba" class="{{ $label }}">Nama lomba {!! $wajib !!}</label>
+                        <label for="nama_lomba" class="{{ $label }}">Nama prestasi {!! $wajib !!}</label>
                         <div class="relative" x-on:click.outside="tutupSaran('nama_lomba')">
                                 <input id="nama_lomba" name="nama_lomba" type="text" maxlength="150" autocomplete="off" role="combobox"
                                        aria-autocomplete="list" aria-controls="pilihan-nama_lomba"
@@ -256,7 +257,7 @@
                                                     x-bind:class="i === indeksSaran ? 'bg-[#F2F6FD]' : ''"
                                                     class="block w-full px-3 py-2 text-left text-sm hover:bg-[#F2F6FD]">
                                                 <span class="block font-medium" x-text="saran"></span>
-                                                <span class="block text-xs text-[#6B7280]">Nama lomba sebelumnya</span>
+                                                <span class="block text-xs text-[#6B7280]">Nama prestasi sebelumnya</span>
                                             </button>
                                         </li>
                                     </template>
@@ -370,7 +371,7 @@
                             {!! $galat('dosen') !!}
                         </div>
                         <div class="flex flex-col gap-1.5">
-                            <label for="kategori" class="{{ $label }}">Bidang Lomba/Prestasi</label>
+                            <label for="kategori" class="{{ $label }}">Bidang prestasi (opsional)</label>
                             <div class="relative" x-on:click.outside="tutupSaran('kategori')">
                                 <input id="kategori" name="kategori" type="text" maxlength="100" autocomplete="off" role="combobox"
                                        aria-autocomplete="list" aria-controls="pilihan-kategori"
@@ -407,7 +408,7 @@
                     {{-- Tingkat dan jenis tetap pilihan terbatas, sedangkan capaian menerima nominasi khusus. --}}
                     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                         @foreach ([
-                            ['tingkat', 'Tingkat kejuaraan', 'Pilih tingkat', $tingkatList, 'Dari kabupaten/kota hingga internasional'],
+                            ['tingkat', 'Tingkat prestasi', 'Pilih tingkat', $tingkatList, 'Pilih Tidak Berlaku jika prestasi tidak memiliki tingkatan.'],
                             ['jenis',   'Jenis prestasi',   'Pilih jenis',   $jenisList, 'Akademik atau nonakademik'],
                         ] as [$f, $judul, $placeholder, $opsi, $ket])
                             <div class="flex flex-col gap-1.5">
@@ -452,9 +453,9 @@
                             </div>
                         @endforeach
                         <div class="flex flex-col gap-1.5">
-                            <label for="capaian" class="{{ $label }}">Capaian / Juara {!! $wajib !!}</label>
+                            <label for="capaian" class="{{ $label }}">Capaian / Penghargaan {!! $wajib !!}</label>
 <div class="relative" x-on:click.outside="tutupSaran('capaian')">
-                                <input id="capaian" name="capaian" type="text" maxlength="255" autocomplete="off" role="combobox"
+                                <input id="capaian" name="capaian" type="text" maxlength="100" autocomplete="off" role="combobox"
                                        aria-autocomplete="list" aria-controls="pilihan-capaian"
                                        x-bind:aria-expanded="bukaSaran === 'capaian' && hasilSaran('capaian').length > 0"
                                        x-model="capaian"
@@ -483,7 +484,7 @@
                                 </ul>
                             </div>
                             <p x-show="galatCapaian" x-cloak x-text="galatCapaian" class="text-xs text-[#FF3F3F]"></p>
-                            {!! $galat('capaian') ?: '<span class="' . $hint . '">Pilihan muncul saat diklik; nominasi khusus boleh diketik manual.</span>' !!}
+                            {!! $galat('capaian') ?: '<span class="' . $hint . '">Pilih saran atau ketik sendiri, misalnya Best Paper atau Penerima Hibah.</span>' !!}
                         </div>
                     </div>
 
@@ -643,13 +644,13 @@
                         <span class="{{ $numCls }}">3</span>
                         <div>
                             <h2 class="text-[16px] font-bold text-[#111827]">Bukti prestasi {!! $wajib !!}</h2>
-                            <p class="{{ $hint }}">Tambahkan tautan Google Drive atau OneDrive, atau unggah foto. Maksimal 5 bukti.</p>
+                            <p class="{{ $hint }}">Tambahkan tautan Google Drive atau OneDrive. Maksimal 5 bukti.</p>
                         </div>
                     </div>
 
                     <div class="overflow-hidden rounded-lg border border-[#E5E7EB]">
                         <div class="bg-[#071E38] px-4 py-2.5 text-white">
-                            <h3 class="text-sm font-semibold">Tautan Bukti Utama</h3>
+                            <h3 class="text-sm font-semibold">Tautan Bukti</h3>
                         </div>
                         <div class="flex flex-col gap-3 p-4">
                     <div class="flex flex-col gap-3 rounded-lg border border-dashed border-[#AAC8F8] bg-[#F9FAFB] p-4">
@@ -695,55 +696,6 @@
                         @endforeach
                         {!! $galat('dokumen') !!}
                     </div>
-                    </div>
-
-                    <div class="overflow-hidden rounded-lg border border-[#E5E7EB]">
-                        <div class="bg-[#071E38] px-4 py-2.5 text-white">
-                            <h3 class="text-sm font-semibold">Foto Dokumentasi Prestasi</h3>
-                        </div>
-                        <div class="flex flex-col gap-3 p-4">
-                            <label for="foto-prestasi" class="flex cursor-pointer flex-col items-center gap-2 rounded-lg border border-dashed border-[#AAC8F8] bg-[#F9FAFB] px-4 py-6 text-center transition-colors hover:bg-[#EFF6FF]">
-                                <svg class="text-[#2277FF]" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"/><path d="M7 9l5 -5l5 5"/><path d="M12 4l0 12"/></svg>
-                                <span class="text-sm font-semibold text-[#2277FF]">Pilih foto prestasi dari perangkat</span>
-                                <span class="{{ $hint }}">JPG, PNG, atau WebP &bull; Maksimal 4 MB per foto &bull; Maksimal 5 bukti keseluruhan</span>
-                                <input id="foto-prestasi" name="foto[]" type="file" accept="image/jpeg,image/png,image/webp" multiple class="sr-only"
-                                       x-on:change="pilihFoto($event)">
-                            </label>
-
-                            <div x-show="fotoPreview.length > 0" x-cloak class="grid gap-3 sm:grid-cols-2">
-                                <template x-for="foto in fotoPreview" x-bind:key="foto.url">
-                                    <div class="flex min-w-0 items-center gap-3 rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] p-2.5">
-                                        <img x-bind:src="foto.url" alt="Pratinjau foto prestasi" class="size-16 shrink-0 rounded-md object-cover">
-                                        <div class="min-w-0">
-                                            <p class="text-xs font-semibold text-[#111827]">Pratinjau Foto</p>
-                                            <p class="truncate text-xs text-[#6B7280]" x-text="foto.nama"></p>
-                                        </div>
-                                    </div>
-                                </template>
-                            </div>
-
-                            <div x-show="fotoLama.length > 0" x-cloak class="grid gap-3 sm:grid-cols-2">
-                                <template x-for="foto in fotoLama" x-bind:key="'foto-lama-' + foto.id">
-                                    <div class="flex min-w-0 items-center gap-3 rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] p-2.5">
-                                        <img x-bind:src="foto.url" alt="Foto prestasi tersimpan" class="size-16 shrink-0 rounded-md object-cover">
-                                        <div class="min-w-0">
-                                            <p class="text-xs font-semibold text-[#111827]">Foto Tersimpan</p>
-                                            <p class="truncate text-xs text-[#6B7280]" x-text="foto.nama || foto.url"></p>
-                                        </div>
-                                    </div>
-                                </template>
-                            </div>
-
-                            <p class="{{ $hint }}">Biarkan kosong jika tidak ingin menambahkan foto. Foto dapat dihapus dari daftar bukti di bawah.</p>
-                            {!! $galat('foto') !!}
-                            @foreach ($errors->getMessages() as $field => $pesanList)
-                                @if (str_starts_with($field, 'foto.'))
-                                    @foreach ($pesanList as $pesan)
-                                        <p class="text-xs text-[#FF3F3F]">{{ $pesan }}</p>
-                                    @endforeach
-                                @endif
-                            @endforeach
-                        </div>
                     </div>
 
                     {{-- Dokumen tersimpan dan tautan baru ditampilkan dalam satu daftar. --}}
@@ -1119,7 +1071,6 @@
             // ----- Dokumen (tautan) -----
             maxDok: 5,
             dokLama: (cfg.dokumenLama || []).map(d => ({ ...d })),
-            fotoPreview: [],
             dihapus: [],
             docs: (cfg.dokumenInput || []).map((d, i) => ({
                     id: i + 1,
@@ -1132,22 +1083,6 @@
             linkBaru: '',
             jenisBaru: '',
             galatDok: '',
-
-            get fotoLama() {
-                return this.dokLama.filter(d => this.isFoto(d.url));
-            },
-
-            isFoto(url) {
-                return /\.(jpe?g|png|webp)(?:[?#].*)?$/i.test(String(url || ''));
-            },
-
-            pilihFoto(event) {
-                this.fotoPreview.forEach(foto => URL.revokeObjectURL(foto.url));
-                this.fotoPreview = Array.from(event.target.files || []).map(file => ({
-                    nama: file.name,
-                    url: URL.createObjectURL(file),
-                }));
-            },
 
             kunciDariKegiatan(field) {
                 if (this.sumber !== 'sebelumnya' || !this.idKegiatan) {
@@ -1176,10 +1111,7 @@
                 if (!nilai) return false;
 
                 if (field === 'tingkat') {
-                    return [
-                        'Kabupaten/Kota', 'Provinsi',
-                        'Nasional', 'Internasional'
-                    ].includes(nilai);
+                    return cfg.tingkatOptions.includes(nilai);
                 }
 
                 if (field === 'jenisPrestasi') {
@@ -1269,7 +1201,7 @@
                 event.preventDefault();
                 this.pilihKegiatan(kegiatan);
             },
-            // Jika kegiatan yang dipilih ada di daftar, isi nama lomba dan penyelenggara otomatis.
+            // Jika kegiatan yang dipilih ada di daftar, isi nama prestasi dan penyelenggara otomatis.
 
             pilihKegiatan(k) {
                 // Bersihkan data kegiatan lama terlebih dahulu.
@@ -1302,13 +1234,8 @@
                 this.tanggalSelesai = teks(k.tanggalSelesai);
                 this.bidangPrestasi = teks(k.bidangPrestasi);
 
-                // Tingkat kejuaraan.
-                const tingkatValid = [
-                    'Kabupaten/Kota',
-                    'Provinsi',
-                    'Nasional',
-                    'Internasional'
-                ];
+                // Tingkat prestasi.
+                const tingkatValid = cfg.tingkatOptions;
 
                 const tingkat = teks(k.tingkat);
 
@@ -1368,8 +1295,7 @@
                     this.galatDok = 'Tautan tersebut sudah ditambahkan.';
                     return;
                 }
-                const photoCount = document.getElementById('foto-prestasi')?.files.length || 0;
-                if (this.docs.length + this.dokLama.length + photoCount >= this.maxDok) {
+                if (this.docs.length + this.dokLama.length >= this.maxDok) {
                     this.galatDok = 'Maksimal ' + this.maxDok + ' dokumen.';
                     return;
                 }
@@ -1418,7 +1344,7 @@
                 }
 
                 if (!this.capaian.trim()) {
-                    this.galatCapaian = 'Capaian/Juara wajib diisi.';
+                    this.galatCapaian = 'Capaian atau penghargaan wajib diisi.';
                     valid = false;
                 } else {
                     this.galatCapaian = '';
@@ -1440,13 +1366,12 @@
                     }
                 }
 
-                const photoCount = document.getElementById('foto-prestasi')?.files.length || 0;
-                if (this.dokLama.length + this.docs.length + photoCount === 0) {
-                    this.galatDok = 'Tambahkan minimal satu tautan atau foto bukti prestasi.';
+                if (this.dokLama.length + this.docs.length === 0) {
+                    this.galatDok = 'Tambahkan minimal satu tautan bukti prestasi.';
                     valid = false;
                 }
 
-                if (this.dokLama.length + this.docs.length + photoCount > this.maxDok) {
+                if (this.dokLama.length + this.docs.length > this.maxDok) {
                     this.galatDok = 'Maksimal ' + this.maxDok + ' bukti prestasi.';
                     valid = false;
                 }

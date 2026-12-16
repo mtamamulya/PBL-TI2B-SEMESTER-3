@@ -23,7 +23,7 @@
     </div>
 
     <form x-data="formPrestasi(@js($prestasiId))" x-init="muatAwal()" x-on:submit.prevent="simpan()"
-          method="POST" action="#" enctype="multipart/form-data"
+          method="POST" action="#"
           class="flex flex-col gap-5 rounded-lg bg-white p-4.5 shadow-sm">
         @csrf
         <p x-show="error" x-text="error" role="alert" class="text-red-600"></p>
@@ -69,7 +69,7 @@
                 <span class="{{ $numClass }}">2</span>
                 <div>
                     <h2 id="h-info" class="text-[15px] font-semibold">Informasi prestasi</h2>
-                    <p class="{{ $hintClass }}">Isi nama lomba dan capaian sesuai dokumen bukti.</p>
+                    <p class="{{ $hintClass }}">Isi nama prestasi dan capaian sesuai dokumen bukti.</p>
                 </div>
             </div>
 
@@ -77,7 +77,7 @@
                 <div class="flex flex-col gap-2 md:col-span-2">
                     <label for="nama" class="{{ $labelClass }}">Nama prestasi {!! $wajib !!}</label>
                     <input id="nama" name="nama_prestasi" type="text" required x-model="nama"
-                           placeholder="Juara 1 Lomba Karya Tulis Ilmiah Nasional 2026" class="{{ $inputClass }}">
+                           placeholder="Contoh: Anugerah Inovasi Kampus 2026" class="{{ $inputClass }}">
                 </div>
 
                 <div class="flex flex-col gap-2 md:col-span-2">
@@ -91,12 +91,13 @@
                     <div class="relative">
                         <select id="tingkat" name="tingkat" x-model="tingkat" required class="{{ $selectClass }}">
                             <option value="">Pilih tingkat prestasi</option>
-                            @foreach (['Kabupaten/kota', 'Provinsi', 'Nasional', 'Internasional'] as $t)
+                            @foreach (\App\Support\TingkatPrestasi::pilihan() as $t)
                                 <option value="{{ strtolower($t) }}">{{ $t }}</option>
                             @endforeach
                         </select>
                         {!! $chevron !!}
                     </div>
+                    <p class="{{ $hintClass }}">Pilih Tidak Berlaku jika prestasi tidak memiliki tingkatan.</p>
                 </div>
                 <div class="flex flex-col gap-2">
                     <label for="jenis" class="{{ $labelClass }}">Jenis prestasi {!! $wajib !!}</label>
@@ -120,14 +121,14 @@
                 </div>
 
                 <div class="flex flex-col gap-2">
-                    <label for="capaian" class="{{ $labelClass }}">Capaian / peringkat {!! $wajib !!}</label>
-                    <input id="capaian" name="capaian" type="text" required x-model="capaian"
-                           placeholder="Contoh: Juara 1" class="{{ $inputClass }}">
-                    <p class="{{ $hintClass }}">Contoh: Juara 1, Harapan 2, Finalis, Peserta terbaik.</p>
+                    <label for="capaian" class="{{ $labelClass }}">Capaian / Penghargaan {!! $wajib !!}</label>
+                    <input id="capaian" name="capaian" type="text" maxlength="100" required x-model="capaian"
+                           placeholder="Contoh: Inovator Terbaik" class="{{ $inputClass }}">
+                    <p class="{{ $hintClass }}">Isi sesuai bukti, misalnya Juara 1, Best Paper, atau Penerima Hibah.</p>
                 </div>
 
                 <div class="flex flex-col gap-2">
-                    <label for="kategori" class="{{ $labelClass }}">Kategori / bidang <span class="font-normal text-gray-500">(opsional)</span></label>
+                    <label for="kategori" class="{{ $labelClass }}">Bidang prestasi <span class="font-normal text-gray-500">(opsional)</span></label>
                     <input id="kategori" name="kategori" type="text" list="daftar-kategori" x-model="kategori"
                            placeholder="Pilih atau tulis kategori" class="{{ $inputClass }}">
                     <datalist id="daftar-kategori">
@@ -232,9 +233,10 @@
         <section class="{{ $sectionClass }}" aria-labelledby="h-dokumen">
             <div class="flex items-center gap-2.5">
                 <span class="{{ $numClass }}" x-text="bentuk === 'Tim' ? 4 : 3"></span>
-                <h2 id="h-dokumen" class="text-[15px] font-semibold">Dokumen Pendukung</h2>
+                <h2 id="h-dokumen" class="text-[15px] font-semibold">Dokumen Pendukung <span class="text-red-600">*</span></h2>
             </div>
 
+            <p class="{{ $hintClass }}">Tambahkan tautan bukti prestasi. Maksimal 5 bukti.</p>
             <template x-for="(d, i) in dokumen" :key="d.id">
                 <div class="overflow-hidden rounded-lg border border-gray-200">
                     <div class="flex items-center justify-between gap-3 bg-[#02215c] px-3.5 py-3 text-white">
@@ -273,23 +275,17 @@
                 </div>
             </template>
 
-            <div class="flex flex-col gap-3 rounded-lg border border-dashed border-blue-200 bg-blue-50/50 p-4">
-                <label for="foto-prestasi" class="{{ $labelClass }}">Foto dokumentasi (opsional)</label>
-                <input id="foto-prestasi" x-ref="photos" name="foto[]" type="file" accept="image/jpeg,image/png,image/webp" multiple
-                       class="block w-full text-sm text-gray-700 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-100 file:px-3 file:py-2 file:font-medium file:text-brand">
-                <p class="{{ $hintClass }}">JPG, PNG, atau WebP; maksimal 4 MB per foto dan 5 bukti secara keseluruhan.</p>
-                <div x-show="fotoLama.length" class="flex flex-wrap gap-3">
-                    <template x-for="foto in fotoLama" :key="foto.id">
-                        <div class="flex items-center gap-2 rounded-md border border-gray-200 bg-white p-2">
-                            <img :src="foto.url" :alt="foto.nama" class="size-12 rounded object-cover">
-                            <span class="max-w-40 truncate text-xs" x-text="foto.nama"></span>
-                            <button type="button" x-on:click="hapusFotoLama(foto.id)" :aria-label="`Hapus ${foto.nama}`"
-                                    class="rounded bg-red-100 px-2 py-1 text-xs text-red-600">Hapus</button>
-                        </div>
-                    </template>
-                </div>
-                <p x-show="errorBukti" role="alert" class="text-sm text-red-600" x-text="errorBukti"></p>
+            <div x-show="fotoLama.length" class="flex flex-wrap gap-3">
+                <template x-for="foto in fotoLama" :key="foto.id">
+                    <div class="flex items-center gap-2 rounded-md border border-gray-200 bg-white p-2">
+                        <img :src="foto.url" :alt="foto.nama" class="size-12 rounded object-cover">
+                        <span class="max-w-40 truncate text-xs" x-text="foto.nama"></span>
+                        <button type="button" x-on:click="hapusFotoLama(foto.id)" :aria-label="`Hapus ${foto.nama}`"
+                                class="rounded bg-red-100 px-2 py-1 text-xs text-red-600">Hapus</button>
+                    </div>
+                </template>
             </div>
+            <p x-show="errorBukti" role="alert" class="text-sm text-red-600" x-text="errorBukti"></p>
 
             <div>
                 <button type="button" x-on:click="tambahDokumen()"

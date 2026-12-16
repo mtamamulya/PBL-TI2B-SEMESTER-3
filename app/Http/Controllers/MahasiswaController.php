@@ -15,13 +15,13 @@ use App\Models\User;
 use App\Support\ApiException;
 use App\Support\PanggilApiWeb;
 use App\Support\PrestasiPhotoStorage;
+use App\Support\TingkatPrestasi;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
-use Throwable;
 
 class MahasiswaController extends Controller
 {
@@ -459,7 +459,7 @@ class MahasiswaController extends Controller
                     'kategori' => $record->bidang_lomba ?: ($record->form_data['kategori'] ?? 'Lainnya'),
                     'bentuk' => ucfirst($record->bentuk_partisipasi),
                     'capaian' => $record->capaian,
-                    'tingkat' => ucwords($record->tingkat_kejuaraan),
+                    'tingkat' => TingkatPrestasi::label($record->tingkat_kejuaraan),
                     'jenis' => $record->jenis_prestasi === 'non-akademik' ? 'Nonakademik' : 'Akademik',
                     'penyelenggara' => $record->penyelenggara,
                     'tanggal' => $tanggal?->format('d/m/Y') ?? '—',
@@ -493,7 +493,7 @@ class MahasiswaController extends Controller
             'total' => $prestasi->count(),
             'akademik' => $prestasi->where('jenis', 'Akademik')->count(),
             'nonakademik' => $prestasi->where('jenis', 'Nonakademik')->count(),
-            'tingkatList' => ['Internal', 'Regional', 'Nasional', 'Internasional'],
+            'tingkatList' => TingkatPrestasi::pilihan(),
             'jenisList' => ['Akademik', 'Nonakademik'],
             'tahunList' => $prestasi->pluck('tahun')->filter()->unique()->sortDesc()->values()->all(),
         ]);
@@ -535,7 +535,7 @@ class MahasiswaController extends Controller
                 'nim' => $mahasiswa?->nim ?? '—',
                 'prodi' => $penempatan?->nama_prodi ?? '—',
             ],
-            'tingkatList' => ['Kabupaten/Kota', 'Provinsi', 'Nasional', 'Internasional'],
+            'tingkatList' => TingkatPrestasi::pilihan(),
             'jenisList' => ['Akademik', 'Nonakademik'],
             'jenisDokList' => ['Sertifikat', 'Dokumentasi kegiatan'],
             'daftarMahasiswa' => DB::table('mahasiswa')
@@ -584,7 +584,7 @@ class MahasiswaController extends Controller
             'penyelenggara' => $record->penyelenggara,
             'lokasi' => $record->lokasi,
             'dosen' => $record->dosen_pembimbing,
-            'tingkat' => ucwords($record->tingkat_kejuaraan),
+            'tingkat' => TingkatPrestasi::label($record->tingkat_kejuaraan),
             'capaian' => $record->capaian,
             'jenis' => $record->jenis_prestasi === 'non-akademik' ? 'Nonakademik' : 'Akademik',
             'kategori' => $record->bidang_lomba ?? '',
@@ -629,7 +629,7 @@ class MahasiswaController extends Controller
 
     private function validasiPrestasi(Request $request, ?Prestasi $record = null): array
     {
-        $tingkat = ['Kabupaten/Kota', 'Provinsi', 'Nasional', 'Internasional'];
+        $tingkat = TingkatPrestasi::pilihan();
         $jenisDok = ['Sertifikat', 'Dokumentasi kegiatan'];
 
         $validator = Validator::make($request->all(), [
@@ -680,9 +680,9 @@ class MahasiswaController extends Controller
             'dokumen_pertahankan.*' => ['integer'],
             'dokumen_hapus' => ['nullable', 'array'],
             'dokumen_hapus.*' => ['integer'],
-            'foto' => ['nullable', 'array', 'max:5'],
-            'foto.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
+            'foto' => ['prohibited'],
         ], [
+            'foto.prohibited' => 'Gunakan tautan untuk bukti prestasi. Unggah foto dari perangkat tidak tersedia.',
             'required' => ':attribute wajib diisi.',
             'required_if' => ':attribute wajib diisi.',
             'in' => ':attribute tidak valid.',
@@ -692,8 +692,8 @@ class MahasiswaController extends Controller
             'anggota.required' => 'Tambahkan minimal satu anggota tim.',
             'anggota.min' => 'Tambahkan minimal satu anggota tim.',
         ], [
-            'nama_lomba' => 'Nama lomba', 'penyelenggara' => 'Penyelenggara', 'lokasi' => 'Lokasi',
-            'tingkat' => 'Tingkat kejuaraan', 'capaian' => 'Capaian peringkat', 'jenis' => 'Jenis prestasi',
+            'nama_lomba' => 'Nama prestasi', 'penyelenggara' => 'Penyelenggara', 'lokasi' => 'Lokasi',
+            'tingkat' => 'Tingkat prestasi', 'capaian' => 'Capaian / penghargaan', 'jenis' => 'Jenis prestasi',
             'tanggal_mulai' => 'Tanggal mulai', 'tanggal_selesai' => 'Tanggal selesai',
             'bentuk' => 'Bentuk partisipasi', 'kegiatan' => 'Kegiatan sebelumnya',
             'anggota.*.nama' => 'Nama anggota', 'anggota.*.peran' => 'Peran anggota',
@@ -769,13 +769,11 @@ class MahasiswaController extends Controller
             }
 
             $jumlahDipertahankan = count($dokumenDipertahankan);
-            $fotoBaru = $request->file('foto', []);
-            $jumlahFotoBaru = is_array($fotoBaru) ? count($fotoBaru) : 1;
-            $jumlahBukti = $jumlahDokumenBaru + $jumlahDipertahankan + $jumlahFotoBaru;
+            $jumlahBukti = $jumlahDokumenBaru + $jumlahDipertahankan;
             if ($jumlahBukti === 0) {
-                $validator->errors()->add('dokumen', 'Tambahkan minimal satu bukti prestasi berupa tautan atau foto.');
+                $validator->errors()->add('dokumen', 'Tambahkan minimal satu tautan bukti prestasi.');
             } elseif ($jumlahBukti > 5) {
-                $validator->errors()->add('foto', 'Maksimal 5 bukti prestasi.');
+                $validator->errors()->add('dokumen', 'Maksimal 5 bukti prestasi.');
             }
         });
 
@@ -813,62 +811,53 @@ class MahasiswaController extends Controller
         ];
         $dokumenDipertahankan = $data['dokumen_pertahankan'] ?? [];
         $oldPhotoPaths = $record ? PrestasiPhotoStorage::localPaths($record) : [];
-        $newPhotoPaths = [];
+        DB::transaction(function () use ($data, $attributes, $record, $dokumenDipertahankan) {
+            if ($record) {
+                $record->update($attributes);
+                $record->buktiPrestasi()
+                    ->whereNotIn('id_bukti_prestasi', $dokumenDipertahankan)
+                    ->delete();
+            } else {
+                $record = Prestasi::create($attributes);
+            }
 
-        try {
-            DB::transaction(function () use ($data, $attributes, $record, $dokumenDipertahankan, &$newPhotoPaths) {
-                if ($record) {
-                    $record->update($attributes);
-                    $record->buktiPrestasi()
-                        ->whereNotIn('id_bukti_prestasi', $dokumenDipertahankan)
-                        ->delete();
-                } else {
-                    $record = Prestasi::create($attributes);
+            if ($data['sumber'] === 'mandiri' && $data['bentuk'] === 'Tim') {
+                $daftarAnggota = collect($data['anggota'])
+                    ->map(function (array $anggota) {
+                        $idUser = DB::table('mahasiswa')
+                            ->whereRaw('LOWER(nama) = ?', [mb_strtolower(trim($anggota['nama']))])
+                            ->value('id_user');
+
+                        return ['id_user' => (int) $idUser, 'peran' => 'anggota'];
+                    })
+                    ->push(['id_user' => (int) $record->id_user, 'peran' => 'ketua'])
+                    ->all();
+
+                AnggotaKegiatan::simpanDaftar($record, $daftarAnggota);
+            } else {
+                DB::table('anggota_kegiatan')->where('id_prestasi', $record->getKey())->delete();
+            }
+
+            foreach ($data['dokumen'] ?? [] as $dokumen) {
+                if (blank($dokumen['url'] ?? null) || blank($dokumen['jenis'] ?? null)) {
+                    continue;
                 }
 
-                if ($data['sumber'] === 'mandiri' && $data['bentuk'] === 'Tim') {
-                    $daftarAnggota = collect($data['anggota'])
-                        ->map(function (array $anggota) {
-                            $idUser = DB::table('mahasiswa')
-                                ->whereRaw('LOWER(nama) = ?', [mb_strtolower(trim($anggota['nama']))])
-                                ->value('id_user');
-
-                            return ['id_user' => (int) $idUser, 'peran' => 'anggota'];
-                        })
-                        ->push(['id_user' => (int) $record->id_user, 'peran' => 'ketua'])
-                        ->all();
-
-                    AnggotaKegiatan::simpanDaftar($record, $daftarAnggota);
-                } else {
-                    DB::table('anggota_kegiatan')->where('id_prestasi', $record->getKey())->delete();
+                $jenis = JenisDokumen::firstOrCreate([
+                    'nama_jenis_dokumen' => $dokumen['jenis'],
+                ]);
+                $namaDokumen = trim((string) ($dokumen['nama'] ?? ''));
+                if ($namaDokumen === '') {
+                    $namaDokumen = basename(parse_url($dokumen['url'], PHP_URL_PATH) ?? '') ?: $dokumen['jenis'];
                 }
 
-                foreach ($data['dokumen'] ?? [] as $dokumen) {
-                    if (blank($dokumen['url'] ?? null) || blank($dokumen['jenis'] ?? null)) {
-                        continue;
-                    }
-
-                    $jenis = JenisDokumen::firstOrCreate([
-                        'nama_jenis_dokumen' => $dokumen['jenis'],
-                    ]);
-                    $namaDokumen = trim((string) ($dokumen['nama'] ?? ''));
-                    if ($namaDokumen === '') {
-                        $namaDokumen = basename(parse_url($dokumen['url'], PHP_URL_PATH) ?? '') ?: $dokumen['jenis'];
-                    }
-
-                    $record->buktiPrestasi()->create([
-                        'id_jenis_dokumen' => $jenis->getKey(),
-                        'link' => $dokumen['url'],
-                        'nama_file' => mb_substr($namaDokumen, 0, 255),
-                    ]);
-                }
-
-                $newPhotoPaths = PrestasiPhotoStorage::store($record, $data['foto'] ?? []);
-            });
-        } catch (Throwable $exception) {
-            PrestasiPhotoStorage::deleteUnreferenced($newPhotoPaths);
-            throw $exception;
-        }
+                $record->buktiPrestasi()->create([
+                    'id_jenis_dokumen' => $jenis->getKey(),
+                    'link' => $dokumen['url'],
+                    'nama_file' => mb_substr($namaDokumen, 0, 255),
+                ]);
+            }
+        });
 
         PrestasiPhotoStorage::deleteUnreferenced($oldPhotoPaths);
     }

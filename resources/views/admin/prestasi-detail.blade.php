@@ -240,12 +240,20 @@
                         <p class="text-base font-medium text-[#1C2024]">{{ $prestasi['tanggal'] }}</p>
                     </div>
                     <div>
+                        <span class="text-xs font-semibold uppercase tracking-wider text-[#A8A8A8]">Capaian / Penghargaan</span>
+                        <p class="text-base font-medium text-[#1C2024]">{{ ($prestasi['capaian'] ?? '') ?: '-' }}</p>
+                    </div>
+                    <div>
+                        <span class="text-xs font-semibold uppercase tracking-wider text-[#A8A8A8]">Tingkat Prestasi</span>
+                        <p class="text-base font-medium text-[#1C2024]">{{ ($prestasi['tingkat'] ?? '') ?: '-' }}</p>
+                    </div>
+                    <div>
                         <span class="text-xs font-semibold uppercase tracking-wider text-[#A8A8A8]">Jenis Prestasi</span>
                         <p class="text-base font-medium text-[#1C2024]">{{ ucfirst($prestasi['jenis_prestasi'] ?? '-') }}</p>
                     </div>
                     @if (!empty($prestasi['bidang_lomba']))
                         <div>
-                            <span class="text-xs font-semibold uppercase tracking-wider text-[#A8A8A8]">Bidang Lomba</span>
+                            <span class="text-xs font-semibold uppercase tracking-wider text-[#A8A8A8]">Bidang Prestasi</span>
                             <p class="text-base font-medium text-[#1C2024]">{{ $prestasi['bidang_lomba'] }}</p>
                         </div>
                     @endif

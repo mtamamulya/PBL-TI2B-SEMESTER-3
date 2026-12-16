@@ -42,7 +42,7 @@ tags:
     description: 'Kegiatan dan pengajuan memakai ID kegiatan yang sama untuk lampiran.'
   -
     name: Prestasi
-    description: 'Kirim formulir lengkap dengan minimal satu tautan bukti atau foto. Foto JPG, PNG, atau WebP hingga 4 MB per file. Untuk sumber kegiatan, isi id_kegiatan.'
+    description: 'Kirim bukti sebagai tautan, maksimal 5 bukti. Minimal satu tautan wajib diisi. Untuk sumber kegiatan, isi id_kegiatan.'
   -
     name: Berita
     description: 'Pilih salah satu id_kegiatan atau id_prestasi, atau kosongkan keduanya untuk berita mandiri. Isi berita wajib saat membuat berita selain draft. Untuk mengganti sampul saat edit, gunakan POST multipart ke URL detail dengan _method=PATCH dan sampul.'
@@ -1938,9 +1938,6 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/Prestasi'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/PrestasiMultipart'
   /dosen/prestasi/opsi:
     get:
       summary: 'Pilihan formulir prestasi'
@@ -1989,7 +1986,7 @@ paths:
           description: 'ID prestasi'
     put:
       summary: 'Edit prestasi'
-      description: 'Kirim formulir lengkap dengan minimal satu tautan bukti atau foto. Foto JPG, PNG, atau WebP hingga 4 MB per file. Sertakan foto_pertahankan saat edit untuk menyimpan foto lama. Untuk multipart, kirim POST dengan _method=PUT. Untuk sumber kegiatan, isi id_kegiatan.'
+      description: 'Kirim bukti sebagai tautan, maksimal 5 bukti. Sertakan foto_pertahankan untuk mempertahankan foto lama. Untuk sumber kegiatan, isi id_kegiatan.'
       responses:
         '200':
           description: 'Edit prestasi'
@@ -2024,12 +2021,9 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/Prestasi'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/PrestasiMultipart'
     patch:
       summary: 'Edit prestasi'
-      description: 'Kirim formulir lengkap dengan minimal satu tautan bukti atau foto. Foto JPG, PNG, atau WebP hingga 4 MB per file. Sertakan foto_pertahankan saat edit untuk menyimpan foto lama. Untuk multipart, kirim POST dengan _method=PATCH. Untuk sumber kegiatan, isi id_kegiatan.'
+      description: 'Kirim bukti sebagai tautan, maksimal 5 bukti. Sertakan foto_pertahankan untuk mempertahankan foto lama. Untuk sumber kegiatan, isi id_kegiatan.'
       responses:
         '200':
           description: 'Edit prestasi'
@@ -2064,9 +2058,6 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/Prestasi'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/PrestasiMultipart'
     delete:
       summary: 'Hapus prestasi'
       responses:
@@ -2698,18 +2689,21 @@ components:
           description: 'Wajib untuk sumber kegiatan.'
         nama_prestasi:
           type: string
-          example: 'Lomba Inovasi'
+          example: 'Anugerah Inovasi'
         penyelenggara:
           type: string
           example: Politeknik
         tingkat:
           type: string
           enum:
-            - nasional
+            - internal
             - kabupaten/kota
             - provinsi
+            - nasional
             - internasional
-          example: nasional
+            - tidak berlaku
+          description: Gunakan internal untuk lingkup institusi atau tidak berlaku untuk prestasi tanpa tingkatan.
+          example: 'tidak berlaku'
         jenis:
           type: string
           enum:
@@ -2726,7 +2720,9 @@ components:
           format: date
         capaian:
           type: string
-          example: 'Juara 1'
+          maxLength: 100
+          description: Isi capaian sesuai bukti, misalnya Juara 1, Best Paper, atau Penerima Hibah.
+          example: 'Inovator Terbaik'
         kategori:
           type: string
           example: Inovasi
@@ -2776,7 +2772,7 @@ components:
         foto_pertahankan:
           type: array
           maxItems: 5
-          description: ID foto lama yang tetap dipakai saat edit.
+          description: ID foto lama yang tetap dipakai saat edit. Jumlah tautan dan bukti lama harus 1 sampai 5.
           items:
             type: integer
       required:
@@ -2789,18 +2785,6 @@ components:
         - tanggal_selesai
         - capaian
         - bentuk
-    PrestasiMultipart:
-      allOf:
-        - $ref: '#/components/schemas/Prestasi'
-        - type: object
-          properties:
-            foto:
-              type: array
-              maxItems: 5
-              description: 'JPG, JPEG, PNG, atau WebP; maksimal 4 MB per foto.'
-              items:
-                type: string
-                format: binary
     Berita:
       type: object
       properties:

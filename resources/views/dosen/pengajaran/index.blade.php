@@ -81,7 +81,10 @@
                 <tbody>
                     <template x-for="k in tampil" :key="k.id">
                         <tr class="border-b border-gray-300 last:border-b-0 hover:bg-gray-50">
-                            <td class="truncate px-2.5 py-3" :title="k.matkul" x-text="k.matkul"></td>
+                            <td class="px-2.5 py-3">
+                                <div class="truncate" :title="k.matkul" x-text="k.matkul"></div>
+                                <span class="text-xs text-brand" x-text="k.peran === 'pengganti' ? 'Dosen pengganti' : 'Dosen utama'"></span>
+                            </td>
                             <td class="px-2.5 py-3" x-text="k.kelas"></td>
                             <td class="px-2.5 py-3" x-text="k.tahun"></td>
                             <td class="px-2.5 py-3" x-text="k.semester"></td>

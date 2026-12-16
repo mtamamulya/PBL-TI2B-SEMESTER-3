@@ -1603,7 +1603,8 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"sumber\": \"mandiri\",\n  \"nama_lomba\": \"KMIPN 2026\",\n  \"penyelenggara\": \"Bakorma\",\n  \"lokasi\": \"Semarang\",\n  \"tingkat\": \"Nasional\",\n  \"capaian\": \"Juara 1\",\n  \"jenis\": \"Akademik\",\n  \"tanggal_mulai\": \"2026-10-10\",\n  \"tanggal_selesai\": \"2026-10-12\",\n  \"bentuk\": \"Tim\",\n  \"dokumen\": [\n    {\n      \"jenis\": \"Sertifikat\",\n      \"url\": \"https://drive.google.com/file/d/sertifikat-kmipn/view\"\n    }\n  ]\n}"
-            }
+            },
+            "description": "Gunakan Internal untuk lingkup institusi atau Tidak Berlaku untuk prestasi tanpa tingkatan. Capaian wajib diisi sesuai bukti (maksimal 100 karakter), misalnya Best Paper atau Penerima Hibah."
           }
         }
       ]

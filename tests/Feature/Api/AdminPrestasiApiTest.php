@@ -2,6 +2,9 @@
 
 namespace Tests\Feature\Api;
 
+use App\BackendKel2\Workflow\BuatPrestasiSaatKegiatanSelesai;
+use App\BackendKel2\Workflow\KegiatanWorkflow;
+use App\BackendKel2\Workflow\StatusChanged;
 use App\Models\Dosen;
 use App\Models\JenisDokumen;
 use App\Models\JenisKegiatan;
@@ -191,6 +194,19 @@ class AdminPrestasiApiTest extends TestCase
             ]);
     }
 
+    public function test_form_admin_hanya_menyediakan_tautan_bukti(): void
+    {
+        $opsi = $this->sebagai()->getJson(self::API.'/opsi')->assertOk()->json('data');
+        $this->withViewErrors([])->view('admin.partials.prestasi-form', $opsi + [
+            'action' => route('admin.prestasi.store'),
+            'method' => 'POST',
+            'prestasi' => null,
+        ])->assertSee('Google Drive atau OneDrive')
+            ->assertSee('id="link-dokumen"', false)
+            ->assertDontSee('Foto Dokumentasi Prestasi')
+            ->assertDontSee('type="file"', false);
+    }
+
     public function test_opsi_autocomplete_menggunakan_data_prestasi_sebelumnya(): void
     {
         $this->buatPrestasi();
@@ -215,6 +231,34 @@ class AdminPrestasiApiTest extends TestCase
         $this->sebagai('mahasiswa')
             ->postJson(self::API, [])
             ->assertForbidden();
+    }
+
+    public function test_kegiatan_tanpa_tingkat_tidak_dianggap_nasional(): void
+    {
+        $kegiatan = $this->buatKegiatanPrestasi('selesai', 'Publikasi');
+        $event = new StatusChanged($kegiatan, KegiatanWorkflow::KEY, 'diterima', 'selesai', null, null);
+        (new BuatPrestasiSaatKegiatanSelesai)->handle($event);
+        $this->assertDatabaseHas('prestasi', ['id_kegiatan' => $kegiatan->getKey(), 'tingkat_kejuaraan' => 'tidak berlaku']);
+    }
+
+    public function test_admin_mengelola_prestasi_nonlomba_dosen(): void
+    {
+        $payload = $this->payloadUpdate($this->pengguna('dosen')->id_user);
+        $payload['nama_lomba'] = 'Hibah Riset';
+        $payload['tingkat'] = 'Tidak Berlaku';
+        $payload['capaian'] = 'Penerima Hibah';
+        unset($payload['kategori'], $payload['deskripsi']);
+
+        $this->sebagai()->getJson(self::API.'/opsi')->assertOk()
+            ->assertJsonPath('data.tingkatList', ['Internal', 'Kabupaten/Kota', 'Provinsi', 'Nasional', 'Internasional', 'Tidak Berlaku']);
+        $this->postJson(self::API, $payload)->assertCreated();
+        $id = Prestasi::where('nama_lomba', 'Hibah Riset')->sole()->getKey();
+        $this->getJson(self::API.'/'.$id)->assertOk()->assertJsonPath('data.tampilan.tingkat', 'Tidak Berlaku');
+        $payload['tingkat'] = 'Internal';
+        $this->putJson(self::API.'/'.$id, $payload)->assertOk();
+        $this->assertDatabaseHas('prestasi', ['id_prestasi' => $id, 'tingkat_kejuaraan' => 'internal']);
+        $payload['capaian'] = str_repeat('a', 101);
+        $this->postJson(self::API, $payload)->assertUnprocessable()->assertJsonValidationErrors('capaian');
     }
 
     public function test_admin_berhasil_menambahkan_prestasi_mandiri(): void
@@ -256,25 +300,28 @@ class AdminPrestasiApiTest extends TestCase
         ]);
     }
 
-    public function test_admin_can_attach_photo_without_a_drive_link(): void
+    public function test_admin_rejects_new_uploads_even_with_a_valid_link_and_retains_legacy_photos(): void
     {
         Storage::fake('public');
         $pemilik = $this->pengguna('mahasiswa');
         $payload = $this->payloadUpdate($pemilik->id_user);
-        $payload['dokumen'] = [];
         $payload['foto'] = [UploadedFile::fake()->image('foto-prestasi.jpg')];
 
         $this->sebagai()
             ->withHeader('Accept', 'application/json')
             ->post(self::API, $payload)
-            ->assertCreated();
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('foto');
+        $this->assertSame([], Storage::disk('public')->allFiles());
 
-        $prestasi = Prestasi::where('id_user', $pemilik->id_user)->sole();
-        $bukti = $prestasi->buktiPrestasi()->sole();
-        $this->assertSame('Dokumentasi kegiatan', $bukti->jenisDokumen->nama_jenis_dokumen);
-        Storage::disk('public')->assertExists($bukti->link);
+        $prestasi = $this->buatPrestasi();
+        $bukti = $prestasi->buktiPrestasi()->create([
+            'id_jenis_dokumen' => JenisDokumen::firstOrCreate(['nama_jenis_dokumen' => 'Dokumentasi kegiatan'])->getKey(),
+            'link' => UploadedFile::fake()->image('lama.jpg')->store('bukti-prestasi', 'public'),
+            'nama_file' => 'lama.jpg',
+        ]);
 
-        $payload = $this->payloadUpdate($pemilik->id_user);
+        $payload = $this->payloadUpdate($prestasi->id_user);
         $payload['dokumen'] = [];
         $payload['dokumen_pertahankan'] = [$bukti->getKey()];
         $this->putJson(self::API.'/'.$prestasi->getKey(), $payload)
