@@ -95,6 +95,78 @@ class DosenRoutesTest extends TestCase
         $this->assertDatabaseHas('kegiatan', ['id_kegiatan' => $id, 'nama_kegiatan' => 'Seminar baru']);
     }
 
+    public function test_edit_draft_melengkapi_proposal_sebelum_diajukan_ke_admin(): void
+    {
+        Storage::fake('public');
+        $this->loginDosen();
+        $jenis = DB::table('jenis_kegiatan')->insertGetId(['nama_jenis_kegiatan' => 'Kegiatan Dosen'], 'id_jenis_kegiatan');
+        $kategori = DB::table('kategori')->insertGetId(['nama_kategori' => 'Penelitian', 'id_jenis_kegiatan' => $jenis, 'kebutuhan' => 'surat'], 'id_kategori');
+        $proposal = DB::table('isian_kategori')->insertGetId([
+            'id_kategori' => $kategori, 'input' => 'dokumen_proposal', 'jenis_input' => 'berkas', 'aturan' => 'NOT NULL',
+        ], 'id_isian_kategori');
+        $id = DB::table('kegiatan')->insertGetId(['id_user' => auth()->id(), 'id_kategori' => $kategori, 'nama_kegiatan' => 'Riset awal'], 'id_kegiatan');
+        $show = route('pengajuan.dosen.show', $id);
+        $edit = route('dosen.kegiatan.edit', [$id, 'asal' => 'pengajuan']);
+        $update = route('dosen.kegiatan.update', $id);
+        $ajukan = "/api/v1/dosen/pengajuan/$id/ajukan";
+
+        $this->postJson($ajukan)->assertUnprocessable()->assertJsonValidationErrors('isian.dokumen_proposal');
+        $this->get(route('pengajuan.dosen'))->assertOk()->assertSee('Edit Draft');
+        $this->get($show)->assertOk()->assertSee('Edit Draft')->assertSee($edit);
+        $this->get($edit)->assertOk()->assertSee('Riset awal')->assertSee("detail_files[$proposal]")->assertSee($show);
+        $form = ['nama_kegiatan' => 'Riset baru', 'asal' => 'pengajuan'];
+        $this->put($update, $form + ['detail_files' => [$proposal => UploadedFile::fake()->create('salah.exe')]])
+            ->assertSessionHasErrors("detail_files.$proposal");
+        $this->assertDatabaseHas('kegiatan', ['id_kegiatan' => $id, 'nama_kegiatan' => 'Riset awal']);
+        $this->put($update, $form + ['detail_files' => [$proposal => UploadedFile::fake()->create('proposal.pdf', 20, 'application/pdf')]])
+            ->assertRedirect($show);
+        $this->assertDatabaseCount('timeline', 0);
+        $detail = DB::table('detail_kegiatan')->where('id_kegiatan', $id)->sole();
+        $this->assertEquals($proposal, $detail->id_isian_kategori);
+        Storage::disk('public')->assertExists($detail->isian);
+        $this->assertDatabaseHas('dokumen', ['id_kegiatan' => $id, 'id_detail_kegiatan' => $detail->id_detail_kegiatan, 'nama_file' => 'proposal.pdf']);
+        $this->get($edit)->assertOk()->assertSee('Riset baru')->assertSee('proposal.pdf');
+        $this->put($update, $form + ['detail_files' => [$proposal => UploadedFile::fake()->create('pengganti.pdf', 20, 'application/pdf')]])
+            ->assertRedirect($show);
+        $this->assertDatabaseHas('dokumen', ['id_detail_kegiatan' => $detail->id_detail_kegiatan, 'nama_file' => 'pengganti.pdf']);
+        $this->put($update, $form)->assertRedirect($show);
+        $this->assertDatabaseCount('dokumen', 1);
+        $this->postJson($ajukan)->assertCreated();
+        $this->get($edit)->assertForbidden();
+        $this->put($update, $form)->assertForbidden();
+    }
+
+    public function test_edit_draft_memvalidasi_pilihan_dan_menjaga_kepemilikan(): void
+    {
+        Storage::fake('public');
+        $this->loginDosen();
+        $owner = auth()->user();
+        $jenis = DB::table('jenis_kegiatan')->insertGetId(['nama_jenis_kegiatan' => 'Kegiatan Dosen'], 'id_jenis_kegiatan');
+        $kategori = DB::table('kategori')->insertGetId(['nama_kategori' => 'Penelitian', 'id_jenis_kegiatan' => $jenis, 'kebutuhan' => 'surat'], 'id_kategori');
+        $skim = DB::table('skim')->insertGetId(['nama_skim' => 'Penelitian Dasar'], 'id_skim');
+        $field = DB::table('isian_kategori')->insertGetId(['id_kategori' => $kategori, 'input' => 'Skim', 'jenis_input' => 'skim'], 'id_isian_kategori');
+        $judul = DB::table('isian_kategori')->insertGetId(['id_kategori' => $kategori, 'input' => 'ringkasan', 'jenis_input' => 'paragraf', 'jumlah_isian' => 0], 'id_isian_kategori');
+        $id = DB::table('kegiatan')->insertGetId(['id_user' => $owner->getKey(), 'id_kategori' => $kategori, 'nama_kegiatan' => 'Riset awal'], 'id_kegiatan');
+        $edit = route('dosen.kegiatan.edit', [$id, 'asal' => 'pengajuan']);
+        $update = route('dosen.kegiatan.update', $id);
+        $form = ['nama_kegiatan' => 'Riset baru', 'asal' => 'pengajuan'];
+        $this->actingAs(User::factory()->create(['id_role' => 3, 'status' => true]))->get($edit)->assertForbidden();
+        $this->put($update, $form)->assertForbidden();
+        $link = DB::table('isian_kategori')->insertGetId(['id_kategori' => $kategori, 'input' => 'Dokumen Proposal', 'jenis_input' => 'tautan'], 'id_isian_kategori');
+        $peserta = DB::table('isian_kategori')->insertGetId(['id_kategori' => $kategori, 'input' => 'Kepesertaan', 'jenis_input' => 'kepesertaan'], 'id_isian_kategori');
+        $this->actingAs($owner)->get($edit)->assertOk()->assertSee('Penelitian Dasar')->assertSee('Dokumen Proposal')->assertSee('Individu');
+        $this->put($update, $form + ['detail' => [$link => 'invalid', $peserta => 'Lainnya']])
+            ->assertSessionHasErrors(["detail.$link", "detail.$peserta"]);
+        $this->put($update, $form + ['detail' => [$field => '99999']])->assertSessionHasErrors("detail.$field");
+        $this->put($update, $form + [
+            'detail' => [$field => (string) $skim, $judul => 'Ringkasan baru', $link => 'https://example.test/proposal', $peserta => 'Tim'],
+            'lampiran' => UploadedFile::fake()->create('pendukung.pdf', 20, 'application/pdf'),
+        ])->assertRedirect(route('pengajuan.dosen.show', $id));
+        $this->get($edit)->assertOk()->assertSee('Ringkasan baru')->assertSee('pendukung.pdf')->assertSee('https://example.test/proposal');
+        $this->assertDatabaseHas('kegiatan', ['id_kegiatan' => $id, 'id_skim' => $skim]);
+        $this->assertDatabaseHas('detail_kegiatan', ['id_kegiatan' => $id, 'id_isian_kategori' => $field, 'isian' => $skim]);
+    }
+
     public function test_dosen_dashboard_has_its_own_route_and_view(): void
     {
         $this->loginDosen();

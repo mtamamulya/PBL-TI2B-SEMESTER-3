@@ -45,16 +45,23 @@
         <div x-show="!loading && !galatMuat" x-cloak class="flex flex-col gap-5">
             <template x-for="k in tampil" :key="k.id">
                 <article class="flex flex-col gap-5 rounded-lg border border-gray-200 p-4">
-                    <div class="flex items-start justify-between gap-3">
+                    <div class="flex flex-wrap items-start justify-between gap-3">
                         <div class="flex min-w-0 flex-col gap-2 text-[15px]">
                             <h2 class="text-lg font-semibold" x-text="k.judul"></h2>
                             <p>Diajukan oleh <span class="font-semibold" x-text="k.oleh"></span></p>
                             <p><span x-text="k.kategori"></span> <span x-show="k.tanggal" x-text="(k.status === 'Draft' ? '· Dibuat ' : '· Diajukan ') + k.tanggal"></span></p>
                         </div>
 
-                        <div class="flex shrink-0 items-center gap-3">
+                        <div class="flex flex-wrap items-center gap-3">
                             <span :class="warnaBadge[k.status]" class="rounded-md px-2 py-0.5 text-xs"
                                   x-text="k.status"></span>
+                            <template x-if="k.status === 'Draft'">
+                                <a :href="`{{ url('/dosen/kegiatan') }}/${k.id}/edit?asal=pengajuan`"
+                                   :aria-label="`Edit draft ${k.judul}`"
+                                   class="flex h-9 items-center rounded-md border border-brand px-4 text-brand hover:bg-blue-50">
+                                    Edit Draft
+                                </a>
+                            </template>
                             <a :href="`{{ url('/pengajuan/dosen') }}/${k.id}`"
                                :aria-label="`Tinjau ${k.judul}`"
                                class="flex h-9 items-center rounded-md bg-brand px-4 text-base text-white hover:bg-blue-700">
