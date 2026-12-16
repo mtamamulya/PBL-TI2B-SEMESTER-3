@@ -11,7 +11,9 @@ use App\Models\Prestasi;
 use App\Models\Timeline;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class AdminPrestasiApiTest extends TestCase
@@ -252,6 +254,32 @@ class AdminPrestasiApiTest extends TestCase
             'capaian' => 'Juara 1',
             'jenis_prestasi' => 'akademik',
         ]);
+    }
+
+    public function test_admin_can_attach_photo_without_a_drive_link(): void
+    {
+        Storage::fake('public');
+        $pemilik = $this->pengguna('mahasiswa');
+        $payload = $this->payloadUpdate($pemilik->id_user);
+        $payload['dokumen'] = [];
+        $payload['foto'] = [UploadedFile::fake()->image('foto-prestasi.jpg')];
+
+        $this->sebagai()
+            ->withHeader('Accept', 'application/json')
+            ->post(self::API, $payload)
+            ->assertCreated();
+
+        $prestasi = Prestasi::where('id_user', $pemilik->id_user)->sole();
+        $bukti = $prestasi->buktiPrestasi()->sole();
+        $this->assertSame('Dokumentasi kegiatan', $bukti->jenisDokumen->nama_jenis_dokumen);
+        Storage::disk('public')->assertExists($bukti->link);
+
+        $payload = $this->payloadUpdate($pemilik->id_user);
+        $payload['dokumen'] = [];
+        $payload['dokumen_pertahankan'] = [$bukti->getKey()];
+        $this->putJson(self::API.'/'.$prestasi->getKey(), $payload)
+            ->assertOk();
+        Storage::disk('public')->assertExists($bukti->link);
     }
 
     public function test_post_menolak_data_tidak_valid(): void

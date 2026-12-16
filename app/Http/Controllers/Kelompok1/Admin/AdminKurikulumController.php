@@ -36,6 +36,11 @@ class AdminKurikulumController extends Controller
         return view($this->tampilan, compact('kurikulum'));
     }
 
+    public function opsiAngkatan(Request $request): JsonResponse
+    {
+        return response()->json(ApiClient::pengguna()->get(self::API.'/opsi-angkatan', $request->only('id_prodi')));
+    }
+
     public function store(Request $request): JsonResponse
     {
         $hasil = ApiClient::pengguna()->post(self::API, $this->payload($request), $this->berkas($request));
@@ -68,6 +73,7 @@ class AdminKurikulumController extends Controller
     private function payload(Request $request): array
     {
         return [
+            ...$request->only('angkatan', 'angkatan_awal', 'pindah_dari', 'konfirmasi'),
             'nama_kurikulum' => $request->input('name'),
             'deskripsi' => $request->input('description'),
             'tahun_terbit' => $request->input('year'),
@@ -84,6 +90,8 @@ class AdminKurikulumController extends Controller
     public static function untukView(array $k): array
     {
         return [
+            'id_prodi' => $k['id_prodi'],
+            'angkatan' => $k['angkatan'] ?? [],
             'id' => (string) $k['id_kurikulum'],
             'name' => (string) $k['nama_kurikulum'],
             'description' => (string) ($k['deskripsi'] ?? ''),

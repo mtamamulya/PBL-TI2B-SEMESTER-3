@@ -42,7 +42,7 @@
                             @foreach (collect($kategori)->groupBy(fn ($k) => $k['jenis'] ?? 'Lainnya') as $jenis => $items)
                                 <optgroup label="{{ $jenis }}">
                                     @foreach ($items as $k)
-                                        <option value="{{ $k['id_kategori'] }}" data-jenis="{{ $jenis }}" @selected((string) old('id_kategori') === (string) $k['id_kategori'])>{{ $k['nama_kategori'] }}</option>
+                                        <option value="{{ $k['id_kategori'] }}" data-jenis="{{ $jenis }}" @disabled(!$k['langsung']) @selected($k['langsung'] && (string) old('id_kategori') === (string) $k['id_kategori'])>{{ $k['nama_kategori'] }}{{ $k['langsung'] ? '' : ' (Butuh surat)' }}</option>
                                     @endforeach
                                 </optgroup>
                             @endforeach
@@ -50,7 +50,19 @@
                         {!! $chev !!}
                     </div>
                     @error('id_kategori') <p class="{{ $error }}">{{ $message }}</p> @enderror
-                    @if (empty($kategori)) <p class="{{ $error }}">Belum ada kategori kegiatan. Buat dulu di menu Kategori Kegiatan.</p> @endif
+                    @if (!collect($kategori)->contains('langsung', true))
+                        <p class="text-sm text-[#52525B]">
+                            Belum ada kategori "Langsung kegiatan".
+                            @if (request()->routeIs('admin.*'))
+                                <a class="font-medium text-[#1B65DB] underline" href="{{ route('admin.kegiatan.kategori-kegiatan.create', ['kebutuhan' => 'kegiatan']) }}">Tambah kategori langsung</a>
+                            @else
+                                Minta admin menambahkan kategori tersebut.
+                            @endif
+                        </p>
+                    @endif
+                    @if (collect($kategori)->contains('langsung', false))
+                        <p class="text-sm text-[#52525B]">Kategori "Butuh surat" harus melalui pengajuan dan persetujuan terlebih dahulu.</p>
+                    @endif
                 </div>
 
                 <div class="flex min-w-0 flex-col gap-2">
@@ -371,7 +383,7 @@
         $('muatUlangIsian').classList.add('hidden');
         if (!pulihkan) $('galatIsianKategori').hidden = true;
         wadah.replaceChildren();
-        status.textContent = id ? 'Memuat isian kategori…' : 'Pilih kategori untuk melihat isiannya.';
+        status.textContent = id ? 'Memuat isian kategori…' : (selKategori.querySelector('option:enabled:not([value=""])') ? 'Pilih kategori untuk melihat isiannya.' : '');
         if (!id) return;
 
         try {

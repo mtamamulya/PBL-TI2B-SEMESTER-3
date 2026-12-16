@@ -9,7 +9,11 @@ use Illuminate\Support\Facades\Route;
 Route::get('prodi/profil', [ProfilProdiController::class, 'show'])->name('api.prodi.profil.show');
 Route::get('prodi/fasilitas', [FasilitasProdiController::class, 'index'])->name('api.prodi.fasilitas.index');
 
+Route::get('prodi/profil/ketua', [ProfilProdiController::class, 'ketua'])
+    ->middleware(['auth:sanctum', PeranApi::class.':1,2'])->name('api.prodi.profil.ketua');
+
 Route::middleware(['auth:sanctum', PeranApi::class.':1'])->group(function () {
+    Route::put('prodi/profil/ketua', [ProfilProdiController::class, 'simpanKetua'])->name('api.prodi.profil.ketua.update');
     Route::put('prodi/profil', [ProfilProdiController::class, 'update'])->name('api.prodi.profil.update');
     Route::post('prodi/profil/logo', [ProfilProdiController::class, 'unggahLogo'])->name('api.prodi.profil.logo.store');
     Route::delete('prodi/profil/logo/{jenis}', [ProfilProdiController::class, 'hapusLogo'])

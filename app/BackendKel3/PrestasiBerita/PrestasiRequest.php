@@ -43,9 +43,13 @@ class PrestasiRequest extends FormRequest
             'anggota.*.id_user' => ['nullable', 'integer', 'exists:users,id_user'],
             'anggota.*.nama' => ['nullable', 'string', 'max:100'],
             'anggota.*.peran' => ['nullable', 'string'],
-            'dokumen' => ["{$required}", 'array', 'min:1'],
+            'dokumen' => ['nullable', 'array', 'max:5'],
             'dokumen.*.jenis' => ["{$required}", 'string', 'max:100'],
             'dokumen.*.tautan' => ["{$required}", 'url:http,https', 'max:2048'],
+            'foto' => ['nullable', 'array', 'max:5'],
+            'foto.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
+            'foto_pertahankan' => ['nullable', 'array', 'max:5'],
+            'foto_pertahankan.*' => ['integer'],
         ];
     }
 
@@ -62,9 +66,10 @@ class PrestasiRequest extends FormRequest
             'tanggal_selesai.after_or_equal' => 'Tanggal selesai harus sama atau setelah tanggal mulai.',
             'capaian.required' => 'Capaian wajib diisi.',
             'bentuk.required' => 'Bentuk partisipasi wajib dipilih.',
-            'dokumen.required' => 'Minimal 1 bukti dokumen wajib dilampirkan.',
-            'dokumen.min' => 'Minimal 1 bukti dokumen wajib dilampirkan.',
             'dokumen.*.tautan.url' => 'Tautan dokumen harus URL valid (http/https).',
+            'foto.*.image' => 'Lampiran harus berupa foto.',
+            'foto.*.mimes' => 'Foto harus berformat JPG, PNG, atau WebP.',
+            'foto.*.max' => 'Ukuran setiap foto maksimal 4 MB.',
         ];
     }
 }

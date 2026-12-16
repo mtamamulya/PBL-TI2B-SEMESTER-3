@@ -3,6 +3,19 @@
 @section('title', $record->kegiatan?->nama_kegiatan ?? $record->nama_lomba)
 
 @section('content')
+@php
+    $fotoPrestasi = $record->buktiPrestasi->first(function ($bukti) {
+        $link = (string) $bukti->link;
+        if (!str_starts_with($link, 'bukti-prestasi/') && !preg_match('~^https?://~i', $link)) {
+            return false;
+        }
+
+        $path = parse_url($link, PHP_URL_PATH) ?: $link;
+        $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+
+        return in_array($extension, ['jpg', 'jpeg', 'png', 'webp'], true);
+    });
+@endphp
 <div class="min-h-screen bg-white text-black" style="font-family: 'Plus Jakarta Sans', sans-serif;">
     <x-navbar-publik />
 
@@ -31,10 +44,16 @@
             <div class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_400px]">
                 <article class="flex min-w-0 flex-col gap-6">
                     <div class="flex min-h-[220px] items-center justify-center rounded-xl bg-[#E4EDFB] text-[#2277FF] sm:min-h-[320px]">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="88" height="88" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z" />
-                            <path d="M7 6H4v2a4 4 0 0 0 4 4M17 6h3v2a4 4 0 0 1-4 4" />
-                        </svg>
+                        @if ($fotoPrestasi)
+                            <img src="{{ \App\Support\PrestasiPhotoStorage::url($fotoPrestasi->link) }}"
+                                 alt="Foto dokumentasi {{ $record->nama_lomba }}"
+                                 class="h-full max-h-[480px] w-full rounded-xl object-contain">
+                        @else
+                            <svg xmlns="http://www.w3.org/2000/svg" width="88" height="88" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z" />
+                                <path d="M7 6H4v2a4 4 0 0 0 4 4M17 6h3v2a4 4 0 0 1-4 4" />
+                            </svg>
+                        @endif
                     </div>
 
                     @if ($record->deskripsi)
@@ -47,7 +66,7 @@
                         <h2 class="text-xl font-bold text-[#071E38]">Bukti Prestasi</h2>
                         <div class="mt-3 flex flex-col divide-y divide-[#E6E9EE] rounded-xl border border-[#E6E9EE] px-4">
                             @forelse ($record->buktiPrestasi as $bukti)
-                                <a href="{{ $bukti->link }}" target="_blank" rel="noopener noreferrer"
+                                <a href="{{ \App\Support\PrestasiPhotoStorage::url($bukti->link) }}" target="_blank" rel="noopener noreferrer"
                                    class="flex flex-wrap items-center justify-between gap-2 py-4 text-sm text-[#2277FF] hover:underline">
                                     <span class="font-semibold">{{ $bukti->nama_file ?: $bukti->jenisDokumen?->nama_jenis_dokumen ?: 'Dokumen bukti' }}</span>
                                     <span>{{ $bukti->jenisDokumen?->nama_jenis_dokumen }}</span>

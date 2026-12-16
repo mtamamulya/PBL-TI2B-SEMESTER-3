@@ -103,7 +103,9 @@ class PengajaranTest extends TestCase
         $kaprodi = User::factory()->create(['id_role' => 2, 'status' => true]);
         $dosen = $this->dosen();
         $mk = $this->matkul();
-        DB::table('kurikulum')->where('id_prodi', $this->prodi->getKey())->update(['tahun_terbit' => 2024]);
+        DB::table('kurikulum_angkatan')->insert([
+            'id_prodi' => $this->prodi->getKey(), 'id_kurikulum' => $mk->mataKuliah->id_kurikulum, 'angkatan' => 2024,
+        ]);
         $kelas = $this->rombel();
         $periode = $this->ta->getKey();
         $data = ['id_tahun_akademik' => $periode, 'angkatan' => 2024, 'id_mk' => $mk->id_mk, 'jumlah_pertemuan' => 16];

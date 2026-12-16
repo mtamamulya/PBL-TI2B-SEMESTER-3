@@ -390,6 +390,33 @@ class PenggantiPengajaranTest extends TestCase
         ]);
     }
 
+    public function test_pindah_kurikulum_mengubah_opsi_tanpa_mengubah_paket_dan_pengampu(): void
+    {
+        $s = $this->siapkanSkenario();
+        Sanctum::actingAs($s['kaprodi']);
+        $prodi = $s['mk']->kurikulum->id_prodi;
+        $asal = $s['mk']->id_kurikulum;
+        $periode = $s['taAktif']->getKey();
+        DB::table('prodi')->where('id_prodi', $prodi)->update(['kode_prodi' => 'TI']);
+        $s['mahasiswa']->update(['tahun_masuk' => 2026]);
+        $query = "?id_tahun_akademik={$periode}&angkatan=2026";
+        $this->getJson($this->base.'/opsi'.$query)->assertOk()
+            ->assertJsonPath('data.id_kurikulum', null)->assertJsonCount(0, 'data.mata_kuliah')
+            ->assertJsonCount(2, 'data.kelas');
+        DB::table('kurikulum_angkatan')->insert(['id_prodi' => $prodi, 'id_kurikulum' => $asal, 'angkatan' => 2026]);
+        $this->getJson($this->base.'/opsi'.$query)->assertOk()->assertJsonPath('data.mata_kuliah.0.id_mk', $s['mk']->getKey());
+        $tujuan = DB::table('kurikulum')->insertGetId(['id_prodi' => $prodi, 'nama_kurikulum' => 'Baru', 'status' => true]);
+        $this->postJson("/api/v1/kurikulum/{$tujuan}/pindah-angkatan", [
+            'angkatan' => 2026, 'id_kurikulum_asal' => $asal, 'konfirmasi' => true,
+        ])->assertOk();
+        $this->getJson($this->base.'/opsi'.$query)->assertOk()
+            ->assertJsonPath('data.id_kurikulum', $tujuan)->assertJsonCount(0, 'data.mata_kuliah');
+        $this->getJson($this->base.'/paket'.$query)->assertOk()->assertJsonPath('data.0.id', $s['idPaket']);
+        $this->assertDatabaseHas('enrollment_kelas_mata_kuliah', [
+            'id_paket' => $s['idPaket'], 'id_dosen' => $s['dosenUtama']->getKey(), 'aktif' => true,
+        ]);
+    }
+
     public function test_pengampu_paket_berlaku_sebelum_dan_sesudah_ada_kelas(): void
     {
         $s = $this->siapkanSkenario();
@@ -417,7 +444,10 @@ class PenggantiPengajaranTest extends TestCase
         $b = DB::table($tabel)->where('id_paket', $paket)->sole();
         $this->assertEquals($utama, $b->id_dosen);
 
-        DB::table('kurikulum')->where('id_kurikulum', $s['mk']->id_kurikulum)->update(['tahun_terbit' => 2024]);
+        DB::table('kurikulum_angkatan')->insert([
+            'id_prodi' => $s['mk']->kurikulum->id_prodi,
+            'id_kurikulum' => $s['mk']->id_kurikulum, 'angkatan' => 2026,
+        ]);
         $mk = $s['mk']->replicate();
         $mk->kode_mk = 'TRK211';
         $mk->nama_mk = 'Interoperabilitas';

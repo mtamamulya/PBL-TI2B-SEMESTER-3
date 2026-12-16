@@ -14,12 +14,14 @@ use App\Models\Prestasi;
 use App\Models\User;
 use App\Support\ApiException;
 use App\Support\PanggilApiWeb;
+use App\Support\PrestasiPhotoStorage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
+use Throwable;
 
 class MahasiswaController extends Controller
 {
@@ -467,7 +469,7 @@ class MahasiswaController extends Controller
                         'id' => (int) $bukti->getKey(),
                         'jenis' => $bukti->jenisDokumen?->nama_jenis_dokumen ?? 'Dokumen bukti',
                         'nama' => $bukti->nama_file,
-                        'url' => $bukti->link,
+                        'url' => PrestasiPhotoStorage::url($bukti->link),
                     ])->all(),
                     'ditag' => (int) $record->id_user !== (int) $user?->getKey(),
                     'pembuat' => $pembuat,
@@ -595,7 +597,7 @@ class MahasiswaController extends Controller
                 'jenis' => $bukti->jenisDokumen?->nama_jenis_dokumen ?? 'Dokumen bukti',
                 'nama' => $bukti->nama_file,
                 'ukuran' => '',
-                'url' => $bukti->link,
+                'url' => PrestasiPhotoStorage::url($bukti->link),
             ])->all(),
         ]);
 
@@ -618,7 +620,9 @@ class MahasiswaController extends Controller
         $record = Prestasi::query()
             ->where('created_by', $request->user()->getKey())
             ->findOrFail($prestasi);
+        $photoPaths = PrestasiPhotoStorage::localPaths($record);
         $record->delete();
+        PrestasiPhotoStorage::deleteUnreferenced($photoPaths);
 
         return redirect()->route('mahasiswa.prestasi')->with('status', 'Prestasi berhasil dihapus.');
     }
@@ -676,6 +680,8 @@ class MahasiswaController extends Controller
             'dokumen_pertahankan.*' => ['integer'],
             'dokumen_hapus' => ['nullable', 'array'],
             'dokumen_hapus.*' => ['integer'],
+            'foto' => ['nullable', 'array', 'max:5'],
+            'foto.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
         ], [
             'required' => ':attribute wajib diisi.',
             'required_if' => ':attribute wajib diisi.',
@@ -763,10 +769,13 @@ class MahasiswaController extends Controller
             }
 
             $jumlahDipertahankan = count($dokumenDipertahankan);
-            if ($jumlahDokumenBaru + $jumlahDipertahankan === 0) {
-                $validator->errors()->add('dokumen', 'Tambahkan minimal satu tautan bukti prestasi.');
-            } elseif ($jumlahDokumenBaru + $jumlahDipertahankan > 5) {
-                $validator->errors()->add('dokumen', 'Maksimal 5 dokumen.');
+            $fotoBaru = $request->file('foto', []);
+            $jumlahFotoBaru = is_array($fotoBaru) ? count($fotoBaru) : 1;
+            $jumlahBukti = $jumlahDokumenBaru + $jumlahDipertahankan + $jumlahFotoBaru;
+            if ($jumlahBukti === 0) {
+                $validator->errors()->add('dokumen', 'Tambahkan minimal satu bukti prestasi berupa tautan atau foto.');
+            } elseif ($jumlahBukti > 5) {
+                $validator->errors()->add('foto', 'Maksimal 5 bukti prestasi.');
             }
         });
 
@@ -803,53 +812,64 @@ class MahasiswaController extends Controller
             'form_data' => $formData,
         ];
         $dokumenDipertahankan = $data['dokumen_pertahankan'] ?? [];
+        $oldPhotoPaths = $record ? PrestasiPhotoStorage::localPaths($record) : [];
+        $newPhotoPaths = [];
 
-        DB::transaction(function () use ($data, $attributes, $record, $dokumenDipertahankan) {
-            if ($record) {
-                $record->update($attributes);
-                $record->buktiPrestasi()
-                    ->whereNotIn('id_bukti_prestasi', $dokumenDipertahankan)
-                    ->delete();
-            } else {
-                $record = Prestasi::create($attributes);
-            }
-
-            if ($data['sumber'] === 'mandiri' && $data['bentuk'] === 'Tim') {
-                $daftarAnggota = collect($data['anggota'])
-                    ->map(function (array $anggota) {
-                        $idUser = DB::table('mahasiswa')
-                            ->whereRaw('LOWER(nama) = ?', [mb_strtolower(trim($anggota['nama']))])
-                            ->value('id_user');
-
-                        return ['id_user' => (int) $idUser, 'peran' => 'anggota'];
-                    })
-                    ->push(['id_user' => (int) $record->id_user, 'peran' => 'ketua'])
-                    ->all();
-
-                AnggotaKegiatan::simpanDaftar($record, $daftarAnggota);
-            } else {
-                DB::table('anggota_kegiatan')->where('id_prestasi', $record->getKey())->delete();
-            }
-
-            foreach ($data['dokumen'] ?? [] as $dokumen) {
-                if (blank($dokumen['url'] ?? null) || blank($dokumen['jenis'] ?? null)) {
-                    continue;
+        try {
+            DB::transaction(function () use ($data, $attributes, $record, $dokumenDipertahankan, &$newPhotoPaths) {
+                if ($record) {
+                    $record->update($attributes);
+                    $record->buktiPrestasi()
+                        ->whereNotIn('id_bukti_prestasi', $dokumenDipertahankan)
+                        ->delete();
+                } else {
+                    $record = Prestasi::create($attributes);
                 }
 
-                $jenis = JenisDokumen::firstOrCreate([
-                    'nama_jenis_dokumen' => $dokumen['jenis'],
-                ]);
-                $namaDokumen = trim((string) ($dokumen['nama'] ?? ''));
-                if ($namaDokumen === '') {
-                    $namaDokumen = basename(parse_url($dokumen['url'], PHP_URL_PATH) ?? '') ?: $dokumen['jenis'];
+                if ($data['sumber'] === 'mandiri' && $data['bentuk'] === 'Tim') {
+                    $daftarAnggota = collect($data['anggota'])
+                        ->map(function (array $anggota) {
+                            $idUser = DB::table('mahasiswa')
+                                ->whereRaw('LOWER(nama) = ?', [mb_strtolower(trim($anggota['nama']))])
+                                ->value('id_user');
+
+                            return ['id_user' => (int) $idUser, 'peran' => 'anggota'];
+                        })
+                        ->push(['id_user' => (int) $record->id_user, 'peran' => 'ketua'])
+                        ->all();
+
+                    AnggotaKegiatan::simpanDaftar($record, $daftarAnggota);
+                } else {
+                    DB::table('anggota_kegiatan')->where('id_prestasi', $record->getKey())->delete();
                 }
 
-                $record->buktiPrestasi()->create([
-                    'id_jenis_dokumen' => $jenis->getKey(),
-                    'link' => $dokumen['url'],
-                    'nama_file' => mb_substr($namaDokumen, 0, 255),
-                ]);
-            }
-        });
+                foreach ($data['dokumen'] ?? [] as $dokumen) {
+                    if (blank($dokumen['url'] ?? null) || blank($dokumen['jenis'] ?? null)) {
+                        continue;
+                    }
+
+                    $jenis = JenisDokumen::firstOrCreate([
+                        'nama_jenis_dokumen' => $dokumen['jenis'],
+                    ]);
+                    $namaDokumen = trim((string) ($dokumen['nama'] ?? ''));
+                    if ($namaDokumen === '') {
+                        $namaDokumen = basename(parse_url($dokumen['url'], PHP_URL_PATH) ?? '') ?: $dokumen['jenis'];
+                    }
+
+                    $record->buktiPrestasi()->create([
+                        'id_jenis_dokumen' => $jenis->getKey(),
+                        'link' => $dokumen['url'],
+                        'nama_file' => mb_substr($namaDokumen, 0, 255),
+                    ]);
+                }
+
+                $newPhotoPaths = PrestasiPhotoStorage::store($record, $data['foto'] ?? []);
+            });
+        } catch (Throwable $exception) {
+            PrestasiPhotoStorage::deleteUnreferenced($newPhotoPaths);
+            throw $exception;
+        }
+
+        PrestasiPhotoStorage::deleteUnreferenced($oldPhotoPaths);
     }
 }
