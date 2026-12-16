@@ -233,7 +233,7 @@ class PengajaranTest extends TestCase
             ->assertJsonPath('data.daftarKelas', ['2A']);
     }
 
-    public function test_pengganti_melihat_kelas_dan_pertemuannya_tanpa_mengubah_dokumen_pengampu(): void
+    public function test_pengganti_melihat_pertemuan_dan_mengelola_dokumen_selama_ditugaskan(): void
     {
         $utama = $this->dosen();
         $pengganti = $this->dosen('Pengganti');
@@ -252,11 +252,27 @@ class PengajaranTest extends TestCase
         $this->getJson($url)->assertOk()
             ->assertJsonPath('data.detail.dosen', $utama->nama)
             ->assertJsonPath('data.detail.pertemuan_pengganti', ['2', '6–7']);
-        $this->putJson($url, ['dokumen' => []])->assertNotFound();
+        $jenis = JenisDokumen::create(['nama_jenis_dokumen' => 'Materi']);
+        $materi = ['nama' => 'Materi 2', 'id_jenis_dokumen' => $jenis->getKey(), 'tautan' => 'https://example.test/2'];
+        $this->putJson($url, ['dokumen' => [$materi]])->assertOk();
+        $this->sebagai($utama)->getJson($url)->assertOk()->assertJsonPath('data.dokumen.0.nama', 'Materi 2');
+
+        $materi['tautan'] = 'https://example.test/2-revisi';
+        $this->sebagai($pengganti)->patchJson($url, [
+            'id_dosen' => $pengganti->getKey(),
+            'dokumen' => [$materi],
+        ])->assertOk();
+        $this->assertSame($utama->getKey(), $kelas->refresh()->id_dosen);
+        $this->getJson($url)->assertOk()->assertJsonPath('data.dokumen.0.tautan', $materi['tautan']);
+        $this->putJson($url, ['dokumen' => []])->assertOk();
+        $this->getJson($url)->assertOk()->assertJsonPath('data.dokumen', []);
+        $this->putJson($url, ['dokumen' => [$materi]])->assertOk();
 
         $kelas->pengganti()->where('id_dosen', $pengganti->getKey())->delete();
         $this->getJson(self::API)->assertOk()->assertJsonCount(0, 'data.pengajaran');
         $this->getJson($url)->assertNotFound();
+        $this->putJson($url, ['dokumen' => []])->assertNotFound();
+        $this->sebagai($utama)->getJson($url)->assertOk()->assertJsonPath('data.dokumen.0.tautan', $materi['tautan']);
     }
 
     public function test_form_options_return_lecturer_name_and_document_types(): void
