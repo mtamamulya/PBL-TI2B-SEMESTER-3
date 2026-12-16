@@ -59,6 +59,39 @@ class DokumenHasilTest extends TestCase
         $this->assertSame($terbaru->getKey(), $data[0]['id_dokumen']);
     }
 
+    public function test_dokumen_hasil_dengan_huruf_h_besar_tetap_muncul(): void
+    {
+        $user = $this->user();
+        $kegiatan = $this->kegiatan($user);
+        $hasil = $this->dokumen($kegiatan, 'Surat Hasil');
+
+        $this->actingAs($user, 'sanctum')->getJson("/api/v1/kegiatan/{$kegiatan->getKey()}/dokumen-hasil")
+            ->assertOk()
+            ->assertJsonPath('data.0.id_dokumen', $hasil->getKey());
+    }
+
+    public function test_dokumen_hasil_dengan_huruf_besar_semua_tetap_muncul(): void
+    {
+        $user = $this->user();
+        $kegiatan = $this->kegiatan($user);
+        $hasil = $this->dokumen($kegiatan, 'SURAT HASIL');
+
+        $this->actingAs($user, 'sanctum')->getJson("/api/v1/kegiatan/{$kegiatan->getKey()}/dokumen-hasil")
+            ->assertOk()
+            ->assertJsonPath('data.0.id_dokumen', $hasil->getKey());
+    }
+
+    public function test_dokumen_hasil_dengan_spasi_ujung_tetap_muncul(): void
+    {
+        $user = $this->user();
+        $kegiatan = $this->kegiatan($user);
+        $hasil = $this->dokumen($kegiatan, ' surat hasil ');
+
+        $this->actingAs($user, 'sanctum')->getJson("/api/v1/kegiatan/{$kegiatan->getKey()}/dokumen-hasil")
+            ->assertOk()
+            ->assertJsonPath('data.0.id_dokumen', $hasil->getKey());
+    }
+
     public function test_anggota_kegiatan_mendapat_dokumen_hasil(): void
     {
         $pemilik = $this->user();
@@ -139,6 +172,39 @@ class DokumenHasilTest extends TestCase
         $user = $this->user();
         $kegiatan = $this->kegiatan($user, 'diajukan');
         $hasil = $this->dokumen($kegiatan, JenisDokumenBaku::SURAT_HASIL);
+
+        $this->actingAs($user, 'sanctum')->deleteJson("/api/v1/kegiatan/{$kegiatan->getKey()}/dokumen/{$hasil->getKey()}")
+            ->assertForbidden()
+            ->assertJsonPath('success', false);
+    }
+
+    public function test_hapus_ditolak_untuk_dokumen_surat_hasil_dengan_huruf_h_besar(): void
+    {
+        $user = $this->user();
+        $kegiatan = $this->kegiatan($user, 'diajukan');
+        $hasil = $this->dokumen($kegiatan, 'Surat Hasil');
+
+        $this->actingAs($user, 'sanctum')->deleteJson("/api/v1/kegiatan/{$kegiatan->getKey()}/dokumen/{$hasil->getKey()}")
+            ->assertForbidden()
+            ->assertJsonPath('success', false);
+    }
+
+    public function test_hapus_ditolak_untuk_dokumen_surat_hasil_dengan_huruf_besar_semua(): void
+    {
+        $user = $this->user();
+        $kegiatan = $this->kegiatan($user, 'diajukan');
+        $hasil = $this->dokumen($kegiatan, 'SURAT HASIL');
+
+        $this->actingAs($user, 'sanctum')->deleteJson("/api/v1/kegiatan/{$kegiatan->getKey()}/dokumen/{$hasil->getKey()}")
+            ->assertForbidden()
+            ->assertJsonPath('success', false);
+    }
+
+    public function test_hapus_ditolak_untuk_dokumen_surat_hasil_dengan_spasi_ujung(): void
+    {
+        $user = $this->user();
+        $kegiatan = $this->kegiatan($user, 'diajukan');
+        $hasil = $this->dokumen($kegiatan, ' surat hasil ');
 
         $this->actingAs($user, 'sanctum')->deleteJson("/api/v1/kegiatan/{$kegiatan->getKey()}/dokumen/{$hasil->getKey()}")
             ->assertForbidden()

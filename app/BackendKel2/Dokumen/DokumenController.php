@@ -49,7 +49,7 @@ class DokumenController extends Controller
         $dokumen = $kegiatan->dokumen()
             ->reorder()
             ->with('jenisDokumen')
-            ->whereHas('jenisDokumen', fn ($query) => $query->where('nama_jenis_dokumen', JenisDokumenBaku::SURAT_HASIL))
+            ->whereHas('jenisDokumen', fn ($query) => $query->whereRaw('LOWER(TRIM(nama_jenis_dokumen)) = ?', [mb_strtolower(trim(JenisDokumenBaku::SURAT_HASIL))]))
             ->orderByDesc('id_dokumen')
             ->get()
             ->map(fn (Dokumen $d) => $this->bentuk($d));
@@ -67,7 +67,7 @@ class DokumenController extends Controller
         }
 
         $dokumen->load('jenisDokumen');
-        if ($dokumen->jenisDokumen?->nama_jenis_dokumen === JenisDokumenBaku::SURAT_HASIL) {
+        if (mb_strtolower(trim((string) $dokumen->jenisDokumen?->nama_jenis_dokumen)) === mb_strtolower(trim(JenisDokumenBaku::SURAT_HASIL))) {
             return ApiResponse::gagal('Dokumen Surat hasil tidak dapat dihapus melalui endpoint ini.', 403);
         }
 
