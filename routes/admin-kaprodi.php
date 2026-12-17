@@ -266,6 +266,7 @@ Route::prefix('admin')->middleware(AdminOnly::class)->group(function () use ($ru
     Route::get('/pengajuan', [AdminPengajuanController::class, 'index'])->name('admin.pengajuan');
     Route::get('/pengajuan/{id}', [AdminTinjauPengajuanController::class, 'show'])->name('admin.pengajuan.show');
     Route::post('/pengajuan/{id}/keputusan', [AdminTinjauPengajuanController::class, 'keputusan'])->name('admin.pengajuan.keputusan');
+    Route::put('/pengajuan/{id}/nomor-surat', [AdminTinjauPengajuanController::class, 'koreksiNomorSurat'])->whereNumber('id')->name('admin.pengajuan.nomor-surat');
 
     // Profil
     Route::get('/profil', [AdminProfilController::class, 'index'])->name('admin.profil');
@@ -308,6 +309,7 @@ Route::prefix('admin')->middleware(AdminOnly::class)->group(function () use ($ru
         'admin.berita',
         'admin.pengajuan.show',
         'admin.pengajuan.keputusan',
+        'admin.pengajuan.nomor-surat',
         'admin.akreditasi',
         'admin.profil',
         'admin.prestasi',

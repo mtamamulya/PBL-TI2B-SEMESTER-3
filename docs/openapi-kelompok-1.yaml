@@ -3203,6 +3203,38 @@ paths:
         '404':
           $ref: '#/components/responses/TidakDitemukan'
 
+  /admin/pengajuan/{id}/nomor-surat:
+    put:
+      tags: [Pengajuan Admin]
+      summary: Koreksi nomor surat sebelum tanda tangan Kaprodi
+      description: Khusus Admin saat status terkini direview. Hanya nomor surat yang diperbarui.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nomor_sk]
+              properties:
+                nomor_sk: {type: string, maxLength: 100}
+      responses:
+        '200':
+          description: Nomor surat berhasil dikoreksi.
+        '401':
+          $ref: '#/components/responses/TidakLogin'
+        '403':
+          $ref: '#/components/responses/DilarangPeran'
+        '404':
+          $ref: '#/components/responses/TidakDitemukan'
+        '409':
+          description: Pengajuan tidak sedang menunggu tanda tangan.
+        '422':
+          $ref: '#/components/responses/ValidasiGagal'
+
   /admin/pengajuan/{id}/keputusan:
     post:
       tags: [Pengajuan Admin]
@@ -5342,6 +5374,11 @@ components:
         aksi:
           type: string
           enum: [setujui, revisi, tolak]
+        nomor_sk_pratinjau:
+          type: string
+          nullable: true
+          maxLength: 100
+          description: Nomor surat saat pratinjau dibuka. Aksi setujui mengembalikan 409 jika nomor ini dikirim dan berbeda dari nomor terkini.
         catatan_revisi:
           type: string
           nullable: true
