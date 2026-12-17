@@ -9,7 +9,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 /**
- * Hapus kegiatan dosen / mahasiswa melalui API DELETE /admin/kegiatan/{id}.
+ * Hapus kegiatan dosen, mahasiswa, dan prodi melalui API DELETE /admin/kegiatan/{id}.
  * Tersedia bagi Admin dan Kaprodi.
  */
 class AdminKaprodiKegiatanHapusController extends Controller
@@ -22,6 +22,11 @@ class AdminKaprodiKegiatanHapusController extends Controller
     public function mahasiswa(Request $request, string $id): RedirectResponse
     {
         return $this->hapus($request, 'mahasiswa', $id);
+    }
+
+    public function prodi(Request $request, string $id): RedirectResponse
+    {
+        return $this->hapus($request, 'prodi', $id);
     }
 
     private function hapus(Request $request, string $jenis, string $id): RedirectResponse

@@ -85,14 +85,11 @@ class KegiatanAdminController extends Controller
         ], 201);
     }
 
-    public function destroy(Request $request, int $id): JsonResponse
+    public function destroy(int $id): JsonResponse
     {
         $k = KegiatanAdminQuery::dasar()->find($id);
         if (! $k) {
             return ApiResponse::gagal('Kegiatan tidak ditemukan.', 404);
-        }
-        if ((int) $request->user()->id_role === 2 && ! in_array(KegiatanAdminQuery::jenisKegiatan($k), ['dosen', 'mahasiswa'], true)) {
-            return ApiResponse::gagal('Kaprodi hanya dapat menghapus kegiatan dosen dan mahasiswa.', 403);
         }
 
         try {

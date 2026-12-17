@@ -295,7 +295,7 @@
         semua:     null,
         dosen:     @json(route('admin.kegiatan.dosen.destroy', ['id' => '__ID__'])),
         mahasiswa: @json(route('admin.kegiatan.mahasiswa.destroy', ['id' => '__ID__'])),
-        prodi:     null   // hapus kegiatan prodi menyusul (Fase C)
+        prodi:     @json(route('admin.kegiatan.prodi.destroy', ['id' => '__ID__']))
     };
     var URL_LAPORAN = {
         semua:     @json(route('admin.kegiatan.semua.laporan')),

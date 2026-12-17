@@ -496,11 +496,13 @@ class KegiatanAdminApiTest extends TestCase
         $this->assertSame(0, Kegiatan::query()->count());
     }
 
+    #[TestWith([1, 2])]
     #[TestWith([1, 3])]
     #[TestWith([1, 4])]
+    #[TestWith([2, 1])]
     #[TestWith([2, 3])]
     #[TestWith([2, 4])]
-    public function test_admin_dan_kaprodi_boleh_hapus_kegiatan_dosen_dan_mahasiswa(int $peran, int $pemilik): void
+    public function test_admin_dan_kaprodi_boleh_hapus_kegiatan_prodi_dosen_dan_mahasiswa(int $peran, int $pemilik): void
     {
         $k = $this->kegiatan($this->user($pemilik), 'diterima');
         $this->masuk($peran);
@@ -513,9 +515,6 @@ class KegiatanAdminApiTest extends TestCase
         $k = $this->kegiatan($this->user(1), 'diterima');
         $this->masuk(2);
         $url = '/api/v1/admin/kegiatan/'.$k->id_kegiatan;
-        $this->deleteJson($url)->assertForbidden();
-        $this->assertModelExists($k);
-
         $jenis = JenisKegiatan::firstOrCreate(['nama_jenis_kegiatan' => 'Kegiatan Dosen']);
         DB::table('kategori')->where('id_kategori', $this->kategori)->update(['id_jenis_kegiatan' => $jenis->getKey()]);
         $this->deleteJson($url)->assertOk();

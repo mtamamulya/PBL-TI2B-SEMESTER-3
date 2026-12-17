@@ -280,7 +280,7 @@
         semua:     null,
         dosen:     @json(route('kaprodi.kegiatan.dosen.destroy', ['id' => '__ID__'])),
         mahasiswa: @json(route('kaprodi.kegiatan.mahasiswa.destroy', ['id' => '__ID__'])),
-        prodi:     null   // hapus kegiatan prodi menyusul (Fase C)
+        prodi:     @json(route('kaprodi.kegiatan.prodi.destroy', ['id' => '__ID__']))
     };
     var URL_LAPORAN = {
         semua:     @json(route('kaprodi.kegiatan.semua.laporan')),

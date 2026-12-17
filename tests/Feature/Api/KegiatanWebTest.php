@@ -321,6 +321,29 @@ class KegiatanWebTest extends TestCase
         Http::assertSent(fn (Request $r) => $r->method() === 'DELETE' && str_ends_with($r->url(), '/admin/kegiatan/12'));
     }
 
+    public function test_admin_dan_kaprodi_bisa_hapus_dari_tab_prodi_dan_semua(): void
+    {
+        Http::fake([
+            '*/admin/kegiatan/12' => Http::response(['success' => true, 'message' => 'Kegiatan berhasil dihapus.', 'data' => null]),
+            '*/admin/kegiatan*' => Http::response($this->daftar([$this->baris(['id' => '12', 'jenis' => 'prodi'])])),
+        ]);
+
+        foreach (['admin', 'kaprodi'] as $peran) {
+            $this->{$peran}();
+            $daftar = $peran.'.kegiatan.index';
+            $hapus = $peran.'.kegiatan.prodi.destroy';
+            foreach (['semua', 'prodi'] as $tab) {
+                $this->get(route($daftar, ['tab' => $tab]))->assertOk()
+                    ->assertSee(json_encode(route($hapus, '__ID__')), false)
+                    ->assertSee('id="modalHapus"', false);
+            }
+            $this->delete(route($hapus, 12))
+                ->assertRedirect(route($daftar, ['tab' => 'prodi']))
+                ->assertSessionHas('success', 'Kegiatan berhasil dihapus.');
+        }
+        Http::assertSent(fn (Request $r) => $r->method() === 'DELETE' && str_ends_with($r->url(), '/admin/kegiatan/12'));
+    }
+
     public function test_kaprodi_hapus_kegiatan_kembali_ke_tab_asal(): void
     {
         Http::fake(['*/admin/kegiatan/12' => Http::response(['success' => true, 'message' => 'Kegiatan berhasil dihapus.', 'data' => null])]);

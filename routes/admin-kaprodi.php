@@ -197,6 +197,7 @@ Route::prefix('admin')->middleware(AdminOnly::class)->group(function () use ($ru
     Route::get('/kegiatan/prodi/{id}', [AdminKegiatanDetailShowController::class, 'show'])->defaults('jenis', 'prodi')->name('admin.kegiatan.prodi.detail.show');
     Route::delete('/kegiatan/dosen/{id}', [AdminKaprodiKegiatanHapusController::class, 'dosen'])->name('admin.kegiatan.dosen.destroy');
     Route::delete('/kegiatan/mahasiswa/{id}', [AdminKaprodiKegiatanHapusController::class, 'mahasiswa'])->name('admin.kegiatan.mahasiswa.destroy');
+    Route::delete('/kegiatan/prodi/{id}', [AdminKaprodiKegiatanHapusController::class, 'prodi'])->whereNumber('id')->name('admin.kegiatan.prodi.destroy');
     // Jenis Dokumen
     Route::get('/kegiatan/jenis-dokumen', [AdminJenisDokumenController::class, 'index'])->name('admin.kegiatan.jenis-dokumen');
     Route::post('/kegiatan/jenis-dokumen', [AdminJenisDokumenController::class, 'store'])->name('admin.kegiatan.jenis-dokumen.store');
@@ -425,6 +426,7 @@ Route::prefix('kaprodi')->middleware(KaprodiOnly::class)->group(function () use 
 
     Route::delete('/kegiatan/dosen/{id}', [AdminKaprodiKegiatanHapusController::class, 'dosen'])->name('kaprodi.kegiatan.dosen.destroy');
     Route::delete('/kegiatan/mahasiswa/{id}', [AdminKaprodiKegiatanHapusController::class, 'mahasiswa'])->name('kaprodi.kegiatan.mahasiswa.destroy');
+    Route::delete('/kegiatan/prodi/{id}', [AdminKaprodiKegiatanHapusController::class, 'prodi'])->whereNumber('id')->name('kaprodi.kegiatan.prodi.destroy');
 
     Route::get('/pengajuan', [KaprodiPengajuanController::class, 'index'])->name('kaprodi.pengajuan');
     Route::get('/pengajuan/{id}', [KaprodiPengajuanController::class, 'show'])->name('kaprodi.pengajuan.show');
