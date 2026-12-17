@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
 class Timeline extends Model
 {
@@ -37,9 +38,14 @@ class Timeline extends Model
             ->orderByDesc('tanggal_status')->orderByDesc('id_timeline')->limit($batas);
     }
 
+    public static function batasWaktuBelumDibaca(): Carbon
+    {
+        return now()->subDays(30);
+    }
+
     public function belumDibaca(): bool
     {
-        return ! $this->sudah_dibaca && ($this->tanggal_status ?? $this->created_at)?->gt(now()->subDays(30));
+        return ! $this->sudah_dibaca && ($this->tanggal_status ?? $this->created_at)?->gt(self::batasWaktuBelumDibaca());
     }
 
     public static function jumlahBelumDibaca(?User $user): int
@@ -50,6 +56,11 @@ class Timeline extends Model
 
         return self::notifikasiUntuk($user, self::BATAS_NOTIFIKASI_WEB)
             ->get()->filter(fn (self $item) => $item->belumDibaca())->count();
+    }
+
+    public function pelaku(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'id_user', 'id_user');
     }
 
     public function kegiatan(): BelongsTo

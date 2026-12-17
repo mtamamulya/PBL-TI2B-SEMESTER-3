@@ -65,7 +65,7 @@
                                 </span>
                             </div>
                             @if($bukti->link)
-                                <a href="{{ $bukti->link }}" target="_blank" class="text-sm font-semibold text-[#2277FF] hover:underline">Lihat Tautan</a>
+                                <a href="{{ \App\Support\PrestasiPhotoStorage::url($bukti->link) }}" target="_blank" rel="noopener noreferrer" class="text-sm font-semibold text-[#2277FF] hover:underline">Lihat Tautan</a>
                             @endif
                         </li>
                     @endforeach
@@ -97,6 +97,14 @@
                     <div>
                         <span class="text-xs font-semibold uppercase tracking-wider text-[#A8A8A8]">Diunggah Oleh</span>
                         <p class="text-base font-medium text-[#1C2024]">{{ $prestasi['pengunggah'] }}</p>
+                    </div>
+                    <div>
+                        <span class="text-xs font-semibold uppercase tracking-wider text-[#A8A8A8]">Capaian / Penghargaan</span>
+                        <p class="text-base font-medium text-[#1C2024]">{{ ($prestasi['capaian'] ?? '') ?: '-' }}</p>
+                    </div>
+                    <div>
+                        <span class="text-xs font-semibold uppercase tracking-wider text-[#A8A8A8]">Tingkat Prestasi</span>
+                        <p class="text-base font-medium text-[#1C2024]">{{ ($prestasi['tingkat'] ?? '') ?: '-' }}</p>
                     </div>
                     <div>
                         <span class="text-xs font-semibold uppercase tracking-wider text-[#A8A8A8]">Semester</span>

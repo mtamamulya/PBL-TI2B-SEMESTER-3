@@ -164,9 +164,14 @@
 
         {{-- Artikel (Rich Text + Foto Dokumentasi) --}}
         <article class="flex min-w-0 flex-1 flex-col gap-[25px]">
-            <div class="flex h-[240px] w-full items-center justify-center overflow-hidden rounded-lg bg-[#F3F4F6] md:h-[420px]">
+            <div class="flex h-[240px] w-full items-center justify-center overflow-hidden rounded-lg bg-[#E4EDFB] md:h-[420px]">
                 @if ($foto)
-                    <img src="{{ $foto }}" alt="Foto sampul berita" class="h-full w-full object-cover">
+                    <img src="{{ $foto }}" alt="Foto sampul berita"
+                         onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden'); this.nextElementSibling.classList.add('flex');"
+                         class="h-full w-full object-cover">
+                    <div aria-hidden="true" class="hidden h-full w-full items-center justify-center bg-[#E4EDFB]">
+                        <x-icon name="news" :size="56" :stroke="1.3" class="text-[#8A8A90]" />
+                    </div>
                 @else
                     <span class="px-6 text-center text-sm text-[#7D8999]">{{ $berita['foto'] ? 'Sampul berupa dokumen PDF (tidak dapat ditampilkan sebagai gambar).' : 'Belum ada foto sampul.' }}</span>
                 @endif
@@ -202,12 +207,15 @@
                 <div class="flex flex-col gap-[18px] pt-[18px]">
                     @forelse ($terkait as $t)
                         <a href="{{ route($showRoute, $t['id']) }}" class="flex items-center gap-[11px] overflow-hidden">
-                            <div class="flex h-[72px] w-[110px] shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#F3F4F6] text-[#A8A8A8]">
+                            <div class="flex h-[72px] w-[110px] shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#E4EDFB] text-[#8A8A90]">
                                 @if (! empty($t['foto']))
-                                    <img src="{{ $t['foto'] }}" alt="{{ $t['judul'] }}" class="h-full w-full object-cover">
-                                @else
-                                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M16 6h3a1 1 0 0 1 1 1v11a2 2 0 0 1 -4 0v-13a1 1 0 0 0 -1 -1h-10a1 1 0 0 0 -1 1v12a3 3 0 0 0 3 3h11"/><path d="M8 8l4 0"/><path d="M8 12l4 0"/><path d="M8 16l4 0"/></svg>
+                                    <img src="{{ $t['foto'] }}" alt="{{ $t['judul'] }}" loading="lazy"
+                                         onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden'); this.nextElementSibling.classList.add('flex');"
+                                         class="h-full w-full object-cover">
                                 @endif
+                                <div aria-hidden="true" class="{{ ! empty($t['foto']) ? 'hidden' : 'flex' }} h-full w-full items-center justify-center bg-[#E4EDFB] text-[#8A8A90]">
+                                    <x-icon name="news" :size="24" :stroke="1.4" />
+                                </div>
                             </div>
                             <div class="flex min-w-0 flex-col gap-1">
                                 <div class="line-clamp-2 text-base font-bold leading-[22px] tracking-[-0.18px] text-[#071E38]">{{ $t['judul'] }}</div>

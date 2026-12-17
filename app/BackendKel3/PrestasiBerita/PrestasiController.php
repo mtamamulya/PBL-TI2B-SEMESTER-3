@@ -11,8 +11,10 @@ use App\Models\Kegiatan;
 use App\Models\Mahasiswa;
 use App\Models\Prestasi;
 use App\Models\User;
+use App\Support\PrestasiPhotoStorage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class PrestasiController extends Controller
 {
@@ -88,8 +90,8 @@ class PrestasiController extends Controller
     public function store(PrestasiRequest $request)
     {
         $validated = $request->validated();
+        $this->validateBukti($validated);
         $user = $request->user();
-
         $prestasi = DB::transaction(function () use ($validated, $user) {
             $prestasi = Prestasi::create($this->atribut($validated) + [
                 'id_user' => $user->getKey(),
@@ -112,6 +114,11 @@ class PrestasiController extends Controller
         $prestasi = Prestasi::untukUser($request->user())
             ->with(['kegiatan:id_kegiatan,nama_kegiatan', 'anggota.user:id_user,email', 'anggota.user.dosen:id_user,nama', 'anggota.user.mahasiswa:id_user,nama', 'buktiPrestasi.jenisDokumen'])
             ->findOrFail($id);
+        $prestasi->buktiPrestasi->each(function (BuktiPrestasi $bukti) {
+            if (str_starts_with($bukti->link, 'bukti-prestasi/')) {
+                $bukti->setAttribute('foto_url', PrestasiPhotoStorage::url($bukti->link));
+            }
+        });
 
         $penerima = User::with('dosen:id_user,nama', 'mahasiswa:id_user,nama')->whereKey($prestasi->daftarPenerima()->pluck('id_user'))->get()
             ->map(fn ($user) => $user->dosen?->nama ?? $user->mahasiswa?->nama ?? $user->email)
@@ -124,10 +131,13 @@ class PrestasiController extends Controller
     {
         $prestasi = Prestasi::where('id_user', $request->user()->getKey())->findOrFail($id);
         $validated = $request->validated();
+        $this->validateBukti($validated, $prestasi);
+        $oldPhotoPaths = PrestasiPhotoStorage::localPaths($prestasi);
         DB::transaction(function () use ($prestasi, $validated) {
             $prestasi->update($this->atribut($validated, $prestasi->lokasi ?? 'Semarang'));
             $this->simpanRelasi($prestasi, $validated, true);
         });
+        PrestasiPhotoStorage::deleteUnreferenced($oldPhotoPaths);
 
         return response()->json([
             'success' => true,
@@ -138,7 +148,10 @@ class PrestasiController extends Controller
 
     public function destroy(Request $request, $id)
     {
-        Prestasi::where('id_user', $request->user()->getKey())->findOrFail($id)->delete();
+        $prestasi = Prestasi::where('id_user', $request->user()->getKey())->findOrFail($id);
+        $photoPaths = PrestasiPhotoStorage::localPaths($prestasi);
+        $prestasi->delete();
+        PrestasiPhotoStorage::deleteUnreferenced($photoPaths);
 
         return response()->json(['success' => true, 'message' => 'Prestasi dihapus']);
     }
@@ -159,6 +172,40 @@ class PrestasiController extends Controller
             'lokasi' => $validated['lokasi'] ?? $lokasi,
             'deskripsi' => $validated['deskripsi'] ?? null,
         ];
+    }
+
+    private function validateBukti(array $validated, ?Prestasi $prestasi = null): void
+    {
+        $keptPhotoIds = array_values(array_unique(array_map(
+            'intval',
+            $validated['foto_pertahankan'] ?? []
+        )));
+
+        if ($keptPhotoIds !== []) {
+            $validCount = $prestasi
+                ? $prestasi->buktiPrestasi()
+                    ->whereIn('id_bukti_prestasi', $keptPhotoIds)
+                    ->where('link', 'like', 'bukti-prestasi/%')
+                    ->count()
+                : 0;
+
+            if ($validCount !== count($keptPhotoIds)) {
+                throw ValidationException::withMessages([
+                    'foto_pertahankan' => 'Foto yang dipertahankan tidak valid.',
+                ]);
+            }
+        }
+
+        $count = count($validated['dokumen'] ?? [])
+            + count($keptPhotoIds);
+
+        if ($count === 0 || $count > 5) {
+            throw ValidationException::withMessages([
+                'dokumen' => $count === 0
+                    ? 'Tambahkan minimal satu tautan bukti prestasi.'
+                    : 'Maksimal 5 bukti prestasi.',
+            ]);
+        }
     }
 
     private function simpanRelasi(Prestasi $prestasi, array $validated, bool $isUpdate = false): void
@@ -183,10 +230,12 @@ class PrestasiController extends Controller
         }
 
         if ($isUpdate) {
-            $prestasi->buktiPrestasi()->delete();
+            $prestasi->buktiPrestasi()
+                ->whereNotIn('id_bukti_prestasi', $validated['foto_pertahankan'] ?? [])
+                ->delete();
         }
 
-        foreach ($validated['dokumen'] as $dok) {
+        foreach ($validated['dokumen'] ?? [] as $dok) {
             $jenisDokumen = JenisDokumen::firstOrCreate([
                 'nama_jenis_dokumen' => $dok['jenis'],
             ]);

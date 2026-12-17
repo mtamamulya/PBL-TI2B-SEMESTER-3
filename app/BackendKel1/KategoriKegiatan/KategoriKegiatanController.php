@@ -9,6 +9,7 @@ use App\Http\Controllers\Controller;
 use App\Models\IsianKategori;
 use App\Models\JenisKegiatan;
 use App\Models\Kategori;
+use App\Models\Kegiatan;
 use App\Support\ApiResponse;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Exceptions\HttpResponseException;
@@ -76,11 +77,38 @@ class KategoriKegiatanController extends Controller
         return ApiResponse::paginated($p, $p->getCollection()->map(fn ($k) => self::bentuk($k))->all());
     }
 
-    public function show(int $id): JsonResponse
+    public function show(Request $request, int $id): JsonResponse
     {
         $k = $this->cari($id);
 
-        return $k ? ApiResponse::ok(self::bentuk($k, true)) : ApiResponse::gagal('Kategori kegiatan tidak ditemukan');
+        if (! $k) {
+            return ApiResponse::gagal('Kategori kegiatan tidak ditemukan');
+        }
+
+        $data = self::bentuk($k, true);
+        $namaKategori = mb_strtolower($k->nama_kategori);
+        foreach ($data['isian'] as &$field) {
+            if ($field['jenis_input'] === 'skim') {
+                $field['pilihan'] = array_values(array_filter(
+                    $field['pilihan'] ?? [],
+                    fn (array $option) => str_starts_with(mb_strtolower($option['label']), str_starts_with($namaKategori, 'pengabdian') ? 'pengabdian' : 'penelitian')
+                ));
+            }
+
+            if ($field['jenis_input'] === 'penelitian_sebelumnya') {
+                $field['pilihan'] = Kegiatan::penelitianDosen()
+                    ->orderByDesc('id_kegiatan')
+                    ->get(['id_kegiatan', 'nama_kegiatan'])
+                    ->map(fn (Kegiatan $kegiatan) => [
+                        'nilai' => (string) $kegiatan->id_kegiatan,
+                        'label' => $kegiatan->nama_kegiatan,
+                    ])
+                    ->all();
+            }
+        }
+        unset($field);
+
+        return ApiResponse::ok($data);
     }
 
     public function store(Request $request): JsonResponse
@@ -177,11 +205,18 @@ class KategoriKegiatanController extends Controller
         ];
 
         if ($denganIsian) {
-            $out['isian'] = $k->isianKategori->map(function ($i) {
+            $opsiJenisDokumen = null;
+
+            $out['isian'] = $k->isianKategori->map(function ($i) use (&$opsiJenisDokumen) {
                 $row = self::bentukIsian($i);
 
                 $row['pilihan'] = PilihanBaku::opsi($i->jenis_input)
                     ?? IsianKegiatanAdmin::pilihanLama($i->input, $i->jenis_input);
+
+                if ($i->jenis_input === 'tautan') {
+                    $opsiJenisDokumen ??= PilihanBaku::opsi('jenis_dokumen');
+                    $row['jenis_dokumen_pilihan'] = $opsiJenisDokumen;
+                }
 
                 return $row;
             })->all();
@@ -282,7 +317,28 @@ class KategoriKegiatanController extends Controller
             'isian.*.jumlah_isian.boolean' => 'Jumlah isian harus 1 (satu isian) atau 0 (lebih dari satu).',
         ]);
 
+        $this->pastikanTemplateSurat($data, $id);
+
         return $data;
+    }
+
+    /**
+     * Kategori yang butuh surat wajib punya template surat (tanpa template, surat persetujuan tidak bisa dibuat).
+     * Nilai akhir = kiriman bila dikirim, selain itu nilai yang tersimpan (pada update). Template berisi spasi saja dianggap kosong.
+     * Pada pembuatan tanpa `kebutuhan`, aturan tidak diperiksa (nilai bawaan database yang berlaku).
+     */
+    private function pastikanTemplateSurat(array $data, ?int $id): void
+    {
+        $tersimpan = $id !== null ? Kategori::query()->find($id, ['kebutuhan', 'isi_surat']) : null;
+
+        $kebutuhan = ($data['kebutuhan'] ?? null) ?? $tersimpan?->kebutuhan;
+        $template = array_key_exists('isi_surat', $data) ? $data['isi_surat'] : $tersimpan?->isi_surat;
+
+        if ($kebutuhan === 'surat' && trim((string) $template) === '') {
+            throw ValidationException::withMessages([
+                'isi_surat' => 'Template surat wajib diisi untuk kategori yang butuh surat.',
+            ]);
+        }
     }
 
     /**

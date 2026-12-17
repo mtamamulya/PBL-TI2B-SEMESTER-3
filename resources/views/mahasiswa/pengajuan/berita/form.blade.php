@@ -4,7 +4,7 @@
 @php
     $value = fn ($key, $default = '') => old($key, $item[$key] ?? $default);
     $input = 'h-10 w-full rounded-lg border border-[#E5E7EB] bg-white px-3 text-[13px] outline-none placeholder:text-[#9CA3AF] focus:border-[#2277FF]';
-    $select = $input.' appearance-none pr-9';
+    $activityOptions = collect($activities)->mapWithKeys(fn ($activity) => [$activity['title'] => $activity['title']])->all();
 @endphp
 <div class="mx-auto flex w-full max-w-5xl flex-col gap-5 px-4 pb-10 pt-7 sm:px-6">
     <div>
@@ -45,15 +45,14 @@
 
             <label x-show="sourceType === 'previous'" class="flex flex-col gap-1.5 text-[13px] font-medium text-[#374151]">
                 Kegiatan sebelumnya
-                <div class="relative">
-                    <select name="previous_activity" :disabled="sourceType !== 'previous'" class="{{ $select }}">
-                        <option value="">Pilih kegiatan</option>
-                        @foreach ($activities as $activity)
-                            <option value="{{ $activity['title'] }}" @selected($value('previous_activity') === $activity['title'])>{{ $activity['title'] }}</option>
-                        @endforeach
-                    </select>
-                    <i class="ti ti-chevron-down pointer-events-none absolute right-3 top-3 text-base"></i>
-                </div>
+                <x-mahasiswa.filter-dropdown
+                    id="berita-activity"
+                    label="Kegiatan sebelumnya"
+                    placeholder="Pilih kegiatan"
+                    :options="$activityOptions"
+                    name="previous_activity"
+                    :value="$value('previous_activity')"
+                    disabled-expression="sourceType !== 'previous'" />
                 @error('previous_activity')<span class="text-xs text-[#DC2626]">{{ $message }}</span>@enderror
             </label>
 
@@ -72,15 +71,13 @@
 
             <label class="flex flex-col gap-1.5 text-[13px] font-medium text-[#374151]">
                 Kategori berita <span class="text-[#FF3F3F]">*</span>
-                <div class="relative">
-                    <select name="category" class="{{ $select }}">
-                        <option value="">Pilih kategori berita</option>
-                        @foreach ($categories as $category)
-                            <option value="{{ $category }}" @selected($value('category') === $category)>{{ $category }}</option>
-                        @endforeach
-                    </select>
-                    <i class="ti ti-chevron-down pointer-events-none absolute right-3 top-3 text-base"></i>
-                </div>
+                <x-mahasiswa.filter-dropdown
+                    id="berita-category"
+                    label="Kategori berita"
+                    placeholder="Pilih kategori berita"
+                    :options="$categories"
+                    name="category"
+                    :value="$value('category')" />
                 @error('category')<span class="text-xs text-[#DC2626]">{{ $message }}</span>@enderror
             </label>
 
@@ -110,7 +107,12 @@
                 <p class="mt-1 text-xs text-[#6B7280]">Unggah foto yang mendukung berita. Format JPG, PNG, atau WEBP, maksimal 5 MB.</p>
             </div>
             @if ($item && $item['cover'])
-                <img src="{{ asset('storage/'.$item['cover']) }}" alt="Foto sampul berita saat ini" class="max-h-64 w-fit rounded-lg object-cover">
+                <img src="{{ $item['cover'] }}" alt="Foto sampul berita saat ini"
+                    onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden'); this.nextElementSibling.classList.add('flex');"
+                    class="max-h-64 w-fit rounded-lg object-cover">
+                <div aria-hidden="true" class="hidden h-40 w-full max-w-xs items-center justify-center rounded-lg bg-[#E4EDFB] text-[#8A8A90]">
+                    <x-icon name="news" :size="40" :stroke="1.3" />
+                </div>
             @endif
             <label class="relative flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-[#93C5FD] bg-[#F8FBFF] px-4 py-8 text-center transition hover:bg-[#EFF6FF] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#2277FF]">
                 <i class="ti ti-cloud-upload text-2xl text-[#2277FF]"></i>

@@ -3,6 +3,9 @@
 @section('title', 'Dashboard - Teknologi Rekayasa Komputer')
 
 @section('content')
+@php
+    $fotoProfilUrl = $user?->urlFotoProfil();
+@endphp
 <div class="dashboard-content flex flex-col gap-6">
 
     <!-- Hero Profile Card (Dengan Efek Fill Transition Kiri-ke-Kanan & Kanan-ke-Kiri) -->
@@ -17,8 +20,8 @@
             <div class="flex items-center gap-6">
                 <!-- Avatar profil akun yang sedang login -->
                 <div class="relative flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#DCE7FB] text-3xl font-bold text-[#00235C] shadow-sm border-2 border-white transition-colors duration-500 group-hover:border-white/20">
-                    @if ($user?->foto_profil && Storage::disk('public')->exists($user->foto_profil))
-                        <img src="{{ route('mahasiswa.profil.foto.show') }}" alt="Foto profil {{ $nama }}" class="absolute inset-0 z-10 h-full w-full object-cover">
+                    @if ($fotoProfilUrl)
+                        <img src="{{ $fotoProfilUrl }}" alt="Foto profil {{ $nama }}" class="absolute inset-0 z-10 h-full w-full object-cover">
                     @endif
                     <span>{{ mb_substr($nama, 0, 1) }}</span>
                 </div>
@@ -32,14 +35,11 @@
                         {{ $labelIdentitas }}: <span class="font-semibold text-[#374151] group-hover:text-white">{{ $nomorIdentitas }}</span> • Angkatan {{ $angkatan }}
                     </p>
                     <div class="flex flex-wrap items-center gap-4 pt-1 text-xs text-[#6B7280] transition-colors duration-500 group-hover:text-blue-100">
-                        <span class="flex items-center gap-1.5">
-                            <span class="size-2 rounded-full bg-[#10B981] group-hover:bg-[#34D399]"></span>
-                            Status Akun: <strong class="text-[#047857] group-hover:text-white">{{ $statusAkun }}</strong>
-                        </span>
+                        <x-mahasiswa.status-akademik :status="$statusAkademik" />
                         <span>•</span>
                         @php
                             $loginSource = $lastLoginAt ?? $user?->last_login;
-                            $loginFormatted = $loginSource?->timezone(config('app.timezone'))?->locale('id')->translatedFormat('d F Y, H:i');
+                            $loginFormatted = $loginSource?->timezone(config('app.display_timezone'))?->locale('id')->translatedFormat('d F Y, H:i');
                         @endphp
                         <span>Terakhir login: <strong class="text-[#374151] group-hover:text-white">{{ $loginFormatted ?? 'Belum tersedia' }}</strong></span>
                     </div>

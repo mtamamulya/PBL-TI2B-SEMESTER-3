@@ -10,6 +10,7 @@ use App\Models\Kegiatan;
 use App\Models\User;
 use App\Support\ApiResponse;
 use App\Support\BeritaContentSanitizer;
+use App\Support\BeritaSampul;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -18,6 +19,8 @@ use Illuminate\Validation\ValidationException;
 
 class BeritaController extends Controller
 {
+    private const EDITABLE_STATUSES = ['draft', 'revisi', 'direvisi'];
+
     public function categories()
     {
         return ApiResponse::ok(
@@ -88,7 +91,7 @@ class BeritaController extends Controller
         $user = $this->user($request);
         RoleGuard::ensure($user, ['dosen', 'mahasiswa']);
         abort_unless((int) $berita->id_user === (int) $user->getKey(), 404);
-        abort_unless(in_array($berita->status, ['draft', 'revisi'], true), 403, 'Berita tidak dapat diedit pada status ini.');
+        abort_unless(in_array($berita->status, self::EDITABLE_STATUSES, true), 403, 'Berita tidak dapat diedit pada status ini.');
 
         $data = $this->validated($request, $berita);
         $this->authorizeActivity($user, $data['_activity_id'] ?? null);
@@ -171,7 +174,7 @@ class BeritaController extends Controller
                 },
             ],
             'cover' => [
-                $submitting && ! $berita?->sampul ? 'required' : 'nullable',
+                $submitting && ! $berita?->sampul && $berita?->sampul_data === null ? 'required' : 'nullable',
                 'image',
                 'mimes:jpg,jpeg,png,webp',
                 'max:5120',
@@ -235,11 +238,12 @@ class BeritaController extends Controller
             'judul_berita' => $data['title'] ?? $berita?->judul_berita ?? '',
             'isi_berita' => $data['content'] ?? $berita?->isi_berita ?? '',
             'status' => ($data['_submitting'] ?? false) ? 'diajukan' : 'draft',
+            'tanggal_publish' => null,
             'catatan_revisi' => null,
         ];
 
         if ($request->hasFile('cover')) {
-            $attributes['sampul'] = $request->file('cover')->store('berita', 'public');
+            $attributes = array_merge($attributes, BeritaSampul::dariUpload($request->file('cover')));
         }
 
         return $attributes;

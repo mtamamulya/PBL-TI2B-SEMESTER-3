@@ -5,12 +5,17 @@
 @section('content')
     @php
         $prefixAktif = $prefix ?? 'admin';
+        $mahasiswaAktif = $prefixAktif === 'mahasiswa';
+        $kelasFilterNotifikasi = $mahasiswaAktif
+            ? 'flex w-full min-w-0 flex-nowrap gap-2 overflow-x-auto overscroll-x-contain pb-2 student-notification-filters'
+            : 'flex flex-wrap gap-2';
         $konfig = [
             'csrf' => csrf_token(),
             'aksiDiizinkan' => ($apiError ?? null) === null,
             'jumlahLoncengTersedia' => ($jumlahLonceng ?? null) !== null,
             'urlBaca' => route($prefixAktif.'.notifikasi.baca', '__ID__'),
             'urlSemua' => route($prefixAktif.'.notifikasi.baca-semua'),
+            'mahasiswa' => $prefixAktif === 'mahasiswa',
         ];
     @endphp
 
@@ -21,7 +26,11 @@
         <div class="flex max-w-[1152px] flex-wrap items-end justify-between gap-3">
             <div>
                 <h1 class="mt-[6px] text-[32px] font-bold leading-10 tracking-[-0.3px]">Notifikasi</h1>
-                <x-admin.breadcrumb :items="[['Dashboard', $prefixAktif.'.dashboard'], ['Notifikasi']]" />
+                @if ($mahasiswaAktif)
+                    <x-mahasiswa.breadcrumb :items="[['Dashboard', 'mahasiswa.dashboard'], ['Notifikasi']]" />
+                @else
+                    <x-admin.breadcrumb :items="[['Dashboard', $prefixAktif.'.dashboard'], ['Notifikasi']]" />
+                @endif
             </div>
 
             <button type="button" x-on:click="tandaiSemua()" :disabled="!aksiDiizinkan || belumDibaca === 0 || sedangMenandaiSemua || aksiBerjalan > 0"
@@ -45,11 +54,11 @@
 
         <div class="mt-6 flex max-w-[1152px] flex-col gap-5">
             {{-- Filter --}}
-            <div role="group" aria-label="Filter notifikasi" class="flex flex-wrap gap-2">
+            <div role="group" aria-label="Filter notifikasi" class="{{ $kelasFilterNotifikasi }}">
                 <template x-for="c in chip" :key="c.kunci">
                     <button type="button" x-on:click="filter = c.kunci" :aria-pressed="filter === c.kunci"
                             :class="filter === c.kunci ? 'border-[#226CFF] bg-[#226CFF] font-semibold text-white' : 'border-gray-300 bg-white font-medium text-gray-700 hover:bg-gray-50'"
-                            class="flex min-h-10 cursor-pointer items-center gap-2 rounded-full border px-4 text-sm transition-colors">
+                            class="flex min-h-10 cursor-pointer items-center gap-2 rounded-full border px-4 text-sm transition-colors {{ $mahasiswaAktif ? 'shrink-0 whitespace-nowrap' : '' }}">
                         <span x-text="c.label"></span>
                         <span :class="filter === c.kunci ? 'bg-white/25 text-white' : 'bg-gray-100 text-gray-700'"
                               class="flex h-[22px] min-w-[22px] items-center justify-center rounded-full px-1.5 text-xs font-semibold"
@@ -72,13 +81,28 @@
                                         {{-- Ikon sesuai jenis (kegiatan / berita) --}}
                                         <span :class="(warna[n.type] || warna.kegiatan).tile"
                                               class="flex size-11 shrink-0 items-center justify-center rounded-xl">
-                                            {{-- Ikon Kegiatan (clipboard) --}}
-                                            <svg x-show="n.type === 'kegiatan'" class="size-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            {{-- Ikon Pengajuan --}}
+                                            <svg x-show="n.type === 'pengajuan'" class="size-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                                 <rect x="4.5" y="5" width="15" height="15.5" rx="2.5"/>
                                                 <path d="M9 3.5h6v3H9zM9 13.5l2.2 2.2 4-4.4"/>
                                             </svg>
-                                            {{-- Ikon Berita (koran / dokumen) --}}
-                                            <svg x-show="n.type === 'berita'" x-cloak class="size-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <svg x-show="n.type === 'prestasi'" x-cloak class="size-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                <path d="M8 4h8v4a4 4 0 0 1-8 0V4Z"/>
+                                                <path d="M8 6H5v2a4 4 0 0 0 4 4M16 6h3v2a4 4 0 0 1-4 4M12 12v5m-4 3h8m-7-3h6"/>
+                                            </svg>
+                                            {{-- Ikon input kegiatan dari menu Kegiatan --}}
+                                            <svg x-show="n.type === 'kegiatan'" x-cloak class="size-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                <rect x="3.5" y="5" width="17" height="15.5" rx="2"/>
+                                                <path d="M7.5 3.5v3M16.5 3.5v3M3.5 9h17M8 13h3M8 16h6"/>
+                                            </svg>
+                                            {{-- Ikon tag anggota tim --}}
+                                            <svg x-show="n.type === 'tim'" x-cloak class="size-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                <path d="M16 20v-1.5a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4V20"/>
+                                                <circle cx="9.5" cy="7.5" r="3.5"/>
+                                                <path d="M17 11a3.5 3.5 0 1 0-1.2-6.8M17 14.5h.5a4 4 0 0 1 4 4V20"/>
+                                            </svg>
+                                            {{-- Ikon pengumuman sistem --}}
+                                            <svg x-show="n.type === 'sistem' || n.type === 'berita'" x-cloak class="size-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                                 <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h11A1.5 1.5 0 0 1 18 5.5v13a1.5 1.5 0 0 0 1.5 1.5h-13A2.5 2.5 0 0 1 4 17.5v-12Z"/>
                                                 <path d="M18 8h1.5A1.5 1.5 0 0 1 21 9.5v8a2.5 2.5 0 0 1-2.5 2.5"/>
                                                 <path d="M7.5 8h7M7.5 12h7M7.5 16h4.5"/>
@@ -141,10 +165,21 @@
             aksiError: '',
             jumlahLoncengTersedia: konfig.jumlahLoncengTersedia,
 
-            label: { kegiatan: 'Kegiatan', berita: 'Berita' },
+            label: {
+                pengajuan: 'Pengajuan',
+                prestasi: 'Prestasi',
+                kegiatan: 'Kegiatan',
+                tim: 'Tim',
+                sistem: 'Sistem',
+                berita: 'Berita',
+            },
             warna: {
-                kegiatan: { tile: 'bg-blue-100 text-blue-700',       tag: 'bg-blue-100 text-blue-700' },
-                berita:   { tile: 'bg-emerald-100 text-emerald-700', tag: 'bg-emerald-100 text-emerald-700' },
+                pengajuan: { tile: 'bg-blue-100 text-blue-700', tag: 'bg-blue-100 text-blue-700' },
+                prestasi: { tile: 'bg-orange-100 text-orange-700', tag: 'bg-orange-100 text-orange-700' },
+                kegiatan: { tile: 'bg-amber-100 text-amber-700', tag: 'bg-amber-100 text-amber-700' },
+                tim: { tile: 'bg-violet-100 text-violet-700', tag: 'bg-violet-100 text-violet-700' },
+                sistem: { tile: 'bg-emerald-100 text-emerald-700', tag: 'bg-emerald-100 text-emerald-700' },
+                berita: { tile: 'bg-emerald-100 text-emerald-700', tag: 'bg-emerald-100 text-emerald-700' },
             },
 
             init() {
@@ -160,16 +195,33 @@
             },
 
             cocok(n, kunci) {
-                return kunci === 'semua' || (kunci === 'belum' ? n.unread : n.type === kunci);
+                if (kunci === 'semua') return true;
+                if (kunci === 'belum') return n.unread;
+                if (konfig.mahasiswa && kunci === 'berita') {
+                    return n.type === 'berita' || n.type === 'sistem';
+                }
+
+                return n.type === kunci;
             },
 
             get chip() {
-                return [
+                const filters = konfig.mahasiswa ? [
                     ['semua', 'Semua'],
                     ['belum', 'Belum dibaca'],
                     ['kegiatan', 'Kegiatan'],
                     ['berita', 'Berita'],
-                ].map(([kunci, label]) => ({
+                    ['pengajuan', 'Pengajuan'],
+                    ['prestasi', 'Prestasi'],
+                    ['tim', 'Tim'],
+                    ['sistem', 'Sistem'],
+                ] : [
+                    ['semua', 'Semua'],
+                    ['belum', 'Belum dibaca'],
+                    ['kegiatan', 'Kegiatan'],
+                    ['berita', 'Berita'],
+                ];
+
+                return filters.map(([kunci, label]) => ({
                     kunci,
                     label,
                     jumlah: this.daftar.filter(n => this.cocok(n, kunci)).length,
@@ -181,9 +233,18 @@
             },
 
             get grup() {
-                return ['Hari ini', 'Kemarin', 'Lebih lama']
-                    .map(judul => ({ judul, item: this.tampil.filter(n => n.g === judul) }))
-                    .filter(g => g.item.length > 0);
+                const grup = [];
+                this.tampil.forEach(n => {
+                    const judul = n.g || 'Lebih lama';
+                    let bagian = grup.find(item => item.judul === judul);
+                    if (!bagian) {
+                        bagian = { judul, item: [] };
+                        grup.push(bagian);
+                    }
+                    bagian.item.push(n);
+                });
+
+                return grup;
             },
 
             kirim(url) {
@@ -221,6 +282,9 @@
 
                         this.aksiError = '';
                         n.unread = false;
+                        if (konfig.mahasiswa) {
+                            window.dispatchEvent(new CustomEvent('mahasiswa-notif-read', { detail: n.id }));
+                        }
                     } catch (error) {
                         this.aksiError = error.message || 'Notifikasi gagal ditandai dibaca.';
                     } finally {
@@ -251,6 +315,9 @@
                     belum.forEach(n => {
                         n.unread = false;
                     });
+                    if (konfig.mahasiswa) {
+                        window.dispatchEvent(new CustomEvent('mahasiswa-notif-all-read'));
+                    }
                 } catch (error) {
                     this.aksiError = error.message || 'Notifikasi gagal ditandai dibaca.';
                 } finally {

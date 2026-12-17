@@ -19,27 +19,28 @@ class PengajuanController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
-        // Mengambil id_user dari tabel users
-        $idUser = (int) $request->user()->getKey();
-        $filterStatus = $request->query('status'); // diajukan, direview, direvisi, ditolak, diterima, selesai
+        $filterStatus = strtolower(trim($request->string('status')->toString()));
         $search = $request->query('search');
 
-        // HAPUS ->whereHas('timeline') agar kegiatan yang belum diajukan (draft) tetap tampil di front end
-        $query = Kegiatan::with(['kategori', 'statusTerkini', 'timeline'])
-            ->where('id_user', $idUser); // Sesuai dengan kolom id_user di tabel kegiatan
+        $query = Kegiatan::with(['kategori', 'statusTerkini'])
+            ->whereHas('kategori', fn ($q) => $q->butuhSurat())
+            ->withMin([
+                'timeline as tanggal_pengajuan' => fn ($q) => $q->where('status', AlurPengajuan::STATUS_DIAJUKAN),
+            ], 'tanggal_status')
+            ->withCasts(['tanggal_pengajuan' => 'datetime'])
+            ->where('id_user', $request->user()->getKey());
 
-        if (! empty($filterStatus) && strtolower($filterStatus) !== 'semua') {
-            $query->whereHas('statusTerkini', function ($q) use ($filterStatus) {
-                $q->where('status', strtolower($filterStatus));
-            });
+        // Draft belum memiliki baris timeline sampai pengajuan pertama.
+        if ($filterStatus === 'draft') {
+            $query->whereDoesntHave('timeline');
+        } elseif ($filterStatus !== '' && $filterStatus !== 'semua') {
+            $query->whereHas('statusTerkini', fn ($q) => $q->where('status', $filterStatus));
         }
 
-        // Filter pencarian judul kegiatan (sesuai UI search bar)
         if (! empty($search)) {
-            $query->where('nama_kegiatan', 'like', "%{$search}%"); // Sesuai dengan nama_kegiatan[cite: 7]
+            $query->where('nama_kegiatan', 'like', "%{$search}%");
         }
 
-        // Menggunakan updated_at karena kolom tersebut tersedia di tabel kegiatan[cite: 7]
         $daftarPengajuan = $query->latest('updated_at')->get();
 
         return response()->json([
@@ -56,9 +57,10 @@ class PengajuanController extends Controller
     {
         $idUser = (int) $request->user()->getKey();
 
-        $kegiatan = Kegiatan::with(['kategori', 'timeline', 'statusTerkini', 'skim', 'kelompokBidang'])
-            ->where('id_kegiatan', $id) // Sesuai kolom id_kegiatan[cite: 7]
-            ->where('id_user', $idUser)
+        $kegiatan = Kegiatan::with(['kategori', 'timeline.pelaku.role', 'statusTerkini', 'skim', 'kelompokBidang'])
+            ->where('id_kegiatan', $id)
+            ->where(fn ($q) => $q->where('id_user', $idUser)
+                ->orWhere(fn ($bimbingan) => $bimbingan->bimbinganDosen($request->user())))
             ->firstOrFail();
 
         return response()->json([
@@ -73,6 +75,11 @@ class PengajuanController extends Controller
                 'riwayat_tahapan' => $kegiatan->timeline->map(function ($item) {
                     return [
                         'id_timeline' => $item->id_timeline,
+                        'peran_peninjau' => match (strtolower($item->pelaku?->role?->nama_role ?? '')) {
+                            'admin' => 'Admin',
+                            'kaprodi' => 'Kaprodi',
+                            default => null,
+                        },
                         'status' => $item->status,
                         'catatan_revisi' => $item->catatan_revisi,
                         'tanggal_status' => $item->tanggal_status?->toIso8601String(),

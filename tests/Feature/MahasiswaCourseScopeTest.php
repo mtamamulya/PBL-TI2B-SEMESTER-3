@@ -65,8 +65,11 @@ class MahasiswaCourseScopeTest extends TestCase
             'id_mahasiswa' => $idMahasiswa,
         ]);
 
+        $baseUrl = 'https://kelompok1.example.test/api/v1';
+        config(['services.kelompok1.url' => $baseUrl]);
+        Http::preventStrayRequests();
         Http::fake([
-            '127.0.0.1:8001/*' => Http::response([
+            $baseUrl.'/mata-kuliah*' => Http::response([
                 'status' => 'success',
                 'data' => [],
                 'meta' => ['current_page' => 1, 'per_page' => 100, 'total' => 0, 'last_page' => 1],
@@ -79,7 +82,7 @@ class MahasiswaCourseScopeTest extends TestCase
 
         $this->assertSame('2025-1234', $response->viewData('profil')['nim']);
         $this->assertSame('Teknologi Rekayasa Komputer', $response->viewData('profil')['prodi']);
-        Http::assertSent(fn (ClientRequest $request) => str_starts_with($request->url(), 'http://127.0.0.1:8001/api/v1/mata-kuliah')
+        Http::assertSent(fn (ClientRequest $request) => str_starts_with($request->url(), $baseUrl.'/mata-kuliah?')
             && (string) $request['angkatan'] === '2025'
             && $request['kode_prodi'] === 'TRK-TEST');
     }

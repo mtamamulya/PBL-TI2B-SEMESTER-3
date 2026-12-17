@@ -3,6 +3,7 @@
 namespace Tests\Feature\BackendKel2;
 
 use App\BackendKel2\Dokumen\JenisDokumenBaku;
+use App\Http\Controllers\PengajuanController;
 use App\Models\AnggotaKegiatan;
 use App\Models\Dokumen;
 use App\Models\JenisDokumen;
@@ -12,7 +13,12 @@ use App\Models\Kegiatan;
 use App\Models\Role;
 use App\Models\Timeline;
 use App\Models\User;
+use App\Support\ApiClient;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class DokumenHasilTest extends TestCase
@@ -45,6 +51,51 @@ class DokumenHasilTest extends TestCase
         ]);
     }
 
+    public function test_pengajuan_dibatalkan_jika_lampiran_gagal_disimpan(): void
+    {
+        $user = $this->user();
+        $kategori = $this->kegiatan($user)->id_kategori;
+        JenisDokumen::firstOrCreate(['nama_jenis_dokumen' => 'Dokumentasi']);
+        $disk = \Mockery::mock(FilesystemAdapter::class);
+        $disk->shouldReceive('putFileAs')->once()->andReturn(false);
+        Storage::set('public', $disk);
+        $this->actingAs($user, 'sanctum')->postJson('/api/v1/pengajuan-mahasiswa', [
+            'id_kategori' => $kategori,
+            'nama_kegiatan' => 'Uji gagal simpan',
+            'lampiran' => UploadedFile::fake()->image('tes.png'),
+        ])->assertStatus(503);
+        $this->assertDatabaseMissing('kegiatan', ['nama_kegiatan' => 'Uji gagal simpan']);
+    }
+
+    public function test_dosen_membuka_surat_hasil_dengan_cookie_web_tanpa_token(): void
+    {
+        $user = $this->user('dosen');
+        $kegiatan = $this->kegiatan($user);
+        $this->dokumen($kegiatan, JenisDokumenBaku::SURAT_HASIL);
+        config(['sanctum.stateful' => ['sikap.test']]);
+        $this->withSession([auth('web')->getName() => $user->getKey()]);
+        auth()->forgetGuards();
+        $this->withHeader('Referer', 'https://sikap.test/pengajuan/dosen')
+            ->getJson('/api/v1/kegiatan/'.$kegiatan->getKey().'/dokumen-hasil')
+            ->assertOk()->assertJsonPath('success', true)->assertJsonStructure(['data' => [['url']]]);
+    }
+
+    public function test_detail_web_memuat_surat_hasil_terbaru_milik_mahasiswa(): void
+    {
+        config(['api_client.internal' => true, 'api_client.base_url' => 'http://localhost:8001/api/v1']);
+        Http::preventStrayRequests();
+        $user = $this->user();
+        $kegiatan = $this->kegiatan($user);
+        $this->dokumen($kegiatan, JenisDokumenBaku::SURAT_HASIL);
+        $this->dokumen($kegiatan, JenisDokumenBaku::SURAT_HASIL);
+        $this->actingAs($user);
+        $view = app(PengajuanController::class)->show($kegiatan->getKey());
+        $this->assertCount(1, $view->getData()['resultDocuments']);
+        $this->assertAuthenticatedAs($user);
+        $this->actingAs($this->user());
+        $this->assertSame(403, ApiClient::pengguna()->berkas('/kegiatan/'.$kegiatan->getKey().'/dokumen-hasil')->status());
+    }
+
     public function test_pemilik_mendapat_dokumen_hasil_setelah_selesai(): void
     {
         $user = $this->user();
@@ -57,6 +108,39 @@ class DokumenHasilTest extends TestCase
         $data = $response->json('data');
         $this->assertCount(2, $data);
         $this->assertSame($terbaru->getKey(), $data[0]['id_dokumen']);
+    }
+
+    public function test_dokumen_hasil_dengan_huruf_h_besar_tetap_muncul(): void
+    {
+        $user = $this->user();
+        $kegiatan = $this->kegiatan($user);
+        $hasil = $this->dokumen($kegiatan, 'Surat Hasil');
+
+        $this->actingAs($user, 'sanctum')->getJson("/api/v1/kegiatan/{$kegiatan->getKey()}/dokumen-hasil")
+            ->assertOk()
+            ->assertJsonPath('data.0.id_dokumen', $hasil->getKey());
+    }
+
+    public function test_dokumen_hasil_dengan_huruf_besar_semua_tetap_muncul(): void
+    {
+        $user = $this->user();
+        $kegiatan = $this->kegiatan($user);
+        $hasil = $this->dokumen($kegiatan, 'SURAT HASIL');
+
+        $this->actingAs($user, 'sanctum')->getJson("/api/v1/kegiatan/{$kegiatan->getKey()}/dokumen-hasil")
+            ->assertOk()
+            ->assertJsonPath('data.0.id_dokumen', $hasil->getKey());
+    }
+
+    public function test_dokumen_hasil_dengan_spasi_ujung_tetap_muncul(): void
+    {
+        $user = $this->user();
+        $kegiatan = $this->kegiatan($user);
+        $hasil = $this->dokumen($kegiatan, ' surat hasil ');
+
+        $this->actingAs($user, 'sanctum')->getJson("/api/v1/kegiatan/{$kegiatan->getKey()}/dokumen-hasil")
+            ->assertOk()
+            ->assertJsonPath('data.0.id_dokumen', $hasil->getKey());
     }
 
     public function test_anggota_kegiatan_mendapat_dokumen_hasil(): void
@@ -139,6 +223,39 @@ class DokumenHasilTest extends TestCase
         $user = $this->user();
         $kegiatan = $this->kegiatan($user, 'diajukan');
         $hasil = $this->dokumen($kegiatan, JenisDokumenBaku::SURAT_HASIL);
+
+        $this->actingAs($user, 'sanctum')->deleteJson("/api/v1/kegiatan/{$kegiatan->getKey()}/dokumen/{$hasil->getKey()}")
+            ->assertForbidden()
+            ->assertJsonPath('success', false);
+    }
+
+    public function test_hapus_ditolak_untuk_dokumen_surat_hasil_dengan_huruf_h_besar(): void
+    {
+        $user = $this->user();
+        $kegiatan = $this->kegiatan($user, 'diajukan');
+        $hasil = $this->dokumen($kegiatan, 'Surat Hasil');
+
+        $this->actingAs($user, 'sanctum')->deleteJson("/api/v1/kegiatan/{$kegiatan->getKey()}/dokumen/{$hasil->getKey()}")
+            ->assertForbidden()
+            ->assertJsonPath('success', false);
+    }
+
+    public function test_hapus_ditolak_untuk_dokumen_surat_hasil_dengan_huruf_besar_semua(): void
+    {
+        $user = $this->user();
+        $kegiatan = $this->kegiatan($user, 'diajukan');
+        $hasil = $this->dokumen($kegiatan, 'SURAT HASIL');
+
+        $this->actingAs($user, 'sanctum')->deleteJson("/api/v1/kegiatan/{$kegiatan->getKey()}/dokumen/{$hasil->getKey()}")
+            ->assertForbidden()
+            ->assertJsonPath('success', false);
+    }
+
+    public function test_hapus_ditolak_untuk_dokumen_surat_hasil_dengan_spasi_ujung(): void
+    {
+        $user = $this->user();
+        $kegiatan = $this->kegiatan($user, 'diajukan');
+        $hasil = $this->dokumen($kegiatan, ' surat hasil ');
 
         $this->actingAs($user, 'sanctum')->deleteJson("/api/v1/kegiatan/{$kegiatan->getKey()}/dokumen/{$hasil->getKey()}")
             ->assertForbidden()

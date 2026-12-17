@@ -34,7 +34,7 @@
     $tingkatOpsi = [1 => 'Tingkat 1', 2 => 'Tingkat 2', 3 => 'Tingkat 3', 4 => 'Tingkat 4'];
     $tahunOptions = array_combine($tahunList, $tahunList) ?: [];
     $selects = [
-        ['semester', 'Semua Semester', ['Ganjil' => 'Ganjil', 'Genap' => 'Genap']],
+        ['semester', 'Semua Semester', ['Gasal' => 'Gasal', 'Genap' => 'Genap']],
         ['tingkat', 'Semua Tingkat', $tingkatOpsi],
         ['tahun', 'Tahun Akademik', $tahunOptions],
     ];
@@ -66,7 +66,7 @@
     $selCls   = 'h-11 w-full appearance-none rounded-lg border border-gray-300 bg-white pl-3.5 pr-9 text-sm text-gray-800 outline-none transition focus:border-brand';
 @endphp
 
-<div class="flex flex-col gap-5">
+<div class="mahasiswa-course-page flex flex-col gap-5">
     {{-- Judul halaman (Style Pengajuan) --}}
     <div class="flex flex-col gap-1">
         <h1 class="text-3xl font-bold tracking-tight text-gray-900">Mata Kuliah</h1>
@@ -99,8 +99,8 @@
     {{-- Ringkasan paket (hanya tab Semester berjalan — style kartu statistik Pengajuan) --}}
     @if ($tab === 'berjalan')
         <section class="flex flex-col gap-4">
-            <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                <div class="flex min-h-[150px] flex-col justify-between rounded-lg bg-white p-4 shadow-sm">
+            <div class="mahasiswa-course-summary-grid grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <div class="mahasiswa-course-stat flex min-h-[150px] flex-col justify-between rounded-lg bg-white p-4 shadow-sm">
                     <div class="flex items-center justify-between gap-2">
                         <span class="text-lg font-medium text-gray-900">Jumlah Mata Kuliah</span>
                         <span class="flex size-7 items-center justify-center rounded-full text-gray-700" aria-hidden="true">
@@ -114,7 +114,7 @@
                     </div>
                 </div>
 
-                <div class="flex min-h-[150px] flex-col justify-between rounded-lg bg-white p-4 shadow-sm">
+                <div class="mahasiswa-course-stat flex min-h-[150px] flex-col justify-between rounded-lg bg-white p-4 shadow-sm">
                     <div class="flex items-center justify-between gap-2">
                         <span class="text-lg font-medium text-gray-900">Total Beban Studi</span>
                         <span class="flex size-7 items-center justify-center rounded-full text-gray-700" aria-hidden="true">
@@ -129,7 +129,7 @@
                     </div>
                 </div>
 
-                <div class="flex min-h-[150px] flex-col justify-between rounded-lg bg-white p-4 shadow-sm">
+                <div class="mahasiswa-course-stat flex min-h-[150px] flex-col justify-between rounded-lg bg-white p-4 shadow-sm">
                     <div class="flex items-center justify-between gap-2">
                         <span class="text-lg font-medium text-gray-900">Status Paket</span>
                         <span class="flex size-7 items-center justify-center rounded-full text-gray-700" aria-hidden="true">
@@ -148,20 +148,20 @@
     @endif
 
     {{-- Kartu daftar mata kuliah (Style Daftar Pengajuan) --}}
-    <section id="daftar-mata-kuliah" class="{{ $cardCls }} flex scroll-mt-24 flex-col gap-4">
+    <section id="daftar-mata-kuliah" class="mahasiswa-course-list {{ $cardCls }} flex scroll-mt-24 flex-col gap-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div class="flex flex-col gap-0.5">
                 <h2 class="text-xl font-medium text-gray-900">{{ $judulKartu }}</h2>
                 <p class="text-sm text-gray-500">{{ $ketKartu }}</p>
             </div>
-            <span class="{{ $badgeCls }}">{{ $n }} mata kuliah</span>
+            <span class="mahasiswa-course-count {{ $badgeCls }}">{{ $n }} mata kuliah</span>
         </div>
 
         @if ($tab !== 'berjalan')
             {{-- Panel filter --}}
             <form method="GET" action="{{ url()->current() }}#daftar-mata-kuliah"
-                  class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_180px_180px_180px_auto]">
-                <div class="flex h-11 items-center gap-2 rounded-lg border border-gray-300 bg-white px-3.5 transition focus-within:border-brand sm:col-span-2 xl:col-span-1">
+                  class="mahasiswa-course-filters grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_180px_180px_180px_auto]">
+                <div class="mahasiswa-course-search flex h-11 items-center gap-2 rounded-lg border border-gray-300 bg-white px-3.5 transition focus-within:border-brand sm:col-span-2 xl:col-span-1">
                     <input type="search" name="q" value="{{ $filter['q'] }}" data-live-search
                            placeholder="Cari kode atau nama mata kuliah..."
                            class="min-w-0 flex-1 bg-transparent text-sm text-gray-900 outline-none placeholder:text-gray-400">
@@ -169,19 +169,45 @@
                 </div>
 
                 @foreach ($selects as [$field, $placeholder, $options])
-                    <div class="relative">
-                        <select name="{{ $field }}" class="{{ $selCls }}" onchange="this.form.submit()" aria-label="{{ $placeholder }}">
-                            <option value="">{{ $placeholder }}</option>
-                            @foreach ($options as $val => $text)
-                                <option value="{{ $val }}" @selected((string) $filter[$field] === (string) $val)>{{ $text }}</option>
-                            @endforeach
-                        </select>
-                        <svg class="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6l6-6"/></svg>
+                    @php
+                        $dropdownOptions = collect($options)
+                            ->map(fn ($text, $value) => ['value' => (string) $value, 'label' => $text])
+                            ->values()
+                            ->all();
+                    @endphp
+                    <div class="mahasiswa-course-select relative"
+                         x-data="{ open: false, value: @js((string) $filter[$field]), options: @js($dropdownOptions) }"
+                         x-on:click.outside="open = false"
+                         x-on:keydown.escape.stop="open = false; $refs.trigger.focus()">
+                        <input type="hidden" name="{{ $field }}" x-model="value">
+                        <button type="button" x-ref="trigger" x-on:click="open = !open"
+                                aria-label="{{ $placeholder }}"
+                                aria-controls="filter-{{ $field }}-options"
+                                :aria-expanded="open"
+                                class="{{ $selCls }} flex items-center justify-between gap-2 text-left">
+                            <span class="min-w-0 flex-1 truncate"
+                                  x-text="options.find(option => option.value === value)?.label ?? @js($placeholder)"></span>
+                            <svg class="size-4 shrink-0 text-gray-400 transition-transform" :class="{ 'rotate-180': open }"
+                                 viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M6 9l6 6l6-6"/>
+                            </svg>
+                        </button>
+                        <div id="filter-{{ $field }}-options" x-cloak x-show="open" x-transition
+                             role="group" aria-label="Pilihan {{ strtolower($placeholder) }}"
+                             class="mahasiswa-course-menu absolute left-0 right-0 top-full z-30 mt-1 max-h-40 overflow-y-auto rounded-lg border border-gray-200 bg-white p-1 shadow-lg">
+                            <template x-for="option in options" :key="option.value">
+                                <button type="button"
+                                        class="flex min-h-9 w-full items-center rounded-md px-2.5 py-2 text-left text-sm text-gray-700 transition hover:bg-blue-50 focus:bg-blue-50 focus:outline-none"
+                                        :class="{ 'bg-blue-50 font-medium text-brand': value === option.value }"
+                                        x-on:click="value = option.value; open = false; $nextTick(() => $el.closest('form').requestSubmit())"
+                                        x-text="option.label"></button>
+                            </template>
+                        </div>
                     </div>
                 @endforeach
 
                 <a href="{{ url()->current() }}#daftar-mata-kuliah"
-                   class="inline-flex h-11 items-center justify-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-medium text-brand transition hover:bg-blue-50">
+                   class="mahasiswa-course-reset inline-flex h-11 items-center justify-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-medium text-brand transition hover:bg-blue-50">
                     Reset
                 </a>
                 <button type="submit" class="sr-only">Terapkan</button>
@@ -225,7 +251,7 @@
         {{-- Tampilan mobile --}}
         <div class="flex flex-col gap-3 md:hidden">
             @forelse ($barisTampil as $r)
-                <article class="flex min-w-0 flex-col gap-3 rounded-lg border border-gray-200 bg-white p-4">
+                <article class="mahasiswa-course-item flex min-w-0 flex-col gap-3 rounded-lg border border-gray-200 bg-white p-4">
                     <div class="min-w-0">
                         <h3 class="break-words text-sm font-medium text-gray-900">{{ $r['mk'] }}</h3>
                     </div>

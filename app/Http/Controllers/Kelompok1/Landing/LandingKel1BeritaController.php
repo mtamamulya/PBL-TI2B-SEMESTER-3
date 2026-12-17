@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Kelompok1\Landing;
 
 use App\BackendKel1\Berita\BeritaController;
 use App\Http\Controllers\Controller;
-use App\Support\ApiClient;
+use App\Models\Berita;
+use App\Models\Prestasi;
+use App\Support\BeritaPublik;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -70,10 +72,27 @@ class LandingKel1BeritaController extends Controller
         );
 
         $terbaru = $semua->take(3);
-        $prestasi = $semua->filter(fn ($item) => strtolower($item['kategori'] ?? '') === 'prestasi')->take(3);
-        if ($prestasi->isEmpty()) {
-            $prestasi = $semua->skip(3)->take(3);
-        }
+        $prestasi = Prestasi::query()
+            ->with('kegiatan:id_kegiatan,nama_kegiatan')
+            ->latest('id_prestasi')
+            ->take(3)
+            ->get()
+            ->map(function (Prestasi $item): array {
+                $judul = $item->kegiatan?->nama_kegiatan ?: $item->nama_lomba ?: 'Prestasi TRK';
+                $kategori = ucfirst((string) ($item->jenis_prestasi ?: 'Akademik'));
+                $capaian = $item->capaian ?: $kategori;
+                $tanggal = $item->tanggal_mulai ?? $item->created_at;
+                $tanggalRingkas = $tanggal ? Carbon::parse($tanggal)->locale('id')->translatedFormat('d M Y') : '';
+
+                return [
+                    'id' => $item->getKey(),
+                    'judul' => $judul,
+                    'capaian' => $capaian,
+                    'bidang' => $item->bidang_lomba ?: '',
+                    'tanggal_ringkas' => $tanggalRingkas,
+                    'url' => route('publik.prestasi.show', $item->getKey()),
+                ];
+            });
 
         $semuaRingkas = $semua->map(fn (array $item) => [
             'id' => $item['id'] ?? null,
@@ -90,15 +109,27 @@ class LandingKel1BeritaController extends Controller
         return view('berita-index', compact('berita', 'terbaru', 'prestasi', 'q', 'kategoriAktif', 'urut', 'kategoriList', 'semuaRingkas'));
     }
 
+    public function sampul(int $id)
+    {
+        $berita = Berita::query()->where('status', 'publish')->findOrFail($id);
+        $bytes = $berita->sampul_data;
+        $mime = $berita->sampul_mime;
+        abort_unless(is_string($bytes) && $bytes !== '' && in_array($mime, [
+            'image/jpeg', 'image/png', 'image/webp', 'image/gif',
+        ], true), 404);
+
+        return response($bytes, 200, ['Content-Type' => $mime, 'X-Content-Type-Options' => 'nosniff']);
+    }
+
     public function show(string $slug)
     {
         $berita = null;
         $terkait = [];
 
         // 1. Jika identifier adalah angka, coba ambil via API
-        if (is_numeric($slug)) {
+        if (ctype_digit($slug)) {
             try {
-                $response = ApiClient::publik()->get('/berita/'.$slug);
+                $response = BeritaPublik::detail((int) $slug);
                 $data = $response['data'] ?? null;
                 if ($data && ($data['status'] ?? '') === 'publish') {
                     $berita = $this->formatBerita($data);
@@ -109,13 +140,13 @@ class LandingKel1BeritaController extends Controller
                             'id' => $t['id_berita'],
                             'slug' => (string) $t['id_berita'],
                             'judul' => $t['judul_berita'] ?? 'Tanpa Judul',
-                            'gambar' => ! empty($t['sampul']) ? asset('storage/'.$t['sampul']) : null,
+                            'gambar' => BeritaPublik::sampul($t),
                             'tanggal_ringkas' => $tgl ? $tgl->translatedFormat('d M Y') : '-',
                         ];
                     })->all();
                 }
-            } catch (\Throwable) {
-                // Fallback ke config('berita')
+            } catch (\Throwable $e) {
+                report($e);
             }
         }
 
@@ -166,7 +197,7 @@ class LandingKel1BeritaController extends Controller
         }
 
         try {
-            $response = ApiClient::publik()->get('/berita', ['per_page' => 100]);
+            $response = BeritaPublik::daftar(100);
             $items = $response['data'] ?? [];
             if (! empty($items)) {
                 $hasil = collect($items)
@@ -182,8 +213,8 @@ class LandingKel1BeritaController extends Controller
 
                 return $hasil;
             }
-        } catch (\Throwable) {
-            // Fallback
+        } catch (\Throwable $e) {
+            report($e);
         }
 
         return collect(config('berita', []))->values();
@@ -239,7 +270,7 @@ class LandingKel1BeritaController extends Controller
             'timestamp' => $tgl->timestamp,
             'dilihat' => 0,
             'waktu_baca' => $waktuBaca,
-            'gambar' => ! empty($b['sampul']) ? asset('storage/'.$b['sampul']) : null,
+            'gambar' => BeritaPublik::sampul($b),
             'paragraf' => $paragraf,
             'ringkasan' => $ringkasan,
             'isi_html' => $isiHtml,

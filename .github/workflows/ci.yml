@@ -71,6 +71,41 @@ jobs:
           DB_PASSWORD: root
         run: php artisan test
 
+  production:
+    name: Validasi build Ubuntu dan konfigurasi produksi
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mbstring, pdo_mysql, pdo_sqlite, gd, zip, dom
+          coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: composer install --no-dev --prefer-dist --no-interaction --no-progress
+      - run: npm ci && npm run build
+      - name: Periksa rilis satu aplikasi
+        env:
+          APP_ENV: production
+          APP_DEBUG: 'false'
+          APP_URL: https://sikap.example
+          MAIL_MAILER: smtp
+          DB_CONNECTION: sqlite
+          DB_DATABASE: ':memory:'
+          CACHE_STORE: array
+          SESSION_DRIVER: array
+        run: |
+          cp .env.example .env
+          php artisan key:generate --force
+          php artisan storage:link
+          php artisan config:cache
+          php artisan route:cache
+          php artisan view:cache
+          php artisan sikap:periksa-produksi
+
   lint:
     name: Code style (Pint)
     runs-on: ubuntu-latest

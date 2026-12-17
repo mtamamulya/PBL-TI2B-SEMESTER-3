@@ -7,10 +7,12 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Support\ApiClient;
 use App\Support\ApiException;
+use App\Support\ApiResponse;
 use App\Support\NimMahasiswa;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -26,16 +28,29 @@ class ProfilMahasiswaController extends Controller
         $user = $request->user();
         abort_unless($user instanceof User, 401);
 
+        $file = $request->file('foto');
+        $mime = $imageUpload->validasi($file, 'foto-profil');
+        $realPath = $file->getRealPath();
+        $imageData = $realPath === false ? false : file_get_contents($realPath);
+        if (! is_string($imageData)) {
+            throw new \RuntimeException('Gagal membaca data foto profil yang diunggah.');
+        }
+
         $lama = $user->foto_profil;
-        $path = $imageUpload->simpan($request->file('foto'), 'foto-profil');
-        try {
-            if (! $user->update(['foto_profil' => $path])) {
+        $now = now();
+        DB::transaction(function () use ($user, $imageData, $mime, $now): void {
+            DB::table('user_profile_photos')->upsert([[
+                'id_user' => $user->getKey(),
+                'image_data' => $imageData,
+                'mime_type' => $mime,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]], ['id_user'], ['image_data', 'mime_type', 'updated_at']);
+
+            if (! $user->update(['foto_profil' => null])) {
                 throw new \RuntimeException('Gagal menyimpan foto profil pada akun mahasiswa.');
             }
-        } catch (\Throwable $exception) {
-            $imageUpload->hapus($path);
-            throw $exception;
-        }
+        });
 
         $imageUpload->hapus($lama);
 
@@ -43,26 +58,39 @@ class ProfilMahasiswaController extends Controller
             'success' => true,
             'message' => 'Foto profil berhasil diperbarui.',
             'data' => [
-                'foto_profil' => route('mahasiswa.profil.foto.show'),
+                'foto_profil' => route('profile-photos.show', ['user' => $user->getKey()]),
             ],
         ]);
     }
 
-    public function tampilkanFoto(Request $request): StreamedResponse
+    public function tampilkanFoto(Request $request): Response|StreamedResponse
     {
         $user = $request->user();
         abort_unless($user instanceof User, 401);
 
-        $path = $user->foto_profil;
-        abort_unless(
-            is_string($path)
-                && preg_match('/\Afoto-profil\/[A-Za-z0-9-]+\.(?:jpg|jpeg|png|webp)\z/i', $path) === 1
-                && Storage::disk('public')->exists($path),
-            404
-        );
+        return $this->tampilkanFotoPengguna($user);
+    }
+
+    public function tampilkanFotoPengguna(User $user): Response|StreamedResponse
+    {
+        $fotoTersimpan = DB::table('user_profile_photos')
+            ->where('id_user', $user->getKey())
+            ->first(['image_data', 'mime_type']);
+
+        if ($fotoTersimpan && in_array($fotoTersimpan->mime_type, ['image/jpeg', 'image/png', 'image/webp'], true)) {
+            return response($fotoTersimpan->image_data, 200, [
+                'Content-Type' => $fotoTersimpan->mime_type,
+                'Cache-Control' => 'private, no-store, no-cache, must-revalidate',
+                'X-Content-Type-Options' => 'nosniff',
+            ]);
+        }
+
+        $path = $user->pathFotoProfilLokal();
+        abort_unless($path !== null && Storage::disk('public')->exists($path), 404);
 
         return Storage::disk('public')->response($path, null, [
             'Cache-Control' => 'private, no-store, no-cache, must-revalidate',
+            'X-Content-Type-Options' => 'nosniff',
         ]);
     }
 
@@ -71,6 +99,24 @@ class ProfilMahasiswaController extends Controller
         $user = $request->user();
         abort_unless($user instanceof User, 401);
 
+        return view('mahasiswa.mahasiswa.profil', $this->dataProfil($user));
+    }
+
+    public function apiShow(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless($user instanceof User, 401);
+
+        $viewData = $this->dataProfil($user);
+
+        return ApiResponse::ok([
+            'profile_incomplete' => $viewData['profileIncomplete'],
+            'profil' => $viewData['mahasiswa'],
+        ], 'Profil mahasiswa berhasil dimuat.');
+    }
+
+    private function dataProfil(User $user): array
+    {
         $user->loadMissing('mahasiswa');
         $mahasiswa = $user->mahasiswa;
 
@@ -93,7 +139,7 @@ class ProfilMahasiswaController extends Controller
                 ];
         }
 
-        return view('mahasiswa.mahasiswa.profil', [
+        return [
             'profileIncomplete' => $mahasiswa === null,
             'mahasiswa' => (object) [
                 'id_user' => $user->getKey(),
@@ -101,15 +147,12 @@ class ProfilMahasiswaController extends Controller
                 'nim' => $mahasiswa?->nim ?? 'Belum tersedia',
                 'angkatan' => $mahasiswa?->tahun_masuk ?? '—',
                 'email' => $user->email,
-                'foto_profil' => $user->foto_profil
-                    && Storage::disk('public')->exists($user->foto_profil)
-                    ? route('mahasiswa.profil.foto.show')
-                    : null,
+                'foto_profil' => $user->urlFotoProfil(),
                 'prodi' => $programStudi?->nama_prodi ?? 'Belum ditempatkan',
                 'jenjang' => $programStudi?->jenjang,
                 'status' => $mahasiswa?->status_mahasiswa ?? ($mahasiswa ? 'Belum diatur' : 'Belum terhubung'),
             ],
-        ]);
+        ];
     }
 
     public function kirimOtp(): JsonResponse

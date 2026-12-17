@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Prestasi;
 use App\Support\ApiClient;
 use App\Support\ApiException;
+use App\Support\TingkatPrestasi;
 use Illuminate\Support\Carbon;
 
 class KaprodiPrestasiController extends Controller
@@ -144,7 +145,9 @@ class KaprodiPrestasiController extends Controller
         return [
             'id' => $item['id_prestasi'] ?? null,
             'nama' => $namaPrestasi,
-            'kategori' => ! empty($item['jenis_prestasi']) ? ucfirst((string) $item['jenis_prestasi']) : 'Lomba',
+            'kategori' => ! empty($item['jenis_prestasi']) ? ucfirst((string) $item['jenis_prestasi']) : '-',
+            'tingkat' => TingkatPrestasi::label($item['tingkat_kejuaraan'] ?? null),
+            'capaian' => $item['capaian'] ?? '',
             'pengunggah' => $namaPengunggah,
             'tipe' => $tipeUser,
             'anggota' => $daftarAnggota,

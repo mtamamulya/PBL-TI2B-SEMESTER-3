@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Prestasi;
 use App\Models\User;
 use App\Support\ApiResponse;
+use App\Support\PrestasiPhotoStorage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -97,7 +98,7 @@ class PrestasiController extends Controller
             'created_by' => $k->created_by,
             'id_kegiatan' => $k->id_kegiatan,
             'id_prodi' => $k->id_prodi,
-            'nama_lomba' => $formData['nama_lomba'] ?? $k->nama_lomba,
+            'nama_lomba' => $k->nama_lomba ?: ($formData['nama_lomba'] ?? null),
             'jenis_prestasi' => $k->jenis_prestasi,
             'bidang_lomba' => $k->bidang_lomba,
             'capaian' => $k->capaian,
@@ -129,18 +130,22 @@ class PrestasiController extends Controller
 
         if ($denganDetail) {
             $data['bukti_prestasi'] = $k->relationLoaded('buktiPrestasi')
-                ? $k->buktiPrestasi->map(fn ($b) => [
-                    'id_bukti_prestasi' => $b->id_bukti_prestasi ?? null,
-                    'nama_file' => $b->nama_file ?? $b->file_path ?? null,
-                    'file_path' => $b->file_path ?? $b->nama_file ?? null,
-                    'link' => $b->link ?? ($b->file_path ? asset('storage/'.$b->file_path) : null),
-                    'keterangan' => $b->keterangan ?? null,
-                    'jenis_dokumen' => $b->relationLoaded('jenisDokumen') && $b->jenisDokumen ? [
-                        'id_jenis_dokumen' => $b->jenisDokumen->id_jenis_dokumen,
-                        'nama_jenis' => $b->jenisDokumen->nama_jenis ?? $b->jenisDokumen->nama_jenis_dokumen ?? null,
-                        'nama_jenis_dokumen' => $b->jenisDokumen->nama_jenis_dokumen ?? $b->jenisDokumen->nama_jenis ?? null,
-                    ] : null,
-                ])->all()
+                ? $k->buktiPrestasi->map(function ($b) {
+                    $link = $b->link ?? ($b->file_path ? asset('storage/'.$b->file_path) : null);
+
+                    return [
+                        'id_bukti_prestasi' => $b->id_bukti_prestasi ?? null,
+                        'nama_file' => $b->nama_file ?? $b->file_path ?? null,
+                        'file_path' => $b->file_path ?? $b->nama_file ?? null,
+                        'link' => is_string($link) ? PrestasiPhotoStorage::url($link) : null,
+                        'keterangan' => $b->keterangan ?? null,
+                        'jenis_dokumen' => $b->relationLoaded('jenisDokumen') && $b->jenisDokumen ? [
+                            'id_jenis_dokumen' => $b->jenisDokumen->id_jenis_dokumen,
+                            'nama_jenis' => $b->jenisDokumen->nama_jenis ?? $b->jenisDokumen->nama_jenis_dokumen ?? null,
+                            'nama_jenis_dokumen' => $b->jenisDokumen->nama_jenis_dokumen ?? $b->jenisDokumen->nama_jenis ?? null,
+                        ] : null,
+                    ];
+                })->all()
                 : [];
         }
 

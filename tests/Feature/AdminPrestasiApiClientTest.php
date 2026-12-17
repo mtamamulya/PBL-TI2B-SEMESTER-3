@@ -4,7 +4,9 @@ namespace Tests\Feature;
 
 use App\Http\Controllers\Kelompok1\Admin\AdminPrestasiController;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 /** Menguji kontrak web -> ApiClient tanpa mengakses database nyata. */
@@ -83,6 +85,22 @@ class AdminPrestasiApiClientTest extends TestCase
             && $sent->hasHeader('Authorization', 'Bearer token-pengujian')
             && $sent['nama_lomba'] === 'Contoh Prestasi'
             && ! isset($sent['_token']));
+    }
+
+    public function test_store_menolak_foto_sebelum_meneruskan_ke_api(): void
+    {
+        Http::fake();
+        $request = Request::create('/admin/prestasi', 'POST', [], [], [
+            'foto' => [UploadedFile::fake()->image('dokumentasi.jpg')],
+        ]);
+
+        try {
+            (new AdminPrestasiController)->store($request);
+            $this->fail('Unggahan foto seharusnya ditolak.');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('foto', $e->errors());
+        }
+        Http::assertNothingSent();
     }
 
     public function test_update_mengirim_put_tanpa_method_spoofing(): void

@@ -11,7 +11,6 @@
     $label = 'text-sm font-medium text-gray-800';
     $hint  = 'text-xs text-gray-500';
     $wajib = '<span class="text-red-600">*</span>';
-    $chev  = '<svg class="pointer-events-none absolute right-3.5 top-1/2 size-4 -translate-y-1/2 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6l6-6"/></svg>';
     $cert  = '<svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 15m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0"/><path d="M13 17.5v4.5l2-1.5l2 1.5v-4.5"/><path d="M10 19h-5a2 2 0 0 1-2-2v-10a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-1 1.73"/><path d="M6 9l12 0"/><path d="M6 12l3 0"/><path d="M6 15l2 0"/></svg>';
 
     // Kontainer bagian bertingkat seperti form Pengajuan Kegiatan Baru
@@ -20,7 +19,6 @@
 
     // Pilihan jenis dokumen harus sama dengan validasi di MahasiswaController.
     $jenisDokList = $jenisDokList ?? ['Sertifikat', 'Dokumentasi kegiatan'];
-    $selDok = 'h-11 w-full appearance-none rounded-lg border border-gray-300 bg-white pl-3.5 pr-9 text-sm text-gray-900 outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/15';
 
     // Anggota tim. Kirim $daftarMahasiswa dan $peranList dari controller (cadangan di bawah ini hanya contoh).
     $daftarMahasiswa = $daftarMahasiswa ?? [];
@@ -69,11 +67,13 @@
               'idKegiatan'      => $v('id_kegiatan'),
               'namaLomba'       => $v('nama_lomba'),
               'penyelenggara'   => $v('penyelenggara'),
+              'dosen'           => $v('dosen'),
               'deskripsi'       => $v('deskripsi'),
               'kegiatanList'    => $kegiatanList,
               'bentuk'          => $v('bentuk', 'Individu'),
               'anggota'         => $v('anggota', []),
               'daftarMahasiswa' => $daftarMahasiswa,
+              'daftarDosen'     => $daftarDosen ?? [],
               'dokumenLama'     => $dokumenLama,
               'dokumenInput'    => $dokumenInput,
               'errors'          => $errors->getMessages(),
@@ -130,7 +130,7 @@
                 <div class="flex flex-col gap-1 {{ $hint }}">
                     <p>Aktif jika memilih 'Dari kegiatan sebelumnya'. Tidak wajib untuk prestasi mandiri.</p>
                     <p>Contoh pilihan: KMIPN VIII 2026 • Lomba</p>
-                    <p>Nama lomba dan penyelenggara dapat diambil dari kegiatan terpilih, lalu dilengkapi sesuai sertifikat.</p>
+                    <p>Nama prestasi dan penyelenggara dapat diambil dari kegiatan terpilih, lalu dilengkapi sesuai sertifikat.</p>
                 </div>
             </div>
         </section>
@@ -141,12 +141,12 @@
                 <span class="{{ $stepNum }}">2</span>
                 <div class="flex flex-col gap-0.5">
                     <h2 class="text-lg font-semibold text-gray-900">Informasi prestasi</h2>
-                    <p class="text-sm text-gray-500">Isikan nama lomba dan capaian sesuai dokumen bukti.</p>
+                    <p class="text-sm text-gray-500">Isikan nama prestasi dan capaian sesuai dokumen bukti.</p>
                 </div>
             </div>
 
             <div class="flex flex-col gap-1.5">
-                <label for="nama_lomba" class="{{ $label }}">Nama lomba {!! $wajib !!}</label>
+                <label for="nama_lomba" class="{{ $label }}">Nama prestasi {!! $wajib !!}</label>
                 <input id="nama_lomba" name="nama_lomba" x-model="namaLomba" placeholder="Contoh: Techcomfest 2026" class="{{ $in('nama_lomba') }}">
                 {!! $galat('nama_lomba') !!}
             </div>
@@ -165,13 +165,36 @@
             </div>
 
             <div class="grid gap-4 sm:grid-cols-2">
+                {{-- Autocomplete Dosen Pembimbing via /api/v1/dosen --}}
                 <div class="flex flex-col gap-1.5">
                     <label for="dosen" class="{{ $label }}">Dosen pembimbing (opsional)</label>
-                    <input id="dosen" name="dosen" value="{{ $v('dosen') }}" placeholder="Nama dosen pembimbing" class="{{ $in('dosen') }}">
+                    <div class="relative" x-on:click.outside="bukaDosen = false">
+                        <input id="dosen" name="dosen" type="text" autocomplete="off"
+                               x-model="dosen"
+                               role="combobox"
+                               aria-autocomplete="list"
+                               x-on:focus="bukaDosen = Boolean(dosen.trim())"
+                               x-on:input="bukaDosen = true"
+                               x-on:keydown.escape="bukaDosen = false"
+                               x-on:keydown.enter.prevent="if (hasilDosen.length) pilihDosen(hasilDosen[0])"
+                               placeholder="Cari nama dosen pembimbing"
+                               class="{{ $in('dosen') }}">
+                        <ul x-show="bukaDosen && hasilDosen.length" x-cloak
+                            class="absolute z-20 mt-1 max-h-52 w-full overflow-auto rounded-lg border border-gray-200 bg-white py-1 shadow-lg">
+                            <template x-for="nama in hasilDosen" x-bind:key="nama">
+                                <li>
+                                    <button type="button" x-on:click="pilihDosen(nama)"
+                                            class="block w-full px-3.5 py-2 text-left text-sm text-gray-900 hover:bg-blue-50"
+                                            x-text="nama"></button>
+                                </li>
+                            </template>
+                        </ul>
+                    </div>
                     {!! $galat('dosen') !!}
                 </div>
+
                 <div class="flex flex-col gap-1.5">
-                    <label for="kategori" class="{{ $label }}">Kategori / bidang (opsional)</label>
+                    <label for="kategori" class="{{ $label }}">Bidang prestasi (opsional)</label>
                     <input id="kategori" name="kategori" value="{{ $v('kategori') }}" placeholder="Contoh: CTF" class="{{ $in('kategori') }}">
                     {!! $galat('kategori') !!}
                 </div>
@@ -180,24 +203,23 @@
             {{-- Tingkat, capaian, jenis --}}
             <div class="grid gap-4 sm:grid-cols-3">
                 @foreach ([
-                    ['tingkat', 'Tingkat kejuaraan', 'Pilih tingkat',  $tingkatList, 'Dari kabupaten/kota hingga internasional'],
-                    ['capaian', 'Capaian peringkat', 'Contoh: Juara 1 atau Best Paper',  [], 'Contoh: Juara 1, Best Paper, atau Finalis'],
+                    ['tingkat', 'Tingkat prestasi', 'Pilih tingkat',  $tingkatList, 'Pilih Tidak Berlaku jika prestasi tidak memiliki tingkatan.'],
+                    ['capaian', 'Capaian / Penghargaan', 'Contoh: Juara 1 atau Best Paper',  [], 'Contoh: Juara 1, Best Paper, atau Penerima Hibah'],
                     ['jenis',   'Jenis prestasi',    'Pilih jenis',    $jenisList,   'Akademik atau nonakademik'],
                 ] as [$f, $judul, $placeholder, $opsi, $ket])
                     <div class="flex flex-col gap-1.5">
-                        <label for="{{ $f }}" class="{{ $label }}">{{ $judul }} {!! $wajib !!}</label>
+                        <label for="prestasi-form-{{ $f }}-trigger" class="{{ $label }}">{{ $judul }} {!! $wajib !!}</label>
                         @if ($f === 'capaian')
                             <input id="{{ $f }}" name="{{ $f }}" value="{{ $v($f) }}" placeholder="{{ $placeholder }}" maxlength="100" class="{{ $in($f) }}">
                         @else
-                            <div class="relative">
-                                <select id="{{ $f }}" name="{{ $f }}" class="{{ $in($f) }} appearance-none pr-9">
-                                    <option value="">{{ $placeholder }}</option>
-                                    @foreach ($opsi as $o)
-                                        <option value="{{ $o }}" @selected($v($f) === $o)>{{ $o }}</option>
-                                    @endforeach
-                                </select>
-                                {!! $chev !!}
-                            </div>
+                            <x-mahasiswa.filter-dropdown
+                                id="prestasi-form-{{ $f }}"
+                                :label="$judul"
+                                :placeholder="$placeholder"
+                                :options="$opsi"
+                                :name="$f"
+                                :value="$v($f)"
+                                :control-class="$errors->has($f) ? 'border-red-500 focus:border-red-500' : ''" />
                         @endif
                         {!! $galat($f) ?: '<span class="' . $hint . '">' . e($ket) . '</span>' !!}
                     </div>
@@ -244,10 +266,12 @@
                                 <svg class="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0-14 0"/><path d="M21 21l-6-6"/></svg>
                                 <input type="text" autocomplete="off" placeholder="Cari nama anggota ..."
                                        x-model="cari"
+                                       role="combobox"
+                                       aria-autocomplete="list"
                                        x-on:focus="buka = true"
                                        x-on:input="buka = true; galatAnggota = ''"
                                        x-on:keydown.escape="buka = false"
-                                       x-on:keydown.enter.prevent="tambahAnggota()"
+                                       x-on:keydown.enter.prevent="if (buka && hasil.length) pilihNama(hasil[0]); else tambahAnggota()"
                                        class="{{ $in('anggota') }} pl-10">
 
                                 <ul x-show="buka && hasil.length" x-cloak
@@ -261,15 +285,14 @@
                                 </ul>
                             </div>
 
-                            <div class="relative sm:w-40">
-                                <select x-model="peran" x-on:change="galatAnggota = ''" aria-label="Peran anggota" class="{{ $selDok }}">
-                                    <option value="">Pilih peran</option>
-                                    @foreach ($peranList as $p)
-                                        <option value="{{ $p }}">{{ $p }}</option>
-                                    @endforeach
-                                </select>
-                                {!! $chev !!}
-                            </div>
+                            <x-mahasiswa.filter-dropdown
+                                id="peran-anggota"
+                                label="Peran anggota"
+                                placeholder="Pilih peran"
+                                :options="$peranList"
+                                model="peran"
+                                change-expression="galatAnggota = ''"
+                                class="sm:w-40" />
 
                             <button type="button" x-on:click="tambahAnggota()"
                                     class="flex h-11 items-center justify-center gap-1.5 rounded-lg bg-brand px-4 text-sm font-medium text-white transition hover:bg-blue-700">
@@ -319,47 +342,52 @@
             </div>
         </section>
 
-        {{-- ===== 3. Sertifikat / bukti (tautan) ===== --}}
+        {{-- ===== 3. Dokumen pendukung (tautan) ===== --}}
         <section class="{{ $stepCard }}">
             <div class="flex items-start gap-3">
                 <span class="{{ $stepNum }}">3</span>
                 <div class="flex flex-col gap-0.5">
-                    <h2 class="text-lg font-semibold text-gray-900">Bukti prestasi {!! $wajib !!}</h2>
-                    <p class="text-sm text-gray-500">Tempel tautan Google Drive atau OneDrive, pilih jenisnya, lalu klik Tambah. Maksimal 5 dokumen.</p>
+                    <h2 class="text-lg font-semibold text-gray-900">Dokumen Pendukung {!! $wajib !!}</h2>
+                    <p class="text-sm text-gray-500">Tambahkan nama, kategori, dan tautan bukti dari Google Drive atau OneDrive. Maksimal 5 dokumen.</p>
                 </div>
             </div>
 
             <div class="flex flex-col gap-3 rounded-lg border border-gray-200 bg-gray-50 p-4">
-                <div class="flex flex-col gap-2 sm:flex-row">
-                    <div class="relative min-w-0 flex-1">
-                        <label for="link-dokumen" class="sr-only">Tautan bukti prestasi</label>
-                        <svg class="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 15l6 -6"/><path d="M11 6l.463 -.536a5 5 0 0 1 7.071 7.072l-.534 .464"/><path d="M13 18l-.397 .534a5.068 5.068 0 0 1 -7.127 0a4.972 4.972 0 0 1 0 -7.071l.524 -.463"/></svg>
-                        <input id="link-dokumen" type="url" inputmode="url" autocomplete="off" spellcheck="false"
-                               x-model.trim="linkBaru"
-                               x-on:input="galatDok = ''"
-                               x-on:keydown.enter.prevent="tambahDok()"
-                               placeholder="https://drive.google.com/... atau https://1drv.ms/..."
-                               class="h-11 w-full rounded-lg border bg-white pl-10 pr-3.5 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-brand focus:ring-2 focus:ring-brand/15"
-                               x-bind:class="galatDok ? 'border-red-500' : 'border-gray-300'">
+                <div class="grid gap-3 sm:grid-cols-2">
+                    <div class="flex flex-col gap-1.5">
+                        <label for="nama-dokumen" class="{{ $label }}">Nama Dokumen <span class="font-normal text-gray-400">(opsional)</span></label>
+                        <input id="nama-dokumen" type="text" x-model.trim="namaBaru" x-on:input="galatDok = ''"
+                               maxlength="255" placeholder="Contoh: Sertifikat prestasi"
+                               class="{{ $in('dokumen') }}">
                     </div>
-
-                    <div class="relative sm:w-56">
-                        <select x-model="jenisBaru" x-on:change="galatDok = ''" aria-label="Jenis dokumen" class="{{ $selDok }}">
-                            <option value="">Pilih jenis dokumen</option>
-                            @foreach ($jenisDokList as $jd)
-                                <option value="{{ $jd }}">{{ $jd }}</option>
-                            @endforeach
-                        </select>
-                        {!! $chev !!}
+                    <div class="flex flex-col gap-1.5">
+                        <label for="jenis-dokumen-trigger" class="{{ $label }}">Kategori Dokumen</label>
+                        <x-mahasiswa.filter-dropdown
+                            id="jenis-dokumen"
+                            label="Kategori Dokumen"
+                            placeholder="Pilih jenis dokumen"
+                            :options="$jenisDokList"
+                            model="jenisBaru"
+                            change-expression="galatDok = ''" />
                     </div>
-
-                    <button type="button" x-on:click="tambahDok()"
-                            class="flex h-11 items-center justify-center gap-1.5 rounded-lg bg-brand px-4 text-sm font-medium text-white transition hover:bg-blue-700">
-                        <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5l0 14"/><path d="M5 12l14 0"/></svg>
-                        Tambah
-                    </button>
                 </div>
 
+                <div class="flex flex-col gap-1.5">
+                    <label for="link-dokumen" class="{{ $label }}">Tautan Dokumen</label>
+                    <input id="link-dokumen" type="url" inputmode="url" autocomplete="off" spellcheck="false"
+                           x-model.trim="linkBaru"
+                           x-on:input="galatDok = ''"
+                           x-on:keydown.enter.prevent="tambahDok()"
+                           placeholder="https://drive.google.com/... atau https://1drv.ms/..."
+                           class="{{ $in('dokumen') }}"
+                           x-bind:class="galatDok ? 'border-red-500' : 'border-gray-300'">
+                </div>
+
+                <button type="button" x-on:click="tambahDok()"
+                        class="flex h-10 w-fit items-center justify-center gap-1.5 rounded-lg bg-brand px-4 text-sm font-medium text-white transition hover:bg-blue-700">
+                    <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5l0 14"/><path d="M5 12l14 0"/></svg>
+                    Tambah Tautan Dokumen
+                </button>
                 <p x-show="galatDok" x-cloak x-text="galatDok" class="text-xs text-red-600"></p>
                 <p x-show="!galatDok" class="{{ $hint }}">Gunakan tautan HTTPS dan pastikan akses berbagi memungkinkan tautan dibuka.</p>
                 @foreach ($errors->getMessages() as $field => $pesanList)
@@ -384,7 +412,7 @@
                     <div class="grid grid-cols-[minmax(0,1fr)_64px] items-center border-t border-gray-200 sm:grid-cols-[minmax(0,1fr)_170px_64px]">
                         <div class="min-w-0 px-3.5 py-2.5">
                             <a x-show="d.url" x-bind:href="d.url" target="_blank" rel="noopener"
-                               class="block truncate text-brand hover:underline" x-bind:title="d.url" x-text="d.url"></a>
+                               class="block truncate text-brand hover:underline" x-bind:title="d.url" x-text="d.nama || d.url"></a>
                             <span x-show="!d.url" class="block truncate" x-text="d.nama"></span>
                             <span class="mt-1 block text-xs text-gray-500 sm:hidden" x-text="d.jenis || 'Dokumen'"></span>
                         </div>
@@ -403,13 +431,14 @@
                     <div class="grid grid-cols-[minmax(0,1fr)_64px] items-center border-t border-gray-200 sm:grid-cols-[minmax(0,1fr)_170px_64px]">
                         <div class="min-w-0 px-3.5 py-2.5">
                             <a x-bind:href="d.url" target="_blank" rel="noopener"
-                               class="block truncate text-brand hover:underline" x-bind:title="d.url" x-text="d.url"></a>
+                               class="block truncate text-brand hover:underline" x-bind:title="d.url" x-text="d.nama || d.url"></a>
                             <span class="mt-1 block text-xs text-gray-500 sm:hidden" x-text="d.jenis"></span>
                         </div>
                         <div class="hidden truncate px-3.5 py-2.5 text-gray-700 sm:block" x-text="d.jenis"></div>
                         <div class="px-3.5 py-2">
                             <input type="hidden" x-bind:name="'dokumen[' + i + '][url]'" x-bind:value="d.url">
                             <input type="hidden" x-bind:name="'dokumen[' + i + '][jenis]'" x-bind:value="d.jenis">
+                            <input type="hidden" x-bind:name="'dokumen[' + i + '][nama]'" x-bind:value="d.nama">
                             <button type="button" aria-label="Hapus tautan" x-on:click="hapusDok(d.id)"
                                     class="rounded-md bg-red-100 p-1.5 text-red-600 transition hover:bg-red-200">
                                 <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7l16 0"/><path d="M10 11l0 6"/><path d="M14 11l0 6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12"/><path d="M9 7v-3a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3"/></svg>
@@ -430,9 +459,9 @@
                 <h2 class="text-base font-semibold text-gray-900">Panduan pengisian</h2>
                 <div class="grid gap-3 sm:grid-cols-3">
                     @foreach ([
-                        ['Kegiatan tidak wajib',      'Pilih Tanpa kegiatan sebelumnya untuk mengisi lomba dan penyelenggara secara mandiri.'],
-                        ['Gunakan data sesuai bukti', 'Nama prestasi, peringkat, dan tanggal harus sesuai sertifikat atau dokumen pendukung.'],
-                        ['Tentukan tingkat dan jenis', 'Pilih cakupan lomba dan kategori akademik atau nonakademik.'],
+                        ['Kegiatan tidak wajib',      'Pilih Tanpa kegiatan sebelumnya untuk mengisi nama prestasi dan penyelenggara secara mandiri.'],
+                        ['Gunakan data sesuai bukti', 'Nama prestasi, capaian, dan tanggal harus sesuai sertifikat atau dokumen pendukung.'],
+                        ['Tentukan tingkat dan jenis', 'Pilih cakupan prestasi dan kategori akademik atau nonakademik.'],
                     ] as [$judul, $isi])
                         <div class="flex flex-col gap-1">
                             <h3 class="text-xs font-semibold text-gray-900">{{ $judul }}</h3>
@@ -470,18 +499,80 @@
             idKegiatan: cfg.idKegiatan,
             namaLomba: cfg.namaLomba,
             penyelenggara: cfg.penyelenggara,
+            dosen: cfg.dosen || '',
             deskripsi: cfg.deskripsi,
             kegiatanList: cfg.kegiatanList,
+
+            // ----- Autocomplete Dosen Pembimbing (/api/v1/dosen) -----
+            dosen: cfg.dosen || '',
+            hasilDosen: [],
+            bukaDosen: false,
+            loadingDosen: false,
+            timerDosen: null,
+
+            cariDosen() {
+                clearTimeout(this.timerDosen);
+                const q = this.dosen.trim();
+
+                if (q.length < 1) {
+                    this.hasilDosen = [];
+                    this.bukaDosen = false;
+                    return;
+                }
+
+                this.timerDosen = setTimeout(async () => {
+                    this.loadingDosen = true;
+                    try {
+                        const res = await fetch(`/api/v1/dosen?q=${encodeURIComponent(q)}&status=aktif`, {
+                            headers: {
+                                'Accept': 'application/json',
+                                'X-Requested-With': 'XMLHttpRequest',
+                            },
+                        });
+                        if (res.ok) {
+                            const json = await res.json();
+                            this.hasilDosen = json.success && Array.isArray(json.data)
+                                ? json.data.slice(0, 8)
+                                : [];
+                            this.bukaDosen = this.hasilDosen.length > 0;
+                        }
+                    } catch (e) {
+                        console.error('Gagal memuat daftar dosen:', e);
+                    } finally {
+                        this.loadingDosen = false;
+                    }
+                }, 300);
+            },
+
+            pilihDosen(d) {
+                this.dosen = d.nama;
+                this.bukaDosen = false;
+            },
 
             // ----- Bentuk partisipasi & anggota tim -----
             bentuk: cfg.bentuk,
             daftarMahasiswa: cfg.daftarMahasiswa || [],
+            daftarDosen: cfg.daftarDosen || [],
             anggota: (cfg.anggota || []).map((a, i) => ({ id: i + 1, nama: a.nama ?? '', peran: a.peran ?? '' })),
             nextAnggota: (cfg.anggota || []).length + 1,
             cari: '',
             peran: '',
             buka: false,
             galatAnggota: '',
+            bukaDosen: false,
+
+            get hasilDosen() {
+                const q = this.dosen.trim().toLowerCase();
+                if (!q) return [];
+                return this.daftarDosen
+                    .filter(nama => nama.toLowerCase().includes(q))
+                    .slice(0, 6);
+            },
+
+            pilihDosen(nama) {
+                this.dosen = nama;
+                this.bukaDosen = false;
+            },
 
             // Saran nama: yang cocok dengan ketikan dan belum ditambahkan.
             get hasil() {
@@ -499,9 +590,9 @@
             },
 
             tambahAnggota() {
-                const nama = this.cari.trim();
+                const nama = this.daftarMahasiswa.find(nama => nama.toLowerCase() === this.cari.trim().toLowerCase());
                 if (!nama) {
-                    this.galatAnggota = 'Cari dan pilih nama anggota terlebih dahulu.';
+                    this.galatAnggota = 'Pilih nama anggota dari saran terlebih dahulu.';
                     return;
                 }
                 if (!this.peran) {
@@ -523,7 +614,7 @@
                 this.anggota = this.anggota.filter(a => a.id !== id);
             },
 
-            // ----- Dokumen (tautan) -----
+            // ----- Dokumen bukti -----
             maxDok: 5,
             dokLama: (cfg.dokumenLama || []).map(d => ({ ...d })),
             dihapus: [],
@@ -531,15 +622,17 @@
                     id: i + 1,
                     url: d.url || '',
                     jenis: d.jenis || '',
+                    nama: d.nama || '',
                     galat: (cfg.errors[`dokumen.${i}.url`] || [])[0] || '',
                     galatJenis: (cfg.errors[`dokumen.${i}.jenis`] || [])[0] || '',
                 })),
             nextId: (cfg.dokumenInput || []).length + 1,
+            namaBaru: '',
             linkBaru: '',
             jenisBaru: '',
             galatDok: '',
 
-            // Jika kegiatan yang dipilih ada di daftar, isi nama lomba dan penyelenggara otomatis.
+            // Jika kegiatan yang dipilih ada di daftar, isi nama prestasi dan penyelenggara otomatis.
             pilihKegiatan() {
                 const k = this.kegiatanList.find(x => x.label === this.kegiatan);
                 this.idKegiatan = k?.id ?? '';
@@ -567,6 +660,7 @@
             },
 
             tambahDok() {
+                const nama = this.namaBaru.trim();
                 const url = this.linkBaru.trim();
                 this.galatDok = '';
 
@@ -591,7 +685,8 @@
                     return;
                 }
 
-                this.docs.push({ id: this.nextId++, url, jenis: this.jenisBaru });
+                this.docs.push({ id: this.nextId++, nama, url, jenis: this.jenisBaru });
+                this.namaBaru = '';
                 this.linkBaru = '';
                 this.jenisBaru = '';
             },
@@ -622,8 +717,13 @@
                     valid = false;
                 }
 
-                if (this.linkBaru.trim() !== '' || this.jenisBaru !== '') {
-                    this.galatDok = 'Klik Tambah untuk memasukkan tautan ke daftar, atau kosongkan kolom tautan dan jenis.';
+                if (this.dokLama.length + this.docs.length > this.maxDok) {
+                    this.galatDok = 'Maksimal ' + this.maxDok + ' bukti prestasi.';
+                    valid = false;
+                }
+
+                if (this.namaBaru.trim() !== '' || this.linkBaru.trim() !== '' || this.jenisBaru !== '') {
+                    this.galatDok = 'Klik Tambah Tautan Dokumen untuk memasukkan bukti ke daftar, atau kosongkan kolom.';
                     valid = false;
                 }
 

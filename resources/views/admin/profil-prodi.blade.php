@@ -23,13 +23,16 @@
     <div class="mt-6 max-w-[1152px] space-y-6">
         @if ($prefix === 'admin')
         @include('admin.profil-prodi._identitas')         {{-- Fase 2A --}}
+        @include('admin.profil-prodi._ketua')
         @include('admin.profil-prodi._visi-deskripsi')    {{-- Fase 2A --}}
         @include('admin.profil-prodi._daftar-poin')       {{-- Fase 2B --}}
         @include('admin.profil-prodi._kontak-sosial')     {{-- Fase 2A --}}
         @include('admin.profil-prodi._logo')              {{-- Fase 2B --}}
         @else
             @include('admin.profil-prodi._hanya-baca')
+            @include('admin.profil-prodi._ketua')
         @endif
+        @include('admin.profil-prodi._slideshow')
         @include('admin.profil-prodi._fasilitas')
     </div>
 </main>

@@ -7,9 +7,12 @@ use App\Models\Dosen;
 use App\Models\HistoriPangkatGolongan;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Js;
 use Laravel\Sanctum\PersonalAccessToken;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -103,7 +106,7 @@ class ProfilTest extends TestCase
             ]);
     }
 
-    public function test_dosen_dapat_mengubah_nama_dan_field_lain_diabaikan(): void
+    public function test_dosen_tidak_dapat_mengubah_identitas_sendiri(): void
     {
         $user = $this->buatUserDosen('dosen.edit@polines.ac.id');
         $dosen = Dosen::create([
@@ -120,10 +123,88 @@ class ProfilTest extends TestCase
             'id_dosen' => 99999,
         ]);
 
-        $response->assertStatus(200)
-            ->assertJsonPath('data.nama', 'Nama Baru Gelar Baru')
+        $response->assertUnprocessable()->assertJsonValidationErrors('nama');
+        $this->assertSame('Nama Lama', $dosen->fresh()->nama);
+        $this->getJson('/api/v1/dosen/profil')->assertOk()
+            ->assertJsonPath('data.nama', 'Nama Lama')
             ->assertJsonPath('data.nip', '199002022015041002')
             ->assertJsonPath('data.id_dosen', $dosen->id_dosen);
+    }
+
+    private function dosenDenganFoto(): User
+    {
+        $user = $this->buatUserDosen();
+        $user->dosen()->create(['nama' => 'Dosen Uji', 'nip' => '199002022015041002']);
+        $user->update(['foto_profil' => 'foto-profil/lama.png']);
+        Storage::fake('public')->put($user->foto_profil, 'foto lama');
+        Sanctum::actingAs($user);
+
+        return $user;
+    }
+
+    public function test_foto_lokal_lama_bisa_dibaca_tanpa_tautan_public_storage(): void
+    {
+        $user = $this->dosenDenganFoto();
+        $url = route('profile-photos.show', $user);
+
+        $this->getJson('/api/v1/dosen/profil')->assertOk()->assertJsonPath('data.foto_profil', $url);
+        $this->get($url)->assertOk()->assertStreamedContent('foto lama');
+    }
+
+    public function test_foto_lama_diganti_setelah_foto_baru_tersimpan(): void
+    {
+        $user = $this->dosenDenganFoto();
+        $lama = $user->foto_profil;
+        $url = route('profile-photos.show', $user);
+        $foto = UploadedFile::fake()->image('baru.png');
+        $isi = $foto->get();
+        $this->post('/api/v1/dosen/profil', [
+            '_method' => 'PATCH',
+            'foto_profil' => $foto,
+        ])->assertOk()->assertJsonPath('data.foto_profil', $url);
+
+        $this->assertNull($user->fresh()->foto_profil);
+        Storage::disk('public')->assertMissing($lama);
+        $this->assertSame([], Storage::disk('public')->allFiles());
+        $this->getJson('/api/v1/dosen/profil')->assertOk()->assertJsonPath('data.foto_profil', $url);
+        $this->get($url)->assertOk()->assertHeader('Content-Type', 'image/png')->assertContent($isi);
+
+        $pengganti = UploadedFile::fake()->image('pengganti.jpg');
+        $this->patchJson('/api/v1/dosen/profil', ['foto_profil' => $pengganti])
+            ->assertOk()->assertJsonPath('data.foto_profil', $url);
+        $this->assertDatabaseCount('user_profile_photos', 1);
+        $this->get($url)->assertOk()->assertHeader('Content-Type', 'image/jpeg')->assertContent($pengganti->get());
+
+        $this->actingAs($user->fresh(), 'web')->get('/profil')
+            ->assertOk()->assertSee('foto: '.Js::from($url), false);
+    }
+
+    public function test_unggahan_tidak_valid_tidak_menghapus_foto_lama(): void
+    {
+        $user = $this->dosenDenganFoto();
+
+        $this->patchJson('/api/v1/dosen/profil', [
+            'foto_profil' => UploadedFile::fake()->create('baru.txt', 1, 'text/plain'),
+        ])->assertUnprocessable()->assertJsonValidationErrors('foto_profil');
+
+        $this->assertSame('foto-profil/lama.png', $user->fresh()->foto_profil);
+        Storage::disk('public')->assertExists('foto-profil/lama.png');
+        $this->assertDatabaseCount('user_profile_photos', 0);
+    }
+
+    public function test_gagal_menyimpan_akun_mempertahankan_foto_lama_dan_membersihkan_unggahan(): void
+    {
+        $user = $this->dosenDenganFoto();
+        $lama = $user->foto_profil;
+        User::updating(fn () => false);
+
+        $this->patchJson('/api/v1/dosen/profil', [
+            'foto_profil' => UploadedFile::fake()->image('baru.png'),
+        ])->assertStatus(500);
+
+        $this->assertSame($lama, $user->fresh()->foto_profil);
+        $this->assertSame([$lama], Storage::disk('public')->allFiles());
+        $this->assertDatabaseCount('user_profile_photos', 0);
     }
 
     public function test_riwayat_pangkat_diurutkan_dari_terbaru_dan_kosong_mengembalikan_array_kosong(): void

@@ -2,6 +2,7 @@
 
 namespace App\Repositories;
 
+use App\BackendKel1\PenetapanPengajaran\PengampuPaket;
 use App\Models\Mahasiswa;
 use App\Models\Prodi;
 use App\Support\NimMahasiswa;
@@ -18,7 +19,7 @@ class PenempatanKelasMahasiswa
 
     /**
      * Tempatkan satu mahasiswa pada tahun akademik $ta.
-     * Hasil: 'dibuat' | 'sudah-ada' | 'skripsi-ta' | 'belum-mulai' | 'nim-tidak-valid'.
+     * Hasil: 'dibuat' | 'sudah-ada' | 'skripsi-ta' | 'belum-mulai' | 'menunggu-siklus' | 'nim-tidak-valid'.
      */
     public function tempatkan(Mahasiswa $m, object $ta): string
     {
@@ -32,10 +33,17 @@ class PenempatanKelasMahasiswa
             return 'nim-tidak-valid';
         }
 
-        $semester = SemesterAkademik::semester((int) $m->tahun_masuk, $term);
+        $semester = $this->hitungSemesterAktual((int) $m->id_mahasiswa, (int) $m->tahun_masuk, $term);
 
         if ($semester < 1) {
             return 'belum-mulai';
+        }
+
+        // Siklus paket Polines: semester ganjil wajib di TA Ganjil, semester genap wajib di TA Genap
+        $wajibGenap = ($semester % 2) === 0;
+        $taGenap = $term['jenis'] === 'genap';
+        if ($wajibGenap !== $taGenap) {
+            return 'menunggu-siklus';
         }
 
         // Tingkat 4 yang sudah melewati semester reguler (sinkronisasi Juli) -> status berubah jadi Skripsi/TA (belum Lulus)
@@ -79,6 +87,46 @@ class PenempatanKelasMahasiswa
     }
 
     /**
+     * Hitung semester aktual mahasiswa pada $term berdasarkan enrollment terakhir sebelumnya.
+     * Jika pernah cuti, semester tidak melompat; jika belum punya riwayat, gunakan selisih tahun_masuk.
+     */
+    public function hitungSemesterAktual(int $idMahasiswa, int $tahunMasuk, array $term): int
+    {
+        $semesterKalender = SemesterAkademik::semester($tahunMasuk, $term);
+        if ($semesterKalender < 1) {
+            return $semesterKalender;
+        }
+
+        $urutanTarget = ($term['tahun_awal'] * 2) + ($term['jenis'] === 'ganjil' ? 1 : 2);
+
+        $riwayat = DB::table('enrollment_mahasiswa_tingkat_kelas as emt')
+            ->join('enrollment_tingkat_kelas as etk', 'etk.id_enrollment_tingkat_kelas', '=', 'emt.id_enrollment_tingkat_kelas')
+            ->join('tahun_akademik as ta', 'ta.id_tahun_akademik', '=', 'etk.id_tahun_akademik')
+            ->join('tingkat as tg', 'tg.id_tingkat', '=', 'etk.id_tingkat')
+            ->where('emt.id_mahasiswa', $idMahasiswa)
+            ->get(['ta.tahun_akademik', 'tg.tingkat']);
+
+        $urutanTerakhir = null;
+        $semesterTerakhir = null;
+
+        foreach ($riwayat as $row) {
+            $parsed = SemesterAkademik::parse((string) $row->tahun_akademik);
+            if (! $parsed) {
+                continue;
+            }
+            $urutan = ($parsed['tahun_awal'] * 2) + ($parsed['jenis'] === 'ganjil' ? 1 : 2);
+            if ($urutan < $urutanTarget && ($urutanTerakhir === null || $urutan > $urutanTerakhir)) {
+                $urutanTerakhir = $urutan;
+                $semesterTerakhir = (((int) $row->tingkat - 1) * 2) + ($parsed['jenis'] === 'ganjil' ? 1 : 2);
+            }
+        }
+
+        return $semesterTerakhir !== null
+            ? $semesterTerakhir + 1
+            : $semesterKalender;
+    }
+
+    /**
      * Tempatkan SEMUA mahasiswa berstatus 'Aktif' pada satu tahun akademik.
      *
      * @return array{dibuat: int, 'sudah-ada': int, 'skripsi-ta': int, 'belum-mulai': int, 'nim-tidak-valid': int}
@@ -95,6 +143,7 @@ class PenempatanKelasMahasiswa
             'sudah-ada' => 0,
             'skripsi-ta' => 0,
             'belum-mulai' => 0,
+            'menunggu-siklus' => 0,
             'nim-tidak-valid' => 0,
         ];
 
@@ -212,8 +261,11 @@ class PenempatanKelasMahasiswa
             'id_tahun_akademik' => $idTahunAkademik,
         ];
 
-        $id = DB::table('enrollment_tingkat_kelas')->where($kunci)->value('id_enrollment_tingkat_kelas')
-            ?: DB::table('enrollment_tingkat_kelas')->insertGetId($kunci + ['created_at' => now(), 'updated_at' => now()]);
+        $id = DB::table('enrollment_tingkat_kelas')->where($kunci)->value('id_enrollment_tingkat_kelas');
+        if (! $id) {
+            $id = DB::table('enrollment_tingkat_kelas')->insertGetId($kunci + ['created_at' => now(), 'updated_at' => now()]);
+            PengampuPaket::untukKelasBaru($id, $idTahunAkademik, $idProdi, $tingkat);
+        }
 
         return (int) $id;
     }

@@ -3,11 +3,14 @@
 namespace App\BackendKel1\ProfilProdi;
 
 use App\Http\Controllers\Controller;
+use App\Repositories\KetuaProdi;
 use App\Support\ApiResponse;
+use App\Support\BerkasPublik;
 use App\Support\ProfilProdi;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -25,6 +28,29 @@ class ProfilProdiController extends Controller
     public function show(): JsonResponse
     {
         return ApiResponse::ok(self::bentuk($this->baris()));
+    }
+
+    public function ketua(): JsonResponse
+    {
+        return ApiResponse::ok(KetuaProdi::identitas() ?? [])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function simpanKetua(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'nama_kaprodi' => ['required', 'string', 'max:150'],
+            'nip_kaprodi' => ['required', 'string', 'max:25', 'regex:/\A[0-9]+(?: +[0-9]+)*\z/'],
+        ], [
+            'nama_kaprodi.max' => 'Nama Ketua Prodi maksimal 150 karakter.',
+            'nip_kaprodi.max' => 'NIP maksimal 25 karakter.',
+            'nama_kaprodi.required' => 'Nama Ketua Prodi wajib diisi.',
+            'nip_kaprodi.required' => 'NIP wajib diisi.',
+            'nip_kaprodi.regex' => 'NIP hanya boleh berisi angka dan spasi.',
+        ]);
+
+        $ganti = KetuaProdi::simpan($data);
+
+        return ApiResponse::ok(['nip_berubah' => $ganti], 'Data Ketua Prodi berhasil disimpan.');
     }
 
     public function update(Request $request): JsonResponse
@@ -60,7 +86,12 @@ class ProfilProdiController extends Controller
             DB::table('prodi')->where('id_prodi', $baris->id_prodi)->update($simpan);
         } else {
             $simpan['created_at'] = now();
-            DB::table('prodi')->insert($simpan);
+            DB::transaction(function () use ($simpan) {
+                $id = DB::table('prodi')->insertGetId($simpan, 'id_prodi');
+                if (Schema::hasTable('slideshow_prodi')) {
+                    SlideshowProdi::isiAwal((object) ['id_prodi' => $id, 'nama_prodi' => $simpan['nama_prodi']]);
+                }
+            });
         }
 
         return ApiResponse::ok(self::bentuk($this->baris()), 'Profil prodi berhasil disimpan.');
@@ -79,12 +110,12 @@ class ProfilProdiController extends Controller
         }
 
         $kolom = self::KOLOM_LOGO[$request->input('jenis')];
-        $path = $request->file('file')->store('prodi', 'public');
+        $path = BerkasPublik::unggah($request->file('file'), 'prodi');
 
         $lama = $baris->{$kolom} ?? null;
         DB::table('prodi')->where('id_prodi', $baris->id_prodi)->update([$kolom => $path, 'updated_at' => now()]);
         if ($lama) {
-            Storage::disk('public')->delete($lama);
+            DB::afterCommit(fn () => Storage::disk('public')->delete($lama));
         }
 
         return ApiResponse::ok(self::bentuk($this->baris()), 'Logo berhasil diunggah.', 201);
@@ -109,7 +140,7 @@ class ProfilProdiController extends Controller
 
     private function baris(): ?object
     {
-        return DB::table('prodi')->orderBy('id_prodi')->first();
+        return KetuaProdi::profil();
     }
 
     /** Bentuk sesuai kontrak. Tanpa baris -> semua kosong (bukan data contoh). */

@@ -10,6 +10,7 @@ use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -109,6 +110,66 @@ class TulisApiTest extends TestCase
     {
         $this->getJson('/api/v1/kurikulum')->assertOk();
         $this->getJson('/api/v1/akreditasi')->assertOk();
+    }
+
+    private function mahasiswaUji(int $tahun = 2025): void
+    {
+        $user = User::create(['email' => "mhs{$tahun}@example.test", 'id_role' => 4, 'password' => 'password', 'status' => true]);
+        DB::table('mahasiswa')->insert([
+            'id_user' => $user->getKey(), 'nama' => 'Alumni Uji', 'nim' => "UJI{$tahun}",
+            'tahun_masuk' => $tahun, 'status_mahasiswa' => 'Lulus',
+        ]);
+    }
+
+    public function test_migrasi_memilih_tahun_dan_id_terbaru_serta_mengaktifkan_kembali(): void
+    {
+        $this->mahasiswaUji(2023);
+        $this->mahasiswaUji(2025);
+        $a = $this->buatKurikulum('Lama', false);
+        $b = $this->buatKurikulum('Berlaku', false);
+        Kurikulum::query()->update(['tahun_terbit' => 2024]);
+        $migrasi = require database_path('migrations/2026_12_16_000002_create_kurikulum_angkatan_kel1.php');
+        $migrasi->petakanDataLama();
+        $this->assertDatabaseHas('kurikulum_angkatan', ['id_kurikulum' => $b->getKey(), 'angkatan' => 2025]);
+        $this->assertDatabaseMissing('kurikulum_angkatan', ['angkatan' => 2023]);
+        $this->assertTrue($b->fresh()->status);
+        $this->assertFalse($a->fresh()->status);
+    }
+
+    public function test_kelola_angkatan_dan_lindungi_kurikulum_terpakai(): void
+    {
+        $this->mahasiswaUji();
+        $this->mahasiswaUji(2026);
+        $url = '/api/v1/kurikulum';
+        $this->masukSebagai(4);
+        $this->getJson("$url/opsi-angkatan")->assertForbidden();
+        $this->masukSebagai(1);
+        $this->getJson("$url/opsi-angkatan")->assertOk()->assertJsonFragment(['angkatan' => 2025]);
+        $data = ['nama_kurikulum' => 'Baru', 'tahun_terbit' => 2027];
+        $this->postJson($url, $data + ['angkatan' => [2099]])->assertUnprocessable();
+        $this->postJson($url, $data + ['angkatan' => [2025, 2025]])->assertUnprocessable();
+        $id = $this->postJson($url, $data + ['angkatan' => '[2026,2025]'])->assertCreated()
+            ->assertJsonPath('data.angkatan', [2025, 2026])->json('data.id_kurikulum');
+        $this->patchJson("$url/$id/status")->assertStatus(409);
+        $this->deleteJson("$url/$id")->assertStatus(409);
+        $this->putJson("$url/$id", $data)->assertOk()->assertJsonPath('data.angkatan', [2025, 2026]);
+
+        $this->masukSebagai(2);
+        $tujuan = $this->buatKurikulum('Tujuan', false)->getKey();
+        $this->putJson("$url/$tujuan", $data + ['angkatan' => [2025]])->assertUnprocessable();
+        $this->patchJson("$url/$tujuan/status")->assertOk();
+        $this->putJson("$url/$tujuan", $data + ['angkatan' => [2025]])->assertStatus(409);
+        $pindah = ['angkatan' => [2025], 'pindah_dari' => [2025 => $id]];
+        $this->putJson("$url/$tujuan", $data + $pindah)->assertUnprocessable();
+        $this->putJson("$url/$tujuan", $data + $pindah + ['konfirmasi' => '1'])->assertOk()
+            ->assertJsonPath('data.angkatan', [2025]);
+        $this->putJson("$url/$id", $data + ['angkatan' => [], 'angkatan_awal' => [2025, 2026]])->assertStatus(409);
+        $this->postJson("$url/$tujuan/pindah-angkatan", [
+            'id_kurikulum_asal' => $id, 'angkatan' => 2026, 'konfirmasi' => true,
+        ])->assertOk()->assertJsonPath('data.angkatan', [2025, 2026]);
+        $this->deleteJson("$url/$id")->assertOk();
+        $this->putJson("$url/$tujuan", $data + ['angkatan' => '[]'])->assertOk()->assertJsonPath('data.angkatan', []);
+        $this->patchJson("$url/$tujuan/status")->assertOk();
     }
 
     // ---- kurikulum ----
@@ -245,8 +306,9 @@ class TulisApiTest extends TestCase
         $this->masukSebagai(1);
         $lama = $this->buatAkreditasi('Lama', true);
 
-        $this->postJson('/api/v1/akreditasi', ['lembaga' => 'BAN-PT', 'tahun_terbit' => 2024, 'aktifkan' => true])
+        $this->postJson('/api/v1/akreditasi', ['lembaga' => 'BAN-PT', 'peringkat' => 'Baik Sekali', 'tahun_terbit' => 2024, 'aktifkan' => true])
             ->assertStatus(201)
+            ->assertJsonPath('data.peringkat', 'Baik Sekali')
             ->assertJsonPath('data.lembaga', 'BAN-PT')
             ->assertJsonPath('data.status', true);
 
@@ -271,8 +333,14 @@ class TulisApiTest extends TestCase
         $this->masukSebagai(1);
         $a = $this->buatAkreditasi('A', false);
 
-        $this->putJson("/api/v1/akreditasi/{$a->id_akreditasi}", ['lembaga' => 'LAM Infokom', 'tahun_terbit' => 2025])
-            ->assertOk()->assertJsonPath('data.lembaga', 'LAM Infokom');
+        $data = ['lembaga' => 'LAM Infokom', 'tahun_terbit' => 2025];
+        $this->putJson("/api/v1/akreditasi/{$a->id_akreditasi}", $data + ['peringkat' => 'Unggul'])
+            ->assertOk()->assertJsonPath('data.lembaga', 'LAM Infokom')->assertJsonPath('data.peringkat', 'Unggul');
+        foreach (['', str_repeat('a', 51)] as $peringkat) {
+            $this->putJson("/api/v1/akreditasi/{$a->id_akreditasi}", $data + ['peringkat' => $peringkat])
+                ->assertUnprocessable()->assertJsonValidationErrors('peringkat');
+        }
+        $this->assertSame('Unggul', $a->refresh()->peringkat);
         $this->putJson("/api/v1/akreditasi/{$a->id_akreditasi}", ['tahun_terbit' => 2025])->assertStatus(422);
         $this->postJson('/api/v1/akreditasi', [])->assertStatus(422);
     }

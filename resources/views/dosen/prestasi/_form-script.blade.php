@@ -6,6 +6,7 @@
             mulai: '', selesai: '', capaian: '', kategori: '', lokasi: '', deskripsi: '',
             kegiatanLama: [], idKegiatan: '', kandidat: [], anggota: [], pilihanAnggota: '',
             dokumen: [{ id: 1, jenis: '', tautan: '' }], nextId: 2,
+            fotoLama: [], errorBukti: '',
 
             async muatAwal() {
                 try {
@@ -32,8 +33,13 @@
                             id_user: a.id_user, nama: a.user?.dosen?.nama || a.user?.mahasiswa?.nama || a.user?.email,
                             peran: a.peran, status: a.user?.dosen ? 'Dosen' : 'Mahasiswa', kunci: a.id_user === p.id_user
                         }));
-                        if (p.bukti_prestasi.length) this.dokumen = p.bukti_prestasi.map((b, i) => ({
-                            id: i + 1, jenis: b.jenis_dokumen.nama_jenis_dokumen, tautan: b.link
+                        const buktiFoto = p.bukti_prestasi.filter(b => b.link.startsWith('bukti-prestasi/'));
+                        const buktiTautan = p.bukti_prestasi.filter(b => !b.link.startsWith('bukti-prestasi/'));
+                        this.fotoLama = buktiFoto.map(b => ({
+                            id: b.id_bukti_prestasi, url: b.foto_url, nama: b.nama_file
+                        }));
+                        this.dokumen = buktiTautan.map((b, i) => ({
+                            id: i + 1, jenis: b.jenis_dokumen?.nama_jenis_dokumen || '', tautan: b.link
                         }));
                         this.nextId = this.dokumen.length + 1;
                     }
@@ -59,19 +65,45 @@
                 this.errorAnggota = ''; this.pilihanAnggota = '';
             },
             hapus(i) { this.anggota.splice(i, 1); },
-            tambahDokumen() { this.dokumen.push({ id: this.nextId++, jenis: '', tautan: '' }); },
+            tambahDokumen() {
+                if (this.dokumen.length + this.fotoLama.length >= 5) {
+                    this.errorBukti = 'Maksimal 5 bukti prestasi.';
+                    return;
+                }
+                this.dokumen.push({ id: this.nextId++, jenis: '', tautan: '' });
+                this.errorBukti = '';
+            },
             hapusDokumen(i) { this.dokumen.splice(i, 1); },
+            hapusFotoLama(id) { this.fotoLama = this.fotoLama.filter(f => f.id !== id); },
 
             async simpan() {
                 if (!this.siap || this.menyimpan) return;
                 this.menyimpan = true; this.error = '';
+                const dokumenTerisi = this.dokumen.filter(d => d.jenis.trim() && d.tautan.trim());
+                const dokumenTidakLengkap = this.dokumen.some(d => Boolean(d.jenis.trim()) !== Boolean(d.tautan.trim()));
+                const jumlahBukti = dokumenTerisi.length + this.fotoLama.length;
+                if (dokumenTidakLengkap) {
+                    this.errorBukti = 'Lengkapi jenis dan tautan pada setiap dokumen, atau kosongkan keduanya.';
+                    this.menyimpan = false;
+                    return;
+                }
+                if (jumlahBukti === 0 || jumlahBukti > 5) {
+                    this.errorBukti = jumlahBukti === 0
+                        ? 'Tambahkan minimal satu tautan bukti prestasi.'
+                        : 'Maksimal 5 bukti prestasi.';
+                    this.menyimpan = false;
+                    return;
+                }
+                this.errorBukti = '';
                 try {
                     await apiPrestasi(id ? '/' + id : '', id ? 'PUT' : 'POST', {
                         sumber: this.sumber, id_kegiatan: this.sumber === 'kegiatan' ? this.idKegiatan : null,
                         nama_prestasi: this.nama, penyelenggara: this.penyelenggara, tingkat: this.tingkat,
                         jenis: this.jenis, tanggal_mulai: this.mulai, tanggal_selesai: this.selesai,
                         capaian: this.capaian, kategori: this.kategori, bentuk: this.bentuk,
-                        lokasi: this.lokasi, deskripsi: this.deskripsi, anggota: this.anggota, dokumen: this.dokumen
+                        lokasi: this.lokasi, deskripsi: this.deskripsi, anggota: this.anggota,
+                        dokumen: dokumenTerisi,
+                        foto_pertahankan: this.fotoLama.map(f => f.id)
                     });
                     window.location.assign(@js(route('prestasi.index')));
                 } catch (e) { this.error = e.message; }

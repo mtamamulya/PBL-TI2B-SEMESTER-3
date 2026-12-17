@@ -108,6 +108,23 @@ class MahasiswaProfilSandiTest extends TestCase
             ->assertSee('Angkatan 2024');
     }
 
+    public function test_student_profile_api_returns_only_the_authenticated_student_profile(): void
+    {
+        $student = $this->student();
+        $token = $student->createToken('profile-test')->plainTextToken;
+
+        $this->withToken($token)
+            ->getJson('/api/v1/mahasiswa/profil')
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.profile_incomplete', false)
+            ->assertJsonPath('data.profil.id_user', $student->getKey())
+            ->assertJsonPath('data.profil.nama', 'Mahasiswa OTP')
+            ->assertJsonPath('data.profil.nim', '202443325115')
+            ->assertJsonPath('data.profil.email', 'student-profile@test.local')
+            ->assertJsonMissingPath('data.profil.password');
+    }
+
     public function test_profile_derives_program_from_a_valid_student_nim_without_enrollment(): void
     {
         $student = $this->student();

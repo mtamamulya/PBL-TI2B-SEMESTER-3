@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Kelompok1\AdminKaprodi;
 
+use App\BackendKel1\KategoriKegiatan\PilihanBaku;
 use App\BackendKel1\KegiatanAdmin\IsianKegiatanAdmin;
 use App\BackendKel1\KegiatanAdmin\PesertaKegiatan;
 use App\Http\Controllers\Controller;
@@ -16,17 +17,11 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Halaman "Tambah Kegiatan" Admin dan Kaprodi. Isian dan unggahan mengikuti master kategori.
- *
- * - Kategori: dari API GET /kategori-kegiatan (kategori buatan admin), form mengirim id_kategori.
- * - Pemilik kegiatan dosen/mahasiswa dipilih dari tabel dosen atau mahasiswa.
- * - Simpan: POST /admin/kegiatan lewat ApiClient. Sengaja TANPA try/catch: 422 kembali ke form (ApiException::render),
- *   401 ke login, 403/503 tampil sebagai halaman galat, jadi API yang mati tidak tersembunyi.
  */
 class AdminKegiatanTambahController extends Controller
 {
     private const JENIS_KEGIATAN = ['Kegiatan Dosen', 'Kegiatan Mahasiswa', 'Kegiatan Prodi'];
 
-    /** Harus sama dengan nama di tabel jenis_dokumen (API menolak nama yang tidak dikenal dengan 422 pada dokumen.N.jenis). */
     private const JENIS_DOKUMEN = ['Surat tugas', 'Sertifikat', 'Proposal', 'Laporan', 'Lainnya'];
 
     private const TAB = [
@@ -50,11 +45,19 @@ class AdminKegiatanTambahController extends Controller
         abort_unless(($kategori['kebutuhan'] ?? null) === 'kegiatan', 404);
 
         $isian = $kategori['isian'];
+        $opsiJenisDokumen = null;
+
         foreach ($isian as &$field) {
             if (PesertaKegiatan::isian($kategori['jenis'] ?? '', $field)) {
                 $field['jenis_input'] = PesertaKegiatan::TIPE;
             }
-            $field['pilihan'] ??= IsianKegiatanAdmin::pilihanLama($field['input'], $field['jenis_input']);
+            $field['pilihan'] ??= PilihanBaku::opsi($field['jenis_input'])
+                ?? IsianKegiatanAdmin::pilihanLama($field['input'], $field['jenis_input']);
+
+            if (in_array($field['jenis_input'], ['tautan', 'berkas'], true)) {
+                $opsiJenisDokumen ??= PilihanBaku::opsi('jenis_dokumen');
+                $field['jenis_dokumen_pilihan'] ??= $opsiJenisDokumen;
+            }
         }
 
         return response()->json(['isian' => $isian]);
@@ -73,6 +76,10 @@ class AdminKegiatanTambahController extends Controller
             'dokumen' => ['prohibited'],
             'detail' => ['sometimes', 'array'],
             'detail.*' => ['array'],
+            'detail_jenis_dokumen' => ['sometimes', 'array'],
+            'detail_jenis_dokumen.*' => ['array'],
+            'anggota_tim' => ['sometimes', 'array'],
+            'anggota_tim.*' => ['required', 'string', PesertaKegiatan::FORMAT],
         ] : [
             'anggota' => ['required', 'array', 'min:1'],
             'anggota.*' => ['required', 'regex:/^(Dosen|Mahasiswa):\d+$/'],
@@ -107,7 +114,6 @@ class AdminKegiatanTambahController extends Controller
             'dokumen.*.tautan.url' => 'Tautan dokumen harus berupa URL yang valid (https://...).',
         ]);
 
-        // Multipart tidak boleh berisi larik bersarang, jadi pakai kunci berkurung (API menormalkannya sendiri).
         $kirim = [
             'id_kategori' => $data['id_kategori'],
             'nama_kegiatan' => $data['nama_kegiatan'],
@@ -120,7 +126,6 @@ class AdminKegiatanTambahController extends Controller
             }
             foreach ($data['detail'] ?? [] as $idIsian => $jawaban) {
                 foreach ($jawaban as $baris => $nilai) {
-                    // Kunci numerik juga menjaga konstruksi nama field multipart tetap konsisten.
                     if (! ctype_digit((string) $idIsian) || ! ctype_digit((string) $baris)) {
                         throw ValidationException::withMessages(['detail' => 'Format jawaban kategori tidak valid.']);
                     }
@@ -135,9 +140,19 @@ class AdminKegiatanTambahController extends Controller
                     }
                 }
             }
+            foreach ($data['detail_jenis_dokumen'] ?? [] as $idIsian => $jenisBaris) {
+                foreach ($jenisBaris as $baris => $idJenisDok) {
+                    if (! ctype_digit((string) $idIsian) || ! ctype_digit((string) $baris)) {
+                        throw ValidationException::withMessages(['detail_jenis_dokumen' => 'Format jenis dokumen tidak valid.']);
+                    }
+                    $kirim["detail_jenis_dokumen[$idIsian][$baris]"] = $idJenisDok ?? '';
+                }
+            }
+            foreach (array_values($data['anggota_tim'] ?? []) as $i => $nilaiAnggota) {
+                $kirim["anggota_tim[$i]"] = $nilaiAnggota;
+            }
         } else {
             $kirim += array_intersect_key($data, array_flip(['jenis_kegiatan', 'penyelenggara', 'tanggal_mulai', 'tanggal_selesai']));
-            // Pertahankan bentuk kiriman untuk pemanggil form lama.
             foreach (array_values($data['anggota']) as $i => $a) {
                 $kirim["anggota[$i]"] = $a;
             }
@@ -178,9 +193,9 @@ class AdminKegiatanTambahController extends Controller
     }
 
     /**
-     * Kategori untuk kegiatan (bukan untuk surat), semua halaman, dari API.
+     * Kategori kegiatan dan surat untuk ditampilkan di formulir, semua halaman, dari API.
      *
-     * @return array<int, array{id_kategori:int, nama_kategori:string, jenis:?string}>
+     * @return array<int, array{id_kategori:int, nama_kategori:string, jenis:?string, langsung:bool}>
      */
     private function daftarKategori(): array
     {
@@ -188,7 +203,7 @@ class AdminKegiatanTambahController extends Controller
         $halaman = 1;
 
         do {
-            $hasil = ApiClient::pengguna()->get('/kategori-kegiatan', ['kebutuhan' => 'kegiatan', 'per_page' => 100, 'page' => $halaman]);
+            $hasil = ApiClient::pengguna()->get('/kategori-kegiatan', ['per_page' => 100, 'page' => $halaman]);
             $baris = array_merge($baris, $hasil['data'] ?? []);
             $terakhir = (int) ($hasil['meta']['last_page'] ?? 1);
             $halaman++;
@@ -198,6 +213,7 @@ class AdminKegiatanTambahController extends Controller
             'id_kategori' => (int) $k['id_kategori'],
             'nama_kategori' => (string) $k['nama_kategori'],
             'jenis' => $k['jenis'] ?? null,
+            'langsung' => ($k['kebutuhan'] ?? null) === 'kegiatan',
         ], $baris);
     }
 

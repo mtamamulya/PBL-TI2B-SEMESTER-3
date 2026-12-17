@@ -40,7 +40,7 @@
     $clamp = 'line-clamp-2 break-words';
 
     // Gaya kartu ringkasan: persis seperti kartu statistik halaman Pengajuan Kegiatan Mahasiswa
-    $statCardCls = 'flex min-h-[150px] flex-col justify-between rounded-lg bg-white p-4 shadow-sm';
+    $statCardCls = 'mahasiswa-summary-card flex min-h-[150px] flex-col justify-between rounded-lg bg-white p-4 shadow-sm';
     $angkaCls    = 'text-4xl font-bold tracking-tight text-gray-900 tabular-nums leading-none';
     $satuanCls   = 'text-sm text-gray-500';
 @endphp
@@ -64,14 +64,10 @@
                 ['Prestasi Mahasiswa'],
             ]" />
         </div>
-        <a href="{{ route('mahasiswa.prestasi.tambah') }}" class="inline-flex items-center gap-2 rounded-md bg-blue-100 px-4 py-2 text-sm font-medium text-brand transition hover:bg-blue-200">
-            {!! $icon('plus', 'size-4') !!}
-            Tambah prestasi
-        </a>
     </div>
 
     {{-- Kartu ringkasan: style kartu putih bersih Pengajuan; angka mengikuti daftar yang tampil --}}
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
+    <div class="mahasiswa-summary-grid grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
         <div class="{{ $statCardCls }}">
             <div class="flex items-center justify-between gap-2">
                 <span class="text-lg font-medium text-gray-900">Total prestasi</span>
@@ -123,13 +119,19 @@
 
     {{-- Daftar prestasi: kartu putih bergaya Pengajuan --}}
     <section x-ref="daftar" class="scroll-mt-6 flex flex-col gap-4 rounded-lg bg-white p-4 shadow-sm sm:p-5">
-        <div class="flex flex-col gap-0.5">
-            <h2 class="text-xl font-medium text-gray-900">Daftar Prestasi</h2>
-            <p class="text-sm text-gray-500">Semua prestasi beserta capaian, penyelenggara, dan bukti pendukung.</p>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-col gap-0.5">
+                <h2 class="text-xl font-medium text-gray-900">Daftar Prestasi</h2>
+                <p class="text-sm text-gray-500">Semua prestasi beserta capaian, penyelenggara, dan bukti pendukung.</p>
+            </div>
+            <a href="{{ route('mahasiswa.prestasi.tambah') }}" class="inline-flex items-center gap-2 rounded-md bg-blue-100 px-4 py-2 text-sm font-medium text-brand transition hover:bg-blue-200">
+                {!! $icon('plus', 'size-4') !!}
+                Tambah prestasi
+            </a>
         </div>
 
-        <form x-on:submit.prevent class="flex flex-wrap items-center gap-3">
-            <div class="relative min-w-[240px] flex-1">
+        <form x-on:submit.prevent class="mahasiswa-mobile-filter-grid flex flex-wrap items-center gap-3">
+            <div class="mahasiswa-filter-search mahasiswa-filter-control relative min-w-[240px] flex-1">
                 <label for="q" class="sr-only">Cari prestasi</label>
                 <input id="q" x-model.debounce.200ms="q" placeholder="Cari judul prestasi..."
                        class="{{ $filter }} pl-3.5 pr-10">
@@ -137,24 +139,21 @@
             </div>
 
             @foreach ([
-                ['tingkat', 'Tingkat', 'Semua tingkat', ['Kabupaten/Kota', 'Provinsi', 'Nasional', 'Internasional']],
+                ['tingkat', 'Tingkat', 'Semua tingkat', $tingkatList],
                 ['jenis', 'Jenis', 'Semua jenis', ['Akademik', 'Nonakademik']],
                 ['tahun', 'Tahun', 'Semua tahun', range(now()->year, now()->year - 9)],
             ] as [$id, $judul, $placeholder, $pilihan])
-                <div class="relative w-full sm:w-[180px]">
-                    <label for="{{ $id }}" class="sr-only">{{ $judul }}</label>
-                    <select id="{{ $id }}" x-model="{{ $id }}" class="{{ $filter }} appearance-none pl-3.5 pr-9">
-                        <option value="">{{ $placeholder }}</option>
-                        @foreach ($pilihan as $opsi)
-                            <option value="{{ $opsi }}">{{ $opsi }}</option>
-                        @endforeach
-                    </select>
-                    <span class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-gray-400">{!! $icon('down', 'size-4') !!}</span>
-                </div>
+                <x-mahasiswa.filter-dropdown
+                    id="prestasi-filter-{{ $id }}"
+                    :label="$judul"
+                    :placeholder="$placeholder"
+                    :options="$pilihan"
+                    :model="$id"
+                    class="sm:w-[180px]" />
             @endforeach
 
             <button type="button" x-on:click="reset()"
-                    class="h-11 rounded-lg border border-gray-300 bg-white px-4 text-sm font-medium text-brand transition hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+                    class="mahasiswa-filter-reset h-11 rounded-lg border border-gray-300 bg-white px-4 text-sm font-medium text-brand transition hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
                 Reset
             </button>
         </form>
@@ -460,6 +459,7 @@
 <script>
     // Dideklarasikan global supaya bisa dipakai x-data (Alpine dimuat setelah script ini).
     const DATA_PRESTASI = @js($prestasi);
+    const DETAIL_PRESTASI_ID = @js($prestasiDetailId);
     const URL_EDIT = @js($urlEdit);
     const URL_HAPUS = @js($urlHapus);
 
@@ -479,6 +479,13 @@
 
             init() {
                 this.semua = DATA_PRESTASI;
+
+                if (DETAIL_PRESTASI_ID) {
+                    const prestasiTerpilih = this.semua.find(p => p.id === Number(DETAIL_PRESTASI_ID));
+                    if (prestasiTerpilih) {
+                        this.$nextTick(() => this.lihatBukti(prestasiTerpilih));
+                    }
+                }
 
                 // Setiap filter berubah, kembali ke halaman 1.
                 ['q', 'tingkat', 'jenis', 'tahun'].forEach(k => this.$watch(k, () => this.halaman = 1));

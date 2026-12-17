@@ -8,9 +8,7 @@
     $sapaan  = match (true) { $jam < 11 => 'pagi', $jam < 15 => 'siang', $jam < 18 => 'sore', default => 'malam' };
     $depan   = explode(' ', trim($nama))[0];
     $persen  = $ringkasan['sks_total'] > 0 ? round($ringkasan['sks_tempuh'] / $ringkasan['sks_total'] * 100) : 0;
-    $selectCls = 'h-10 w-full appearance-none rounded-lg border border-gray-300 bg-white pl-3.5 pr-9 text-sm font-normal text-gray-800 outline-none transition focus:border-brand';
-
-    $kartuCls  = 'flex min-h-[152px] min-w-0 flex-col justify-between rounded-lg border border-gray-200/80 bg-white p-4 shadow-sm';
+    $kartuCls  = 'mahasiswa-summary-card flex min-h-[152px] min-w-0 flex-col justify-between rounded-lg border border-gray-200/80 bg-white p-4 shadow-sm';
     $judulCls  = 'text-[15px] font-semibold tracking-tight text-gray-800';
     $angkaCls  = 'text-4xl font-bold tracking-tight text-gray-900 tabular-nums leading-none';
     $satuanCls = 'text-xs font-medium text-gray-500';
@@ -128,31 +126,30 @@
             <h2 class="text-lg font-semibold tracking-tight text-gray-900">Daftar Mata Kuliah</h2>
         </div>
 
-        <form method="GET" action="{{ url()->current() }}" class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-[1fr_175px_175px_175px_auto]">
-            <div class="flex h-10 items-center gap-2.5 rounded-lg border border-gray-300 bg-white px-3.5 transition focus-within:border-brand sm:col-span-2 xl:col-span-1">
+        <form method="GET" action="{{ url()->current() }}" class="mahasiswa-mobile-filter-grid grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-[1fr_175px_175px_175px_auto]">
+            <div class="mahasiswa-filter-search mahasiswa-filter-control flex h-10 items-center gap-2.5 rounded-lg border border-gray-300 bg-white px-3.5 transition focus-within:border-brand sm:col-span-2 xl:col-span-1">
                 <svg class="size-4 shrink-0 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0-14 0"/><path d="M21 21l-6-6"/></svg>
                 <input type="search" name="q" value="{{ $filter['q'] }}" data-live-search placeholder="Cari mata kuliah..."
                        class="min-w-0 flex-1 bg-transparent text-sm font-normal text-gray-900 outline-none placeholder:text-gray-400">
             </div>
 
             @foreach ([
-                ['semester', 'Semua Semester', ['Ganjil' => 'Ganjil', 'Genap' => 'Genap']],
+                ['semester', 'Semua Semester', ['Gasal' => 'Gasal', 'Genap' => 'Genap']],
                 ['tingkat',  'Semua Tingkat',  [1 => 'Tingkat 1', 2 => 'Tingkat 2', 3 => 'Tingkat 3', 4 => 'Tingkat 4']],
                 ['tahun',    'Tahun Akademik', $tahunList],
             ] as [$field, $placeholder, $options])
-                <div class="relative">
-                    <select name="{{ $field }}" class="{{ $selectCls }}" onchange="this.form.submit()">
-                        <option value="">{{ $placeholder }}</option>
-                        @foreach ($options as $val => $text)
-                            <option value="{{ $val }}" @selected((string) $filter[$field] === (string) $val)>{{ $text }}</option>
-                        @endforeach
-                    </select>
-                    <svg class="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6l6-6"/></svg>
-                </div>
+                <x-mahasiswa.filter-dropdown
+                    id="dashboard-filter-{{ $field }}"
+                    :label="$placeholder"
+                    :placeholder="$placeholder"
+                    :options="$options"
+                    :name="$field"
+                    :value="$filter[$field]"
+                    :submit="true" />
             @endforeach
 
             <a href="{{ url()->current() }}"
-               class="flex h-10 items-center justify-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-medium text-brand transition hover:bg-blue-50/70">
+               class="mahasiswa-filter-reset flex h-10 items-center justify-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-medium text-brand transition hover:bg-blue-50/70">
                 Reset
             </a>
             <button type="submit" class="sr-only">Terapkan</button>

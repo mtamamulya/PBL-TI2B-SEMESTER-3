@@ -2,10 +2,13 @@
 
 namespace Tests\Feature\BackendKel3;
 
+use App\Models\Prestasi;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class PrestasiDosenTest extends TestCase
@@ -19,6 +22,36 @@ class PrestasiDosenTest extends TestCase
         parent::setUp();
         $this->withoutVite();
         $this->seed(DatabaseSeeder::class);
+    }
+
+    public function test_form_dan_filter_prestasi_dosen_menawarkan_tingkat_nonlomba(): void
+    {
+        $this->actingAs(User::where('email', 'dosen@trk.ac.id')->firstOrFail());
+        foreach (['/prestasi/create', '/prestasi/1/edit', '/prestasi'] as $url) {
+            $this->get($url)->assertOk()->assertSeeText('Internal')->assertSeeText('Tidak Berlaku')
+                ->assertDontSee('name="foto[]"', false);
+        }
+    }
+
+    public function test_prestasi_nonlomba_bisa_disimpan_difilter_dan_diubah(): void
+    {
+        $this->actingAs(User::where('email', 'dosen@trk.ac.id')->firstOrFail(), 'sanctum');
+        $input = [
+            'sumber' => 'mandiri', 'bentuk' => 'Individu', 'nama_prestasi' => 'Anugerah Inovasi',
+            'jenis' => 'Akademik', 'tingkat' => 'Tidak Berlaku', 'penyelenggara' => 'Politeknik',
+            'tanggal_mulai' => '2026-11-10', 'tanggal_selesai' => '2026-11-11', 'capaian' => 'Inovator Terbaik',
+            'dokumen' => [['jenis' => 'Sertifikat', 'tautan' => 'https://example.test/bukti']],
+        ];
+        $id = $this->postJson(self::API, $input)->assertCreated()->json('data.id_prestasi');
+        $this->getJson(self::API.'?tingkat=tidak%20berlaku')->assertOk()
+            ->assertJsonPath('data.0.id', $id)->assertJsonPath('data.0.tingkat_prestasi', 'tidak berlaku');
+        $this->getJson(self::API.'/'.$id)->assertOk()->assertJsonPath('data.capaian', 'Inovator Terbaik');
+        $input['tingkat'] = 'internal';
+        $this->putJson(self::API.'/'.$id, $input)->assertOk();
+        $this->assertDatabaseHas('prestasi', ['id_prestasi' => $id, 'tingkat_kejuaraan' => 'internal']);
+        $input['tingkat'] = 'sembarang';
+        $input['capaian'] = '';
+        $this->postJson(self::API, $input)->assertUnprocessable()->assertJsonValidationErrors(['tingkat', 'capaian']);
     }
 
     public function test_route_publik_dan_dosen_terpisah(): void
@@ -78,5 +111,51 @@ class PrestasiDosenTest extends TestCase
         $this->actingAs($owner, 'sanctum')->deleteJson($url)->assertOk();
         $this->assertDatabaseMissing('prestasi', ['id_prestasi' => $id]);
         $this->assertDatabaseMissing('bukti_prestasi', ['id_prestasi' => $id]);
+    }
+
+    public function test_dosen_rejects_new_uploads_and_retains_legacy_photos(): void
+    {
+        Storage::fake('public');
+        $dosen = User::where('email', 'dosen@trk.ac.id')->firstOrFail();
+        $this->actingAs($dosen, 'sanctum');
+        $input = [
+            'sumber' => 'mandiri',
+            'bentuk' => 'Individu',
+            'nama_prestasi' => 'Lomba dengan Foto',
+            'jenis' => 'Non-akademik',
+            'tingkat' => 'Provinsi',
+            'penyelenggara' => 'TRK',
+            'tanggal_mulai' => '2026-11-10',
+            'tanggal_selesai' => '2026-11-11',
+            'capaian' => 'Juara 1',
+            'foto' => [UploadedFile::fake()->image('dokumentasi.png')],
+        ];
+
+        $this->withHeader('Accept', 'application/json')
+            ->post(self::API, $input)
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('foto');
+        $this->assertSame([], Storage::disk('public')->allFiles());
+
+        unset($input['foto']);
+        $this->postJson(self::API, $input)->assertUnprocessable()->assertJsonValidationErrors('dokumen');
+        $input['dokumen'] = [['jenis' => 'Dokumentasi kegiatan', 'tautan' => 'https://1drv.ms/example']];
+        $id = $this->postJson(self::API, $input)->assertCreated()
+            ->json('data.id_prestasi');
+        $bukti = Prestasi::findOrFail($id)->buktiPrestasi()->sole();
+        $bukti->update(['link' => UploadedFile::fake()->image('dokumentasi.png')->store('bukti-prestasi', 'public')]);
+
+        $this->getJson(self::API.'/'.$id)
+            ->assertOk()
+            ->assertJsonPath('data.bukti_prestasi.0.foto_url', Storage::disk('public')->url($bukti->link));
+
+        $input['dokumen'] = [];
+        $input['foto_pertahankan'] = [$bukti->getKey()];
+        $this->putJson(self::API.'/'.$id, $input)
+            ->assertOk();
+        Storage::disk('public')->assertExists($bukti->link);
+
+        $this->deleteJson(self::API.'/'.$id)->assertOk();
+        Storage::disk('public')->assertMissing($bukti->link);
     }
 }

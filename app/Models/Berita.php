@@ -31,7 +31,18 @@ class Berita extends Model implements Workflowable
         'status',
         'tanggal_publish',
         'sampul',
+        'sampul_data',
+        'sampul_mime',
         'catatan_revisi',
+    ];
+
+    protected $hidden = [
+        'sampul_data',
+        'sampul_mime',
+    ];
+
+    protected $appends = [
+        'sampul_url',
     ];
 
     protected $casts = [
@@ -46,6 +57,26 @@ class Berita extends Model implements Workflowable
     public function workflowOwnerId(): int|string|null
     {
         return $this->id_user;
+    }
+
+    public function getSampulUrlAttribute(): ?string
+    {
+        if ($this->getAttribute('sampul_data') !== null) {
+            return route('berita.sampul', ['berita' => $this->getKey()], false);
+        }
+
+        $path = $this->sampul;
+        if (! $path) {
+            return null;
+        }
+
+        if (preg_match('#^https?://#i', $path)) {
+            return $path;
+        }
+
+        $path = preg_replace('#^/?storage/#', '', $path) ?? $path;
+
+        return asset('storage/'.ltrim($path, '/'), false);
     }
 
     public function kegiatan(): BelongsTo

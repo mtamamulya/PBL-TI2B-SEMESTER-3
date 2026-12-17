@@ -97,6 +97,10 @@ class AlurPengajuan
             ]);
         }
 
+        if ($kegiatan->kategori->kebutuhan !== 'surat') {
+            $errors['id_kategori'] = 'Kategori ini tidak memerlukan surat. Silakan gunakan menu Kegiatan.';
+        }
+
         if (blank($kegiatan->nama_kegiatan)) {
             $errors['nama_kegiatan'] = 'Nama kegiatan wajib diisi sebelum diajukan.';
         }

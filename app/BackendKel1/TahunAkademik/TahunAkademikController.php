@@ -4,6 +4,7 @@ namespace App\BackendKel1\TahunAkademik;
 
 use App\Http\Controllers\Controller;
 use App\Models\TahunAkademik;
+use App\Support\SemesterAkademik;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -17,9 +18,12 @@ class TahunAkademikController extends Controller
     public function index(): JsonResponse
     {
         $rows = TahunAkademik::query()
-            ->orderByDesc('status')
-            ->orderByDesc('id_tahun_akademik')
             ->get()
+            ->sortByDesc(fn (TahunAkademik $ta) => [
+                (bool) $ta->status,
+                SemesterAkademik::urutan($ta->tahun_akademik),
+                $ta->getKey(),
+            ])
             ->map(fn (TahunAkademik $ta) => $this->formatItem($ta))
             ->values()
             ->all();
@@ -75,7 +79,8 @@ class TahunAkademikController extends Controller
         }
 
         $validated = $request->validate([
-            'semester' => ['required', Rule::in(['Ganjil', 'Genap'])],
+            'semester' => ['required', Rule::in(['Gasal', 'Ganjil', 'Genap'])],
+            'aktifkan' => ['sometimes', 'boolean'],
             'tahun_ajaran' => [
                 'bail',
                 'required',
@@ -89,37 +94,61 @@ class TahunAkademikController extends Controller
             ],
         ], [
             'semester.required' => 'Semester wajib dipilih.',
-            'semester.in' => 'Semester harus Ganjil atau Genap.',
+            'semester.in' => 'Semester harus Gasal atau Genap.',
             'tahun_ajaran.required' => 'Tahun ajaran wajib diisi.',
             'tahun_ajaran.regex' => 'Format tahun ajaran harus YYYY/YYYY (contoh: 2027/2028).',
         ]);
 
-        $label = "{$validated['semester']} {$validated['tahun_ajaran']}";
+        // Pertahankan nama yang dipakai seeder dan integrasi lama di database.
+        $semester = $validated['semester'] === 'Genap' ? 'Genap' : 'Ganjil';
+        $label = "{$semester} {$validated['tahun_ajaran']}";
+        $tampilan = SemesterAkademik::label($label);
 
-        if (TahunAkademik::where('tahun_akademik', $label)->exists()) {
+        $urutan = SemesterAkademik::urutan($label);
+        if (TahunAkademik::pluck('tahun_akademik')->contains(fn ($nama) => SemesterAkademik::urutan($nama) === $urutan)) {
             return response()->json([
                 'success' => false,
-                'message' => "Tahun akademik {$label} sudah terdaftar.",
+                'message' => "Tahun akademik {$tampilan} sudah terdaftar.",
                 'errors' => [
-                    'tahun_ajaran' => ["Tahun akademik {$label} sudah terdaftar."],
+                    'tahun_ajaran' => ["Tahun akademik {$tampilan} sudah terdaftar."],
                 ],
             ], 422);
         }
 
-        $baru = DB::transaction(function () use ($label) {
-            TahunAkademik::query()->update(['status' => false]);
+        // Klien lama membuat dan mengaktifkan periode dalam satu permintaan.
+        $aktifkan = $request->boolean('aktifkan', true);
+        $baru = $aktifkan
+            ? TahunAkademik::buatDanAktifkan($label)
+            : TahunAkademik::create(['tahun_akademik' => $label, 'status' => false]);
 
-            return TahunAkademik::create([
-                'tahun_akademik' => $label,
-                'status' => true,
-            ]);
+        return response()->json([
+            'success' => true,
+            'message' => $aktifkan ? "Periode {$tampilan} ditambahkan dan diaktifkan." : "Periode {$tampilan} disimpan. Periode aktif tetap sama.",
+            'data' => $this->formatItem($baru),
+        ], 201);
+    }
+
+    public function aktifkan(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless($user?->role?->nama_role === 'admin' || (int) $user?->id_role === 1, 403);
+        $data = $request->validate(['id_tahun_akademik' => ['required', 'integer', 'exists:tahun_akademik,id_tahun_akademik']]);
+
+        $aktif = DB::transaction(function () use ($data) {
+            $periode = TahunAkademik::orderBy('id_tahun_akademik')->lockForUpdate()->get();
+            $pilihan = $periode->find($data['id_tahun_akademik']);
+            abort_unless($pilihan, 404);
+            TahunAkademik::where('status', true)->whereKeyNot($pilihan->getKey())->update(['status' => false]);
+            $pilihan->update(['status' => true]);
+
+            return $pilihan;
         });
 
         return response()->json([
             'success' => true,
-            'message' => "Tahun akademik {$label} berhasil ditambahkan dan diaktifkan.",
-            'data' => $this->formatItem($baru),
-        ], 201);
+            'message' => 'Periode '.SemesterAkademik::label($aktif->tahun_akademik).' sekarang aktif.',
+            'data' => $this->formatItem($aktif),
+        ]);
     }
 
     private function formatItem(TahunAkademik $ta): array

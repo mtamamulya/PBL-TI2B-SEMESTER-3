@@ -15,7 +15,7 @@ class SuratPersetujuanStore
 
     public function find(string $id): ?array
     {
-        $row = DB::table('tanda_tangan_surat')->where('id_kegiatan', $id)->first();
+        $row = DB::table('tanda_tangan_surat')->where('id_kegiatan', $id)->first(['metadata', 'png_base64']);
         if ($row) {
             return json_decode($row->metadata, true, flags: JSON_THROW_ON_ERROR) + ['png_base64' => $row->png_base64];
         }
@@ -32,15 +32,21 @@ class SuratPersetujuanStore
 
     public function tandatangani(string $id, User $kaprodi): void
     {
-        $aktif = app(TandaTanganStore::class)->aktif((string) $kaprodi->getKey());
-        $png = $aktif ? Storage::disk('local')->get($aktif['path']) : null;
+        $ketua = KetuaProdi::identitas(true);
+        // Baca ulang setelah mengunci profil agar sesi lama tidak memakai tanda tangan nonaktif.
+        $path = User::whereKey($kaprodi->getKey())->lockForUpdate()->value('tanda_tangan_path');
+        $png = $path && Storage::disk('local')->exists($path) ? Storage::disk('local')->get($path) : null;
         if (! $png) {
             throw ValidationException::withMessages(['tanda_tangan' => 'Unggah tanda tangan kaprodi terlebih dahulu.']);
         }
 
+        if (! $ketua) {
+            throw ValidationException::withMessages(['nama_kaprodi' => 'Minta Admin melengkapi nama dan NIP Ketua Prodi di Profil Prodi sebelum menyetujui surat.']);
+        }
+
         $this->simpan($id, [
             'ditandatangani_pada' => now()->toIso8601String(),
-            'kaprodi' => ['nama' => $kaprodi->dosen?->nama ?? 'Kaprodi', 'nip' => $kaprodi->dosen?->nip ?? '-'],
+            'kaprodi' => $ketua,
         ], $png);
     }
 

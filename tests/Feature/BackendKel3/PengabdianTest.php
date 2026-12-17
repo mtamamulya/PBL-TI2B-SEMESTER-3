@@ -3,6 +3,7 @@
 namespace Tests\Feature\BackendKel3;
 
 use App\Models\Dosen;
+use App\Models\Kegiatan;
 use App\Models\User;
 use Database\Seeders\MasterRisetDosenSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -72,12 +73,56 @@ class PengabdianTest extends TestCase
         $this->actingAs($dosen->user)->get('/dosen/kegiatan/create')->assertOk()->assertSee($dosen->nama);
         $master = $this->withHeader('Origin', 'http://localhost')->getJson('/api/v1/kategori-kegiatan?jenis=Kegiatan+Dosen')
             ->assertOk()->assertJsonCount(2, 'data')->json('data');
+        $idPenelitian = (int) collect($master)->firstWhere('nama_kategori', 'Penelitian')['id_kategori'];
+        foreach ([
+            'Nama kegiatan' => 'teks',
+            'Afiliasi' => 'teks',
+            'Tahun penyelenggaraan' => 'angka',
+            'Tanggal mulai' => 'tanggal',
+            'Tanggal selesai' => 'tanggal',
+            'Skim' => 'skim',
+            'Ranah' => 'ranah',
+            'Kelompok bidang' => 'kelompok_bidang',
+            'Penelitian sebelumnya' => 'penelitian_sebelumnya',
+            'Tahun pelaksanaan ke-' => 'angka',
+            'Lama kegiatan' => 'angka',
+            'Lokasi' => 'teks',
+            'Mitra' => 'teks',
+            'Nomor SK penugasan' => 'teks',
+            'Tanggal SK penugasan' => 'tanggal',
+            'Dana DIKTI' => 'rupiah',
+            'Dana perguruan tinggi' => 'rupiah',
+            'Dana institusi lain' => 'rupiah',
+            'In kind' => 'teks',
+        ] as $input => $jenisInput) {
+            $this->assertDatabaseHas('isian_kategori', [
+                'id_kategori' => $idPenelitian,
+                'input' => $input,
+                'jenis_input' => $jenisInput,
+            ]);
+        }
+
+        $previous = Kegiatan::create([
+            'id_user' => $dosen->user->getKey(),
+            'id_kategori' => $idPenelitian,
+            'nama_kegiatan' => 'Riset terdahulu',
+        ]);
+        $isian = $this->actingAs($dosen->user, 'sanctum')
+            ->getJson('/api/v1/kategori-kegiatan/'.$idPenelitian)
+            ->assertOk()
+            ->json('data.isian');
+        $fieldSebelumnya = collect($isian)->firstWhere('input', 'Penelitian sebelumnya');
+        $this->assertSame([
+            ['nilai' => (string) $previous->getKey(), 'label' => 'Riset terdahulu'],
+        ], $fieldSebelumnya['pilihan']);
+
         foreach (['Pengabdian' => 'Pengabdian Kemitraan Masyarakat', 'Penelitian' => 'Penelitian Terapan'] as $kategori => $skim) {
             $id = $this->actingAs($dosen->user, 'sanctum')->postJson('/api/v1/dosen/'.strtolower($kategori), [
                 'id_kategori' => collect($master)->firstWhere('nama_kategori', $kategori)['id_kategori'], 'nama_kegiatan' => 'Uji form', 'penyelenggara' => 'TRK',
                 'tanggal_mulai' => '2026-11-25', 'tanggal_selesai' => '2026-11-26',
                 'detail' => ['skim' => $skim, 'kelompok_bidang' => 'Pendidikan', 'lokasi' => 'Semarang',
-                    'tahun_pelaksanaan_ke' => 1, 'lama_kegiatan' => 1, 'dana_perguruan_tinggi' => 10000],
+                    'tahun_pelaksanaan_ke' => 1, 'lama_kegiatan' => 1]
+                    + ($kategori === 'Penelitian' ? ['dana_perguruan_tinggi' => 10000] : []),
                 'dokumen' => [['nama' => 'Proposal', 'jenis' => 'Surat Tugas', 'tautan' => 'https://example.org/proposal']],
             ])->assertCreated()->json('data.id_kegiatan');
             $this->assertDatabaseHas('dokumen', ['id_kegiatan' => $id, 'nama_file' => 'Proposal']);
@@ -236,5 +281,64 @@ class PengabdianTest extends TestCase
             ->assertRedirect(route('pengabdian.show', $id));
 
         $this->assertDatabaseHas('kegiatan', ['id_kegiatan' => $id, 'nama_kegiatan' => 'Judul Baru']);
+    }
+
+    public function test_form_kegiatan_pengabdian_mengikuti_isian_admin(): void
+    {
+        $dosen = $this->buatDosen();
+        $jenis = DB::table('jenis_kegiatan')->where('nama_jenis_kegiatan', 'Kegiatan Dosen')->value('id_jenis_kegiatan')
+            ?? DB::table('jenis_kegiatan')->insertGetId(['nama_jenis_kegiatan' => 'Kegiatan Dosen'], 'id_jenis_kegiatan');
+        $nama = 'Pengabdian Admin Tes';
+        $kategori = DB::table('kategori')->insertGetId([
+            'id_jenis_kegiatan' => $jenis,
+            'nama_kategori' => $nama,
+        ], 'id_kategori');
+
+        foreach ([
+            ['Afiliasi', 'teks', 'NOT NULL'],
+            ['Tahun pelaksanaan ke-', 'angka', 'NOT NULL'],
+            ['Pengabdian sebelumnya (opsional)', 'teks', 'NULL'],
+            ['Mitra Tambahan', 'teks', 'NULL'],
+        ] as [$input, $jenisInput, $aturan]) {
+            DB::table('isian_kategori')->insert([
+                'id_kategori' => $kategori,
+                'input' => $input,
+                'jenis_input' => $jenisInput,
+                'aturan' => $aturan,
+                'jumlah_isian' => 1,
+            ]);
+        }
+
+        $isian = $this->actingAs($dosen->user, 'sanctum')
+            ->getJson("/api/v1/kategori-kegiatan/{$kategori}")
+            ->assertOk()
+            ->json('data.isian');
+        $this->assertSame(
+            ['Afiliasi', 'Tahun pelaksanaan ke-', 'Pengabdian sebelumnya (opsional)', 'Mitra Tambahan'],
+            array_column($isian, 'input')
+        );
+        $this->assertSame([true, true, false, false], array_column($isian, 'wajib'));
+
+        $detail = collect($isian)
+            ->reject(fn ($field) => $field['input'] === 'Afiliasi')
+            ->map(fn ($field) => [
+                'id_isian_kategori' => $field['id_isian_kategori'],
+                'isian' => $field['jenis_input'] === 'angka' ? '1' : 'Contoh isi',
+            ])
+            ->values()
+            ->all();
+
+        $this->actingAs($dosen->user, 'sanctum')
+            ->postJson('/api/v1/dosen/pengabdian', [
+                'id_kategori' => $kategori,
+                'nama_kegiatan' => 'Pelatihan Isian Admin',
+                'penyelenggara' => 'Politeknik Negeri Semarang',
+                'tanggal_mulai' => '2026-11-18',
+                'tanggal_selesai' => '2026-11-20',
+                'detail' => $detail,
+            ])
+            ->assertStatus(201);
+
+        $this->assertDatabaseHas('detail_kegiatan', ['isian' => 'Contoh isi']);
     }
 }

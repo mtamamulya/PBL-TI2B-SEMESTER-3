@@ -215,7 +215,13 @@
                 </label>
 
                 <div id="sampul-preview-wrap" class="{{ $adaFoto && preg_match('/\.(jpe?g|png|webp)$/i', (string) ($b['foto'] ?? '')) ? 'flex' : 'hidden' }} items-center gap-4 rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] p-3">
-                    <img id="sampul-preview-img" src="{{ $adaFoto ? $b['foto'] : '' }}" alt="Pratinjau sampul" class="h-20 w-32 rounded-md object-cover">
+                    <img id="sampul-preview-img" src="{{ $adaFoto ? $b['foto'] : '' }}" alt="Pratinjau sampul"
+                        onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden'); this.nextElementSibling.classList.add('flex');"
+                        onload="this.classList.remove('hidden'); this.nextElementSibling.classList.add('hidden'); this.nextElementSibling.classList.remove('flex');"
+                        class="h-20 w-32 rounded-md object-cover">
+                    <div aria-hidden="true" class="hidden h-20 w-32 shrink-0 items-center justify-center rounded-md bg-[#E4EDFB] text-[#8A8A90]">
+                        <x-icon name="news" :size="28" :stroke="1.4" />
+                    </div>
                     <div class="min-w-0 flex-1">
                         <p class="text-xs font-semibold text-[#111827]">Pratinjau Foto Sampul</p>
                         <p id="file-status" class="truncate {{ $hint }}">{{ $adaFoto ? 'Berkas saat ini: '.basename($b['foto']) : 'Belum ada berkas diunggah.' }}</p>

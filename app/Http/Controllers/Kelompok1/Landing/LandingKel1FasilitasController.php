@@ -3,27 +3,33 @@
 namespace App\Http\Controllers\Kelompok1\Landing;
 
 use App\Http\Controllers\Controller;
+use App\Support\FasilitasPublik;
 use Illuminate\Http\Request;
 
 class LandingKel1FasilitasController extends Controller
 {
-    /** /fasilitas atau /fasilitas?f=2 (nomor urut fasilitas yang tampil pertama, mulai 0). */
+    /** /fasilitas atau /fasilitas?fasilitas=<id> (juga mendukung parameter lama ?f=<indeks>). */
     public function index(Request $request)
     {
-        $daftar = collect(config('fasilitas.daftar', []))
-            ->map(fn ($f) => [
-                'nama' => $f['nama'],
-                'deskripsi' => $f['deskripsi'],
-                'foto' => asset($f['foto']),
-            ])
-            ->values()
-            ->all();
+        $hasil = FasilitasPublik::ambil();
+        $daftar = $hasil['daftar'];
+        $aktif = 0;
 
-        $aktif = (int) $request->query('f', 0);
-        if ($aktif < 0 || $aktif >= count($daftar)) {
-            $aktif = 0;
+        if ($daftar !== []) {
+            if ($request->filled('fasilitas')) {
+                $targetId = (int) $request->query('fasilitas');
+                $indeks = collect($daftar)->search(fn (array $f): bool => $f['id'] === $targetId);
+                $aktif = $indeks !== false ? (int) $indeks : 0;
+            } elseif ($request->filled('f')) {
+                $indeksLama = (int) $request->query('f', 0);
+                $aktif = ($indeksLama >= 0 && $indeksLama < count($daftar)) ? $indeksLama : 0;
+            }
         }
 
-        return view('fasilitas', ['daftar' => $daftar, 'aktif' => $aktif]);
+        return view('fasilitas', [
+            'daftar' => $daftar,
+            'aktif' => $aktif,
+            'gagal' => $hasil['gagal'],
+        ]);
     }
 }

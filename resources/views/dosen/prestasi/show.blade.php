@@ -13,7 +13,7 @@
                 <h2 class="text-xl font-semibold" x-text="item.nama_lomba"></h2>
                 <dl class="grid gap-3 sm:grid-cols-2">
                     @foreach (['Penghargaan' => 'capaian', 'Penyelenggara' => 'penyelenggara', 'Tingkat' => 'tingkat_kejuaraan',
-                        'Jenis' => 'jenis_prestasi', 'Bentuk' => 'bentuk_partisipasi', 'Lokasi' => 'lokasi', 'Kategori' => 'bidang_lomba',
+                        'Jenis' => 'jenis_prestasi', 'Bentuk' => 'bentuk_partisipasi', 'Lokasi' => 'lokasi', 'Bidang prestasi' => 'bidang_lomba',
                         'Deskripsi' => 'deskripsi'] as $label => $field)
                         <div><dt class="font-medium">{{ $label }}</dt><dd x-text="item.{{ $field }} || '—'"></dd></div>
                     @endforeach
@@ -23,7 +23,7 @@
                 <div><h3 class="font-medium">Penerima prestasi</h3><p x-text="penerima.join(', ')"></p></div>
                 <h3 class="font-medium">Dokumen bukti</h3>
                 <ul><template x-for="b in item.bukti_prestasi" :key="b.id_bukti_prestasi">
-                    <li><a class="text-brand underline" :href="/^https?:\\/\\//i.test(b.link) ? b.link : null" target="_blank" rel="noopener noreferrer" x-text="b.nama_file"></a></li>
+                    <li><a class="text-brand underline" :href="b.foto_url || (/^https?:\\/\\//i.test(b.link) ? b.link : null)" target="_blank" rel="noopener noreferrer" x-text="b.nama_file"></a></li>
                 </template></ul>
             </div>
         </template>
@@ -40,6 +40,8 @@
                 try {
                     const result = await apiPrestasi('/' + id);
                     this.item = result.data;
+                    const tingkat = @js(\App\Support\TingkatPrestasi::OPSI);
+                    this.item.tingkat_kejuaraan = tingkat[this.item.tingkat_kejuaraan] || this.item.tingkat_kejuaraan;
                     this.penerima = result.penerima;
                 }
                 catch (e) { this.error = e.message; }

@@ -10,11 +10,12 @@ use App\Models\Kegiatan;
 use App\Models\Prestasi;
 use App\Models\User;
 use App\Support\ApiResponse;
+use App\Support\PrestasiPhotoStorage;
+use App\Support\TingkatPrestasi;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
@@ -158,9 +159,7 @@ class AdminPrestasiApiController extends Controller
                 'penyelenggara' => $k->nilaiIsian('penyelenggara') ?? '',
                 'lokasi' => $k->nilaiIsian('lokasi') ?? '',
                 'dosenPembimbing' => $k->nilaiIsian('dosen_pembimbing') ?? '',
-                'tingkat' => $k->nilaiIsian('tingkat_kejuaraan')
-                    ?? $k->nilaiIsian('tingkat')
-                    ?? '',
+                'tingkat' => TingkatPrestasi::label($k->nilaiIsian('tingkat_kejuaraan') ?? $k->nilaiIsian('tingkat')),
                 'tanggalMulai' => $k->tanggal_mulai?->toDateString() ?? '',
                 'tanggalSelesai' => $k->tanggal_selesai?->toDateString() ?? '',
                 'jenisPrestasi' => $k->nilaiIsian('jenis_prestasi') ?? '',
@@ -180,10 +179,7 @@ class AdminPrestasiApiController extends Controller
                 'email' => $user->email,
             ])->all(),
 
-            'tingkatList' => [
-                'Kabupaten/Kota', 'Provinsi',
-                'Nasional', 'Internasional',
-            ],
+            'tingkatList' => TingkatPrestasi::pilihan(),
 
             'capaianList' => collect($capaianStandar)
                 ->merge($saranDariRiwayat('capaian'))
@@ -280,10 +276,8 @@ class AdminPrestasiApiController extends Controller
         $tingkat = $k->nilaiIsian('tingkat_kejuaraan')
             ?? $k->nilaiIsian('tingkat');
 
-        if (in_array($tingkat, [
-            'Kabupaten/Kota', 'Provinsi',
-            'Nasional', 'Internasional',
-        ], true)) {
+        $tingkat = TingkatPrestasi::label($tingkat);
+        if ($tingkat !== '') {
             $nilai['tingkat'] = $tingkat;
         }
 
@@ -374,8 +368,8 @@ class AdminPrestasiApiController extends Controller
             'penyelenggara' => ['required', 'string', 'max:150'],
             'lokasi' => ['required', 'string', 'max:150'],
             'dosen' => ['nullable', 'string', 'max:100'],
-            'tingkat' => ['required', Rule::in(['Kabupaten/Kota', 'Provinsi', 'Nasional', 'Internasional'])],
-            'capaian' => ['required', 'string', 'max:255'],
+            'tingkat' => ['required', Rule::in(TingkatPrestasi::pilihan())],
+            'capaian' => ['required', 'string', 'max:100'],
             'jenis' => ['required', Rule::in(['Akademik', 'Nonakademik'])],
             'kategori' => ['nullable', 'string', 'max:100'],
             'tanggal_mulai' => ['required', 'date'],
@@ -427,9 +421,11 @@ class AdminPrestasiApiController extends Controller
             'dokumen_pertahankan.*' => ['integer'],
             'dokumen_hapus' => ['nullable', 'array'],
             'dokumen_hapus.*' => ['integer'],
+            'foto' => ['prohibited'],
         ];
 
         $validator = Validator::make($request->all(), $rules, [
+            'foto.prohibited' => 'Gunakan tautan untuk bukti prestasi. Unggah foto dari perangkat tidak tersedia.',
             'required' => ':attribute wajib diisi.',
             'required_if' => ':attribute wajib diisi.',
             'in' => ':attribute tidak valid.',
@@ -543,7 +539,9 @@ class AdminPrestasiApiController extends Controller
             }
 
             $dokumenDipertahankan = $request->input('dokumen_pertahankan', []);
-            $dokumenDipertahankan = is_array($dokumenDipertahankan) ? $dokumenDipertahankan : [];
+            $dokumenDipertahankan = is_array($dokumenDipertahankan)
+                ? array_values(array_unique($dokumenDipertahankan))
+                : [];
             if ($item && $dokumenDipertahankan !== []) {
                 $buktiDipertahankan = $item->buktiPrestasi()
                     ->whereIn('id_bukti_prestasi', $dokumenDipertahankan)
@@ -563,17 +561,18 @@ class AdminPrestasiApiController extends Controller
             }
 
             $jumlahDipertahankan = count($dokumenDipertahankan);
-            if ($jumlahDokumenBaru + $jumlahDipertahankan === 0) {
+            $jumlahBukti = $jumlahDokumenBaru + $jumlahDipertahankan;
+            if ($jumlahBukti === 0) {
                 $validator->errors()->add('dokumen', 'Tambahkan minimal satu tautan bukti prestasi.');
-            } elseif ($jumlahDokumenBaru + $jumlahDipertahankan > 5) {
-                $validator->errors()->add('dokumen', 'Maksimal 5 dokumen.');
+            } elseif ($jumlahBukti > 5) {
+                $validator->errors()->add('dokumen', 'Maksimal 5 bukti prestasi.');
             }
         });
 
         return $validator->validate();
     }
 
-    /** Simpan data formulir dan tautan bukti prestasi. */
+    /** Simpan data formulir dan bukti prestasi. */
     private function simpan(array $data, ?Prestasi $item = null): void
     {
         $formData = Arr::only($data, [
@@ -606,7 +605,6 @@ class AdminPrestasiApiController extends Controller
         $dokumenDipertahankan = $data['dokumen_pertahankan'] ?? [];
 
         DB::transaction(function () use ($data, $attributes, $item, $dokumenDipertahankan) {
-
             if ($item) {
                 $item->update($attributes);
 
@@ -658,7 +656,9 @@ class AdminPrestasiApiController extends Controller
         $item = Prestasi::findOrFail($id);
 
         $data = $this->validasi($request, $item);
+        $oldPhotoPaths = PrestasiPhotoStorage::localPaths($item);
         $this->simpan($data, $item);
+        PrestasiPhotoStorage::deleteUnreferenced($oldPhotoPaths);
 
         return ApiResponse::ok(
             ['id_prestasi' => $item->id_prestasi],
@@ -688,9 +688,7 @@ class AdminPrestasiApiController extends Controller
             $item->delete();
         });
 
-        if ($berkasLokal !== []) {
-            Storage::disk('public')->delete($berkasLokal);
-        }
+        PrestasiPhotoStorage::deleteUnreferenced($berkasLokal);
 
         return ApiResponse::ok(
             null,
@@ -785,13 +783,7 @@ class AdminPrestasiApiController extends Controller
         } else {
             $peraih = $anggotaForm;
         }
-        $tingkat = match (mb_strtolower((string) ($item->tingkat_kejuaraan ?? ''))) {
-            'kabupaten/kota' => 'Kabupaten/Kota',
-            'provinsi' => 'Provinsi',
-            'nasional' => 'Nasional',
-            'internasional' => 'Internasional',
-            default => '',
-        };
+        $tingkat = TingkatPrestasi::label($item->tingkat_kejuaraan);
 
         $dokumen = $item->buktiPrestasi->map(fn ($b) => [
             'id' => $b->id_bukti_prestasi,
@@ -800,7 +792,7 @@ class AdminPrestasiApiController extends Controller
                 : 'Dokumentasi kegiatan',
             'nama' => $b->nama_file ?? basename($b->link),
             'ukuran' => '',
-            'url' => $b->link,
+            'url' => PrestasiPhotoStorage::url($b->link),
         ])->all();
 
         return [
@@ -810,12 +802,12 @@ class AdminPrestasiApiController extends Controller
             // Relasi database lebih tepercaya daripada form_data lama.
             'sumber' => $kegiatan ? 'sebelumnya' : 'mandiri',
             'kegiatan' => $kegiatan?->nama_kegiatan ?? '',
-            'nama_lomba' => $formData['nama_lomba'] ?? $item->nama_lomba ?? $kegiatan?->nama_kegiatan ?? '',
+            'nama_lomba' => $item->nama_lomba ?? $formData['nama_lomba'] ?? $kegiatan?->nama_kegiatan ?? '',
             'penyelenggara' => $formData['penyelenggara'] ?? $item->penyelenggara ?? '',
             'lokasi' => $formData['lokasi'] ?? $item->lokasi ?? $kegiatan?->lokasi ?? '',
             'dosen' => $formData['dosen'] ?? $item->dosen_pembimbing ?? '',
-            'tingkat' => $formData['tingkat'] ?? $tingkat,
-            'capaian' => $formData['capaian'] ?? $item->getAttribute('capaian') ?? '',
+            'tingkat' => $tingkat ?: TingkatPrestasi::label($formData['tingkat'] ?? null),
+            'capaian' => $item->getAttribute('capaian') ?? $formData['capaian'] ?? '',
             'jenis' => $formData['jenis'] ?? ucfirst(str_replace('-', '', (string) $item->jenis_prestasi)),
             'kategori_form' => $formData['kategori'] ?? $item->bidang_lomba ?? '',
             'tanggal_mulai' => $formData['tanggal_mulai'] ?? $item->tanggal_mulai?->toDateString() ?? $kegiatan?->tanggal_mulai?->toDateString() ?? '',
@@ -824,7 +816,7 @@ class AdminPrestasiApiController extends Controller
             'anggota_form' => $anggotaForm,
             'deskripsi' => $formData['deskripsi'] ?? $item->deskripsi ?? $item->catatan ?? '',
             'dokumen' => $dokumen,
-            'nama' => ($formData['nama_lomba'] ?? null) ?: ($item->nama_lomba ?: ($kegiatan?->nama_kegiatan ?? ($item->getAttribute('capaian') ?: '-'))),
+            'nama' => $item->nama_lomba ?: (($formData['nama_lomba'] ?? null) ?: ($kegiatan?->nama_kegiatan ?? ($item->getAttribute('capaian') ?: '-'))),
             'jenis_prestasi' => $item->jenis_prestasi,
             'bidang_lomba' => $item->bidang_lomba,
             'catatan' => $item->deskripsi ?? $item->catatan ?? '',

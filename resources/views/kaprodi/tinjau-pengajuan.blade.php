@@ -239,10 +239,13 @@
                         </div>
 
                         <div class="flex flex-col gap-3">
-                            <button type="submit" name="aksi" value="setujui" id="btn-setujui" @disabled(! $ttdAktif)
+                            <button type="submit" name="aksi" value="setujui" id="btn-setujui" @disabled(! $ttdAktif || ! $identitasLengkap)
                                     class="rounded-md border border-[#2277FF] px-4 py-2 text-lg font-medium text-[#2277FF] shadow-[0_1px_2px_rgba(0,0,0,0.12)] hover:bg-[#EEF4FF] disabled:cursor-not-allowed disabled:opacity-50">
                                 Tanda tangani &amp; Setujui
                             </button>
+                            @if (! $identitasLengkap)
+                                <p class="text-sm text-amber-700">Minta Admin melengkapi nama dan NIP Ketua Prodi di Profil Prodi sebelum menandatangani surat.</p>
+                            @endif
                             <p id="info-ttd-wajib" class="-mt-1 text-xs text-[#A8A8A8] {{ $ttdAktif ? 'hidden' : '' }}">Unggah tanda tangan terlebih dahulu untuk dapat menyetujui.</p>
                             <button type="submit" name="aksi" value="revisi"
                                     class="rounded-md border border-[#FAD4A8] px-4 py-2 text-lg font-medium text-[#F80] shadow-[0_1px_2px_rgba(0,0,0,0.12)] hover:bg-[#FFF6EC]">
@@ -513,12 +516,20 @@
     }
 
     /* ---------------- Konfirmasi sebelum tanda tangan ---------------- */
-    $('form-keputusan')?.addEventListener('submit', (e) => {
-        if (e.submitter && e.submitter.value === 'setujui') {
-            if (!confirm('Tanda tangan Anda akan ditempelkan pada surat dan surat langsung tersedia bagi pengaju. Lanjutkan?')) {
-                e.preventDefault();
-            }
-        }
+    const keputusan = $('form-keputusan');
+    let disetujui = false;
+    keputusan?.addEventListener('submit', async e => {
+        const tombol = e.submitter || document.activeElement;
+        if (tombol?.value !== 'setujui' || disetujui) return;
+        e.preventDefault();
+        if (!await Kel1Dialog.tanya('Tanda tangani dan setujui surat?',
+            'Tanda tangan Anda akan ditempelkan pada surat. Surat langsung tersedia bagi pengaju.',
+            'Tanda tangani & setujui', 'setuju')) return;
+
+        // Kirim lewat tombol asli agar nilai aksi=setujui tetap masuk ke server.
+        disetujui = true;
+        tombol.click();
+        disetujui = false;
     });
 
     /* ---------------- Modal unggah tanda tangan ---------------- */
@@ -648,7 +659,7 @@
             $('ttd-kosong').classList.add('hidden');
             document.querySelectorAll('.js-ttd-img').forEach((el) => { el.src = json.url; el.classList.remove('hidden'); });
             $('label-btn-ttd').textContent = 'Ganti tanda tangan';
-            $('btn-setujui')?.removeAttribute('disabled');
+            if (@json($identitasLengkap)) $('btn-setujui')?.removeAttribute('disabled');
             $('info-ttd-wajib')?.classList.add('hidden');
             tutupT();
         } catch (e) {

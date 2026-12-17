@@ -5,7 +5,9 @@ namespace Tests\Feature;
 use App\Models\Prestasi;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class MahasiswaPrestasiDriveLinkTest extends TestCase
@@ -50,7 +52,7 @@ class MahasiswaPrestasiDriveLinkTest extends TestCase
         ];
     }
 
-    public function test_prestasi_form_uses_drive_links_instead_of_file_uploads(): void
+    public function test_prestasi_form_accepts_links_without_photo_uploads(): void
     {
         $this->get(route('mahasiswa.prestasi.tambah'))
             ->assertOk()
@@ -58,18 +60,141 @@ class MahasiswaPrestasiDriveLinkTest extends TestCase
             ->assertSee('Tambah')
             ->assertSee('id="capaian" name="capaian"', false)
             ->assertDontSee('<select id="capaian"', false)
+            ->assertSee('Dokumen Pendukung')
+            ->assertSee('Nama Dokumen')
+            ->assertSee('Kategori Dokumen')
+            ->assertSee('Tautan Dokumen')
+            ->assertSee('Tambah Tautan Dokumen')
+            ->assertDontSee('name="foto[]"', false)
             ->assertDontSee('type="file"', false);
+    }
+
+    public function test_prestasi_rejects_new_uploads_and_retains_legacy_photos(): void
+    {
+        Storage::fake('public');
+        $this->post(route('mahasiswa.prestasi.simpan'), array_merge(
+            $this->dataPrestasi([]),
+            ['foto' => [UploadedFile::fake()->image('dokumentasi.jpg')]]
+        ))->assertSessionHasErrors(['foto', 'dokumen']);
+        $this->assertSame([], Storage::disk('public')->allFiles());
+
+        $this->post(route('mahasiswa.prestasi.simpan'), $this->dataPrestasi([
+            ['url' => 'https://drive.google.com/file/d/example/view', 'jenis' => 'Dokumentasi kegiatan', 'nama' => 'dokumentasi.jpg'],
+        ]))->assertRedirect(route('mahasiswa.prestasi'))
+            ->assertSessionHasNoErrors();
+
+        $prestasi = Prestasi::query()->sole();
+        $bukti = $prestasi->buktiPrestasi()->sole();
+        $bukti->update(['link' => UploadedFile::fake()->image('dokumentasi.jpg')->store('bukti-prestasi', 'public')]);
+
+        $this->get(route('mahasiswa.prestasi.edit', $prestasi->getKey()))
+            ->assertOk()
+            ->assertSee('dokumentasi.jpg');
+
+        $this->put(route('mahasiswa.prestasi.update', $prestasi->getKey()), array_merge(
+            $this->dataPrestasi([]),
+            ['dokumen_pertahankan' => [$bukti->getKey()]]
+        ))->assertRedirect(route('mahasiswa.prestasi'))
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('bukti_prestasi', [
+            'id_bukti_prestasi' => $bukti->getKey(),
+            'id_prestasi' => $prestasi->getKey(),
+        ]);
+        Storage::disk('public')->assertExists($bukti->link);
+    }
+
+    public function test_api_mahasiswa_menolak_foto_meski_sudah_ada_tautan(): void
+    {
+        $this->actingAs(User::firstOrFail(), 'sanctum');
+        $payload = $this->dataPrestasi([
+            ['url' => 'https://1drv.ms/example', 'jenis' => 'Dokumentasi kegiatan'],
+        ]);
+        $api = '/api/v1/mahasiswa/prestasi';
+        $id = $this->postJson($api, $payload)->assertCreated()->json('id_prestasi');
+
+        $payload['foto'] = [UploadedFile::fake()->image('dokumentasi.jpg')];
+        $this->withHeader('Accept', 'application/json')
+            ->post($api, $payload)->assertUnprocessable()->assertJsonValidationErrors('foto');
+        $this->post($api.'/'.$id, $payload + ['_method' => 'PUT'])
+            ->assertUnprocessable()->assertJsonValidationErrors('foto');
+        $this->assertDatabaseCount('prestasi', 1);
+        $this->assertDatabaseHas('bukti_prestasi', ['id_prestasi' => $id, 'link' => 'https://1drv.ms/example']);
+    }
+
+    public function test_api_mahasiswa_menerima_tingkat_nonlomba(): void
+    {
+        $this->actingAs(User::firstOrFail(), 'sanctum');
+        $data = $this->dataPrestasi([
+            ['url' => 'https://drive.google.com/file/d/example/view', 'jenis' => 'Sertifikat'],
+        ]);
+        $data['nama_lomba'] = 'Publikasi Ilmiah';
+        $data['capaian'] = 'Best Paper';
+        $data['tingkat'] = 'Internal';
+        $id = $this->postJson('/api/v1/mahasiswa/prestasi', $data)->assertCreated()->json('id_prestasi');
+        $data['tingkat'] = 'Tidak Berlaku';
+        $this->putJson('/api/v1/mahasiswa/prestasi/'.$id, $data)->assertOk();
+        $this->getJson('/api/v1/mahasiswa/prestasi')->assertOk()
+            ->assertJsonPath('data.0.tingkat', 'Tidak Berlaku')->assertJsonPath('data.0.capaian', 'Best Paper');
+    }
+
+    public function test_mahasiswa_bisa_membuka_kembali_prestasi_nonlomba(): void
+    {
+        $this->withoutVite();
+        $data = $this->dataPrestasi([
+            ['url' => 'https://drive.google.com/file/d/example/view', 'jenis' => 'Sertifikat', 'nama' => 'Sertifikat'],
+        ]);
+        $data['tingkat'] = 'Tidak Berlaku';
+        $data['nama_lomba'] = 'Penghargaan Inovasi';
+        $data['capaian'] = 'Inovator Terbaik';
+        $this->post(route('mahasiswa.prestasi.simpan'), $data)->assertSessionHasNoErrors();
+        $id = DB::table('prestasi')->where('nama_lomba', $data['nama_lomba'])->value('id_prestasi');
+        $this->assertDatabaseHas('prestasi', ['id_prestasi' => $id, 'tingkat_kejuaraan' => 'tidak berlaku']);
+        $this->get(route('mahasiswa.prestasi.edit', $id))->assertOk()->assertSee('Tidak Berlaku')->assertSee('Internal');
+        $data['tingkat'] = 'Internal';
+        $this->put(route('mahasiswa.prestasi.update', $id), $data)->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('prestasi', ['id_prestasi' => $id, 'tingkat_kejuaraan' => 'internal']);
+        $this->get(route('mahasiswa.prestasi'))->assertOk()->assertSee('Internal')->assertSee('Tidak Berlaku');
     }
 
     public function test_prestasi_accepts_a_custom_capaian(): void
     {
         $this->post(route('mahasiswa.prestasi.simpan'), array_merge(
             $this->dataPrestasi([
-                ['url' => 'https://drive.google.com/file/d/example/view', 'jenis' => 'Sertifikat'],
+                ['url' => 'https://drive.google.com/file/d/example/view', 'jenis' => 'Sertifikat', 'nama' => 'Sertifikat Juara'],
             ]),
             ['capaian' => 'Best Paper']
         ))->assertRedirect(route('mahasiswa.prestasi'))
             ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('bukti_prestasi', ['nama_file' => 'Sertifikat Juara']);
+    }
+
+    public function test_submitted_prestasi_appears_in_student_notifications(): void
+    {
+        $this->withoutVite();
+        $this->post(route('mahasiswa.prestasi.simpan'), $this->dataPrestasi([
+            ['url' => 'https://drive.google.com/file/d/example/view', 'jenis' => 'Sertifikat'],
+        ]))->assertRedirect(route('mahasiswa.prestasi'));
+
+        $prestasi = Prestasi::query()->sole();
+        $this->get(route('mahasiswa.notifikasi'))
+            ->assertOk()
+            ->assertSee('Prestasi berhasil diajukan')
+            ->assertSee('Kompetisi Inovasi')
+            ->assertViewHas('notifikasi', function (array $notifikasi) use ($prestasi): bool {
+                $item = collect($notifikasi)->firstWhere('id', 'p-'.$prestasi->getKey());
+
+                return $item !== null
+                    && $item['type'] === 'prestasi'
+                    && $item['unread']
+                    && $item['href'] === route('mahasiswa.prestasi', ['detail' => $prestasi->getKey()], false);
+            });
+
+        $this->get(route('mahasiswa.prestasi', ['detail' => $prestasi->getKey()]))
+            ->assertOk()
+            ->assertViewHas('prestasiDetailId', $prestasi->getKey())
+            ->assertViewMissing('notifikasiTerbaru');
     }
 
     public function test_prestasi_form_only_lists_eligible_activities(): void
@@ -181,7 +306,7 @@ class MahasiswaPrestasiDriveLinkTest extends TestCase
             ->assertSessionHasErrors(['dokumen.0.jenis']);
     }
 
-    public function test_prestasi_requires_at_least_one_proof_link(): void
+    public function test_prestasi_requires_at_least_one_proof(): void
     {
         $this->from(route('mahasiswa.prestasi.tambah'))
             ->post(route('mahasiswa.prestasi.simpan'), $this->dataPrestasi([]))

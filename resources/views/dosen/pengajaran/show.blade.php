@@ -25,11 +25,13 @@
     <div x-data="detailPengajaran()" class="flex flex-col gap-5 rounded-lg bg-white p-4.5 shadow-sm">
 
         {{-- Indikator Loading --}}
+        @include('dosen.pengajaran._error')
+
         <div x-show="isLoading" class="py-10 text-center text-sm text-gray-500">
             Memuat detail pengajaran...
         </div>
 
-        <div x-show="!isLoading" x-cloak class="flex flex-col gap-5">
+        <div x-show="!isLoading && !loadFailed" x-cloak class="flex flex-col gap-5">
             {{-- 1. KELAS DAN PERIODE --}}
             <section class="{{ $sectionClass }}" aria-labelledby="h-kelas">
                 <div class="flex items-center gap-2.5">
@@ -80,7 +82,11 @@
                     </table>
                 </div>
 
-                <p class="text-[15px] text-gray-400">Dosen pengampu terisi otomatis dari akun yang login.</p>
+                <p x-show="p.peran === 'pengganti'" class="rounded-lg bg-blue-50 p-3 text-sm text-brand">
+                    Anda bertugas sebagai dosen pengganti pada pertemuan
+                    <span class="font-semibold" x-text="p.pertemuan_pengganti?.join(', ')"></span>.
+                    Anda dan dosen utama dapat mengelola dokumen pendukung kelas ini.
+                </p>
             </section>
 
             {{-- Ringkasan --}}
@@ -160,6 +166,7 @@
                 dosen_lengkap: '-',
             },
             dokumen: [],
+            ...pengajaranFeedback(),
             isLoading: true,
 
             get ringkasan() {
@@ -169,7 +176,7 @@
             },
 
             async init() {
-                const id = window.location.pathname.split('/').filter(Boolean).pop();
+                const id = @js(request()->route('id'));
 
                 try {
                     const res = await fetch(`/api/v1/pengajaran/${id}`, {
@@ -179,15 +186,12 @@
                             'X-CSRF-TOKEN': @js(csrf_token())
                         }
                     });
-                    const json = await res.json();
-
-                    if (json.status === 'success') {
-                        this.p = { ...this.p, ...json.data.detail };
-                        this.dokumen = json.data.dokumen;
-                    }
+                    const data = await pengajaranData(res);
+                    if (!data.detail || !Array.isArray(data.dokumen)) throw new Error();
+                    this.p = { ...this.p, ...data.detail };
+                    this.dokumen = data.dokumen;
                 } catch (error) {
-                    console.error('Gagal memuat detail pengajaran:', error);
-                    alert('Data pengajaran tidak ditemukan atau gagal dimuat.');
+                    this.showError(error, 'Detail pengajaran gagal dimuat.');
                 } finally {
                     this.isLoading = false;
                 }

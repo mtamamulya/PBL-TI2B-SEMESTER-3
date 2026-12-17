@@ -209,8 +209,8 @@
                         <div class="w-fit" style="text-align:left">
                             <div>Ketua Program Studi,</div>
                             <div class="h-14"></div>
-                            <div><span class="font-bold underline">Nama Kaprodi</span></div>
-                            <div>NIP. 198001012010101001</div>
+                            <div><span class="font-bold underline">{{ $ketua['nama'] ?? 'Belum tersedia' }}</span></div>
+                            <div>NIP. {{ $ketua['nip'] ?? '-' }}</div>
                         </div>
                     </div>
                 </article>
@@ -288,8 +288,10 @@
     const TIPE_CADANGAN = [
         { nilai: 'teks', label: 'Teks pendek' }, { nilai: 'paragraf', label: 'Teks panjang' },
         { nilai: 'angka', label: 'Angka' }, { nilai: 'tanggal', label: 'Tanggal' }, { nilai: 'berkas', label: 'Unggah berkas' },
-        { nilai: 'tingkat_kejuaraan', label: 'Pilihan: Tingkat kejuaraan', baku: true, pilihan: ['kabupaten/kota', 'provinsi', 'nasional', 'internasional'] },
+        { nilai: 'tautan', label: 'Tautan (Google Drive / URL)' },
+        { nilai: 'tingkat_kejuaraan', label: 'Pilihan: Tingkat kejuaraan', baku: true, pilihan: @js(\App\BackendKel1\KategoriKegiatan\PilihanBaku::DAFTAR['tingkat_kejuaraan']['cadangan']) },
         { nilai: 'jenis_prestasi', label: 'Pilihan: Jenis prestasi', baku: true, pilihan: ['akademik', 'non-akademik'] },
+        { nilai: 'kepesertaan', label: 'Pilihan: Kepesertaan', baku: true, pilihan: ['Individu', 'Tim'] },
     ];
     const DAFTAR_TIPE = Array.isArray(TIPE_API) && TIPE_API.length ? TIPE_API : TIPE_CADANGAN;
     const TIPE = Object.fromEntries(DAFTAR_TIPE.map((t) => [t.nilai, t.label]));
@@ -345,9 +347,19 @@
                             </select>
                         </div>
                     </div>
-                    <p class="-mt-1 text-xs text-[#8A8A90]">${banyak(f)
-                        ? (f.tipe === 'berkas' ? 'Pengaju boleh mengunggah lebih dari satu berkas.' : 'Pengaju boleh menambah isian ini lebih dari satu kali.')
-                        : 'Pengaju mengisi isian ini satu kali.'}</p>
+                    <p class="-mt-1 text-xs text-[#8A8A90]">${
+                        f.tipe === 'tautan'
+                            ? (banyak(f)
+                                ? 'Setiap tautan otomatis dilengkapi dropdown Jenis Dokumen, dan pengaju boleh menambah lebih dari satu.'
+                                : 'Input tautan otomatis dilengkapi dropdown Jenis Dokumen.')
+                            : f.tipe === 'kepesertaan'
+                                ? 'Jika pengaju memilih Tim, input Anggota Kegiatan otomatis muncul; jika Individu, hanya pengaju yang disimpan.'
+                                : banyak(f)
+                                    ? (f.tipe === 'berkas'
+                                        ? 'Pengaju boleh mengunggah lebih dari satu berkas.'
+                                        : 'Pengaju boleh menambah isian ini lebih dari satu kali.')
+                                    : 'Pengaju mengisi isian ini satu kali.'
+                    }</p>
                     <label class="flex cursor-pointer items-center gap-2 text-sm text-[#111]">
                         <input data-f="wajib" type="checkbox" class="size-4 accent-[#2277FF]" ${f.wajib ? 'checked' : ''}> Wajib diisi
                     </label>
@@ -396,6 +408,19 @@
                 case 'paragraf': kontrol = `<textarea rows="3" disabled class="block w-full resize-none rounded-lg border border-[#DEDEE3] bg-white px-3 py-2 text-sm"></textarea>`; break;
                 case 'angka':    kontrol = `<input type="number" disabled placeholder="0" class="${dasar}">`; break;
                 case 'tanggal':  kontrol = `<input type="date" disabled class="${dasar}">`; break;
+                case 'tautan': {
+                    const daftarJenisDok = Array.isArray(BAKU.jenis_dokumen) ? BAKU.jenis_dokumen : [];
+                    const opsiJenis = daftarJenisDok.map((o) => `<option>${esc(o?.label ?? o)}</option>`).join('');
+                    kontrol = `
+                        <div class="grid gap-2 sm:grid-cols-[200px_1fr]">
+                            <select disabled class="${dasar}">
+                                <option>Pilih jenis dokumen</option>
+                                ${opsiJenis}
+                            </select>
+                            <input type="url" disabled placeholder="https://drive.google.com/..." class="${dasar}">
+                        </div>`;
+                    break;
+                }
                 case 'berkas':   kontrol = `<div class="flex h-16 items-center justify-center rounded-lg border border-dashed border-[#C9C9D1] text-sm text-[#6E6E76]">${banyak(f) ? 'Pilih beberapa berkas atau seret ke sini' : 'Pilih berkas atau seret ke sini'}</div>`; break;
                 case 'anggota_kegiatan': {
                     const kelompok = $('kk-jenis').value === 'Kegiatan Dosen' ? 'semua dosen' : 'angkatan';
@@ -407,6 +432,14 @@
                     kontrol = Array.isArray(opsi)
                         ? `<select disabled class="${dasar}"><option>Pilih ${esc(f.label.toLowerCase())}</option>${opsi.map((o) => `<option>${esc(o?.label ?? o)}</option>`).join('')}</select>`
                         : `<input type="text" disabled class="${dasar}">`;
+
+                    if (f.tipe === 'kepesertaan') {
+                        kontrol += `
+                            <div class="mt-2 rounded-md border border-dashed border-[#DEDEE3] bg-[#FAFAFB] px-3 py-2 text-xs text-[#6E6E76]">
+                                <span class="font-semibold text-[#111]">Otomatis di form pengaju:</span>
+                                pilih <strong>Tim</strong> untuk memunculkan input <strong>Anggota Kegiatan</strong>; pilih <strong>Individu</strong> untuk menyimpan pengaju saja.
+                            </div>`;
+                    }
                 }
             }
             // Isian "lebih dari satu" (selain berkas): kontrol + tombol tambah, seperti Anggota tim
@@ -420,6 +453,7 @@
             </div>`;
         }).join('');
     }
+
 
     function indeksDari(el) {
         const li = el.closest('li[data-i]');
@@ -534,6 +568,7 @@
     function nilaiContoh(nama) {
         if (nama in SAMPLE) return SAMPLE[nama];
         const ketemu = isian.find((f) => jadiVar(f.label) === nama);
+        if (ketemu?.tipe === 'tanggal') return SAMPLE.TANGGAL;
         return ketemu ? `Contoh ${ketemu.label.trim()}` : null;
     }
 
@@ -583,7 +618,8 @@
         $('kk-template').value = ROW.template_surat ?? '';
     }
     // Default "Butuh surat" (perilaku sekarang); data lama tanpa kebutuhan ikut default
-    const kebAwal = ROW?.kebutuhan === 'kegiatan' ? 'kegiatan' : 'surat';
+    const kebAwal = ROW ? (ROW.kebutuhan === 'kegiatan' ? 'kegiatan' : 'surat')
+        : @json(request()->query('kebutuhan') === 'kegiatan' ? 'kegiatan' : 'surat');
     document.querySelector(`input[name="kk-kebutuhan"][value="${kebAwal}"]`).checked = true;
     renderDaftar();   // sudah memanggil renderChips() dan renderPratinjau()
     bukaTab('data');
@@ -607,7 +643,8 @@
         });
         const json = await res.json().catch(() => ({}));
         if (!res.ok) {
-            throw new Error(json.errors ? Object.values(json.errors)[0][0] : (json.message || 'Terjadi kesalahan.'));
+           const pesanError = json.errors ? Object.values(json.errors).flat()[0] : null;
+throw new Error(pesanError || json.message || 'Terjadi kesalahan.');
         }
         return json;
     }

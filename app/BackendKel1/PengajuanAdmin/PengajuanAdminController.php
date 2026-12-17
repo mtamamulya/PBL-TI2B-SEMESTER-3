@@ -2,13 +2,17 @@
 
 namespace App\BackendKel1\PengajuanAdmin;
 
+use App\BackendKel1\KegiatanAdmin\IsianKegiatan;
 use App\Http\Controllers\Controller;
 use App\Models\BuktiHistory;
 use App\Models\Kegiatan;
 use App\Models\Timeline;
 use App\Models\User;
+use App\Repositories\KetuaProdi;
+use App\Repositories\SuratPersetujuanStore;
 use App\Support\ApiResponse;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -23,8 +27,6 @@ class PengajuanAdminController extends Controller
 {
     private const STATUS_VALID = ['diajukan', 'direvisi', 'direview', 'ditolak', 'diterima', 'selesai'];
 
-    private const STATUS_TERKUNCI = ['diterima', 'selesai'];
-
     public function index(Request $request): JsonResponse
     {
         if ($this->bukanAdmin($request)) {
@@ -38,12 +40,15 @@ class PengajuanAdminController extends Controller
             'id_kategori' => ['nullable', 'integer'],
             'kebutuhan' => ['nullable', 'in:kegiatan,surat'],
             'q' => ['nullable', 'string', 'max:100'],
+            'sorot' => ['nullable', 'integer', 'min:1'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
 
         $statusFilter = $request->query('status', 'antrean');
 
         $query = Kegiatan::query()
+            ->whereHas('timeline')
+            ->whereHas('kategori', fn (Builder $k) => $k->butuhSurat())
             ->with([
                 'kategori.jenisKegiatan',
                 'user.mahasiswa',
@@ -77,6 +82,9 @@ class PengajuanAdminController extends Controller
                         ->orWhereHas('user.dosen', fn (Builder $d) => $d->where('nama', 'like', $kata)->orWhere('nip', 'like', $kata));
                 });
             })
+            ->when($request->filled('sorot'), fn (Builder $q) => $q->orderByRaw(
+                'CASE WHEN id_kegiatan = ? THEN 0 ELSE 1 END', [$request->integer('sorot')]
+            ))
             ->orderByDesc('id_kegiatan');
 
         $paginator = $query->paginate((int) $request->query('per_page', 15));
@@ -94,11 +102,23 @@ class PengajuanAdminController extends Controller
         }
 
         $k = $this->cariLengkap($id);
-        if (! $k) {
+        if (! $k || ! $k->statusTerkini) {
             return ApiResponse::gagal('Pengajuan kegiatan tidak ditemukan.');
         }
 
         return ApiResponse::ok(self::bentuk($k, true));
+    }
+
+    private static function aksiAdmin(?Timeline $terakhir): array
+    {
+        $revisiKaprodi = $terakhir?->status === 'direvisi'
+            && strtolower((string) $terakhir->pelaku?->role?->nama_role) === 'kaprodi';
+        if ($terakhir?->status === 'diajukan' || $revisiKaprodi) {
+            return ['setujui', 'revisi', 'tolak'];
+        }
+
+        // Revisi dari admin menunggu pengajuan ulang, tetapi masih bisa ditolak.
+        return $terakhir?->status === 'direvisi' ? ['tolak'] : [];
     }
 
     public function keputusan(Request $request, int $id): JsonResponse
@@ -110,11 +130,6 @@ class PengajuanAdminController extends Controller
         $k = $this->cariLengkap($id);
         if (! $k) {
             return ApiResponse::gagal('Pengajuan kegiatan tidak ditemukan.');
-        }
-
-        $statusSekarang = $k->statusTerkini?->status;
-        if (in_array($statusSekarang, self::STATUS_TERKUNCI, true)) {
-            return ApiResponse::gagal('Pengajuan sudah disetujui Kaprodi, keputusan tidak dapat diubah.', 409);
         }
 
         // Terima alias nama field dari form web lama (nomor_surat & catatan)
@@ -153,7 +168,14 @@ class PengajuanAdminController extends Controller
         }
 
         DB::transaction(function () use ($k, $data, $lampiranIds, $request) {
+            $k = Kegiatan::lockForUpdate()->findOrFail($k->getKey());
             $terakhir = $k->statusTerkini;
+            if (! in_array($data['aksi'], self::aksiAdmin($terakhir), true)) {
+                throw new HttpResponseException(
+                    ApiResponse::gagal('Pengajuan belum dikirim atau keputusan sudah diproses.', 409)
+                );
+            }
+
             $waktuStatus = ($terakhir?->tanggal_status && now()->lte($terakhir->tanggal_status))
                 ? $terakhir->tanggal_status->copy()->addSecond()
                 : now();
@@ -240,16 +262,14 @@ class PengajuanAdminController extends Controller
         ];
 
         if ($lengkap) {
+            $out['aksi_admin'] = self::aksiAdmin($terkini);
+            $out['penandatangan'] = in_array($status, ['diterima', 'selesai'], true)
+                ? (app(SuratPersetujuanStore::class)->find((string) $k->getKey())['kaprodi'] ?? null)
+                : KetuaProdi::identitas();
             $out['template_surat'] = $k->kategori?->isi_surat;
             $out['lampiran_peserta'] = (bool) ($k->kategori?->lampiran_peserta ?? false);
 
-            $out['isian'] = $k->detail->map(fn ($d) => [
-                'id_detail_kegiatan' => $d->id_detail_kegiatan,
-                'id_isian_kategori' => $d->id_isian_kategori,
-                'input' => $d->isianKategori?->input,
-                'jenis_input' => $d->isianKategori?->jenis_input,
-                'isian' => $d->isian,
-            ])->all();
+            $out['isian'] = IsianKegiatan::detail($k, lengkap: true);
 
             $out['anggota'] = $k->anggota->map(function ($a) {
                 $profil = self::profilUser($a->user);
@@ -288,6 +308,7 @@ class PengajuanAdminController extends Controller
     private function cariLengkap(int $id): ?Kegiatan
     {
         return Kegiatan::query()
+            ->whereHas('kategori', fn (Builder $k) => $k->butuhSurat())
             ->with([
                 'kategori.jenisKegiatan',
                 'user.mahasiswa',

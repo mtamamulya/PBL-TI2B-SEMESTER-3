@@ -25,7 +25,7 @@
     {{-- Grid Ringkasan Kegiatan (Style Kartu Dashboard Dosen) --}}
     <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
         @foreach($summaryCards as $c)
-            <div class="flex min-h-41 min-w-0 flex-col justify-between rounded-lg bg-white p-3 shadow-sm">
+            <div class="mahasiswa-summary-card flex min-h-41 min-w-0 flex-col justify-between rounded-lg bg-white p-3 shadow-sm">
                 <div class="flex items-start justify-between gap-2">
                     <span class="text-xl font-medium text-gray-900">{{ $c['label'] }}</span>
                     <button type="button"
@@ -126,11 +126,11 @@
         </div>
 
         {{-- Form Filter & Pencarian --}}
-        <div class="flex flex-wrap items-end gap-4 xl:flex-nowrap">
+        <div class="mahasiswa-mobile-filter-grid flex flex-wrap items-end gap-4 xl:flex-nowrap">
             {{-- Search --}}
-            <label class="flex w-full min-w-0 flex-col gap-2 text-sm font-medium text-gray-700 md:min-w-[260px] md:flex-1">
+            <label class="mahasiswa-filter-search flex w-full min-w-0 flex-col gap-2 text-sm font-medium text-gray-700 md:min-w-[260px] md:flex-1">
                 Cari Kegiatan
-                <div class="flex min-h-[42px] items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 focus-within:border-brand">
+                <div class="mahasiswa-filter-control flex min-h-[42px] items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 focus-within:border-brand">
                     <input x-model="searchQuery" placeholder="Cari jenis atau nama kegiatan" class="min-w-0 flex-1 bg-transparent text-sm font-normal text-gray-900 outline-none placeholder:text-gray-400" />
                     <svg class="size-4 shrink-0 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
                 </div>
@@ -138,7 +138,7 @@
 
             {{-- Kategori --}}
             <div x-data="{ open: false }" @click.outside="open = false" @keydown.escape="open = false"
-                 class="relative flex w-full flex-col gap-2 text-sm font-medium text-gray-700 sm:w-[210px] sm:shrink-0">
+                 class="mahasiswa-filter-dropdown relative flex w-full flex-col gap-2 text-sm font-medium text-gray-700 sm:w-[210px] sm:shrink-0">
                 Kategori
                 <button type="button" @click="open = !open"
                         :class="open ? 'border-brand' : 'border-gray-300'"
@@ -151,7 +151,7 @@
                      x-transition:enter="transition ease-out duration-100"
                      x-transition:enter-start="opacity-0 scale-95"
                      x-transition:enter-end="opacity-100 scale-100"
-                     class="absolute left-0 top-full z-30 mt-2 flex max-h-[240px] w-full min-w-[200px] flex-col gap-0.5 overflow-y-auto rounded-lg border border-gray-300 bg-white p-1.5 shadow-sm scrollbar-hide">
+                     class="mahasiswa-filter-menu absolute left-0 top-full z-30 mt-2 flex max-h-[240px] w-full min-w-[200px] flex-col gap-0.5 overflow-y-auto rounded-lg border border-gray-300 bg-white p-1.5 shadow-sm scrollbar-hide">
                     <template x-for="cat in categoryOptions" :key="cat">
                         <button type="button" @click="selectedCategory = cat; open = false"
                                 :class="selectedCategory === cat ? 'bg-blue-100 font-medium text-brand' : 'text-gray-900 hover:bg-gray-100'"
@@ -163,7 +163,7 @@
 
             {{-- Rentang Tanggal --}}
             <div x-data="{ dateOpen: false }" @click.outside="dateOpen = false" @keydown.escape="dateOpen = false"
-                 class="relative flex w-full flex-col gap-2 text-sm font-medium text-gray-700 sm:w-[260px] sm:shrink-0">
+                 class="mahasiswa-filter-date relative flex w-full flex-col gap-2 text-sm font-medium text-gray-700 sm:w-[260px] sm:shrink-0">
                 Rentang tanggal
                 <button type="button"
                         @click="dateOpen = !dateOpen; if(dateOpen) { tempStartDate = appliedStartDate; tempEndDate = appliedEndDate; }"
@@ -174,7 +174,7 @@
                 </button>
 
                 <div x-show="dateOpen" x-cloak
-                     class="absolute right-0 lg:left-0 top-full z-30 mt-2 flex w-full min-w-[260px] flex-col gap-3 rounded-lg border border-gray-300 bg-white p-4 shadow-sm sm:w-[320px]">
+                     class="mahasiswa-filter-date-menu absolute right-0 lg:left-0 top-full z-30 mt-2 flex w-full min-w-[260px] flex-col gap-3 rounded-lg border border-gray-300 bg-white p-4 shadow-sm sm:w-[320px]">
                     <label class="flex flex-col gap-1.5 text-sm font-medium text-gray-700">Dari Tanggal
                         <input type="date" x-model="tempStartDate" class="h-10 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm font-normal text-gray-900 outline-none focus:border-brand" />
                     </label>
@@ -189,7 +189,7 @@
                 </div>
             </div>
 
-            <button type="button" @click="resetFilters()" class="flex h-[42px] w-full items-center justify-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-medium text-brand hover:bg-gray-50 sm:w-auto sm:shrink-0">
+            <button type="button" @click="resetFilters()" class="mahasiswa-filter-reset flex h-[42px] w-full items-center justify-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-medium text-brand hover:bg-gray-50 sm:w-auto sm:shrink-0">
                 Reset
             </button>
         </div>
@@ -200,7 +200,7 @@
                 <thead>
                     <tr class="bg-gray-100 text-left">
                         <th scope="col" class="border-b border-gray-300 px-3 py-2.5 font-medium text-gray-900">Nama Kegiatan / Jenis Kegiatan</th>
-                        <th scope="col" class="w-32 border-b border-gray-300 px-3 py-2.5 font-medium text-gray-900">Tanggal</th>
+                        <th scope="col" class="w-32 border-b border-gray-300 px-3 py-2.5 font-medium text-gray-900">Tanggal Diajukan</th>
                         <th scope="col" class="w-60 border-b border-gray-300 px-3 py-2.5 font-medium text-gray-900">Status Kegiatan</th>
                         <th scope="col" class="w-44 border-b border-gray-300 px-3 py-2.5 text-right font-medium text-gray-900">Dokumentasi / Sertifikat</th>
                     </tr>
@@ -223,7 +223,7 @@
                                     </div>
                                 </div>
                             </td>
-                            <td class="px-3 py-2.5 text-gray-700" x-text="a.date"></td>
+                            <td class="px-3 py-2.5 text-gray-700" x-text="a.submitted_date"></td>
                             <td class="px-3 py-2.5">
                                 <div class="flex flex-col items-start gap-1">
                                     <span class="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700" x-text="a.status === 'done' ? 'Selesai' : a.status"></span>
@@ -262,7 +262,7 @@
                     </div>
                     <div class="flex flex-wrap items-center justify-between gap-2 border-t border-gray-300 pt-2">
                         <div class="flex min-w-0 flex-col gap-1">
-                            <span class="text-xs text-gray-500" x-text="a.date"></span>
+                            <span class="text-xs text-gray-500" x-text="a.submitted_date"></span>
                             <span class="w-fit rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700" x-text="a.status === 'done' ? 'Selesai' : a.status"></span>
                             <span x-show="a.note" class="break-words text-xs text-gray-500" x-text="a.note"></span>
                         </div>
@@ -369,12 +369,12 @@
                     <div class="rounded-md border border-gray-300 bg-white p-4">
                         <h4 class="mb-3 text-sm font-semibold text-gray-900">Informasi kegiatan</h4>
                         <div class="flex flex-col gap-2 text-xs">
-                            <div class="flex justify-between"><span class="text-gray-500">Capaian</span><span class="font-medium text-gray-900" x-text="activeItem?.capaian || 'Juara 2'"></span></div>
-                            <div class="flex justify-between"><span class="text-gray-500">Tingkat</span><span class="font-medium text-gray-900" x-text="activeItem?.tingkat || 'Nasional'"></span></div>
-                            <div class="flex justify-between"><span class="text-gray-500">Jenis</span><span class="font-medium text-gray-900">Akademik</span></div>
-                            <div class="flex justify-between"><span class="text-gray-500">Bentuk</span><span class="font-medium text-gray-900">Tim</span></div>
+                            <div class="flex justify-between"><span class="text-gray-500">Capaian</span><span class="font-medium text-gray-900" x-text="activeItem?.capaian || '—'"></span></div>
+                            <div class="flex justify-between"><span class="text-gray-500">Tingkat</span><span class="font-medium text-gray-900" x-text="activeItem?.tingkat || '—'"></span></div>
+                            <div class="flex justify-between"><span class="text-gray-500">Jenis</span><span class="font-medium text-gray-900" x-text="activeItem?.jenis || '—'"></span></div>
+                            <div class="flex justify-between"><span class="text-gray-500">Bentuk</span><span class="font-medium text-gray-900" x-text="activeItem?.bentuk || '—'"></span></div>
                             <div class="flex justify-between"><span class="text-gray-500">Kategori</span><span class="font-medium text-gray-900" x-text="activeItem?.type"></span></div>
-                            <div class="flex justify-between"><span class="text-gray-500">Penyelenggara</span><span class="text-right font-medium text-gray-900" x-text="activeItem?.penyelenggara || 'Forum Inovasi Teknologi'"></span></div>
+                            <div class="flex justify-between"><span class="text-gray-500">Penyelenggara</span><span class="text-right font-medium text-gray-900" x-text="activeItem?.penyelenggara || '—'"></span></div>
                             <div class="flex justify-between"><span class="text-gray-500">Tanggal</span><span class="font-medium text-gray-900" x-text="activeItem?.date"></span></div>
                             <div class="flex justify-between"><span class="text-gray-500">Kegiatan terkait</span><span class="text-right font-medium text-gray-900" x-text="activeItem?.name"></span></div>
                         </div>
@@ -383,6 +383,10 @@
             </div>
 
             <div class="mt-6 flex justify-end gap-2 border-t border-gray-200 pt-4">
+                <a x-show="activeItem?.detail_url" :href="activeItem?.detail_url"
+                   class="flex h-10 items-center rounded-lg border border-gray-300 bg-white px-5 text-sm font-medium text-gray-700 transition hover:bg-gray-50">
+                    Lihat riwayat kegiatan
+                </a>
                 <a x-show="activeItem?.editable && activeItem?.edit_url" :href="activeItem?.edit_url"
                    class="flex h-10 items-center rounded-lg bg-brand px-5 text-sm font-medium text-white transition hover:bg-blue-700">
                     Edit kegiatan
@@ -460,11 +464,11 @@ document.addEventListener('alpine:init', () => {
 
                 let matchDate = true;
                 if (this.appliedStartDate && this.appliedEndDate) {
-                    matchDate = item.raw_date >= this.appliedStartDate && item.raw_date <= this.appliedEndDate;
+                    matchDate = item.submitted_raw_date >= this.appliedStartDate && item.submitted_raw_date <= this.appliedEndDate;
                 } else if (this.appliedStartDate) {
-                    matchDate = item.raw_date >= this.appliedStartDate;
+                    matchDate = item.submitted_raw_date >= this.appliedStartDate;
                 } else if (this.appliedEndDate) {
-                    matchDate = item.raw_date <= this.appliedEndDate;
+                    matchDate = item.submitted_raw_date <= this.appliedEndDate;
                 }
 
                 return matchSearch && matchCategory && matchDate;

@@ -48,7 +48,7 @@ class KurikulumWebApiTest extends TestCase
         $this->masuk(1);
 
         $this->get(self::URL)->assertOk()->assertViewHas('kurikulum', [[
-            'id' => '7', 'name' => 'Kurikulum 2026', 'description' => 'Revisi',
+            'id_prodi' => 1, 'angkatan' => [], 'id' => '7', 'name' => 'Kurikulum 2026', 'description' => 'Revisi',
             'year' => '2026', 'status' => 'aktif', 'pdf_url' => 'http://x/k.pdf',
         ]]);
 
@@ -80,6 +80,25 @@ class KurikulumWebApiTest extends TestCase
 
         Http::assertSent(fn (HttpRequest $r) => $r->method() === 'POST'
             && str_contains($r->body(), 'nama_kurikulum') && str_contains($r->body(), 'tahun_terbit'));
+    }
+
+    public function test_admin_dan_kaprodi_memuat_opsi_dan_meneruskan_pilihan(): void
+    {
+        Http::fake([
+            '*kurikulum/opsi-angkatan*' => Http::response($this->amplop([['angkatan' => 2025, 'terdaftar' => true]])),
+            '*kurikulum/7' => Http::response($this->amplop($this->item(['angkatan' => [2025]]))),
+            '*kurikulum*' => Http::response($this->amplop([$this->item()])),
+            '*notifikasi/jumlah' => Http::response($this->amplop(['belum_dibaca' => 0])),
+        ]);
+        foreach ([1 => 'admin', 2 => 'kaprodi'] as $role => $prefix) {
+            $this->masuk($role);
+            $url = "/{$prefix}/kurikulum/trk";
+            $this->get($url)->assertOk()->assertSee('Berlaku untuk Angkatan')->assertSee('Pindahkan');
+            $this->getJson($url.'/opsi-angkatan?id_prodi=1')->assertOk()->assertJsonPath('data.0.angkatan', 2025);
+            $this->putJson($url.'/7', ['name' => 'Baru', 'year' => '2027', 'angkatan' => '[2025]', 'angkatan_awal' => '[]'])
+                ->assertOk()->assertJsonPath('data.angkatan', [2025]);
+        }
+        Http::assertSent(fn (HttpRequest $r) => $r->method() === 'PUT' && $r['angkatan'] === '[2025]' && $r['angkatan_awal'] === '[]');
     }
 
     public function test_galat_validasi_api_diteruskan_sebagai_422(): void

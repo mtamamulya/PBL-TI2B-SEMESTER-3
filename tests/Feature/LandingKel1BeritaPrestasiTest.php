@@ -1,0 +1,137 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\JenisDokumen;
+use App\Models\Prestasi;
+use App\Models\User;
+use Database\Seeders\DatabaseSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+class LandingKel1BeritaPrestasiTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_berita_sidebar_shows_records_from_the_prestasi_table(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        Http::fake(['*' => Http::response(['data' => []])]);
+        Cache::store('file')->forget('publik_berita_daftar_v1');
+
+        $user = User::firstOrCreate(
+            ['email' => 'landing.prestasi@trk.ac.id'],
+            ['id_role' => 4, 'password' => 'password', 'status' => true]
+        );
+
+        $prestasi = Prestasi::create([
+            'id_user' => $user->id_user,
+            'created_by' => $user->id_user,
+            'id_kegiatan' => null,
+            'jenis_prestasi' => 'akademik',
+            'bidang_lomba' => 'Teknologi',
+            'nama_lomba' => 'Capaian Prestasi Uji',
+            'penyelenggara' => 'Polines',
+            'lokasi' => 'Semarang',
+            'capaian' => 'Juara 1',
+            'tingkat_kejuaraan' => 'nasional',
+            'tanggal_mulai' => '2026-09-10',
+            'tanggal_selesai' => '2026-09-12',
+            'bentuk_partisipasi' => 'individu',
+        ]);
+
+        $this->get(route('publik.berita.index'))
+            ->assertOk()
+            ->assertSeeText('Capaian Prestasi Uji')
+            ->assertSeeText('Juara 1')
+            ->assertSee(route('publik.prestasi.show', $prestasi->getKey()), false);
+    }
+
+    public function test_prestasi_public_detail_displays_uploaded_photo(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $this->withoutVite();
+        Storage::fake('public');
+        $user = User::firstOrCreate(
+            ['email' => 'landing.photo@trk.ac.id'],
+            ['id_role' => 4, 'password' => 'password', 'status' => true]
+        );
+        $prestasi = Prestasi::create([
+            'id_user' => $user->id_user,
+            'created_by' => $user->id_user,
+            'jenis_prestasi' => 'akademik',
+            'nama_lomba' => 'Prestasi dengan foto',
+            'penyelenggara' => 'Polines',
+            'lokasi' => 'Semarang',
+            'capaian' => 'Juara 1',
+            'tingkat_kejuaraan' => 'nasional',
+            'tanggal_mulai' => '2026-09-10',
+            'tanggal_selesai' => '2026-09-12',
+            'bentuk_partisipasi' => 'individu',
+        ]);
+        $jenis = JenisDokumen::firstOrCreate([
+            'nama_jenis_dokumen' => 'Dokumentasi kegiatan',
+        ]);
+        $photo = UploadedFile::fake()->image('foto-prestasi.jpg');
+        $path = $photo->store('bukti-prestasi', 'public');
+        $prestasi->buktiPrestasi()->create([
+            'id_jenis_dokumen' => $jenis->getKey(),
+            'link' => $path,
+            'nama_file' => 'foto-prestasi.jpg',
+        ]);
+
+        $this->get(route('publik.prestasi.show', $prestasi->getKey()))
+            ->assertOk()
+            ->assertSee(Storage::disk('public')->url($path), false)
+            ->assertSee('Foto dokumentasi Prestasi dengan foto');
+    }
+
+    public function test_uploaded_photo_is_shown_on_home_and_prestasi_index(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $this->withoutVite();
+        Storage::fake('public');
+        Http::fake(['*' => Http::response(['data' => []])]);
+        Cache::store('file')->forget('publik_prestasi_daftar_v2');
+
+        $user = User::firstOrCreate(
+            ['email' => 'landing.card-photo@trk.ac.id'],
+            ['id_role' => 4, 'password' => 'password', 'status' => true]
+        );
+        $prestasi = Prestasi::create([
+            'id_user' => $user->id_user,
+            'created_by' => $user->id_user,
+            'jenis_prestasi' => 'akademik',
+            'nama_lomba' => 'Prestasi dengan foto kartu',
+            'penyelenggara' => 'Polines',
+            'lokasi' => 'Semarang',
+            'capaian' => 'Juara 1',
+            'tingkat_kejuaraan' => 'nasional',
+            'tanggal_mulai' => '2026-09-10',
+            'tanggal_selesai' => '2026-09-12',
+            'bentuk_partisipasi' => 'individu',
+        ]);
+        $jenis = JenisDokumen::firstOrCreate([
+            'nama_jenis_dokumen' => 'Dokumentasi kegiatan',
+        ]);
+        $path = UploadedFile::fake()->image('foto-kartu.jpg')->store('bukti-prestasi', 'public');
+        $prestasi->buktiPrestasi()->create([
+            'id_jenis_dokumen' => $jenis->getKey(),
+            'link' => $path,
+            'nama_file' => 'foto-kartu.jpg',
+        ]);
+        $photoUrl = Storage::disk('public')->url($path);
+
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertSee($photoUrl, false);
+
+        $this->get(route('publik.prestasi.index'))
+            ->assertOk()
+            ->assertSee($photoUrl, false);
+    }
+}

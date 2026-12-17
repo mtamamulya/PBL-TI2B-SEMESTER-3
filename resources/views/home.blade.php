@@ -1,9 +1,22 @@
 @extends('layouts.publik')
 
-@section('title', 'Teknologi Rekayasa Komputer - POLINES')
-@section('description', 'Program Studi Teknologi Rekayasa Komputer, Politeknik Negeri Semarang')
+@php
+    $profilTrk = \App\Support\ProfilProdiLanding::ambil();
+    $kodeProdi = $profilTrk['kode_prodi'];
+    $namaProdi = $profilTrk['nama_prodi'];
+    $jenjangProdi = match ($profilTrk['jenjang']) {
+        'D3' => 'D3 (Diploma III)',
+        'D4' => 'D4 (Sarjana Terapan)',
+        default => $profilTrk['jenjang'],
+    };
+    $misiList = $profilTrk['misi'] ?? [];
+@endphp
+
+@section('title', $namaProdi.' - POLINES')
+@section('description', 'Program Studi '.$jenjangProdi.' '.$namaProdi.', Politeknik Negeri Semarang')
 
 @php
+
     /*
      * DATA SEMENTARA (hardcode). Nanti pindahkan ke controller / database
      * lalu kirim lewat return view('home', compact(...)).
@@ -15,17 +28,7 @@
     $A = 'https://api.builder.io/api/v1/image/assets/TEMP/';
     $ph = 'a0aec7389b59c267fe9e6cb147a75e605ac97963?width=718';
 
-    /*
-     * SLIDESHOW HERO (4 slide, pindah otomatis tiap 5 detik).
-     * Taruh foto di public/images/slides/ lalu isi nama filenya di 'img'.
-     * Ubah 'title' dan 'text' sesuai keterangan yang diinginkan.
-     */
-    $heroSlides = [
-        ['img' => 'images/slides/PBL.jpeg', 'title' => 'Pembelajaran Based-Learning (PBL)', 'text' => 'Mahasiswa Teknologi Rekayasa Komputer mengimplementasikan Kecerdasan Buatan dengan meciptakan Alat Pendeteksi Suhu & Kelembapan dan Program monitoring berbasis website  yang bekerjasama dengan Rumah Sakit Nasional Diponegoro (RSND).'],
-        ['img' => 'images/slides/KKL.jpg', 'title' => 'Kuliah Kerja Lapangan (KKL)', 'text' => 'Mahasiswa Teknologi Rekayasa Komputer melaksanakan Kuliah Kerja Lapangan (KKL) dengan mengunjungi AirNav Indonesia Kantor Cabang Denpasar untuk mempelajari sistem navigasi penerbangan dan teknologi komunikasi udara berbasis industri.'],
-        ['img' => 'images/slides/tefa.jpg', 'title' => 'Teaching Factory (TeFa)', 'text' => 'Mahasiswa Teknologi Rekayasa Komputer melaksanakan kegiatan Teaching Factory (TeFa) melalui praktik langsung pengembangan perangkat lunak dan manajemen sistem jaringan untuk mempersiapkan keterampilan teknis yang siap kerja di industri.'],
-        ['img' => 'images/slides/magang.jpg', 'title' => 'Magang Industri', 'text' => 'Mahasiswa Teknologi Rekayasa Komputer melaksanakan kegiatan Magang di Paragon Technology and Innovation untuk mendapatkan pengalaman kerja nyata dan mengimplementasikan solusi teknologi dalam mendukung inovasi perusahaan.'],
-    ];
+    $heroSlides = \App\BackendKel1\ProfilProdi\SlideshowProdi::beranda($namaProdi);
 
     $lecturers = [
         ['Kuwat Santoso, S.T., M.Kom.', '9567e6964bd3f0ffce100af25b3aba8273c8b22e?width=718'],
@@ -49,7 +52,7 @@
     ];
 
     $services = [
-        ['title' => 'Mahasiswa', 'kicker' => 'LAYANAN AKADEMIK', 'desc' => 'Akses informasi akademik, kegiatan, dan layanan pendukung selama masa studi di TRK', 'bg' => 'linear-gradient(108deg,#0A5BE0 1.5%,#0647B8 99%)'],
+        ['title' => 'Mahasiswa', 'kicker' => 'LAYANAN AKADEMIK', 'desc' => 'Akses informasi akademik, kegiatan, dan layanan pendukung selama masa studi di '.$kodeProdi, 'bg' => 'linear-gradient(108deg,#0A5BE0 1.5%,#0647B8 99%)'],
         ['title' => 'Dosen', 'kicker' => 'LAYANAN PENGAJARAN', 'desc' => 'Kelola kegiatan pengajaran dan layanan administrasi program studi dengan lebih mudah', 'bg' => 'linear-gradient(108deg,#0443AE 1.5%,#022F80 99%)'],
     ];
 @endphp
@@ -71,48 +74,47 @@
             background-color: #FFD121 !important;
         }
 
-        /* Efek masuk section saat navbar diklik: isi section naik + memudar bergantian */
-        [data-reveal].reveal-hide>* {
-            opacity: 0;
-            transform: translateY(36px);
-        }
-
-        [data-reveal].reveal-play>* {
-            animation: revealUp .8s cubic-bezier(.16, 1, .3, 1) both;
-        }
-
-        [data-reveal].reveal-play>*:nth-child(2) {
-            animation-delay: .12s;
-        }
-
-        [data-reveal].reveal-play>*:nth-child(3) {
-            animation-delay: .24s;
-        }
-
-        [data-reveal].reveal-play>*:nth-child(4) {
-            animation-delay: .36s;
-        }
-
-        @keyframes revealUp {
-            from {
+        @media screen and (prefers-reduced-motion: no-preference) {
+            .home-nav-wait > div {
                 opacity: 0;
-                transform: translateY(36px);
+                transition: opacity .15s ease-out;
             }
 
-            to {
-                opacity: 1;
-                transform: none;
+            .home-nav-enter > div {
+                transform-origin: center top;
+                animation: home-section-in .85s cubic-bezier(.16, .78, .26, 1) both;
+            }
+
+            @keyframes home-section-in {
+                from { opacity: 0; transform: translateY(clamp(40px, 7vh, 76px)) scale(.97); }
+                to { opacity: 1; transform: translateY(0) scale(1); }
+            }
+
+            .home-reveal-pending:not(:focus-within) {
+                opacity: 0;
+                translate: 0 18px;
+            }
+
+            .home-reveal-visible:not(:focus-within) {
+                animation: home-reveal .65s cubic-bezier(.22, 1, .36, 1) var(--home-reveal-delay, 0ms) backwards;
+            }
+
+            @keyframes home-reveal {
+                from {
+                    opacity: 0;
+                    translate: 0 18px;
+                }
+
+                to {
+                    opacity: 1;
+                    translate: 0 0;
+                }
             }
         }
 
         @media (prefers-reduced-motion: reduce) {
-            [data-reveal].reveal-hide>* {
-                opacity: 1;
-                transform: none;
-            }
-
-            [data-reveal].reveal-play>* {
-                animation: none;
+            html {
+                scroll-behavior: auto;
             }
         }
     </style>
@@ -125,7 +127,7 @@
         --}}
         <section id="hero"
             class="relative mt-16 flex h-[calc(100dvh-64px)] max-h-[calc(100dvh-64px)] flex-col bg-[#0043AD] md:mt-[70px] md:h-[calc(100dvh-70px)] md:max-h-[calc(100dvh-70px)]"
-            aria-roledescription="carousel" aria-label="Kegiatan TRK">
+            aria-roledescription="carousel" aria-label="Kegiatan {{ $kodeProdi }}">
 
             {{-- Area foto: foto bertumpuk, yang aktif tampil (fade) --}}
             <div class="relative min-h-0 flex-1 overflow-hidden bg-[linear-gradient(135deg,#0043AD,#001B47)]">
@@ -174,8 +176,8 @@
 
                 {{-- Header Judul --}}
                 <div class="mb-12 flex flex-col items-center text-center md:mb-16">
-                    <h2 class="text-3xl font-bold text-[#27F] md:text-5xl">Tentang TRK</h2>
-                    <p class="mt-2.5 text-xs font-semibold text-gray-500 md:text-sm">Teknologi Rekayasa Komputer ·
+                    <h2 class="text-3xl font-bold text-[#27F] md:text-5xl">Tentang {{ $kodeProdi }}</h2>
+                    <p class="mt-2.5 text-xs font-semibold text-gray-500 md:text-sm">{{ $jenjangProdi }} {{ $namaProdi }} ·
                         Politeknik Negeri Semarang</p>
                     <div class="mt-3 h-1 w-12 rounded-full bg-[#FFD121]"></div>
                 </div>
@@ -183,22 +185,18 @@
                 {{-- Apa itu TRK --}}
                 <div class="mb-12 grid items-center gap-8 md:grid-cols-2 md:gap-12">
                     <div>
-                        <h3 class="mb-4 text-2xl font-bold text-[#0B3A8C] md:text-3xl">Apa itu TRK?</h3>
-                        <p class="text-sm leading-relaxed text-gray-600 md:text-[15px]">
-                            TRK (Teknologi Rekayasa Komputer) adalah program studi yang mempelajari perangkat keras & lunak
-                            komputer dan elektronika. Mengedepankan inovasi dan karakter, kami menumbuhkan generasi pelopor
-                            teknologi dan informasi untuk Indonesia Emas 2045.
-                        </p>
+                        <h3 class="mb-4 text-2xl font-bold text-[#0B3A8C] md:text-3xl">Apa itu {{ $kodeProdi }}?</h3>
+                        <p class="whitespace-pre-line break-words text-sm leading-relaxed text-gray-600 md:text-[15px]">{{ $profilTrk['deskripsi'] ?? 'Deskripsi program studi belum tersedia.' }}</p>
                     </div>
                     <div class="relative aspect-[16/6] w-full overflow-hidden rounded-[20px] bg-[#E4EDFB] shadow-md">
-                        <img src="{{ asset('images/mahasiswa trk.jpeg') }}" alt="Mahasiswa TRK"
+                        <img src="{{ asset('images/mahasiswa trk.jpeg') }}" alt="Mahasiswa {{ $kodeProdi }}"
                             onerror="this.style.visibility='hidden'"
                             class="absolute inset-0 h-full w-full object-cover object-center">
                     </div>
                 </div>
 
                 {{-- 4 Kartu Statistik --}}
-                <div class="mb-12 grid grid-cols-2 gap-4 md:grid-cols-4 md:gap-5">
+                <div data-reveal-group class="mb-12 grid grid-cols-2 gap-4 md:grid-cols-4 md:gap-5">
                     <div
                         class="flex flex-col items-center justify-center rounded-2xl bg-[#E4EDFB] p-5 text-center shadow-sm">
                         <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"
@@ -209,7 +207,7 @@
                             <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
                             <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
                         </svg>
-                        <div class="text-xl font-black text-[#0B3A8C] md:text-2xl">400+</div>
+                        <div class="text-xl font-black text-[#0B3A8C] md:text-2xl">{{ number_format($jumlahMahasiswa, 0, ',', '.') }}</div>
                         <div class="mt-1 text-xs font-semibold text-gray-700">Mahasiswa aktif</div>
                     </div>
                     <div
@@ -220,7 +218,7 @@
                             <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
                             <polyline points="9 22 9 12 15 12 15 22"></polyline>
                         </svg>
-                        <div class="text-xl font-black text-[#0B3A8C] md:text-2xl">20+</div>
+                        <div class="text-xl font-black text-[#0B3A8C] md:text-2xl">{{ number_format($jumlahDosen, 0, ',', '.') }}</div>
                         <div class="mt-1 text-xs font-semibold text-gray-700">Dosen tetap</div>
                     </div>
                     <div
@@ -244,7 +242,7 @@
                             <polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"></polyline>
                         </svg>
                         <div class="text-sm font-bold text-[#0B3A8C] md:text-base">Akreditasi</div>
-                        <div class="mt-1 text-[11px] font-semibold text-gray-700">Baik Sekali</div>
+                        <div class="mt-1 max-w-full [overflow-wrap:anywhere] text-[11px] font-semibold text-gray-700">{{ $peringkatAkreditasi !== '' ? $peringkatAkreditasi : 'Belum tersedia' }}</div>
                     </div>
                 </div>
 
@@ -264,10 +262,7 @@
                         </div>
                         <h4 class="relative z-10 mb-3 text-lg font-bold text-[#FFD121] md:text-xl">Visi Program Studi</h4>
                         <p
-                            class="relative z-10 mx-auto max-w-[800px] text-[13px] font-medium leading-relaxed text-white md:text-[15px]">
-                            Program Studi Teknologi Rekayasa Komputer Politeknik Negeri Semarang menjadi program studi yang
-                            unggul, inovatif, dan berkarakter dalam penerapan Ilmu Pengetahuan dan Teknologi Informatika
-                        </p>
+                            class="relative z-10 mx-auto max-w-[800px] whitespace-pre-line break-words text-[13px] font-medium leading-relaxed text-white md:text-[15px]">{{ $profilTrk['visi'] ?? 'Visi program studi belum tersedia.' }}</p>
                     </div>
 
                     {{-- Misi --}}
@@ -282,32 +277,23 @@
                                 <circle cx="12" cy="12" r="2"></circle>
                             </svg>
                             <div class="mt-4 text-[15px] font-bold text-[#0B3A8C]">Misi program studi</div>
-                            <div class="mt-1 text-5xl font-black text-[#27F]">5</div>
+                            <div class="mt-1 text-5xl font-black text-[#27F]">{{ count($misiList) }}</div>
                             <div class="mt-1 text-xs font-semibold text-gray-500">poin misi</div>
                         </div>
 
                         <div
                             class="flex flex-col gap-5 rounded-[20px] border border-gray-100 bg-white p-6 shadow-sm md:p-8">
-                            @php
-                                $misiList = [
-                                    'Melaksanakan pendidikan tinggi vokasi bidang teknologi informatika yang unggul, inovatif dan berkarakter.',
-                                    'Melaksanakan dan mengembangkan penelitian terapan dan pengabdian kepada masyarakat dalam bidang teknologi informatika yang relevan dengan kebutuhan industri dan masyarakat.',
-                                    'Melaksanakan tata kelola program studi melalui perbaikan berkelanjutan.',
-                                    'Menerapkan budaya akademik yang berkarakter.',
-                                    'Mengembangkan kerjasama dengan pemangku kepentingan.'
-                                ];
-                            @endphp
-
-                            @foreach($misiList as $index => $misi)
+                            @forelse($misiList as $misi)
                                 <div class="flex items-start gap-4">
                                     <div
                                         class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#E4EDFB] text-xs font-bold text-[#0B3A8C]">
-                                        {{ $index + 1 }}
+                                        {{ $loop->iteration }}
                                     </div>
-                                    <p class="mt-1 text-xs font-medium leading-relaxed text-gray-700 md:text-[13px]">{{ $misi }}
-                                    </p>
+                                    <p class="mt-1 min-w-0 whitespace-pre-line break-words text-xs font-medium leading-relaxed text-gray-700 md:text-[13px]">{{ $misi }}</p>
                                 </div>
-                            @endforeach
+                            @empty
+                                <p class="my-auto text-sm text-gray-600">Misi program studi belum tersedia.</p>
+                            @endforelse
                         </div>
                     </div>
                 </div>
@@ -327,11 +313,10 @@
             <div class="mx-auto max-w-[1000px]">
                 <h2 class="text-2xl font-extrabold leading-tight md:text-4xl">
                     DOSEN
-                    <span class="mt-1 block text-xl md:text-2xl">Teknologi Rekayasa Komputer</span>
+                    <span class="mt-1 block text-xl md:text-2xl">{{ $namaProdi }}</span>
                 </h2>
                 <p class="mt-2 max-w-[700px] text-xs font-medium leading-relaxed text-white/80 md:text-sm">
-                    Mari mengenal lebih dekat dengan para tenaga pendidik yang ada di Program Studi Teknologi Rekayasa
-                    Komputer.
+                    Mari mengenal lebih dekat dengan para tenaga pendidik yang ada di Program Studi {{ $namaProdi }}.
                 </p>
 
                 <div class="relative mt-6 md:mt-8">
@@ -385,16 +370,16 @@
     <section id="kabar" data-reveal
         class="scroll-mt-16 md:scroll-mt-[70px] border-t-[8px] border-[#FFD121] bg-[#E4EDFB] px-5 py-8 md:py-10">
         <div class="mx-auto flex max-w-[1000px] flex-col gap-4 md:gap-5">
-            <x-section-header title="Kabar Terbaru TRK"
+            <x-section-header :title="'Kabar Terbaru '.$kodeProdi"
                 subtitle="Ikuti perkembangan terkini seputar penelitian, kegiatan akademik, dan seputar informasi penting lainnya" />
 
             @if (count($news ?? []) > 0)
-                <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <div data-reveal-group class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     @foreach ($news as $n)
                         <article
                             class="relative h-[200px] overflow-hidden rounded-[12px] bg-white shadow-sm transition-transform hover:-translate-y-1">
                             @if ($n['img'])
-                                <img src="{{ asset('storage/' . $n['img']) }}" alt="{{ $n['title'] }}" loading="lazy"
+                                <img src="{{ $n['img'] }}" alt="{{ $n['title'] }}" loading="lazy"
                                     onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden'); this.nextElementSibling.classList.add('flex');"
                                     class="absolute inset-0 h-full w-full object-cover">
                             @endif
@@ -432,7 +417,7 @@
         class="scroll-mt-16 md:scroll-mt-[70px] border-b-[8px] border-[#FFD121] bg-white px-5 py-8 md:py-10">
         <div class="mx-auto flex max-w-[1000px] flex-col items-center gap-5 md:gap-6">
             <x-section-header title="Prestasi"
-                subtitle="Capaian mahasiswa Teknologi Rekayasa Komputer · Politeknik Negeri Semarang" />
+                :subtitle="'Capaian mahasiswa '.$namaProdi.' · Politeknik Negeri Semarang'" />
 
             {{-- Jarak padding dalam kotak statistik dikurangi --}}
             <div class="grid w-full grid-cols-3 rounded-xl bg-[#CDDEF9] py-3 font-['Poppins',sans-serif] shadow-sm">
@@ -446,23 +431,27 @@
                 @endforeach
             </div>
 
-            <div class="grid w-full gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div data-reveal-group class="grid w-full gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 @forelse ($prestasi as $a)
                     <a href="{{ route('publik.prestasi.show', $a['id']) }}" aria-label="Lihat detail prestasi {{ $a['title'] }}"
                         class="relative block h-[180px] overflow-hidden rounded-[12px] bg-[#DCE8FA] font-['Poppins',sans-serif] shadow-sm transition-transform hover:-translate-y-1">
-                        <svg class="absolute left-1/2 top-6 -translate-x-1/2" width="60" height="70" viewBox="0 0 120 140"
-                            fill="none" aria-hidden="true">
-                            <path
-                                d="M60 72C76.5685 72 90 58.5685 90 42C90 25.4315 76.5685 12 60 12C43.4315 12 30 25.4315 30 42C30 58.5685 43.4315 72 60 72Z"
-                                fill="#9DBFF0" />
-                            <path d="M8 140C8 106 32 84 60 84C88 84 112 106 112 140H8Z" fill="#9DBFF0" />
-                        </svg>
+                        @if (! empty($a['img']))
+                            <img src="{{ $a['img'] }}" alt="" class="absolute inset-0 h-full w-full object-cover">
+                        @else
+                            <svg class="absolute left-1/2 top-6 -translate-x-1/2" width="60" height="70" viewBox="0 0 120 140"
+                                fill="none" aria-hidden="true">
+                                <path
+                                    d="M60 72C76.5685 72 90 58.5685 90 42C90 25.4315 76.5685 12 60 12C43.4315 12 30 25.4315 30 42C30 58.5685 43.4315 72 60 72Z"
+                                    fill="#9DBFF0" />
+                                <path d="M8 140C8 106 32 84 60 84C88 84 112 106 112 140H8Z" fill="#9DBFF0" />
+                            </svg>
+                        @endif
 
                         <span class="absolute left-2.5 top-2.5 rounded-full px-2 py-0.5 text-[9px] font-semibold text-white"
                             style="background: {{ $a['color'] }}">{{ $a['badge'] }}</span>
 
                         <div
-                            class="absolute inset-x-0 bottom-0 flex min-h-[60px] flex-col justify-center gap-0.5 p-2.5 text-[#0B3A8C] {{ data_get($a, 'img') ? 'bg-[linear-gradient(180deg,rgba(153,125,20,0)_-70%,#FFD121_30%)]' : 'bg-[#F5C400]' }}">
+                            class="absolute inset-x-0 bottom-0 flex min-h-[60px] flex-col justify-center gap-0.5 p-2.5 bg-[#F5C400] text-[#0B3A8C]">
                             <div class="line-clamp-2 text-xs font-bold leading-tight">
                                 {{ $a['title'] }}
                             </div>
@@ -485,89 +474,134 @@
         </div>
     </section>
 
-    {{-- Fasilitas --}}
+{{-- Fasilitas --}}
+    @php
+        $kartuFasilitas = array_slice(
+            isset($fasilitas) && is_array($fasilitas)
+                ? $fasilitas
+                : \App\Support\FasilitasPublik::ambil()['daftar'],
+            0,
+            5
+        );
+        $totalKartuFasilitas = count($kartuFasilitas);
+    @endphp
     <section id="fasilitas" data-reveal class="scroll-mt-16 md:scroll-mt-[70px] bg-[#0043AD] px-5 py-8 text-white md:py-10">
-        <div class="mx-auto max-w-[900px]">
+        <div class="mx-auto max-w-[960px]">
             <h2 class="text-2xl font-extrabold leading-tight md:text-3xl">
                 FASILITAS
-                <span class="mt-1 block text-lg md:text-1xl">Teknologi Rekayasa Komputer</span>
+                <span class="mt-1 block text-lg md:text-xl">{{ $namaProdi }}</span>
             </h2>
             <p class="mt-1.5 max-w-[600px] text-xs font-medium leading-relaxed text-white/80 md:text-sm">
                 Bukan sekadar ruang belajar biasa, tempat ini dirancang untuk mewadahi setiap ide dan potensi besar
                 mahasiswa.
             </p>
 
-            {{-- Bento Grid Desktop (md ke atas) --}}
-            <div class="mt-5 hidden gap-3 sm:grid-cols-2 md:grid md:grid-cols-3">
-                @foreach ($facilities as $i => $f)
-                    {{-- Tinggi kartu fasilitas diturunkan ke 110px agar barisnya menyempit --}}
-                    <a href="{{ route('fasilitas', ['f' => $i]) }}"
-                        class="relative block overflow-hidden rounded-[12px] bg-white shadow-sm transition-transform hover:-translate-y-1 {{ $i === 0 ? 'md:row-span-2 min-h-[160px] md:min-h-full' : 'h-[100px] md:h-[110px]' }}">
-                        <img src="{{ $A . $f['img'] }}" alt="{{ $f['name'] }}"
-                            class="absolute inset-0 h-full w-full object-cover">
-                        <div class="absolute inset-0 bg-[linear-gradient(180deg,rgba(255,254,254,0)_40%,#000_100%)] opacity-90">
-                        </div>
-                        <div class="absolute bottom-2.5 left-3 text-[8px] font-bold tracking-wide md:text-[9px]">
-                            {{ $f['name'] }}
-                        </div>
-                    </a>
-                @endforeach
+            @if ($totalKartuFasilitas > 0)
+                {{-- Bento Grid Desktop (md ke atas): rasio kartu proporsional & simetris tanpa ruang kosong --}}
+                <div class="mt-5 hidden gap-3 md:grid md:grid-cols-12">
+                    @foreach ($kartuFasilitas as $i => $f)
+                        @php
+                            $fotoUtama = $f['foto_utama']['url'] ?? null;
+                            $gridSpan = match ($totalKartuFasilitas) {
+                                1 => 'md:col-span-12 h-[260px]',
+                                2 => 'md:col-span-6 h-[220px]',
+                                3 => $i === 0
+                                    ? 'md:col-span-6 md:row-span-2 h-[292px]'
+                                    : 'md:col-span-6 h-[140px]',
+                                4 => 'md:col-span-6 h-[175px]',
+                                default => $i === 0
+                                    ? 'md:col-span-6 md:row-span-2 h-[300px]'
+                                    : 'md:col-span-3 h-[144px]',
+                            };
+                        @endphp
+                        <a href="{{ route('fasilitas', ['fasilitas' => $f['id']]) }}"
+                            class="group relative block overflow-hidden rounded-[14px] bg-[#DCE8FA] shadow-sm transition-transform hover:-translate-y-1 {{ $gridSpan }}">
+                            @if ($fotoUtama)
+                                <img src="{{ $fotoUtama }}" alt="{{ $f['nama'] }}" loading="lazy"
+                                    onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden'); this.nextElementSibling.classList.add('flex');"
+                                    class="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-500 group-hover:scale-105">
+                            @endif
+                            <div aria-hidden="true"
+                                class="absolute inset-0 {{ $fotoUtama ? 'hidden' : 'flex' }} items-center justify-center bg-[#DCE8FA] text-[#0B3A8C]">
+                                <svg class="size-8 opacity-60" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                                    <rect x="3" y="4" width="18" height="16" rx="2.5" />
+                                    <circle cx="8.5" cy="9.5" r="1.5" />
+                                    <path d="M21 15l-4.5-4.5a1.5 1.5 0 0 0-2.1 0L6 19" />
+                                </svg>
+                            </div>
+                            <div class="absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,0)_45%,rgba(0,0,0,0.85)_100%)]">
+                            </div>
+                            <div class="absolute inset-x-3.5 bottom-3 line-clamp-2 break-words uppercase tracking-wide text-white {{ $i === 0 && $totalKartuFasilitas >= 3 ? 'text-xs font-extrabold md:text-sm' : 'text-[10px] font-bold md:text-[11px]' }}">
+                                {{ $f['nama'] }}
+                            </div>
+                        </a>
+                    @endforeach
+                </div>
+
+                {{-- Expandable Accordion Mobile (< md) --}}
+                <div id="fasilitas-accordion" class="mt-5 flex flex-col gap-2.5 md:hidden">
+                    @foreach ($kartuFasilitas as $i => $f)
+                        @php $fotoUtama = $f['foto_utama']['url'] ?? null; @endphp
+                        <a href="{{ route('fasilitas', ['fasilitas' => $f['id']]) }}" role="button" tabindex="0"
+                            data-accordion-item data-index="{{ $i }}" aria-expanded="{{ $i === 0 ? 'true' : 'false' }}"
+                            class="group relative block cursor-pointer select-none overflow-hidden rounded-[12px] bg-[#002D75] shadow-sm transition-all duration-300 ease-in-out {{ $i === 0 ? 'h-[220px]' : 'h-[72px]' }}">
+
+                            @if ($fotoUtama)
+                                <img src="{{ $fotoUtama }}" alt="{{ $f['nama'] }}" loading="lazy"
+                                    onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden'); this.nextElementSibling.classList.add('flex');"
+                                    class="absolute inset-0 h-full w-full object-cover object-center">
+                            @endif
+                            <div aria-hidden="true"
+                                class="absolute inset-0 {{ $fotoUtama ? 'hidden' : 'flex' }} items-center justify-center bg-[#002D75] text-white/60">
+                                <svg class="size-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                                    <rect x="3" y="4" width="18" height="16" rx="2.5" />
+                                    <circle cx="8.5" cy="9.5" r="1.5" />
+                                    <path d="M21 15l-4.5-4.5a1.5 1.5 0 0 0-2.1 0L6 19" />
+                                </svg>
+                            </div>
+
+                            <div data-overlay
+                                class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent transition-opacity duration-300">
+                            </div>
+
+                            <div data-content
+                                class="relative flex h-full justify-between gap-3 {{ $i === 0 ? 'items-end p-3.5' : 'items-center pl-4 pr-2' }}">
+                                <span data-title
+                                    class="line-clamp-2 break-words uppercase tracking-wide text-white transition-all duration-300 {{ $i === 0 ? 'text-base font-bold sm:text-lg' : 'text-sm font-semibold' }}">
+                                    {{ $f['nama'] }}
+                                </span>
+
+                                <span
+                                    class="flex size-10 shrink-0 items-center justify-center rounded-full bg-white/20 text-white backdrop-blur-xs transition-transform duration-300">
+                                    <svg data-icon-closed xmlns="http://www.w3.org/2000/svg" width="16" height="16"
+                                        viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+                                        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+                                        class="{{ $i === 0 ? 'hidden' : 'block' }}">
+                                        <path d="M6 9l6 6l6 -6" />
+                                    </svg>
+                                    <svg data-icon-open xmlns="http://www.w3.org/2000/svg" width="16" height="16"
+                                        viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+                                        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+                                        class="{{ $i === 0 ? 'block' : 'hidden' }}">
+                                        <path d="M5 12h14M12 5l7 7-7 7" />
+                                    </svg>
+                                </span>
+                            </div>
+                        </a>
+                    @endforeach
+                </div>
+            @else
+                <div class="mt-5 rounded-xl bg-white/10 px-6 py-8 text-center text-sm font-medium text-white/90">
+                    Belum ada data fasilitas saat ini.
+                </div>
+            @endif
+
+            <div class="mt-6 flex justify-center">
+                <a href="{{ route('fasilitas') }}"
+                    class="inline-flex items-center gap-1.5 rounded-lg bg-[#27F] px-5 py-2 text-[11px] font-semibold tracking-wide transition-colors hover:bg-blue-600 md:text-[12px]">
+                    Lihat Semua <x-icon name="arrow-right" :size="14" :stroke="2.5" />
+                </a>
             </div>
-
-            {{-- Expandable Accordion Mobile (< md) --}} <div id="fasilitas-accordion"
-                class="mt-5 flex flex-col gap-2.5 md:hidden">
-                @foreach ($facilities as $i => $f)
-                    <a href="{{ route('fasilitas', ['f' => $i]) }}" role="button" tabindex="0" data-accordion-item
-                        data-index="{{ $i }}" aria-expanded="{{ $i === 0 ? 'true' : 'false' }}"
-                        class="group relative block overflow-hidden rounded-[12px] bg-[#002D75] shadow-sm cursor-pointer select-none transition-all duration-300 ease-in-out {{ $i === 0 ? 'h-[220px]' : 'h-[72px]' }}">
-
-                        {{-- Gambar latar --}}
-                        <img src="{{ $A . $f['img'] }}" alt="{{ $f['name'] }}"
-                            class="absolute inset-0 h-full w-full object-cover">
-
-                        {{-- Gradient overlay dari bawah --}}
-                        <div data-overlay
-                            class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent transition-opacity duration-300">
-                        </div>
-
-                        {{-- Konten: judul dan ikon --}}
-                        <div data-content
-                            class="relative flex h-full justify-between {{ $i === 0 ? 'items-end p-3.5' : 'items-center pl-4 pr-2' }}">
-                            <span data-title
-                                class="tracking-wide text-white transition-all duration-300 {{ $i === 0 ? 'text-base sm:text-lg font-bold' : 'text-sm font-semibold' }}">
-                                {{ $f['name'] }}
-                            </span>
-
-                            {{-- Ikon penanda di pojok kanan (minimal 40x40px): panah bawah saat tertutup, panah kanan saat
-                            terbuka --}}
-                            <span
-                                class="flex size-10 shrink-0 items-center justify-center rounded-full bg-white/20 text-white backdrop-blur-xs transition-transform duration-300">
-                                {{-- Ikon saat tertutup (chevron down) --}}
-                                <svg data-icon-closed xmlns="http://www.w3.org/2000/svg" width="16" height="16"
-                                    viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-                                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
-                                    class="{{ $i === 0 ? 'hidden' : 'block' }}">
-                                    <path d="M6 9l6 6l6 -6" />
-                                </svg>
-                                {{-- Ikon saat terbuka (arrow right petunjuk masuk detail) --}}
-                                <svg data-icon-open xmlns="http://www.w3.org/2000/svg" width="16" height="16"
-                                    viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-                                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
-                                    class="{{ $i === 0 ? 'block' : 'hidden' }}">
-                                    <path d="M5 12h14M12 5l7 7-7 7" />
-                                </svg>
-                            </span>
-                        </div>
-                    </a>
-                @endforeach
-        </div>
-
-        <div class="mt-6 flex justify-center">
-            <a href="{{ route('fasilitas') }}"
-                class="inline-flex items-center gap-1.5 rounded-lg bg-[#27F] px-5 py-2 text-[11px] font-semibold tracking-wide transition-colors hover:bg-blue-600 md:text-[12px]">
-                Selengkapnya <x-icon name="arrow-right" :size="14" :stroke="2.5" />
-            </a>
-        </div>
         </div>
     </section>
 
@@ -576,12 +610,12 @@
         class="scroll-mt-16 md:scroll-mt-[70px] border-t-[8px] border-[#FFD121] bg-[#F2F6FD] px-5 py-8 md:py-10">
         <div class="mx-auto flex max-w-[850px] flex-col gap-4">
             <x-section-header title="Layanan"
-                subtitle="Pusat layanan terpadu Teknologi Rekayasa Komputer · Politeknik Negeri Semarang" />
+                :subtitle="'Pusat layanan terpadu '.$namaProdi.' · Politeknik Negeri Semarang'" />
 
             {{-- Banner Kuning --}}
             <div
                 class="flex flex-col items-start gap-2 rounded-[12px] bg-[#FFC928] px-5 py-4 shadow-sm transition-transform hover:-translate-y-1">
-                <h3 class="text-lg font-extrabold text-[#023389] md:text-xl">Ingin kuliah di Teknologi Rekayasa Komputer?
+                <h3 class="text-lg font-extrabold text-[#023389] md:text-xl">Ingin kuliah di {{ $namaProdi }}?
                 </h3>
                 <p class="max-w-[700px] text-[10px] font-semibold leading-relaxed text-[#043DA0] md:text-[11px]">
                     Informasi mengenai program studi, persyaratan, dan tahapan pendaftaran dapat Anda pelajari terlebih
@@ -594,7 +628,7 @@
             </div>
 
             {{-- Kartu Biru --}}
-            <div class="grid gap-3 md:grid-cols-2">
+            <div data-reveal-group class="grid gap-3 md:grid-cols-2">
                 @foreach ($services as $s)
                     <a href="{{ route('login') }}"
                         class="relative flex flex-col justify-between overflow-hidden rounded-[12px] px-4 py-3 text-white shadow-sm transition-transform hover:-translate-y-1"
@@ -747,41 +781,99 @@
 
 @push('scripts')
     <script>
-        // Klik menu navbar -> scroll ke section, lalu isinya masuk dengan animasi
         (function () {
-            function play(sec) {
-                if (!sec || sec.dataset.revealing) return;
-                sec.dataset.revealing = '1';
-                var done = false;
-                function go() {
-                    if (done) return; done = true;
-                    sec.classList.remove('reveal-hide');
-                    void sec.offsetWidth; // restart animasi
-                    sec.classList.add('reveal-play');
-                    setTimeout(function () { sec.classList.remove('reveal-play'); delete sec.dataset.revealing; }, 1300);
+            const header = document.querySelector('header');
+            const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+            const selector = '[data-reveal] > div > :not([data-reveal-group]), [data-reveal-group] > *';
+            let observer;
+            let cancelEntry;
+
+            function revealSection(section) {
+                cancelEntry?.();
+                if (reducedMotion.matches) return;
+
+                // Navbar menggerakkan seluruh isi sekaligus, tanpa animasi scroll per kartu.
+                section.querySelectorAll(selector).forEach(item => {
+                    observer?.unobserve(item);
+                    item.classList.remove('home-reveal-pending', 'home-reveal-visible');
+                });
+                const content = section.firstElementChild;
+                if (!content) return;
+
+                const events = new AbortController();
+                const options = { signal: events.signal, passive: true };
+                let timer;
+                function clear() {
+                    events.abort();
+                    clearTimeout(timer);
+                    section.classList.remove('home-nav-wait', 'home-nav-enter');
+                    cancelEntry = null;
                 }
-                sec.classList.remove('reveal-play');
-                sec.classList.add('reveal-hide');
-                // tunggu scroll berhenti (scrollend), cadangan 900 ms jika tidak ada scroll
-                window.addEventListener('scrollend', go, { once: true });
-                setTimeout(go, 900);
+
+                function arrive() {
+                    clearTimeout(timer);
+                    const rect = section.getBoundingClientRect();
+                    if (rect.bottom <= header.getBoundingClientRect().bottom || rect.top >= innerHeight) {
+                        clear();
+                        return;
+                    }
+                    section.classList.replace('home-nav-wait', 'home-nav-enter');
+                    content.addEventListener('animationend', event => {
+                        if (event.animationName === 'home-section-in') clear();
+                    }, options);
+                    timer = setTimeout(clear, 1100);
+                }
+
+                cancelEntry = clear;
+                section.classList.add('home-nav-wait');
+                for (const event of ['touchstart', 'wheel', 'keydown']) {
+                    window.addEventListener(event, clear, options);
+                }
+                reducedMotion.addEventListener('change', clear, options);
+
+                // Tunggu scroll anchor berhenti, termasuk saat klik ulang dan di ujung halaman.
+                function waitForScroll() {
+                    if (!section.classList.contains('home-nav-wait')) return;
+                    clearTimeout(timer);
+                    timer = setTimeout(arrive, 85);
+                }
+                window.addEventListener('scroll', waitForScroll, options);
+                waitForScroll();
             }
 
-            document.addEventListener('click', function (e) {
-                var a = e.target.closest('a[href*="#"]');
-                if (!a || a.pathname !== location.pathname) return;
-                var sec = a.hash.length > 1 && document.querySelector('[data-reveal]' + a.hash);
-                if (!sec) return;
-                var menu = a.closest('details'); // tutup menu hamburger di layar kecil
-                document.querySelectorAll('header details[open]').forEach(function (d) { d.open = false; });
-                play(sec);
+            header?.addEventListener('click', event => {
+                if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+                const link = event.target.closest('a[href*="#"]');
+                if (link?.origin !== location.origin || link.pathname !== location.pathname) return;
+                const section = document.getElementById(link.hash.slice(1));
+                if (!section?.hasAttribute('data-reveal')) return;
+                header.querySelectorAll('details[open]').forEach(menu => { menu.open = false; });
+                revealSection(section);
             });
 
-            // Datang dari halaman lain dengan alamat /#dosen dst.
-            if (location.hash.length > 1) {
-                var s = document.querySelector('[data-reveal]' + location.hash);
-                if (s) window.addEventListener('load', function () { play(s); });
-            }
+            if (!('IntersectionObserver' in window) || reducedMotion.matches) return;
+
+            const items = [...document.querySelectorAll(selector)].filter((item) => {
+                const rect = item.getBoundingClientRect();
+                return rect.height > 0 && rect.top >= window.innerHeight;
+            });
+
+            observer = new IntersectionObserver((entries) => {
+                entries.filter((entry) => entry.isIntersecting).forEach(({ target }, index) => {
+                    observer.unobserve(target);
+                    target.style.setProperty('--home-reveal-delay', `${Math.min(index, 3) * 55}ms`);
+                    target.classList.replace('home-reveal-pending', 'home-reveal-visible');
+                });
+            });
+
+            items.forEach((item) => {
+                item.classList.add('home-reveal-pending');
+                observer.observe(item);
+                item.addEventListener('focusin', () => {
+                    observer.unobserve(item);
+                    item.classList.remove('home-reveal-pending', 'home-reveal-visible');
+                }, { once: true });
+            });
         })();
     </script>
 @endpush

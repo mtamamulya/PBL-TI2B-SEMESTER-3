@@ -44,7 +44,13 @@ class FrontendLayoutTest extends TestCase
         $this->get('/mahasiswa/dashboard')
             ->assertOk()
             ->assertViewIs('mahasiswa.dashboard.dashboard')
-            ->assertSee('class="frontend-shell mahasiswa-shell h-dvh overflow-hidden', false)
+            ->assertSee('class="frontend-shell mahasiswa-shell min-h-dvh overflow-x-hidden', false)
+            ->assertSee('class="sticky top-0 z-40 flex w-full shrink-0 flex-col', false)
+            ->assertSee('class="w-full bg-linear-to-r from-[#1f66e5] via-[#1550bd] to-[#0b2f7a] text-white lg:hidden"', false)
+            ->assertSee('data-student-mobile-nav', false)
+            ->assertSee('data-student-desktop-sidebar', false)
+            ->assertSee('id="mobile-pengajuan-nav" aria-label="Navigasi mahasiswa"', false)
+            ->assertSee('class="hidden flex-col text-left sm:flex"', false)
             ->assertSee('data-frontend-shell', false)
             ->assertSee('fixed inset-y-0 left-0 z-30 hidden w-60', false)
             ->assertSee('rect x="4" y="4" width="7" height="7" rx="2.5"', false)
@@ -52,18 +58,19 @@ class FrontendLayoutTest extends TestCase
             ->assertSee('M12 3.5l2.6 5.3', false)
             ->assertSee('M18.3042 12.8089', false)
             ->assertSee('lg:ml-60', false)
-            ->assertSee('class="frontend-main flex min-h-0 min-w-0 flex-1 flex-col gap-6 overflow-y-auto', false)
+            ->assertSee('class="frontend-main flex min-h-0 min-w-0 flex-1 flex-col gap-6 overflow-visible', false)
             ->assertSee('bg-[#2277FF]" aria-hidden="true"', false)
             ->assertSee('grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4', false)
             ->assertSee('bottom-4 left-4 top-4 z-0 w-[3px] bg-[#93C5FD]', false)
             ->assertSee('href="'.route('mahasiswa.dashboard').'"', false)
+            ->assertSee('class="flex h-10 items-center gap-3 rounded-lg px-3 text-[15px] transition-colors bg-white text-[#1f66e5] font-semibold shadow-sm hover:bg-white"', false)
             ->assertDontSee('href="'.route('mahasiswa.index').'" aria-current="page"', false)
             ->assertSee('aria-current="page"', false)
             ->assertDontSee('dosen-shell', false);
         $this->get('/mahasiswa/kegiatan')
             ->assertOk()
             ->assertViewIs('mahasiswa.kegiatan.index')
-            ->assertSee('class="frontend-main flex min-h-0 min-w-0 flex-1 flex-col gap-6 overflow-y-auto', false)
+            ->assertSee('class="frontend-main flex min-h-0 min-w-0 flex-1 flex-col gap-6 overflow-visible', false)
             ->assertDontSee('FKBSE 2025')
             ->assertSee('href="'.route('kegiatan.index').'"', false)
             ->assertSee('aria-current="page"', false)
@@ -81,9 +88,12 @@ class FrontendLayoutTest extends TestCase
             ->assertSee('href="'.route('pengajuan.index', ['status' => 'Aktif']).'"', false);
         $this->get('/mahasiswa/pengajuan')
             ->assertOk()
+            ->assertSee('pengajuan-shell min-h-dvh overflow-x-hidden', false)
+            ->assertSee('grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4 lg:gap-6', false)
+            ->assertSee('text-sm font-medium leading-5 tracking-[-0.15px]', false)
             ->assertSee('fixed inset-y-0 left-0 z-30 hidden w-60', false)
             ->assertSee('lg:ml-60', false)
-            ->assertSee('class="frontend-main flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto', false);
+            ->assertSee('class="frontend-main flex min-h-0 min-w-0 flex-1 flex-col overflow-visible lg:overflow-y-auto', false);
         $this->get('/mahasiswa/akademik')->assertRedirect('/mahasiswa/mahasiswa/dashboard');
         foreach (['/dosen/dashboard', '/dosen/kegiatan', '/dosen/kegiatan/create', '/profil', '/notifikasi', '/pengajuan/dosen', '/pengajuan/mahasiswa', '/pengajuan/dosen/1', '/pengajuan/mahasiswa/1', '/verifikasi/1'] as $path) {
             $this->get($path)->assertRedirect(route('dashboard'));
@@ -95,7 +105,7 @@ class FrontendLayoutTest extends TestCase
             }
         }
         // Pengajaran sudah memakai database: daftar & form bisa dibuka, detail/edit dicek di PengajaranTest.
-        foreach (['/pengajaran', '/pengajaran/create'] as $path) {
+        foreach (['/pengajaran'] as $path) {
             $this->get($path)->assertRedirect(route('dashboard'));
         }
     }
@@ -109,6 +119,18 @@ class FrontendLayoutTest extends TestCase
             ->assertSee('href="'.route('login').'"', false)
             ->assertSee('Mahasiswa')
             ->assertSee('Dosen');
+    }
+
+    public function test_student_mobile_navigation_is_a_separate_row_after_the_header(): void
+    {
+        $this->actingAs($this->studentUser());
+        $html = $this->get('/mahasiswa/dashboard')->assertOk()->getContent();
+        $headerEnd = strpos($html, '</header>');
+        $mobileNavigationStart = strpos($html, '<div data-student-mobile-nav');
+
+        $this->assertNotFalse($headerEnd);
+        $this->assertNotFalse($mobileNavigationStart);
+        $this->assertGreaterThan($headerEnd, $mobileNavigationStart);
     }
 
     public function test_lecturer_pages_keep_their_owner_scope_and_students_cannot_access_them(): void

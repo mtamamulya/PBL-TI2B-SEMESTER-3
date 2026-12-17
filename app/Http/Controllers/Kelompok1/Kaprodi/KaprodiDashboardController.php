@@ -40,9 +40,10 @@ class KaprodiDashboardController extends Controller
 
         $jumlahKegiatan = $kegiatanDisetujui->count();
 
-        // 4. Hitung Pengajuan Kaprodi (Menunggu Tanda Tangan Kaprodi = status terakhir 'direview')
-        $pengajuanQuery = Kegiatan::with(['user.dosen', 'user.mahasiswa', 'statusTerkini']);
-        $filterStatusTerakhir($pengajuanQuery, ['direview']);
+        // Antrean yang dapat dibuka melalui daftar pengajuan peran ini.
+        $pengajuanQuery = Kegiatan::with(['user.dosen', 'user.mahasiswa', 'statusTerkini'])
+            ->whereHas('kategori', fn (Builder $k) => $k->butuhSurat())
+            ->whereHas('statusTerkini', fn (Builder $t) => $t->whereIn('status', ['direview']));
 
         $menungguValidasi = (clone $pengajuanQuery)->count();
 
@@ -67,9 +68,9 @@ class KaprodiDashboardController extends Controller
 
         $kegiatanPerTahun = empty($kegiatanRaw) ? [date('Y') => 0] : $kegiatanRaw;
 
-        // 6. Data Tabel 5 Pengajuan Terbaru yang menunggu persetujuan Kaprodi ('direview')
+        // Lima pengajuan teratas sesuai urutan daftar.
         $pengajuanTerbaru = $pengajuanQuery
-            ->latest('created_at')
+            ->orderByDesc('id_kegiatan')
             ->limit(5)
             ->get();
 

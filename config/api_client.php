@@ -11,6 +11,9 @@ return [
     */
     'base_url' => env('API_BASE_URL'),
 
+    // Untuk API terpisah di loopback, tetapkan API_INTERNAL=false.
+    'internal' => (bool) env('API_INTERNAL', in_array(env('APP_ENV', 'production'), ['local', 'production'], true)),
+
     'timeout' => (int) env('API_TIMEOUT', 10),
 
     /*

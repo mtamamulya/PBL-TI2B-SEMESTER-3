@@ -136,9 +136,11 @@ class AdminDosenController extends Controller
     {
         $payload = $request->only([
             'nama_lengkap', 'nip', 'status_dosen', 'email',
-            'role', 'status_akun', 'password',
+            'role', 'password',
             'pangkat', 'golongan', 'nomor_sk', 'tanggal_sk',
         ]);
+
+        $payload['status_akun'] = $payload['status_dosen'] ?? 'aktif';
 
         $files = $request->hasFile('foto') ? ['foto' => $request->file('foto')] : [];
 

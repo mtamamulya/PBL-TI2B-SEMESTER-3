@@ -85,7 +85,7 @@ class PengajuanAdminApiTest extends TestCase
         $nomor = str_pad((string) self::$urut, 4, '0', STR_PAD_LEFT);
 
         $jenis = JenisKegiatan::firstOrCreate(['nama_jenis_kegiatan' => $jenisNama]);
-        $kategori = Kategori::firstOrCreate(
+        $kategori = Kategori::updateOrCreate(
             ['id_jenis_kegiatan' => $jenis->id_jenis_kegiatan, 'nama_kategori' => 'Lomba'],
             ['kebutuhan' => 'surat', 'isi_surat' => 'Surat tugas untuk [NAMA_PENGAJU]', 'lampiran_peserta' => true]
         );
@@ -221,6 +221,24 @@ class PengajuanAdminApiTest extends TestCase
 
     // ---------- keputusan admin ----------
 
+    public function test_admin_hanya_meneruskan_pengajuan_sah_satu_kali(): void
+    {
+        $this->sebagai();
+        $payload = ['aksi' => 'setujui', 'nomor_sk' => 'SK/1'];
+        foreach (['diajukan', 'ditolak', 'draft', 'direvisi'] as $status) {
+            $k = $this->buatPengajuan($status === 'draft' ? 'diajukan' : $status);
+            $url = self::API.'/'.$k->getKey().'/keputusan';
+            if ($status === 'draft') {
+                $k->timeline()->delete();
+            }
+            if ($status === 'diajukan') {
+                $this->postJson($url, $payload)->assertOk();
+            }
+            $this->postJson($url, $payload)->assertStatus(409);
+            $this->assertSame($status === 'diajukan' ? 1 : 0, $k->timeline()->where('status', 'direview')->count());
+        }
+    }
+
     public function test_admin_can_approve_with_nomor_sk_and_selected_attachments(): void
     {
         $k = $this->buatPengajuan('diajukan', 'Lomba UI/UX');
@@ -306,5 +324,27 @@ class PengajuanAdminApiTest extends TestCase
             'aksi' => 'revisi',
             'catatan_revisi' => 'Coba ubah',
         ])->assertStatus(409);
+    }
+
+    public function test_surat_tanpa_template_dapat_disorot_sebelum_paginasi_dan_dibuka(): void
+    {
+        $k = $this->buatPengajuan('diajukan', 'Tanpa template');
+        $this->buatPengajuan('diajukan', 'Pengajuan terbaru');
+        Kategori::where('id_kategori', $k->id_kategori)->update(['isi_surat' => '']);
+
+        $this->sebagai()->getJson(self::API.'?per_page=1&sorot='.$k->getKey())
+            ->assertOk()->assertJsonPath('data.0.id_kegiatan', $k->getKey());
+        $this->sebagai()->getJson(self::API.'/'.$k->getKey())->assertOk();
+    }
+
+    public function test_kegiatan_langsung_tidak_masuk_pengajuan(): void
+    {
+        $k = $this->buatPengajuan('diajukan', 'Magang Tanpa Surat');
+        Kategori::where('id_kategori', $k->id_kategori)->update(['kebutuhan' => 'kegiatan']);
+
+        $this->sebagai()->getJson(self::API.'?status=semua')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 0);
+        $this->sebagai()->getJson(self::API.'/'.$k->id_kegiatan)->assertNotFound();
     }
 }

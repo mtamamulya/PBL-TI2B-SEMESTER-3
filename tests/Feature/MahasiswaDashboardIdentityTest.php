@@ -6,6 +6,7 @@ use App\BackendKel2\Akademik\PeriodeAkademik;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class MahasiswaDashboardIdentityTest extends TestCase
@@ -51,6 +52,7 @@ class MahasiswaDashboardIdentityTest extends TestCase
             'nim' => '4.33.25.1.11',
             'nama' => 'Dashboard Identity DB',
             'tahun_masuk' => 2025,
+            'status_mahasiswa' => 'Cuti',
         ]);
 
         $this->actingAs($student)->get(route('mahasiswa.dashboard'))
@@ -59,6 +61,9 @@ class MahasiswaDashboardIdentityTest extends TestCase
             ->assertSee('NIM:')
             ->assertSee('4.33.25.1.11')
             ->assertSee('Angkatan 2025')
+            ->assertSee('Status Akademik:')
+            ->assertSee('Cuti')
+            ->assertDontSee('Status Akun:')
             ->assertDontSee('NIP:');
     }
 
@@ -89,10 +94,11 @@ class MahasiswaDashboardIdentityTest extends TestCase
         $this->assertSame(0, $response->viewData('ringkasan')['sks_tempuh']);
         $this->assertSame(0, $response->viewData('ringkasan')['jumlah_mk']);
         $response->assertSee('Data mata kuliah belum bisa ditampilkan');
-        $this->assertSame(
-            PeriodeAkademik::sekarang()->semesterKe(2025),
-            $response->viewData('ringkasan')['semester_ke']
-        );
+        $this->assertSame(3, PeriodeAkademik::sekarang()->semesterKe(2025));
+        $this->assertSame(3, $response->viewData('ringkasan')['semester_ke']);
+        $this->assertSame('Gasal', $response->viewData('ringkasan')['jenis_semester']);
+        $this->actingAs($student)->get(route('mahasiswa.mata-kuliah.berjalan'))->assertOk()
+            ->assertViewHas('ringkasan', fn ($data) => $data['semester_ke'] === 3 && $data['tahun_akademik'] === '2026/2027 Gasal');
         $this->assertDatabaseHas('mahasiswa', ['id_mahasiswa' => $idMahasiswa, 'id_user' => $student->getKey()]);
     }
 
@@ -108,10 +114,8 @@ class MahasiswaDashboardIdentityTest extends TestCase
             ->assertViewHas('profileIncomplete', true);
     }
 
-    public function test_student_academic_dashboard_aggregates_enrolled_course_data(): void
+    public function test_dashboard_angkatan_2025_menghitung_sks_semester_tiga_dari_katalog_kurikulumnya(): void
     {
-        $this->markTestSkipped('Menunggu penyesuaian sumber data mata kuliah / API pada dashboard.');
-
         $student = $this->student();
         $idMahasiswa = DB::table('mahasiswa')->insertGetId([
             'id_user' => $student->getKey(),
@@ -134,7 +138,10 @@ class MahasiswaDashboardIdentityTest extends TestCase
             'tahun_terbit' => 2024,
             'status' => true,
         ]);
-        $idMataKuliah = DB::table('mata_kuliah')->insertGetId([
+        DB::table('kurikulum_angkatan')->insert([
+            'id_prodi' => $idProdi, 'id_kurikulum' => $idKurikulum, 'angkatan' => 2025,
+        ]);
+        DB::table('mata_kuliah')->insert([
             'id_kurikulum' => $idKurikulum,
             'semester' => 3,
             'kode_mk' => 'MK00000001',
@@ -166,35 +173,16 @@ class MahasiswaDashboardIdentityTest extends TestCase
             'id_enrollment_tingkat_kelas' => $idEnrollmentTingkat,
             'id_mahasiswa' => $idMahasiswa,
         ]);
-        $idEnrollmentMk = DB::table('enrollment_mata_kuliah')->insertGetId([
-            'id_mk' => $idMataKuliah,
-            'id_tahun_akademik' => $idTahun,
-        ]);
-        DB::table('roles')->insert([
-            'id_role' => 3,
-            'nama_role' => 'dosen',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-        $idDosenUser = DB::table('users')->insertGetId([
-            'id_role' => 3,
-            'email' => 'dosen-'.uniqid().'@test.local',
-            'password' => bcrypt('password'),
-            'status' => true,
-        ]);
-        $idDosen = DB::table('dosen')->insertGetId([
-            'id_user' => $idDosenUser,
-            'nip' => 'D'.substr(uniqid(), 0, 19),
-            'nama' => 'Dosen Database',
-        ]);
-        DB::table('enrollment_kelas_mata_kuliah')->insert([
-            'id_enrollment_tingkat_kelas' => $idEnrollmentTingkat,
-            'id_enrollment_mk' => $idEnrollmentMk,
-            'id_dosen' => $idDosen,
+        Http::fake([
+            '*/mata-kuliah*' => Http::response([
+                'data' => DB::table('mata_kuliah')->where('id_kurikulum', $idKurikulum)->get(),
+            ]),
         ]);
 
-        $response = $this->actingAs($student)->get(route('mahasiswa.index'));
+        $response = $this->actingAs($student)->get(route('mahasiswa.index', ['semester' => 'Gasal']));
         $response->assertOk()->assertSee('Basis Data dari TiDB')->assertDontSee('Mata Kuliah Belum Diambil');
+        Http::assertSent(fn ($req) => (int) $req['angkatan'] === 2025);
+        $this->assertSame(3, $response->viewData('ringkasan')['semester_ke']);
 
         $ringkasan = $response->viewData('ringkasan');
         $this->assertSame(4, $ringkasan['sks_tempuh']);
@@ -202,7 +190,7 @@ class MahasiswaDashboardIdentityTest extends TestCase
         $this->assertSame(1, $ringkasan['jumlah_mk']);
         $this->assertSame(4, $ringkasan['sks_semester']);
         $this->assertSame('2026/2027', $ringkasan['tahun_akademik']);
-        $this->assertSame('Ganjil', $ringkasan['jenis_semester']);
+        $this->assertSame('Gasal', $ringkasan['jenis_semester']);
     }
 
     public function test_profile_and_header_show_the_logout_action(): void
@@ -244,9 +232,9 @@ class MahasiswaDashboardIdentityTest extends TestCase
             ->assertOk()
             ->assertSee('Kode OTP akan dikirim ke i*************@example.test.')
             ->assertSee('x-text="pesanError"', false)
-            ->assertSee('Ubah email')
-            ->assertSee('/api/v1/profil/ganti-email/kirim-otp', false)
-            ->assertSee('/api/v1/profil/ganti-email/verifikasi', false)
+            ->assertDontSee('Ubah email')
+            ->assertDontSee('/api/v1/profil/ganti-email/kirim-otp', false)
+            ->assertDontSee('/api/v1/profil/ganti-email/verifikasi', false)
             ->assertSee(str_replace('/', '\\/', route('mahasiswa.profil.sandi.kirim-otp')), false)
             ->assertSee(str_replace('/', '\\/', route('mahasiswa.profil.sandi.verifikasi')), false)
             ->assertSee(str_replace('/', '\\/', route('mahasiswa.profil.sandi.simpan')), false)

@@ -102,6 +102,10 @@ class AdminPrestasiController extends Controller
      */
     private function payload(Request $request): array
     {
-        return $request->except(['_token', '_method']);
+        $request->validate(['foto' => 'prohibited'], [
+            'foto.prohibited' => 'Gunakan tautan untuk bukti prestasi. Unggah foto dari perangkat tidak tersedia.',
+        ]);
+
+        return $request->except(['_token', '_method', 'foto']);
     }
 }

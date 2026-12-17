@@ -5,7 +5,9 @@ namespace App\BackendKel1\Mahasiswa;
 use App\Http\Controllers\Controller;
 use App\Models\TahunAkademik;
 use App\Repositories\MahasiswaStore;
+use App\Repositories\PenempatanKelasMahasiswa;
 use App\Support\NimMahasiswa;
+use App\Support\SemesterAkademik;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -26,6 +28,12 @@ class MahasiswaController extends Controller
         'Lulus',
     ];
 
+    private const STATUS_FINAL = [
+        'Lulus',
+        'Drop Out',
+        'Meninggal Dunia',
+    ];
+
     public function __construct(private MahasiswaStore $store) {}
 
     private function dataMahasiswa(?array $row): ?array
@@ -39,13 +47,14 @@ class MahasiswaController extends Controller
         ]);
 
         $angkatan = isset($row['angkatan']) && is_numeric($row['angkatan']) ? (int) $row['angkatan'] : null;
-        $data['semester_ke'] = $this->hitungSemester($angkatan);
-        $data['allowed_statuses'] = $this->opsiStatusUntukMahasiswa($angkatan, $row['status'] ?? null);
+        $idMahasiswa = isset($row['id']) && ctype_digit((string) $row['id']) ? (int) $row['id'] : null;
+        $data['semester_ke'] = $this->hitungSemester($angkatan, $idMahasiswa);
+        $data['allowed_statuses'] = $this->opsiStatusUntukMahasiswa($angkatan, $row['status'] ?? null, $idMahasiswa);
 
         return $data;
     }
 
-    private function hitungSemester(?int $angkatan): ?int
+    private function hitungSemester(?int $angkatan, ?int $idMahasiswa = null): ?int
     {
         if (! $angkatan || $angkatan < 2000) {
             return null;
@@ -55,30 +64,29 @@ class MahasiswaController extends Controller
             ->orderByDesc('id_tahun_akademik')
             ->value('tahun_akademik');
 
-        if (is_string($taAktif) && preg_match('/(\d{4})\s*\/\s*\d{4}/', $taAktif, $m)) {
-            $tahunAwal = (int) $m[1];
-            $isGenap = stripos($taAktif, 'genap') !== false;
-        } else {
-            $bulan = (int) date('n');
-            $tahun = (int) date('Y');
-            $isGenap = $bulan < 7;
-            $tahunAwal = $isGenap ? $tahun - 1 : $tahun;
+        $termAktif = SemesterAkademik::parse((string) $taAktif) ?? SemesterAkademik::berjalan();
+
+        if ($idMahasiswa) {
+            $semesterAktual = app(PenempatanKelasMahasiswa::class)
+                ->hitungSemesterAktual($idMahasiswa, $angkatan, $termAktif);
+
+            return max(1, $semesterAktual);
         }
 
-        return max(1, (($tahunAwal - $angkatan) * 2) + ($isGenap ? 2 : 1));
+        return max(1, SemesterAkademik::semester($angkatan, $termAktif));
     }
 
-    private function opsiStatusUntukMahasiswa(?int $angkatan, ?string $statusSaatIni = null): array
+    private function opsiStatusUntukMahasiswa(?int $angkatan, ?string $statusSaatIni = null, ?int $idMahasiswa = null): array
     {
         if ($statusSaatIni === 'Skripsi/TA') {
             return ['Skripsi/TA', 'Lulus'];
         }
 
-        if ($statusSaatIni === 'Lulus') {
-            return ['Lulus'];
+        if (in_array($statusSaatIni, self::STATUS_FINAL, true)) {
+            return [$statusSaatIni];
         }
 
-        $semester = $this->hitungSemester($angkatan);
+        $semester = $this->hitungSemester($angkatan, $idMahasiswa);
         $bolehTaLulus = $semester !== null && $semester > 8;
 
         return $bolehTaLulus
@@ -95,6 +103,7 @@ class MahasiswaController extends Controller
 
         $students = array_map(function ($r) {
             $angkatan = isset($r['angkatan']) && is_numeric($r['angkatan']) ? (int) $r['angkatan'] : null;
+            $idMahasiswa = isset($r['id']) && ctype_digit((string) $r['id']) ? (int) $r['id'] : null;
 
             return [
                 'id' => $r['id'],
@@ -104,8 +113,8 @@ class MahasiswaController extends Controller
                 'className' => $r['kelas'] ?? '-',
                 'status' => $r['status'] ?? 'Aktif',
                 'angkatan' => $r['angkatan'] ?? null,
-                'semester_ke' => $this->hitungSemester($angkatan),
-                'allowed_statuses' => $this->opsiStatusUntukMahasiswa($angkatan, $r['status'] ?? null),
+                'semester_ke' => $this->hitungSemester($angkatan, $idMahasiswa),
+                'allowed_statuses' => $this->opsiStatusUntukMahasiswa($angkatan, $r['status'] ?? null, $idMahasiswa),
             ];
         }, $rows);
 
@@ -148,7 +157,12 @@ class MahasiswaController extends Controller
             ], 404);
         }
 
-        $fotoUrl = ! empty($row['foto']) ? Storage::disk('public')->url($row['foto']) : null;
+        $foto = $row['foto'] ?? null;
+        $fotoUrl = ! is_string($foto) || $foto === ''
+            ? null
+            : (str_starts_with($foto, 'http://') || str_starts_with($foto, 'https://') || str_starts_with($foto, '/')
+                ? $foto
+                : Storage::disk('public')->url($foto));
 
         $academic = [
             ['Angkatan', $row['angkatan'] ?? '-'],
@@ -234,10 +248,12 @@ class MahasiswaController extends Controller
             ], 404);
         }
 
-        if (($lama['status'] ?? '') === 'Lulus') {
+        if (in_array($lama['status'] ?? '', self::STATUS_FINAL, true)) {
+            $statusTerkunci = $lama['status'];
+
             return response()->json([
                 'success' => false,
-                'message' => 'Data mahasiswa yang sudah berstatus Lulus tidak dapat diubah lagi.',
+                'message' => "Data mahasiswa yang sudah berstatus {$statusTerkunci} tidak dapat diubah lagi.",
             ], 422);
         }
 
@@ -259,7 +275,8 @@ class MahasiswaController extends Controller
             ? (int) $request->input('angkatan')
             : (isset($lama['angkatan']) ? (int) $lama['angkatan'] : null);
 
-        $opsiStatus = $this->opsiStatusUntukMahasiswa($angkatan, $lama['status'] ?? null);
+        $idMahasiswa = ctype_digit($id) ? (int) $id : null;
+        $opsiStatus = $this->opsiStatusUntukMahasiswa($angkatan, $lama['status'] ?? null, $idMahasiswa);
 
         $data = $request->validate([
             'nama' => ['required', 'string', 'max:100'],
@@ -346,15 +363,18 @@ class MahasiswaController extends Controller
             ], 404);
         }
 
-        if (($lama['status'] ?? '') === 'Lulus') {
+        if (in_array($lama['status'] ?? '', self::STATUS_FINAL, true)) {
+            $statusTerkunci = $lama['status'];
+
             return response()->json([
                 'success' => false,
-                'message' => 'Data mahasiswa yang sudah berstatus Lulus tidak dapat diubah lagi.',
+                'message' => "Data mahasiswa yang sudah berstatus {$statusTerkunci} tidak dapat diubah lagi.",
             ], 422);
         }
 
         $angkatan = isset($lama['angkatan']) && is_numeric($lama['angkatan']) ? (int) $lama['angkatan'] : null;
-        $opsiStatus = $this->opsiStatusUntukMahasiswa($angkatan, $lama['status'] ?? null);
+        $idMahasiswa = ctype_digit($id) ? (int) $id : null;
+        $opsiStatus = $this->opsiStatusUntukMahasiswa($angkatan, $lama['status'] ?? null, $idMahasiswa);
 
         if ($request->filled('status')) {
             $validated = $request->validate([

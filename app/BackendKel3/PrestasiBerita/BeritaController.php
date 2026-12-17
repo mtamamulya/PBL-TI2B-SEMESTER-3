@@ -7,6 +7,7 @@ use App\Models\Berita;
 use App\Models\Kategori;
 use App\Models\Kegiatan;
 use App\Models\Prestasi;
+use App\Support\BeritaSampul;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -95,10 +96,10 @@ class BeritaController extends Controller
 
         $this->periksaSumber($request, $validated);
 
-        $pathSampul = null;
-        if ($request->hasFile('sampul')) {
-            $pathSampul = $request->file('sampul')->store('berita/sampul', 'public');
-        }
+        $this->periksaIsi($validated);
+        $sampul = $request->hasFile('sampul')
+            ? BeritaSampul::dariUpload($request->file('sampul'))
+            : [];
 
         $berita = Berita::create([
             'id_user' => $user->id_user,
@@ -107,10 +108,9 @@ class BeritaController extends Controller
             'id_kategori' => $validated['id_kategori'] ?? null,
             'judul_berita' => $validated['judul_berita'],
             'isi_berita' => $validated['isi_berita'] ?? '',
-            'sampul' => $pathSampul,
             'status' => $validated['status'] ?? 'draft',
             'tanggal_publish' => null,
-        ]);
+        ] + $sampul);
 
         return response()->json([
             'success' => true,
@@ -172,18 +172,15 @@ class BeritaController extends Controller
             if (array_key_exists('isi_berita', $validated)) {
                 $validated['isi_berita'] ??= '';
             }
-            if (($validated['status'] ?? null) === 'diajukan' && blank(strip_tags($validated['isi_berita'] ?? $berita->isi_berita))) {
-                throw ValidationException::withMessages(['isi_berita' => 'Isi berita sebelum mengajukan.']);
-            }
+            $this->periksaIsi($validated, $berita);
 
+            unset($validated['sampul']);
             if ($request->hasFile('sampul')) {
-                $oldPath = $berita->sampul;
-                $validated['sampul'] = $request->file('sampul')->store('berita/sampul', 'public');
-                if ($oldPath) {
-                    DB::afterCommit(fn () => Storage::disk('public')->delete(str_replace('/storage/', '', $oldPath)));
+                $oldPath = preg_replace('#^/?storage/#', '', (string) $berita->sampul);
+                $validated += BeritaSampul::dariUpload($request->file('sampul'));
+                if (str_starts_with($oldPath, 'berita/sampul/') && ! str_contains($oldPath, '..')) {
+                    DB::afterCommit(fn () => Storage::disk('public')->delete($oldPath));
                 }
-            } else {
-                unset($validated['sampul']);
             }
             $berita->update($validated);
 
@@ -195,6 +192,15 @@ class BeritaController extends Controller
             'message' => 'Berita berhasil diperbarui.',
             'data' => $berita->fresh(),
         ]);
+    }
+
+    private function periksaIsi(array $data, ?Berita $berita = null): void
+    {
+        $isi = $data['isi_berita'] ?? $berita?->isi_berita ?? '';
+        $teks = html_entity_decode(strip_tags($isi), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        if (($data['status'] ?? null) === 'diajukan' && ! preg_match('/[^\s\p{Z}\p{Cf}]/u', $teks)) {
+            throw ValidationException::withMessages(['isi_berita' => 'Isi berita sebelum mengajukan.']);
+        }
     }
 
     private function periksaSumber(Request $request, array $validated): void

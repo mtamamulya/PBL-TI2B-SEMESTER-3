@@ -42,7 +42,7 @@ class DetailKegiatan extends Model
             Validator::make(['isian' => $detail->isian], ['isian' => ['required', $rule]])->validate();
             $count = self::where('id_kegiatan', $activity->getKey())->where('id_isian_kategori', $field->getKey())
                 ->when($detail->exists, fn ($query) => $query->whereKeyNot($detail->getKey()))->count();
-            if ($field->jumlah_isian !== null && $count >= $field->jumlah_isian) {
+            if ($field->jumlah_isian !== null && (int) $field->jumlah_isian > 0 && $count >= (int) $field->jumlah_isian) {
                 throw ValidationException::withMessages(['isian' => 'Jumlah jawaban melebihi batas isian kategori.']);
             }
         });

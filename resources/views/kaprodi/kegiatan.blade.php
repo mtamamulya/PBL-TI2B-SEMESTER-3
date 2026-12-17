@@ -35,12 +35,9 @@
 
     #tabel { width: 100%; min-width: 960px; table-layout: fixed; border-collapse: collapse; margin: 0 !important; font-size: 14px; color: #1C2024; }
 
-    #tabel.dataTable > thead > tr > th:nth-child(1) { width: 26%; }
-    #tabel.dataTable > thead > tr > th:nth-child(2) { width: 17%; }
-    #tabel.dataTable > thead > tr > th:nth-child(3) { width: 17%; }
-    #tabel.dataTable > thead > tr > th:nth-child(4) { width: 17%; }
-    #tabel.dataTable > thead > tr > th:nth-child(5) { width: 12%; }
-    #tabel.dataTable > thead > tr > th:nth-child(6) { width: 11%; }
+    #tabel.dataTable > thead > tr > th:first-child { width: 24%; }
+    #tabel.dataTable > thead > tr > th:last-child  { width: 90px; }
+    #tabel.dataTable > tbody > tr > td { vertical-align: middle; }
 
     #tabel.dataTable > thead > tr > th:first-child,
     #tabel.dataTable > tbody > tr > td:first-child:not(.dt-empty) { padding-left: 20px; }
@@ -516,10 +513,6 @@
         var rowData = table.row(b.closest('tr')).data();
         idHapus = b.dataset.id;
         jenisHapus = rowData ? rowData.jenis : tab;
-        if (typeof modal.showModal !== 'function') {
-            if (confirm('Hapus kegiatan "' + (rowData ? rowData.nama : '') + '"?')) kirimHapus(idHapus);
-            return;
-        }
         modalNama.textContent = '"' + (rowData ? rowData.nama : '') + '"';
         modal.showModal();
     });

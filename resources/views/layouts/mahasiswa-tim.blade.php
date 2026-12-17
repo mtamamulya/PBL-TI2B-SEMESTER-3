@@ -16,14 +16,14 @@
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.9/dist/cdn.min.js"></script>
     <style>[x-cloak]{display:none !important}</style>
 </head>
-<body class="frontend-shell mahasiswa-shell h-dvh overflow-hidden bg-page font-sans text-gray-900 antialiased">
+<body class="frontend-shell mahasiswa-shell min-h-dvh overflow-x-hidden bg-page font-sans text-gray-900 antialiased">
 
-<div class="flex h-full overflow-hidden bg-page text-gray-900" data-frontend-shell>
+<div class="flex min-h-dvh overflow-visible bg-page text-gray-900 lg:h-full lg:min-h-0 lg:overflow-hidden" data-frontend-shell>
     @include('layouts.partials.pengajuan-sidebar')
 
     <div class="flex min-w-0 flex-1 flex-col lg:ml-60">
         @include('layouts.partials.pengajuan-header')
-        <main class="frontend-main flex min-h-0 min-w-0 flex-1 flex-col gap-6 overflow-y-auto px-4 pb-10 pt-6 sm:px-6 sm:pb-12 sm:pt-8">
+        <main class="frontend-main flex min-h-0 min-w-0 flex-1 flex-col gap-6 overflow-visible px-4 pb-10 pt-6 sm:px-6 sm:pb-12 sm:pt-8 lg:overflow-y-auto">
             @yield('content')
         </main>
     </div>
@@ -32,5 +32,6 @@
     <x-preview-dokumen />
 </div>
 
+@stack('scripts')
 </body>
 </html>
