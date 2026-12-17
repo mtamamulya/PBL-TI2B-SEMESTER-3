@@ -20,7 +20,9 @@ final class ApiLokal
             return false;
         }
 
-        return blank($url) || preg_match('~^https?://(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?/api/v1/?$~iD', $url) === 1;
+        return blank($url)
+            || rtrim($url, '/') === rtrim((string) config('app.url'), '/').'/api/v1'
+            || preg_match('~^https?://(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?/api/v1/?$~iD', $url) === 1;
     }
 
     public static function kirim(string $method, string $path, array $data, array $files, ?string $token, bool $pengguna): Response

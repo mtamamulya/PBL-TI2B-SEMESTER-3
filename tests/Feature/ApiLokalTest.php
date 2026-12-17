@@ -43,6 +43,26 @@ class ApiLokalTest extends TestCase
         $this->assertFalse(ApiLokal::aktif(null));
     }
 
+    public function test_url_situs_sendiri_memakai_sesi_tanpa_http_keluar(): void
+    {
+        config(['app.url' => 'https://sikap.test', 'api_client.base_url' => 'https://sikap.test/api/v1/']);
+        $user = $this->akun(1, 'admin');
+        $this->actingAs($user);
+        $this->assertSame($user->getKey(), ApiClient::pengguna()->get('/me')['data']['id_user']);
+        $this->assertFalse(ApiLokal::aktif('https://sikap.test.lain.test/api/v1'));
+        Http::assertNothingSent();
+    }
+
+    public function test_v2_dan_alias_lama_memiliki_aksi_dan_autentikasi_yang_sama(): void
+    {
+        foreach (['berita', 'berita/kategori', 'laporan', 'laporan/export'] as $path) {
+            $baru = Route::getRoutes()->match(Request::create('/api/v2/'.$path));
+            $lama = Route::getRoutes()->match(Request::create('/api/v1/api/v2/'.$path));
+            $this->assertSame($lama->getActionName(), $baru->getActionName());
+            $this->getJson('/api/v2/'.$path)->assertUnauthorized();
+        }
+    }
+
     public function test_rute_publik_dan_admin_tanpa_server_kedua(): void
     {
         $this->actingAs($this->akun(1, 'admin'));

@@ -278,7 +278,7 @@
                 })
                 .then(result => {
                     const surat = result.data?.[0];
-                    if (result.status !== 'success' || !surat?.url) {
+                    if (result.success !== true || !surat?.url) {
                         throw new Error('Dokumen Surat hasil belum tersedia.');
                     }
                     window.open(surat.url, '_blank', 'noopener');
