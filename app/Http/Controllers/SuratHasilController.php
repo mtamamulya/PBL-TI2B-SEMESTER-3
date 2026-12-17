@@ -37,7 +37,7 @@ class SuratHasilController extends Controller
     private function kirimPdf(Dokumen $dok, SuratHasilService $service)
     {
         $kegiatan = $dok->kegiatan;
-        $pdf = $kegiatan ? $service->ambilAtauBuatPdf((int) $kegiatan->getKey()) : null;
+        $pdf = $kegiatan ? $service->ambilPdf((int) $kegiatan->getKey()) : null;
         abort_if($pdf === null, 404, 'Surat belum tersedia.');
         return response($pdf, 200, ['Content-Type' => 'application/pdf', 'Content-Disposition' => 'inline; filename="surat-hasil-'.$kegiatan->getKey().'.pdf"', 'Cache-Control' => 'private, no-store']);
     }
