@@ -117,7 +117,7 @@ class Kegiatan extends Model implements Workflowable
     public function scopeUntukPrestasi(Builder $query, ?User $pemilik): Builder
     {
         return $query->untukUser($pemilik)
-            ->whereHas('statusTerkini', fn (Builder $status) => $status->where('status', 'diterima'));
+            ->whereHas('statusTerkini', fn (Builder $status) => $status->whereIn('status', ['diterima', 'selesai']));
     }
 
     /** Satu baris per kegiatan, termasuk kegiatan yang belum memiliki tanggal. */
