@@ -14,6 +14,7 @@ use App\Repositories\SuratPersetujuanStore;
 use App\Support\ApiClient;
 use App\Support\ApiException;
 use App\Support\PanggilApiWeb;
+use App\Support\PencatatNotifikasiMahasiswa;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -1588,7 +1589,10 @@ class PengajuanController extends Controller
                 }
             }
 
-            $kegiatan->delete();
+            DB::transaction(function () use ($kegiatan) {
+                app(PencatatNotifikasiMahasiswa::class)->kegiatanDihapus($kegiatan, 'pengajuan');
+                $kegiatan->delete();
+            });
 
             return redirect()->route('pengajuan.index')
                 ->with('success', 'Pengajuan berhasil dihapus.');
@@ -1746,6 +1750,7 @@ class PengajuanController extends Controller
             $this->syncDetailKegiatan((int) $kegiatan->id_kegiatan, $validated['detail']);
             $this->syncDokumenKegiatan((int) $kegiatan->id_kegiatan, $allDocuments);
             $this->syncAnggotaKegiatan((int) $kegiatan->id_kegiatan, $validated['participation'], $validated['member_ids'], $validated['member_roles'] ?? []);
+            app(PencatatNotifikasiMahasiswa::class)->kegiatanDitambahkan($kegiatan);
 
             return redirect()->route('kegiatan.index')
                 ->with('success', 'Kegiatan berhasil ditambahkan ke riwayat.');
@@ -2449,6 +2454,8 @@ class PengajuanController extends Controller
                 : (request()->routeIs('pengajuan.dosen.*') ? 'pengajuan.dosen.show' : 'pengajuan.show');
 
             if (! $this->canUseExternalApi()) {
+                $pencatat = app(PencatatNotifikasiMahasiswa::class);
+                $penerimaSebelum = $pencatat->penerimaKegiatan($kegiatan);
                 $kegiatan->update([
                     'id_kategori' => $validated['kategori_api']['id_kategori'],
                     'nama_kegiatan' => $validated['title'],
@@ -2458,7 +2465,8 @@ class PengajuanController extends Controller
                 $this->syncDokumenKegiatan($id, $allDocuments);
                 $this->syncAnggotaKegiatan($id, $validated['participation'], $validated['member_ids'], $validated['member_roles'] ?? []);
 
-                if (in_array(strtolower(trim((string) $status)), ['perlu revisi', 'direvisi'], true)) {
+                $dikirimUlang = in_array(strtolower(trim((string) $status)), ['perlu revisi', 'direvisi'], true);
+                if ($dikirimUlang) {
                     DB::table('timeline')->insert([
                         'id_kegiatan' => $id,
                         'status' => 'diajukan',
@@ -2467,6 +2475,12 @@ class PengajuanController extends Controller
                         'updated_at' => now(),
                     ]);
                 }
+                $pencatat->kegiatanDiperbarui(
+                    $kegiatan,
+                    $penerimaSebelum,
+                    $isActivityHistory ? 'kegiatan' : 'pengajuan',
+                    $dikirimUlang
+                );
 
                 $redirect = $isActivityHistory
                     ? redirect()->route('kegiatan.index')

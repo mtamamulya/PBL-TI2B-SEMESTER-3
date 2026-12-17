@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Support\NotifikasiStaf as FormatNotifikasi;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 
@@ -23,6 +24,7 @@ class NotifikasiMahasiswa
     public function daftar(User $user, int $batas = self::BATAS_DAFTAR): array
     {
         $daftar = array_merge(
+            $this->notifikasiPeristiwa($user, $batas),
             $this->notifikasiKegiatan($user, $batas),
             $this->notifikasiPrestasi($user, $batas),
             $this->notifikasiBerita($batas)
@@ -77,6 +79,10 @@ class NotifikasiMahasiswa
                 ->whereKey((int) $cocok[1])
                 ->untukUser($user)
                 ->exists(),
+            preg_match('/^e-(\d+)$/', $kunci, $cocok) === 1 => DB::table('notifikasi_mahasiswa')
+                ->where('id_notifikasi_mahasiswa', (int) $cocok[1])
+                ->where('id_user', $user->getKey())
+                ->exists(),
             preg_match('/^b-(\d+)$/', $kunci, $cocok) === 1 => $this->beritaStafQuery()
                 ->whereKey((int) $cocok[1])
                 ->exists(),
@@ -98,11 +104,25 @@ class NotifikasiMahasiswa
 
     public function tandaiSemuaDibaca(User $user): int
     {
+        $prestasiDenganPeristiwa = DB::table('notifikasi_mahasiswa')
+            ->where('id_user', $user->getKey())
+            ->where('sumber', 'prestasi')
+            ->where('jenis', 'tim')
+            ->pluck('id_sumber');
+        $prestasiLama = Prestasi::query()
+            ->untukUser($user)
+            ->when($prestasiDenganPeristiwa->isNotEmpty(), fn ($query) => $query->whereNotIn('id_prestasi', $prestasiDenganPeristiwa))
+            ->pluck('id_prestasi')
+            ->map(fn ($id) => 'p-'.$id);
         $kunci = Timeline::query()
             ->whereHas('kegiatan', fn ($query) => $query->untukUser($user))
             ->pluck('id_timeline')
             ->map(fn ($id) => 'k-'.$id)
-            ->merge(Prestasi::query()->untukUser($user)->pluck('id_prestasi')->map(fn ($id) => 'p-'.$id))
+            ->merge($prestasiLama)
+            ->merge(DB::table('notifikasi_mahasiswa')
+                ->where('id_user', $user->getKey())
+                ->pluck('id_notifikasi_mahasiswa')
+                ->map(fn ($id) => 'e-'.$id))
             ->merge($this->beritaStafQuery()->pluck('id_berita')->map(fn ($id) => 'b-'.$id))
             ->unique()
             ->values();
@@ -173,10 +193,36 @@ class NotifikasiMahasiswa
     }
 
     /** @return list<array<string, mixed>> */
+    private function notifikasiPeristiwa(User $user, int $batas): array
+    {
+        $event = DB::table('notifikasi_mahasiswa')
+            ->where('id_user', $user->getKey())
+            ->orderByDesc('created_at')
+            ->orderByDesc('id_notifikasi_mahasiswa')
+            ->limit($batas)
+            ->get();
+
+        return $event->map(fn ($item) => $this->item(
+            'e-'.$item->id_notifikasi_mahasiswa,
+            $item->jenis,
+            $item->judul,
+            $item->pesan,
+            $this->waktu($item->created_at),
+            $item->tautan ?: '#'
+        ))->all();
+    }
+
+    /** @return list<array<string, mixed>> */
     private function notifikasiPrestasi(User $user, int $batas): array
     {
+        $sudahDitag = DB::table('notifikasi_mahasiswa')
+            ->where('id_user', $user->getKey())
+            ->where('sumber', 'prestasi')
+            ->where('jenis', 'tim')
+            ->pluck('id_sumber');
         $prestasi = Prestasi::query()
             ->untukUser($user)
+            ->when($sudahDitag->isNotEmpty(), fn ($query) => $query->whereNotIn('id_prestasi', $sudahDitag))
             ->orderByDesc('created_at')
             ->orderByDesc('id_prestasi')
             ->limit($batas)

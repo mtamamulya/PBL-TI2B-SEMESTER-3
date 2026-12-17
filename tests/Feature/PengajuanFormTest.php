@@ -614,6 +614,13 @@ class PengajuanFormTest extends TestCase
             'tipe_dokumen' => 'Dokumen Pendukung',
             'link_dokumen' => 'https://drive.google.com/file/d/surat-tugas/view',
         ]);
+        $this->assertDatabaseHas('notifikasi_mahasiswa', [
+            'id_user' => $this->userId,
+            'sumber' => 'kegiatan',
+            'id_sumber' => $activityId,
+            'aksi' => 'ditambahkan',
+            'judul' => 'Kegiatan ditambahkan ke riwayat',
+        ]);
     }
 
     public function test_dynamic_submission_can_be_edited_and_updated(): void
@@ -657,6 +664,12 @@ class PengajuanFormTest extends TestCase
             'id_kegiatan' => $activityId,
             'id_isian_kategori' => $isianIds['Lokasi'],
             'isian' => 'Yogyakarta',
+        ]);
+        $this->assertDatabaseHas('notifikasi_mahasiswa', [
+            'id_user' => $this->userId,
+            'sumber' => 'pengajuan',
+            'id_sumber' => $activityId,
+            'aksi' => 'diperbarui',
         ]);
     }
 

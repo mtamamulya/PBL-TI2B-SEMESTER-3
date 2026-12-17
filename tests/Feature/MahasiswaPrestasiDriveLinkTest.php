@@ -104,6 +104,47 @@ class MahasiswaPrestasiDriveLinkTest extends TestCase
         Storage::disk('public')->assertExists($bukti->link);
     }
 
+    public function test_create_update_and_delete_prestasi_are_kept_in_student_notifications(): void
+    {
+        $data = $this->dataPrestasi([
+            ['url' => 'https://drive.google.com/file/d/prestasi-notif/view', 'jenis' => 'Sertifikat'],
+        ]);
+
+        $this->post(route('mahasiswa.prestasi.simpan'), $data)
+            ->assertRedirect(route('mahasiswa.prestasi'));
+        $prestasi = Prestasi::query()->sole();
+
+        $this->get(route('mahasiswa.notifikasi'))
+            ->assertOk()
+            ->assertViewHas('notifikasi', fn (array $items): bool => collect($items)->contains(
+                fn (array $item): bool => $item['id'] === 'p-'.$prestasi->getKey()
+                    && $item['title'] === 'Prestasi berhasil diajukan'
+            ));
+
+        $this->put(route('mahasiswa.prestasi.update', $prestasi->getKey()), $data)
+            ->assertRedirect(route('mahasiswa.prestasi'));
+        $this->assertDatabaseHas('notifikasi_mahasiswa', [
+            'id_user' => $prestasi->id_user,
+            'sumber' => 'prestasi',
+            'id_sumber' => $prestasi->getKey(),
+            'aksi' => 'diperbarui',
+        ]);
+
+        $this->delete(route('mahasiswa.prestasi.hapus', $prestasi->getKey()))
+            ->assertRedirect(route('mahasiswa.prestasi'));
+        $this->assertDatabaseHas('notifikasi_mahasiswa', [
+            'id_user' => $prestasi->id_user,
+            'sumber' => 'prestasi',
+            'id_sumber' => $prestasi->getKey(),
+            'aksi' => 'dihapus',
+        ]);
+
+        $this->get(route('mahasiswa.notifikasi'))
+            ->assertOk()
+            ->assertSee('Prestasi diperbarui')
+            ->assertSee('Prestasi dihapus');
+    }
+
     public function test_api_mahasiswa_menolak_foto_meski_sudah_ada_tautan(): void
     {
         $this->actingAs(User::firstOrFail(), 'sanctum');

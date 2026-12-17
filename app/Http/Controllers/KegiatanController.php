@@ -10,6 +10,7 @@ use App\Models\Kegiatan;
 use App\Models\Skim;
 use App\Support\ApiClient;
 use App\Support\ApiException;
+use App\Support\PencatatNotifikasiMahasiswa;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
@@ -244,6 +245,8 @@ class KegiatanController extends Controller
                     403,
                     'Pengajuan revisi harus diperbarui melalui formulir pengajuan.'
                 );
+                $pencatat = app(PencatatNotifikasiMahasiswa::class);
+                $penerimaSebelum = $pencatat->penerimaKegiatan($kegiatan);
 
                 $rules = ['nama_kegiatan' => ['required', 'string', 'max:255']];
                 $fields = $this->editableFields($kegiatan, $draft);
@@ -298,6 +301,9 @@ class KegiatanController extends Controller
                     if (isset($data['lampiran'])) {
                         $this->simpanBerkasDraft($kegiatan, $data['lampiran'], $paths);
                     }
+                }
+                if (! $draft) {
+                    $pencatat->kegiatanDiperbarui($kegiatan, $penerimaSebelum, 'kegiatan');
                 }
             });
         } catch (\Throwable $error) {
