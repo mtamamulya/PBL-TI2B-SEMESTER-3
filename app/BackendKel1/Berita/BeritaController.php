@@ -20,8 +20,12 @@ use Illuminate\Validation\Rule;
 
 class BeritaController extends Controller
 {
-    public function opsi(): JsonResponse
+    public function opsi(Request $request): JsonResponse
     {
+        if ($this->bukanPengelola($request)) {
+            return ApiResponse::gagal('Hanya admin atau kaprodi yang boleh melihat opsi berita.', 403);
+        }
+
         $kegiatanList = Kegiatan::query()
             ->with(['kategori', 'dokumen.jenisDokumen'])
             ->orderByDesc('id_kegiatan')
@@ -300,7 +304,13 @@ class BeritaController extends Controller
             $pesan = 'Berita telah ditolak.';
         }
 
-        $berita->save();
+        // Periksa status saat menyimpan agar tinjauan dari halaman lama tidak menimpa keputusan.
+        $tersimpan = Berita::query()->whereKey($id)->where('status', 'diajukan')
+            ->update($berita->getDirty());
+        if ($tersimpan === 0) {
+            return ApiResponse::gagal('Berita ini sudah diproses atau tidak lagi menunggu tinjauan.', 409);
+        }
+
         $berita->load(['kegiatan.kategori', 'kategori', 'user', 'gambarBerita']);
         $this->lupakanCachePublik();
 

@@ -35,6 +35,7 @@ class PrestasiPhotoStorage
 
     public static function firstPhotoUrl(iterable $proofs): ?string
     {
+        $sharedPhoto = null;
         foreach ($proofs as $proof) {
             $link = $proof->link ?? null;
             if (! is_string($link) || $link === '') {
@@ -49,11 +50,100 @@ class PrestasiPhotoStorage
 
             $path = parse_url($link, PHP_URL_PATH) ?: $link;
             $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+            $host = strtolower((string) parse_url($link, PHP_URL_HOST));
+            if ($host === 'drive.google.com') {
+                $sharedPhoto ??= self::drivePhotoUrl($link, $proof);
+
+                continue;
+            }
+
+            if (in_array($host, ['1drv.ms', 'onedrive.live.com'], true) || str_ends_with($host, '.sharepoint.com')) {
+                $sharedPhoto ??= self::oneDrivePhotoUrl($link, $proof);
+
+                continue;
+            }
+
             if (in_array($extension, ['jpg', 'jpeg', 'png', 'webp'], true)) {
                 return self::url($link);
             }
         }
 
-        return null;
+        return $sharedPhoto;
+    }
+
+    private static function drivePhotoUrl(string $link, object $proof): ?string
+    {
+        $parts = self::photoLinkParts($link, $proof);
+        if ($parts === null) {
+            return null;
+        }
+
+        parse_str($parts['query'] ?? '', $query);
+        $path = $parts['path'] ?? '';
+        if (preg_match('~^/file/d/([A-Za-z0-9_-]+)(?:/(?:view|preview|edit))?/?$~D', $path, $match)) {
+            $id = $match[1];
+        } else {
+            $id = in_array($path, ['/open', '/uc'], true) ? ($query['id'] ?? null) : null;
+        }
+        if (! is_string($id) || ! preg_match('/^[A-Za-z0-9_-]+$/D', $id)) {
+            return null;
+        }
+
+        // Ambil berkas asli. Thumbnail Drive juga bisa berupa gambar halaman PDF.
+        $parameters = ['id' => $id, 'export' => 'download'];
+        $resourceKey = $query['resourcekey'] ?? null;
+        if (is_string($resourceKey) && preg_match('/^[A-Za-z0-9_-]+$/D', $resourceKey)) {
+            $parameters['resourcekey'] = $resourceKey;
+        }
+
+        return 'https://drive.usercontent.google.com/download?'.http_build_query($parameters);
+    }
+
+    private static function oneDrivePhotoUrl(string $link, object $proof): ?string
+    {
+        $parts = self::photoLinkParts($link, $proof);
+        if ($parts === null) {
+            return null;
+        }
+
+        $host = strtolower($parts['host']);
+        $path = $parts['path'] ?? '/';
+        // Tautan bertipe file non-gambar atau folder tetap menjadi tautan bukti.
+        if (preg_match('~^/:([a-z]):/~i', $path, $type)
+            || ($host === '1drv.ms' && preg_match('~^/([a-z])/~i', $path, $type))) {
+            if (! in_array(strtolower($type[1]), ['i', 'u'], true)) {
+                return null;
+            }
+        }
+
+        parse_str($parts['query'] ?? '', $query);
+        if ($host === 'onedrive.live.com' && is_string($query['resid'] ?? null) && $query['resid'] !== '') {
+            $path = '/download';
+        }
+
+        // Minta berkas asli agar PDF tanpa ekstensi pun tidak tampil sebagai thumbnail.
+        $query['download'] = '1';
+
+        return 'https://'.$host.$path.'?'.http_build_query($query, '', '&', PHP_QUERY_RFC3986);
+    }
+
+    private static function photoLinkParts(string $link, object $proof): ?array
+    {
+        $parts = parse_url($link);
+        if (($parts['scheme'] ?? null) !== 'https' || isset($parts['user']) || isset($parts['pass']) || isset($parts['port'])) {
+            return null;
+        }
+
+        $type = (string) (($proof->jenisDokumen ?? null)?->nama_jenis_dokumen ?? '');
+        $nameExtension = strtolower(pathinfo((string) ($proof->nama_file ?? ''), PATHINFO_EXTENSION));
+        $pathExtension = strtolower(pathinfo(rawurldecode($parts['path'] ?? ''), PATHINFO_EXTENSION));
+        if (in_array('pdf', [$nameExtension, $pathExtension], true) || stripos($type, 'sertifikat') !== false) {
+            return null;
+        }
+
+        $imageExtensions = ['jpg', 'jpeg', 'png', 'webp'];
+        $namedPhoto = in_array($nameExtension, $imageExtensions, true) || in_array($pathExtension, $imageExtensions, true);
+
+        return $namedPhoto || preg_match('/\b(?:foto|dokumentasi)\b/i', $type) ? $parts : null;
     }
 }

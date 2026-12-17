@@ -70,7 +70,7 @@ test('hapus mata kuliah hanya mengirim form setelah disetujui', async () => {
     form.dataset = {confirm:'Hapus mata kuliah?'};
     form.submit = () => jumlah++;
     context.document.querySelectorAll = () => [form];
-    const source = view('kaprodi/mata-kuliah');
+    const source = view('admin-kaprodi/mata-kuliah');
     const start = source.indexOf("document.querySelectorAll('form[data-confirm]')");
     runInNewContext(source.slice(start, source.indexOf('\n    });', start) + 8), context);
     for (const aksi of ['batal', 'ok']) {
