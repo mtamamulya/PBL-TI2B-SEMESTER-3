@@ -67,10 +67,7 @@ class PrestasiController extends Controller
     {
         $user = $request->user();
 
-        // Terima kegiatan "Tercatat" (tanpa timeline) ATAU yang sudah "Disetujui" (diterima).
-        // Menggantikan Kegiatan::untukPrestasi($user) yang sebelumnya hanya menerima 'diterima'.
-        $kegiatan = Kegiatan::untukUser($user)
-            ->tercatatAtauStatus('diterima')
+        $kegiatan = Kegiatan::untukPrestasi($user)
             ->denganTanggal()
             ->with('detail.isianKategori')
             ->orderBy('nama_kegiatan')

@@ -666,6 +666,34 @@ class IntegrasiKelompok3Test extends TestCase
         $this->getJson($url.'?urut=status&arah=asc&status=draft')->assertOk()->assertJsonPath('meta.total', 11);
     }
 
+    public function test_opsi_prestasi_dosen_sesuai_validasi_simpan(): void
+    {
+        $kategori = DB::table('kategori')->insertGetId([
+            'id_jenis_kegiatan' => DB::table('kategori')->where('id_kategori', $this->category)->value('id_jenis_kegiatan'),
+            'nama_kategori' => 'Kegiatan langsung', 'kebutuhan' => 'kegiatan',
+        ], 'id_kategori');
+        $langsung = $this->activity();
+        $langsung->forceFill(['id_kategori' => $kategori])->save();
+        $this->activity($this->other)->forceFill(['id_kategori' => $kategori])->save();
+        $this->activity(); // Draf surat.
+        $diterima = $this->activity();
+        $this->tambahStatus($diterima, 'diterima');
+        $selesai = $this->activity();
+        $this->tambahStatus($selesai, 'selesai');
+        $this->tambahStatus($this->activity(), 'diajukan');
+
+        $opsi = $this->actingAs($this->owner, 'sanctum')->getJson('/api/v1/dosen/prestasi/opsi')
+            ->assertOk()->json('data.kegiatan');
+        $this->assertEqualsCanonicalizing([$langsung->getKey(), $diterima->getKey(), $selesai->getKey()], array_column($opsi, 'id'));
+        $prestasi = Prestasi::create([
+            'id_kegiatan' => $langsung->getKey(), 'id_user' => $this->owner->getKey(), 'created_by' => $this->owner->getKey(),
+            'penyelenggara' => 'Prodi', 'lokasi' => 'Semarang', 'tingkat_kejuaraan' => 'nasional',
+            'tanggal_mulai' => '2026-11-01', 'tanggal_selesai' => '2026-11-02', 'bentuk_partisipasi' => 'individu',
+            'nama_lomba' => 'Lomba Riset', 'jenis_prestasi' => 'akademik', 'capaian' => 'Juara 1',
+        ]);
+        $this->assertSame($langsung->getKey(), $prestasi->id_kegiatan);
+    }
+
     public function test_form_berita_dosen_menyimpan_dan_mengajukan_ulang_id_yang_sama(): void
     {
         $this->actingAs($this->owner, 'web');
