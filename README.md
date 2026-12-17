@@ -43,6 +43,10 @@ disepakati — lihat [`docs/API-CONTRACT.md`](docs/API-CONTRACT.md).
 Pastikan sudah terpasang: PHP 8.2+, Composer, MySQL 8.0, Node.js 20+, Git.
 Pakai **Laragon** atau **XAMPP** juga boleh, asal versi PHP-nya 8.2 ke atas.
 
+Aktifkan ekstensi PHP `gd` untuk gambar, `zip` untuk laporan Excel dan `pdo_sqlite` untuk tes lokal.
+Jalankan `php --ini` untuk melihat konfigurasi PHP CLI dan `php -m` untuk memeriksa ekstensi aktif.
+PHPUnit memakai SQLite dalam memori dan batas memori 256 MB khusus proses tes.
+
 Cek dulu:
 
 ```bash
