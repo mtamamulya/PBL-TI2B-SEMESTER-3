@@ -460,4 +460,34 @@ class MahasiswaPrestasiDriveLinkTest extends TestCase
         $this->assertDatabaseHas('prestasi', ['id_prestasi' => $id]);
         $this->assertDatabaseCount('bukti_prestasi', 1);
     }
+
+    public function test_anggota_prestasi_tim_tersimpan(): void
+    {
+        $user = User::firstOrFail();
+        $this->actingAs($user, 'sanctum');
+        $other = DB::table('users')->insertGetId(['email' => 'other@example.test', 'password' => bcrypt('test'), 'id_role' => 4, 'status' => true]);
+        foreach ([$user->getKey() => 'Pengaju Audit', $other => 'Anggota Audit'] as $id => $name) {
+            DB::table('mahasiswa')->insert(['id_user' => $id, 'nim' => '2026'.str_pad($id, 6, '0', STR_PAD_LEFT), 'nama' => $name, 'tahun_masuk' => 2026]);
+        }
+        $data = $this->dataPrestasi([['url' => 'https://1drv.ms/example', 'jenis' => 'Dokumentasi kegiatan']]);
+        $data['bentuk'] = 'Tim';
+        $data['anggota'] = [['nama' => 'Anggota Audit', 'id_user' => $other, 'peran' => 'Anggota']];
+        $res = $this->postJson('/api/v1/mahasiswa/prestasi', $data);
+        $record = $res->assertCreated()->json('id_prestasi');
+        $members = DB::table('anggota_kegiatan')->where('id_prestasi', $record)->pluck('id_user')->all();
+        $this->assertEqualsCanonicalizing([$user->getKey(), $other], $members);
+        $url = '/api/v1/mahasiswa/prestasi';
+        $this->getJson($url)->assertOk()->assertJsonPath('data.0.anggota.0.nama', 'Anggota Audit');
+        $data['anggota'][] = $data['anggota'][0];
+        $this->putJson($url.'/'.$record, $data)->assertUnprocessable();
+        $this->assertSame(2, DB::table('anggota_kegiatan')->where('id_prestasi', $record)->count());
+        $data['anggota'] = [['nama' => 'Anggota Audit']];
+        $this->putJson($url.'/'.$record, $data)->assertOk();
+        $this->assertDatabaseHas('anggota_kegiatan', ['id_prestasi' => $record, 'id_user' => $other, 'peran' => 'anggota']);
+        $data['bentuk'] = 'Individu';
+        unset($data['anggota']);
+        $this->putJson($url.'/'.$record, $data)->assertOk();
+        $this->assertDatabaseMissing('anggota_kegiatan', ['id_prestasi' => $record]);
+        $this->assertArrayNotHasKey('anggota', Prestasi::findOrFail($record)->form_data);
+    }
 }
