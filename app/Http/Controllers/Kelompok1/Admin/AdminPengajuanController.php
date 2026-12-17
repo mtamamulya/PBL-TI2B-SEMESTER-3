@@ -42,7 +42,8 @@ class AdminPengajuanController extends Controller
             'diajukan' => 'Diajukan',
             'direvisi' => 'Direvisi',
             'ditolak' => 'Ditolak',
-            'diterima', 'selesai' => 'Disetujui',
+            'diterima' => 'Menunggu Diselesaikan',
+            'selesai' => 'Selesai',
             default => $r['label_status'] ?? 'Diajukan',
         };
 

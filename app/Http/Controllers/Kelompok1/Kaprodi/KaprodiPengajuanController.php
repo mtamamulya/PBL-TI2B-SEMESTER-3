@@ -41,9 +41,10 @@ class KaprodiPengajuanController extends Controller
         $p = $this->apiGet("/kaprodi/pengajuan/{$id}")['data'] ?? [];
         $snap = $this->surat->find($id);
 
-        $status = $this->labelStatus($p['status'] ?? 'direview');
-        $sudahTtd = $status === 'Disetujui' && $snap !== null;
-        $bisaTtd = $status === 'Menunggu Tanda Tangan';
+        $statusRaw = $p['status'] ?? 'direview';
+        $status = $this->labelStatus($statusRaw);
+        $sudahTtd = $statusRaw === 'diterima' && $snap !== null;
+        $bisaTtd = $statusRaw === 'direview';
         $ttdAktif = $this->ttd->aktif(TandaTanganStore::kunci()) !== null;
 
         if ($sudahTtd) {
@@ -184,7 +185,8 @@ class KaprodiPengajuanController extends Controller
     {
         return match ($status) {
             'direview' => 'Menunggu Tanda Tangan',
-            'diterima', 'selesai' => 'Disetujui',
+            'diterima' => 'Menunggu Diselesaikan',
+            'selesai' => 'Selesai',
             'direvisi' => 'Direvisi',
             'ditolak' => 'Ditolak',
             'diajukan' => 'Diajukan',

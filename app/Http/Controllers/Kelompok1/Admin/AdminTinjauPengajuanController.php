@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Kelompok1\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Support\ApiException;
 use App\Support\PanggilApiWeb;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -112,11 +113,47 @@ class AdminTinjauPengajuanController extends Controller
             'lampiran' => $lampiranIds,
         ];
 
-        $respons = $this->apiPost("/admin/pengajuan/{$id}/keputusan", $payload);
+        try {
+            $respons = $this->apiPost("/admin/pengajuan/{$id}/keputusan", $payload);
+        } catch (ApiException $e) {
+            report($e);
+
+            return redirect()
+                ->route('admin.pengajuan.show', $id)
+                ->withInput()
+                ->with('error', $e->getMessage() ?: 'Keputusan pengajuan gagal diproses.');
+        } catch (\Throwable $e) {
+            report($e);
+
+            return redirect()
+                ->route('admin.pengajuan.show', $id)
+                ->withInput()
+                ->with('error', 'Terjadi kesalahan saat memproses keputusan. Silakan coba lagi.');
+        }
 
         return redirect()
             ->route('admin.pengajuan.show', $id)
             ->with('success', $respons['message'] ?? 'Keputusan pengajuan berhasil disimpan.');
+    }
+
+    public function selesaikan(string $id)
+    {
+        try {
+            $respons = $this->apiPost("/admin/pengajuan/{$id}/selesaikan", []);
+        } catch (ApiException $e) {
+            report($e);
+
+            return redirect()->route('admin.pengajuan.show', $id)
+                ->with('error', $e->getMessage() ?: 'Pengajuan gagal diselesaikan.');
+        } catch (\Throwable $e) {
+            report($e);
+
+            return redirect()->route('admin.pengajuan.show', $id)
+                ->with('error', 'Terjadi kesalahan saat menyelesaikan pengajuan. Silakan coba lagi.');
+        }
+
+        return redirect()->route('admin.pengajuan.show', $id)
+            ->with('success', $respons['message'] ?? 'Pengajuan berhasil diselesaikan.');
     }
 
     private function susunInfo(array $p): array
@@ -224,7 +261,8 @@ class AdminTinjauPengajuanController extends Controller
             'direvisi' => 'Direvisi',
             'ditolak' => 'Ditolak',
             'direview' => 'Menunggu Tanda Tangan',
-            'diterima', 'selesai' => 'Disetujui',
+            'diterima' => 'Menunggu Diselesaikan',
+            'selesai' => 'Selesai',
             default => ucfirst($status),
         };
     }

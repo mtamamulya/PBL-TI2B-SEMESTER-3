@@ -89,19 +89,7 @@ Route::middleware(['auth', PastikanDosenAktif::class])->group(function () {
     Route::post('/pengajuan/dosen', [PengajuanController::class, 'storeDosen'])->name('pengajuan.dosen.store');
     Route::view('/pengajuan/dosen', 'dosen.pengajuan.dosen')->name('pengajuan.dosen');
     Route::view('/pengajuan/dosen/{id}', 'dosen.pengajuan.show', ['asal' => 'dosen'])->whereNumber('id')->name('pengajuan.dosen.show');
-    Route::get('/pengajuan/dosen/{id}/surat', function (Request $request, int $id) {
-        if (ApiClient::satuAplikasi()) {
-            return app(DokumenSuratController::class)->bukaSurat($request, $id);
-        }
 
-        $pdf = ApiClient::pengguna()->pdf("/dosen/pengajuan/{$id}/surat/pdf-final");
-
-        return response($pdf, 200, [
-            'Content-Type' => 'application/pdf',
-            'Content-Disposition' => 'inline; filename="Surat-'.$id.'.pdf"',
-            'Cache-Control' => 'private, no-store',
-        ]);
-    })->whereNumber('id')->name('pengajuan.dosen.surat');
     Route::view('/pengajuan/mahasiswa', 'pengajuan.mahasiswa')->name('pengajuan.mahasiswa');
     Route::view('/pengajuan/mahasiswa/{id}', 'dosen.pengajuan.show', ['asal' => 'mahasiswa'])->whereNumber('id')->name('pengajuan.mahasiswa.show');
 
@@ -109,6 +97,10 @@ Route::middleware(['auth', PastikanDosenAktif::class])->group(function () {
     Route::view('/berita/create', 'dosen.berita.create')->name('berita.create');
     Route::view('/berita/{id}', 'dosen.berita.show')->whereNumber('id')->name('berita.show');
     Route::view('/berita/{id}/edit', 'dosen.berita.edit')->whereNumber('id')->name('berita.edit');
+});
+
+Route::middleware('auth')->group(function () {
+    Route::get('/pengajuan/dosen/{id}/surat', [SuratHasilController::class, 'bukaPengajuan'])->whereNumber('id')->name('pengajuan.dosen.surat');
 });
 
 Route::get('/kegiatan', $redirectByRole('dosen.kegiatan.index', 'kegiatan.index'));

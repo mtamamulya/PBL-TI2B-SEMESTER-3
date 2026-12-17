@@ -94,7 +94,7 @@ class TimelineKegiatanController extends Controller
             'direvisi' => 'Direvisi',
             'ditolak' => 'Ditolak',
             'direview' => 'Menunggu Tanda Tangan Kaprodi',
-            'diterima' => 'Disetujui',
+            'diterima' => 'Menunggu Diselesaikan Admin',
             'selesai' => 'Selesai',
             default => ucfirst($status),
         };

@@ -56,6 +56,9 @@
     @if (session('success'))
         <div class="rounded-md border border-[#D6EDB5] bg-[#E6F3D3] px-4 py-3 text-sm text-[#4C7D08]" role="status" data-success-banner>{{ session('success') }}</div>
     @endif
+    @if (session('error'))
+        <div class="rounded-md border border-[#FAA8A8] bg-[#FBCBCB] px-4 py-3 text-sm text-[#9B1C1C]" role="alert">{{ session('error') }}</div>
+    @endif
 
     <div class="grid items-stretch gap-3 rounded-lg bg-white p-4 pb-6 shadow-sm lg:grid-cols-2">
 
@@ -220,6 +223,12 @@
                     </div>
 
                     <div class="flex flex-col gap-3">
+                        @if ($status === 'Menunggu Diselesaikan')
+                            <button type="submit" formaction="{{ route('admin.pengajuan.selesaikan', $id) }}" formmethod="POST" name="selesaikan" value="1"
+                                    class="rounded-md border border-[#2277FF] px-4 py-2 text-lg font-medium text-[#2277FF] shadow-[0_1px_2px_rgba(0,0,0,0.12)] hover:bg-[#EEF4FF]">
+                                Selesaikan
+                            </button>
+                        @elseif ($status !== 'Selesai')
                         <button type="submit" name="aksi" value="setujui"
                                 class="rounded-md border border-[#2277FF] px-4 py-2 text-lg font-medium text-[#2277FF] shadow-[0_1px_2px_rgba(0,0,0,0.12)] hover:bg-[#EEF4FF]">
                             Setujui
@@ -232,6 +241,7 @@
                                 class="rounded-md border border-[#FAA8A8] px-4 py-2 text-lg font-medium text-[#F00] shadow-[0_1px_2px_rgba(0,0,0,0.12)] hover:bg-[#FFF0F0]">
                             Tolak
                         </button>
+                        @endif
                     </div>
                 </form>
             </section>
@@ -392,10 +402,30 @@
 @push('scripts')
 <script>
 (() => {
+    // Pengaman form tidak boleh bergantung pada modal surat.
+    const formKeputusan = document.getElementById('form-keputusan');
+    const tombolKeputusan = formKeputusan ? Array.from(formKeputusan.querySelectorAll('button[type="submit"]')) : [];
+    formKeputusan?.addEventListener('submit', (event) => {
+        if (formKeputusan.dataset.submitting === 'true') {
+            event.preventDefault();
+            return;
+        }
+
+        // Biarkan submit native selesai agar name/value tombol terkirim.
+        formKeputusan.dataset.submitting = 'true';
+        setTimeout(() => {
+            tombolKeputusan.forEach((tombol) => {
+                tombol.disabled = true;
+                tombol.classList.add('cursor-not-allowed', 'opacity-60');
+            });
+            if (event.submitter) event.submitter.textContent = 'Memproses...';
+        }, 0);
+    });
+
     const modal = document.getElementById('modal-surat');
     if (!modal) return;
 
-    // Pindahkan ke <body> supaya tidak terpotong/tertutup stacking context layout
+    // Pindahkan ke <body> supaya tidak terpotong/tertutup stacking context
     document.body.appendChild(modal);
 
     const input = document.getElementById('nomor_surat');
