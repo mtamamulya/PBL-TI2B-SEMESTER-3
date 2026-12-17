@@ -11,6 +11,52 @@ use Tests\TestCase;
 
 class DaftarPengajuanKel1Test extends TestCase
 {
+    #[TestWith(['diajukan', ['setujui', 'revisi', 'tolak'], true, true])]
+    #[TestWith(['direvisi', ['setujui', 'revisi', 'tolak'], true, true])]
+    #[TestWith(['direvisi', ['tolak'], false, true])]
+    #[TestWith(['direview', [], false, false])]
+    #[TestWith(['diterima', [], false, false])]
+    #[TestWith(['ditolak', [], false, false])]
+    #[TestWith(['selesai', [], false, false])]
+    public function test_isian_tinjau_admin_mengikuti_aksi_yang_tersedia(string $status, array $aksi, bool $bisaSetujui, bool $bisaIsiCatatan): void
+    {
+        $base = $this->masukSebagai(1, 'admin');
+        Http::fake([
+            "$base/admin/pengajuan/123" => Http::response(['success' => true, 'data' => [
+                'id_kegiatan' => 123,
+                'status' => $status,
+                'aksi_admin' => $aksi,
+                'nomor_sk' => 'SURAT-TERSIMPAN',
+                'catatan_revisi' => 'Catatan tersimpan',
+                'template_surat' => 'Nomor [NOMOR_SURAT]',
+                'dokumen' => [
+                    ['nama_file' => 'Berkas tersimpan', 'is_lampiran' => true],
+                    ['nama_file' => 'Berkas kedua', 'is_lampiran' => false],
+                ],
+            ]]),
+            "$base/admin/notifikasi/*" => Http::response(['success' => true, 'data' => ['jumlah' => 0]]),
+        ]);
+
+        $respons = $this->withSession(['_old_input' => [
+            'aksi' => 'setujui', 'nomor_surat' => 'SURAT-BELUM-DISIMPAN', 'lampiran' => [1], 'catatan' => 'Catatan draf',
+        ]])->get('/admin/pengajuan/123')->assertOk()
+            ->assertViewHas('lampiranTerpilih', $bisaSetujui ? [1] : [0]);
+
+        $html = new \DOMDocument;
+        $html->loadHTML($respons->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
+        $this->assertSame(! $bisaSetujui, $html->getElementById('nomor_surat')->hasAttribute('disabled'));
+        $this->assertSame($bisaSetujui ? 'SURAT-BELUM-DISIMPAN' : 'SURAT-TERSIMPAN', $html->getElementById('nomor_surat')->getAttribute('value'));
+        $this->assertSame(! $bisaIsiCatatan, $html->getElementById('catatan')->hasAttribute('disabled'));
+        $this->assertSame($bisaIsiCatatan ? 'Catatan draf' : 'Catatan tersimpan', $html->getElementById('catatan')->textContent);
+
+        $lampiran = (new \DOMXPath($html))->query('//input[@name="lampiran[]"]');
+        $this->assertCount(2, $lampiran);
+        foreach ($lampiran as $i => $checkbox) {
+            $this->assertSame(! $bisaSetujui, $checkbox->hasAttribute('disabled'));
+            $this->assertSame($i === ($bisaSetujui ? 1 : 0), $checkbox->hasAttribute('checked'));
+        }
+    }
+
     #[TestWith([1, 'admin'])]
     #[TestWith([2, 'kaprodi'])]
     public function test_galat_daftar_detail_dan_keputusan_tampil_di_halaman_pengajuan(int $id, string $peran): void

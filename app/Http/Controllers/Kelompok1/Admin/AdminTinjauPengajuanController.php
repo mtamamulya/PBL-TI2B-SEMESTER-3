@@ -36,6 +36,12 @@ class AdminTinjauPengajuanController extends Controller
 
         $statusMentah = (string) ($p['status'] ?? 'diajukan');
         $status = $this->labelStatus($statusMentah);
+        $keputusanTerkunci = in_array($statusMentah, self::STATUS_TERKUNCI, true);
+        $aksiAdmin = $keputusanTerkunci ? [] : ($p['aksi_admin'] ?? match ($statusMentah) {
+            'diajukan' => ['setujui', 'revisi', 'tolak'],
+            'direvisi' => ['tolak'],
+            default => [],
+        });
 
         $nomorSurat = $p['nomor_sk'] ?? null;
         $catatan = $p['catatan_revisi'] ?? null;
@@ -56,11 +62,14 @@ class AdminTinjauPengajuanController extends Controller
 
         $isiSurat = $this->buatIsiSurat($p['template_surat'] ?? null, $k, $nomorSurat, $tanggalSurat);
 
-        // Lampiran terpilih dari status is_lampiran di database atau old input saat validasi gagal
+        // Pulihkan pilihan dari percobaan persetujuan hanya jika Admin masih boleh menyetujui.
+        $lampiranSebelumnya = in_array('setujui', $aksiAdmin, true) && old('aksi') === 'setujui'
+            ? array_map('intval', (array) old('lampiran', []))
+            : null;
         $lampiranTerpilih = [];
         foreach (($p['dokumen'] ?? []) as $i => $doc) {
-            $dipilih = session()->hasOldInput()
-                ? in_array($i, array_map('intval', (array) old('lampiran', [])), true)
+            $dipilih = $lampiranSebelumnya !== null
+                ? in_array($i, $lampiranSebelumnya, true)
                 : (bool) ($doc['is_lampiran'] ?? false);
 
             if ($dipilih) {
@@ -72,8 +81,8 @@ class AdminTinjauPengajuanController extends Controller
             'id' => (string) ($p['id_kegiatan'] ?? $id),
             'judul' => $p['nama_kegiatan'] ?? '-',
             'status' => $status,
-            'keputusanTerkunci' => in_array($statusMentah, self::STATUS_TERKUNCI, true),
-            'aksiAdmin' => $p['aksi_admin'] ?? (in_array($statusMentah, ['diajukan', 'direvisi'], true) ? ['setujui', 'revisi', 'tolak'] : []),
+            'keputusanTerkunci' => $keputusanTerkunci,
+            'aksiAdmin' => $aksiAdmin,
             'info' => SuratPersetujuan::infoTampil($info),
             'anggota' => $anggota,
             'dokumen' => $dokumen,
