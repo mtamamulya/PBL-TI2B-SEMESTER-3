@@ -11,6 +11,7 @@ use App\Models\Timeline;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class MahasiswaNotifikasiTest extends TestCase
@@ -319,7 +320,7 @@ class MahasiswaNotifikasiTest extends TestCase
         $kegiatan = $this->kegiatan($pemilik, 'Kegiatan Tim');
         $tanggalMulai = DB::table('isian_kategori')->insertGetId([
             'id_kategori' => $kegiatan->id_kategori,
-            'input' => 'Tanggal Mulai',
+            'input' => 'Tanggal',
             'jenis_input' => 'tanggal',
             'created_at' => now(),
             'updated_at' => now(),
@@ -331,9 +332,17 @@ class MahasiswaNotifikasiTest extends TestCase
             'created_at' => now(),
             'updated_at' => now(),
         ], 'id_isian_kategori');
+        $lokasi = DB::table('isian_kategori')->insertGetId([
+            'id_kategori' => $kegiatan->id_kategori,
+            'input' => 'Lokasi',
+            'jenis_input' => 'teks',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ], 'id_isian_kategori');
         $kegiatan->detail()->createMany([
             ['id_isian_kategori' => $tanggalMulai, 'isian' => '2026-12-01'],
             ['id_isian_kategori' => $penyelenggara, 'isian' => 'Politeknik Negeri'],
+            ['id_isian_kategori' => $lokasi, 'isian' => 'Rumah Daryl'],
         ]);
         DB::table('anggota_kegiatan')->insert([
             'id_kegiatan' => $kegiatan->getKey(),
@@ -358,6 +367,7 @@ class MahasiswaNotifikasiTest extends TestCase
             ->assertSee('Diajukan')
             ->assertSee('1 Desember 2026')
             ->assertSee('Politeknik Negeri')
+            ->assertSee('Rumah Daryl')
             ->assertDontSee('Edit pengajuan')
             ->assertDontSee('Hapus pengajuan')
             ->assertDontSee('Edit kegiatan');
@@ -370,6 +380,9 @@ class MahasiswaNotifikasiTest extends TestCase
                 return $activity !== null
                     && $activity['peran'] === 'Anggota'
                     && $activity['editable'] === false
+                    && $activity['raw_date'] === '2026-12-01'
+                    && $activity['penyelenggara'] === 'Politeknik Negeri'
+                    && $activity['lokasi'] === 'Rumah Daryl'
                     && $activity['edit_url'] === null
                     && $activity['detail_url'] === route('kegiatan.show', $kegiatan->getKey());
             });
@@ -384,6 +397,90 @@ class MahasiswaNotifikasiTest extends TestCase
             'id_kegiatan' => $kegiatan->getKey(),
             'nama_kegiatan' => 'Kegiatan Tim',
         ]);
+    }
+
+    public function test_activity_location_is_used_when_no_organizer_was_submitted(): void
+    {
+        $mahasiswa = $this->user(4, 'activity-with-location@example.test');
+        $kegiatan = $this->kegiatan($mahasiswa, 'Kegiatan dengan lokasi saja');
+        $tanggal = DB::table('isian_kategori')->insertGetId([
+            'id_kategori' => $kegiatan->id_kategori,
+            'input' => 'Tanggal',
+            'jenis_input' => 'tanggal',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ], 'id_isian_kategori');
+        $lokasi = DB::table('isian_kategori')->insertGetId([
+            'id_kategori' => $kegiatan->id_kategori,
+            'input' => 'Lokasi',
+            'jenis_input' => 'teks',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ], 'id_isian_kategori');
+        $kegiatan->detail()->createMany([
+            ['id_isian_kategori' => $tanggal, 'isian' => '2026-12-18'],
+            ['id_isian_kategori' => $lokasi, 'isian' => 'Rumah Daryl'],
+        ]);
+
+        $this->actingAs($mahasiswa)
+            ->get(route('kegiatan.show', $kegiatan->getKey()))
+            ->assertOk()
+            ->assertSee('18 Desember 2026')
+            ->assertSee('Penyelenggara')
+            ->assertSee('Rumah Daryl')
+            ->assertDontSee('<dt class="text-sm text-gray-500">Lokasi</dt>', false);
+    }
+
+    public function test_activity_list_opens_result_document_through_student_surat_route(): void
+    {
+        $mahasiswa = $this->user(4, 'activity-surat-link@example.test');
+        $kegiatan = $this->kegiatan($mahasiswa, 'Kegiatan dengan surat hasil');
+        $suratHasil = DB::table('jenis_dokumen')->insertGetId([
+            'nama_jenis_dokumen' => 'Surat Hasil',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ], 'id_jenis_dokumen');
+        $lampiran = DB::table('jenis_dokumen')->insertGetId([
+            'nama_jenis_dokumen' => 'Lampiran',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ], 'id_jenis_dokumen');
+        $kegiatan->dokumen()->createMany([
+            [
+                'id_jenis_dokumen' => $suratHasil,
+                'nama_file' => 'Surat Persetujuan.pdf',
+                'tipe_dokumen' => 'application/pdf',
+                'link_dokumen' => '/surat-hasil/123',
+                'is_lampiran' => false,
+            ],
+            [
+                'id_jenis_dokumen' => $lampiran,
+                'nama_file' => 'Lampiran.pdf',
+                'tipe_dokumen' => 'application/pdf',
+                'link_dokumen' => 'dokumen/lampiran.pdf',
+                'is_lampiran' => false,
+            ],
+        ]);
+
+        $this->actingAs($mahasiswa)
+            ->get(route('kegiatan.index'))
+            ->assertOk()
+            ->assertViewHas('allActivities', function ($activities) use ($kegiatan): bool {
+                $activity = $activities->firstWhere('id', 'kegiatan-'.$kegiatan->getKey());
+                if ($activity === null) {
+                    return false;
+                }
+
+                $documents = collect($activity['documents']);
+                $surat = $documents->firstWhere('name', 'Surat Persetujuan.pdf');
+                $lampiran = $documents->firstWhere('name', 'Lampiran.pdf');
+                if (! is_array($surat) || ! is_array($lampiran)) {
+                    return false;
+                }
+
+                return $surat['url'] === route('pengajuan.surat', $kegiatan->getKey())
+                    && $lampiran['url'] === Storage::disk('public')->url('dokumen/lampiran.pdf');
+            });
     }
 
     public function test_student_notifications_group_older_items_by_calendar_date(): void

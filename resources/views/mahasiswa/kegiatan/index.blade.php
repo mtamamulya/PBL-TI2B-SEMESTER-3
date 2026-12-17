@@ -375,6 +375,7 @@
                             <div class="flex justify-between"><span class="text-gray-500">Bentuk</span><span class="font-medium text-gray-900" x-text="activeItem?.bentuk || '—'"></span></div>
                             <div class="flex justify-between"><span class="text-gray-500">Kategori</span><span class="font-medium text-gray-900" x-text="activeItem?.type"></span></div>
                             <div class="flex justify-between"><span class="text-gray-500">Penyelenggara</span><span class="text-right font-medium text-gray-900" x-text="activeItem?.penyelenggara || '—'"></span></div>
+                            <div x-show="activeItem?.lokasi && activeItem.lokasi !== '—'" class="flex justify-between"><span class="text-gray-500">Lokasi</span><span class="text-right font-medium text-gray-900" x-text="activeItem?.lokasi || '—'"></span></div>
                             <div class="flex justify-between"><span class="text-gray-500">Tanggal</span><span class="font-medium text-gray-900" x-text="activeItem?.date"></span></div>
                             <div class="flex justify-between"><span class="text-gray-500">Kegiatan terkait</span><span class="text-right font-medium text-gray-900" x-text="activeItem?.name"></span></div>
                         </div>

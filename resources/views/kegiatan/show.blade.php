@@ -38,6 +38,12 @@
                 <dt class="text-sm text-gray-500">Penyelenggara</dt>
                 <dd class="mt-1 font-medium text-gray-900">{{ $k['penyelenggara'] }}</dd>
             </div>
+            @if ($k['lokasi'] !== '—')
+                <div>
+                    <dt class="text-sm text-gray-500">Lokasi</dt>
+                    <dd class="mt-1 font-medium text-gray-900">{{ $k['lokasi'] }}</dd>
+                </div>
+            @endif
             <div>
                 <dt class="text-sm text-gray-500">Tanggal mulai</dt>
                 <dd class="mt-1 font-medium text-gray-900">{{ $k['mulai'] }}</dd>
