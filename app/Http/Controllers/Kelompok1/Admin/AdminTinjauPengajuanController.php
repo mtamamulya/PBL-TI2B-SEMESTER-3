@@ -83,6 +83,7 @@ class AdminTinjauPengajuanController extends Controller
             'status' => $status,
             'keputusanTerkunci' => $keputusanTerkunci,
             'aksiAdmin' => $aksiAdmin,
+            'bisaKoreksiNomorSurat' => $statusMentah === 'direview',
             'info' => SuratPersetujuan::infoTampil($info),
             'anggota' => $anggota,
             'dokumen' => $dokumen,
@@ -97,6 +98,33 @@ class AdminTinjauPengajuanController extends Controller
             'namaKaprodi' => $p['penandatangan']['nama'] ?? 'Belum tersedia',
             'nipKaprodi' => $p['penandatangan']['nip'] ?? '-',
         ]);
+    }
+
+    public function koreksiNomorSurat(Request $request, string $id)
+    {
+        $data = $request->validate(['nomor_surat' => ['required', 'string', 'max:100']], [
+            'nomor_surat.required' => 'Nomor surat wajib diisi.',
+            'nomor_surat.max' => 'Nomor surat maksimal 100 karakter.',
+        ]);
+        $detail = redirect()->route('admin.pengajuan.show', $id);
+
+        try {
+            $hasil = $this->apiPut("/admin/pengajuan/{$id}/nomor-surat", ['nomor_sk' => $data['nomor_surat']]);
+        } catch (ApiException $e) {
+            if ($e->getStatusCode() === 422) {
+                return $detail->withInput()->withErrors(['nomor_surat' => $e->errors['nomor_sk'] ?? $e->getMessage()]);
+            }
+            if ($e->getStatusCode() === 409) {
+                return $detail->with('error', $e->getMessage());
+            }
+            if ($e->getStatusCode() >= 500) {
+                return $detail->with('error', 'Koreksi nomor surat belum dapat dipastikan. Periksa nomor surat sebelum mencoba lagi.');
+            }
+
+            throw $e;
+        }
+
+        return $detail->with('success', $hasil['message'] ?? 'Nomor surat berhasil dikoreksi.');
     }
 
     public function keputusan(Request $request, string $id)

@@ -268,6 +268,17 @@ class PengajuanAdminApiTest extends TestCase
         $this->assertDatabaseHas('dokumen', ['id_dokumen' => $dok1->id_dokumen, 'is_lampiran' => 1]);
         $this->assertDatabaseHas('dokumen', ['id_dokumen' => $dok2->id_dokumen, 'is_lampiran' => 0]);
         $this->assertDatabaseHas('bukti_history', ['id_dokumen' => $dok1->id_dokumen]);
+
+        $url = self::API.'/'.$k->id_kegiatan.'/nomor-surat';
+        $timeline = $k->timeline()->pluck('id_timeline')->all();
+        $this->sebagai('kaprodi')->putJson($url, ['nomor_sk' => 'DILARANG'])->assertForbidden();
+        $this->sebagai()->putJson($url, ['nomor_sk' => ''])->assertUnprocessable()->assertJsonValidationErrors('nomor_sk');
+        $this->putJson($url, ['nomor_sk' => '013/PL4.7.2/KM/2026', 'tanggal_sk' => '2027-01-01', 'lampiran' => [$dok2->id_dokumen]])
+            ->assertOk()->assertJsonPath('data.nomor_sk', '013/PL4.7.2/KM/2026');
+        $this->assertSame('2026-11-16', $k->fresh()->tanggal_sk->toDateString());
+        $this->assertSame($timeline, $k->timeline()->pluck('id_timeline')->all());
+        $this->assertDatabaseHas('dokumen', ['id_dokumen' => $dok1->id_dokumen, 'is_lampiran' => 1]);
+        $this->assertDatabaseHas('dokumen', ['id_dokumen' => $dok2->id_dokumen, 'is_lampiran' => 0]);
     }
 
     public function test_repeated_admin_decision_is_rejected_without_duplicate_timeline(): void
@@ -345,6 +356,7 @@ class PengajuanAdminApiTest extends TestCase
     public function test_approved_by_kaprodi_submission_is_locked(): void
     {
         $k = $this->buatPengajuan('diterima', 'Sudah Sah');
+        $this->sebagai()->putJson(self::API.'/'.$k->id_kegiatan.'/nomor-surat', ['nomor_sk' => 'BARU'])->assertConflict();
 
         $this->sebagai()->postJson(self::API.'/'.$k->id_kegiatan.'/keputusan', [
             'aksi' => 'revisi',

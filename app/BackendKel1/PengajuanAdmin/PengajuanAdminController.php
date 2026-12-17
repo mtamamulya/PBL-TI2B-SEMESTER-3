@@ -123,6 +123,37 @@ class PengajuanAdminController extends Controller
         return $terakhir?->status === 'direvisi' ? ['tolak'] : [];
     }
 
+    public function koreksiNomorSurat(Request $request, int $id): JsonResponse
+    {
+        if ($this->bukanAdmin($request)) {
+            return $this->dilarang();
+        }
+
+        $data = $request->validate([
+            'nomor_sk' => ['required', 'string', 'max:100'],
+        ], [
+            'nomor_sk.required' => 'Nomor surat wajib diisi.',
+            'nomor_sk.max' => 'Nomor surat maksimal 100 karakter.',
+        ]);
+
+        return DB::transaction(function () use ($id, $data) {
+            $kegiatan = Kegiatan::query()
+                ->whereHas('kategori', fn (Builder $kategori) => $kategori->butuhSurat())
+                ->lockForUpdate()->find($id);
+            if ($kegiatan === null) {
+                return ApiResponse::gagal('Pengajuan kegiatan tidak ditemukan.');
+            }
+
+            if ($kegiatan->statusTerkini?->status !== 'direview') {
+                return ApiResponse::gagal('Nomor surat hanya bisa dikoreksi saat menunggu tanda tangan Kaprodi.', 409);
+            }
+
+            $kegiatan->update(['nomor_sk' => $data['nomor_sk']]);
+
+            return ApiResponse::ok(['nomor_sk' => $kegiatan->nomor_sk], 'Nomor surat berhasil dikoreksi.');
+        });
+    }
+
     public function keputusan(Request $request, int $id): JsonResponse
     {
         if ($this->bukanAdmin($request)) {
