@@ -4,6 +4,8 @@ namespace App\BackendKel2\Prestasi;
 
 use App\Http\Controllers\Controller;
 use App\Models\Kegiatan;
+use App\Models\Prestasi;
+use App\Support\PrestasiPhotoStorage;
 use App\Support\TautanBukti;
 use App\Support\TingkatPrestasi;
 use Illuminate\Http\Request;
@@ -190,8 +192,7 @@ class PrestasiController extends Controller
     {
         $userId = $request->user()?->getKey() ?? auth()->id();
 
-        $record = DB::table('prestasi')
-            ->where('id_prestasi', $prestasi)
+        $record = Prestasi::query()->whereKey($prestasi)
             ->where('created_by', $userId)
             ->first();
 
@@ -270,6 +271,7 @@ class PrestasiController extends Controller
                     throw ValidationException::withMessages(['dokumen' => 'Sertakan 1 sampai 5 bukti prestasi.']);
                 }
                 $this->validasiTautan([...$lama->all(), ...array_column($baru, 'url')]);
+                $this->bersihkanFotoSetelahCommit($record);
                 $bukti->whereNotIn('id_bukti_prestasi', $dipertahankan)->delete();
             }
 
@@ -318,8 +320,7 @@ class PrestasiController extends Controller
     {
         $userId = $request->user()?->getKey() ?? auth()->id();
 
-        $record = DB::table('prestasi')
-            ->where('id_prestasi', $prestasi)
+        $record = Prestasi::query()->whereKey($prestasi)
             ->where('created_by', $userId)
             ->first();
 
@@ -332,6 +333,7 @@ class PrestasiController extends Controller
 
         DB::beginTransaction();
         try {
+            $this->bersihkanFotoSetelahCommit($record);
             DB::table('anggota_kegiatan')->where('id_prestasi', $prestasi)->delete();
             DB::table('bukti_prestasi')->where('id_prestasi', $prestasi)->delete();
             DB::table('prestasi')->where('id_prestasi', $prestasi)->delete();
@@ -367,6 +369,14 @@ class PrestasiController extends Controller
         $kunci = array_map([TautanBukti::class, 'kunci'], $tautan);
         if (count($kunci) !== count(array_unique($kunci))) {
             throw ValidationException::withMessages(['dokumen' => 'Tautan dokumen tidak boleh duplikat.']);
+        }
+    }
+
+    private function bersihkanFotoSetelahCommit(Prestasi $record): void
+    {
+        $paths = PrestasiPhotoStorage::localPaths($record);
+        if ($paths !== []) {
+            DB::afterCommit(fn () => PrestasiPhotoStorage::deleteUnreferenced($paths));
         }
     }
 }

@@ -391,4 +391,20 @@ class MahasiswaPrestasiDriveLinkTest extends TestCase
         $this->postJson($api, $data)->assertCreated();
         $this->post(route('mahasiswa.prestasi.simpan'), $data)->assertSessionHasNoErrors();
     }
+
+    public function test_api_membersihkan_foto_lama_hanya_setelah_referensi_terakhir_hilang(): void
+    {
+        Storage::fake('public');
+        $this->actingAs(User::firstOrFail(), 'sanctum');
+        $api = '/api/v1/mahasiswa/prestasi';
+        $data = $this->dataPrestasi([['url' => 'https://1drv.ms/bukti', 'jenis' => 'Foto']]);
+        $satu = $this->postJson($api, $data)->assertCreated()->json('id_prestasi');
+        $dua = $this->postJson($api, $data)->assertCreated()->json('id_prestasi');
+        $path = UploadedFile::fake()->image('lama.jpg')->store('bukti-prestasi', 'public');
+        DB::table('bukti_prestasi')->whereIn('id_prestasi', [$satu, $dua])->update(['link' => $path]);
+        $this->deleteJson($api.'/'.$satu)->assertOk();
+        Storage::disk('public')->assertExists($path);
+        $this->putJson($api.'/'.$dua, $data)->assertOk();
+        Storage::disk('public')->assertMissing($path);
+    }
 }
