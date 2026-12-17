@@ -3,6 +3,7 @@
 namespace App\BackendKel2\Prestasi;
 
 use App\Http\Controllers\Controller;
+use App\Models\Kegiatan;
 use App\Support\TingkatPrestasi;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -84,7 +85,7 @@ class PrestasiController extends Controller
 
         $request->validate([
             'sumber' => 'required|in:sebelumnya,mandiri',
-            'id_kegiatan' => 'required_if:sumber,sebelumnya',
+            'id_kegiatan' => 'exclude_unless:sumber,sebelumnya|required|integer|min:1',
             'kegiatan' => 'required_if:sumber,sebelumnya',
             'nama_lomba' => 'required|string|max:255',
             'penyelenggara' => 'required|string|max:150',
@@ -112,35 +113,7 @@ class PrestasiController extends Controller
             ],
         ]);
 
-        if ($request->sumber === 'sebelumnya') {
-            $kegiatanMilikUser = DB::table('kegiatan')
-                ->where('id_kegiatan', $request->id_kegiatan)
-                ->where(function ($query) use ($userId) {
-                    $query->where('id_user', $userId)
-                        ->orWhereExists(function ($sub) use ($userId) {
-                            $sub->select(DB::raw(1))
-                                ->from('anggota_kegiatan')
-                                ->whereColumn('anggota_kegiatan.id_kegiatan', 'kegiatan.id_kegiatan')
-                                ->where('anggota_kegiatan.id_user', $userId);
-                        });
-                })
-                ->exists();
-
-            $statusTerakhir = DB::table('timeline')
-                ->where('id_kegiatan', $request->id_kegiatan)
-                ->orderByDesc('tanggal_status')
-                ->orderByDesc('id_timeline')
-                ->value('status');
-
-            if (! $kegiatanMilikUser || ! in_array(strtolower((string) $statusTerakhir), ['diterima', 'selesai'], true)) {
-                if ($request->expectsJson() || $request->is('api/*')) {
-                }
-
-                return back()->withInput()->withErrors([
-                    'kegiatan' => 'Kegiatan yang dipilih tidak valid, belum diterima, atau belum selesai.',
-                ]);
-            }
-        }
+        $this->validasiKegiatan($request);
 
         DB::beginTransaction();
         try {
@@ -229,7 +202,7 @@ class PrestasiController extends Controller
 
         $request->validate([
             'sumber' => 'required|in:sebelumnya,mandiri',
-            'id_kegiatan' => 'required_if:sumber,sebelumnya',
+            'id_kegiatan' => 'exclude_unless:sumber,sebelumnya|required|integer|min:1',
             'kegiatan' => 'required_if:sumber,sebelumnya',
             'nama_lomba' => 'required|string|max:255',
             'penyelenggara' => 'required|string|max:150',
@@ -262,24 +235,7 @@ class PrestasiController extends Controller
             'dokumen_pertahankan.*' => 'integer',
         ]);
 
-        if ($request->sumber === 'sebelumnya') {
-            $kegiatanMilikUser = DB::table('kegiatan')
-                ->where('id_kegiatan', $request->id_kegiatan)
-                ->where('id_user', $userId)
-                ->exists();
-
-            $statusTerakhir = DB::table('timeline')
-                ->where('id_kegiatan', $request->id_kegiatan)
-                ->orderByDesc('tanggal_status')
-                ->value('status');
-
-            if (! $kegiatanMilikUser || strtolower((string) $statusTerakhir) !== 'diterima') {
-                return response()->json([
-                    'message' => 'Kegiatan yang dipilih tidak valid atau belum diterima.',
-                    'errors' => ['kegiatan' => ['Kegiatan yang dipilih tidak valid atau belum diterima.']],
-                ], 422);
-            }
-        }
+        $this->validasiKegiatan($request);
 
         DB::beginTransaction();
         try {
@@ -387,6 +343,16 @@ class PrestasiController extends Controller
                 'status' => 'error',
                 'message' => 'Gagal menghapus data: '.$e->getMessage(),
             ], 500);
+        }
+    }
+
+    private function validasiKegiatan(Request $request): void
+    {
+        if ($request->sumber === 'sebelumnya'
+            && ! Kegiatan::untukPrestasi($request->user())->whereKey($request->integer('id_kegiatan'))->exists()) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'kegiatan' => 'Pilih kegiatan yang sudah diterima dan Anda ikuti.',
+            ]);
         }
     }
 }

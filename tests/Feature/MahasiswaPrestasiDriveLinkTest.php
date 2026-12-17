@@ -313,4 +313,24 @@ class MahasiswaPrestasiDriveLinkTest extends TestCase
             ->assertRedirect(route('mahasiswa.prestasi.tambah'))
             ->assertSessionHasErrors(['dokumen']);
     }
+
+    public function test_api_memvalidasi_kegiatan_saat_tambah_dan_edit_prestasi_anggota(): void
+    {
+        $this->actingAs(User::firstOrFail(), 'sanctum');
+        $pemilik = User::factory()->create(['id_role' => 4]);
+        $jenis = DB::table('jenis_kegiatan')->where('nama_jenis_kegiatan', 'Kegiatan Mahasiswa')->value('id_jenis_kegiatan')
+            ?? DB::table('jenis_kegiatan')->insertGetId(['nama_jenis_kegiatan' => 'Kegiatan Mahasiswa'], 'id_jenis_kegiatan');
+        $kategori = DB::table('kategori')->insertGetId(['id_jenis_kegiatan' => $jenis, 'nama_kategori' => 'Lomba'], 'id_kategori');
+        $id = DB::table('kegiatan')->insertGetId(['id_user' => $pemilik->getKey(), 'id_kategori' => $kategori, 'nama_kegiatan' => 'Tim'], 'id_kegiatan');
+        DB::table('anggota_kegiatan')->insert(['id_kegiatan' => $id, 'id_user' => auth()->id(), 'peran' => 'anggota']);
+        $data = $this->dataPrestasi([['url' => 'https://1drv.ms/tim', 'jenis' => 'Foto']]);
+        $data['sumber'] = 'sebelumnya';
+        $data['id_kegiatan'] = $id;
+        $data['kegiatan'] = 'Tim';
+        $api = '/api/v1/mahasiswa/prestasi';
+        $this->postJson($api, $data)->assertUnprocessable()->assertJsonValidationErrors('kegiatan');
+        DB::table('timeline')->insert(['id_kegiatan' => $id, 'status' => 'diterima', 'tanggal_status' => now()]);
+        $prestasi = $this->postJson($api, $data)->assertCreated()->json('id_prestasi');
+        $this->putJson($api.'/'.$prestasi, $data)->assertOk();
+    }
 }
