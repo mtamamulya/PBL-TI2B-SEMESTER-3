@@ -670,10 +670,7 @@ abstract class KegiatanRisetController extends Controller
     private function idPenelitianSebelumnya(mixed $nilai, string $errorKey): int
     {
         $id = is_numeric($nilai) ? (int) $nilai : 0;
-        $ada = $id > 0 && Kegiatan::untukUser(request()->user())
-            ->whereKey($id)
-            ->whereIn('id_kategori', $this->kategoriIds())
-            ->exists();
+        $ada = $id > 0 && Kegiatan::penelitianDosen()->whereKey($id)->exists();
 
         if (! $ada) {
             throw ValidationException::withMessages([$errorKey => 'Pilih penelitian sebelumnya yang tersedia.']);

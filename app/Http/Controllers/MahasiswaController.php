@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Support\ApiException;
 use App\Support\PanggilApiWeb;
 use App\Support\PrestasiPhotoStorage;
+use App\Support\SemesterAkademik;
 use App\Support\TingkatPrestasi;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -52,11 +53,9 @@ class MahasiswaController extends Controller
 
         $angkatan = (string) ($tahunMasuk ?: config('mahasiswa.angkatan', '2024'));
 
-        $periode = class_exists(PeriodeAkademik::class) ? PeriodeAkademik::sekarang() : null;
-        $tahunAktifLabel = $periode ? $periode->label() : '2026/2027 Ganjil';
-        $periodeAktif = $this->parseAcademicPeriod($tahunAktifLabel);
-        $semesterKe = $periode ? $periode->semesterKe($angkatan) : (int) config('mahasiswa.semester', 5);
-        $defaultTahun = explode(' ', $tahunAktifLabel)[0] ?? '2026/2027';
+        $periode = PeriodeAkademik::sekarang();
+        $semesterKe = $periode->semesterKe($angkatan);
+        $defaultTahun = $periode->tahunAkademik;
 
         $mapItem = function (array $item) use ($defaultTahun, $angkatan): array {
             $sks = isset($item['sks'])
@@ -67,10 +66,10 @@ class MahasiswaController extends Controller
                 ? (int) $item['semester']
                 : null;
 
-            $semesterRaw = $item['periode'] ?? $item['jenis_semester'] ?? ($semesterAngka ?? 'Ganjil');
+            $semesterRaw = $item['periode'] ?? $item['jenis_semester'] ?? ($semesterAngka ?? 'Gasal');
             $periodeLabel = is_numeric($semesterRaw)
-                ? (((int) $semesterRaw % 2 === 1) ? 'Ganjil' : 'Genap')
-                : ucfirst(strtolower((string) $semesterRaw));
+                ? (((int) $semesterRaw % 2 === 1) ? 'Gasal' : 'Genap')
+                : SemesterAkademik::label(ucfirst(strtolower((string) $semesterRaw)));
 
             $tingkat = (int) ($item['tingkat'] ?? ($semesterAngka ? ceil($semesterAngka / 2) : 1));
             $kodeMk = trim((string) ($item['kode_mk'] ?? ''));
@@ -94,7 +93,7 @@ class MahasiswaController extends Controller
                 'dosen' => (string) ($item['dosen'] ?? '—'),
                 'semester_ke' => $semesterAngka,
                 'tingkat' => max(1, min(4, $tingkat)),
-                'semester' => in_array($periodeLabel, ['Ganjil', 'Genap'], true) ? $periodeLabel : 'Ganjil',
+                'semester' => in_array($periodeLabel, ['Gasal', 'Genap'], true) ? $periodeLabel : 'Gasal',
                 'tahun' => preg_match('/\d{4}\/\d{4}/', (string) $tahunAkademik, $tahunMatch)
                     ? $tahunMatch[0]
                     : (string) $tahunAkademik,
@@ -153,7 +152,7 @@ class MahasiswaController extends Controller
 
         $filter = [
             'q' => trim((string) $request->query('q')),
-            'semester' => (string) $request->query('semester'),
+            'semester' => SemesterAkademik::label((string) $request->query('semester')),
             'tingkat' => (string) $request->query('tingkat'),
             'tahun' => (string) $request->query('tahun'),
         ];
@@ -181,8 +180,8 @@ class MahasiswaController extends Controller
 
         // Samakan dengan Total Pengajuan milik user jika model/tabel pengajuan tersedia
         $ringkasan = [
-            'tahun_akademik' => $periodeAktif['tahun'],
-            'jenis_semester' => $periodeAktif['semester'],
+            'tahun_akademik' => $periode->tahunAkademik,
+            'jenis_semester' => $periode->semester,
             'sks_tempuh' => $semuaMataKuliah
                 ->filter(fn ($row) => $row['semester_ke'] !== null && (int) $row['semester_ke'] <= (int) $semesterKe)
                 ->sum('sks'),
@@ -203,7 +202,7 @@ class MahasiswaController extends Controller
             'ringkasan' => $ringkasan,
             'kegiatanSelesai' => $data['kegiatan_selesai'],
             'tahunList' => $semua->pluck('tahun')
-                ->merge([$periodeAktif['tahun']])
+                ->merge([$periode->tahunAkademik])
                 ->map(fn ($t) => $ekstrakTahun((string) $t))
                 ->filter()
                 ->unique()
@@ -227,17 +226,6 @@ class MahasiswaController extends Controller
         }
 
         return $items;
-    }
-
-    private function parseAcademicPeriod(string $label): array
-    {
-        preg_match('/\d{4}\/\d{4}/', $label, $yearMatch);
-        preg_match('/ganjil|genap/i', $label, $semesterMatch);
-
-        return [
-            'tahun' => $yearMatch[0] ?? $label,
-            'semester' => isset($semesterMatch[0]) ? ucfirst(strtolower($semesterMatch[0])) : 'Ganjil',
-        ];
     }
 
     private function penempatanMahasiswa(?Mahasiswa $mahasiswa): ?object
@@ -264,7 +252,7 @@ class MahasiswaController extends Controller
 
         $filter = [
             'q' => trim((string) $request->query('q')),
-            'semester' => (string) $request->query('semester'),
+            'semester' => SemesterAkademik::label((string) $request->query('semester')),
             'tingkat' => (string) $request->query('tingkat'),
             'tahun' => (string) $request->query('tahun'),
         ];
@@ -283,15 +271,12 @@ class MahasiswaController extends Controller
 
         $angkatan = (string) ($tahunMasuk ?: config('mahasiswa.angkatan', '2024'));
 
-        $periodeAktif = class_exists(PeriodeAkademik::class)
-            ? PeriodeAkademik::sekarang()
-            : null;
+        $periodeAktif = PeriodeAkademik::sekarang();
+        $tahunAktifLabel = $periodeAktif->label();
+        $semesterKe = $periodeAktif->semesterKe($angkatan);
+        $defaultTahun = $periodeAktif->tahunAkademik;
 
-        $tahunAktifLabel = $periodeAktif ? $periodeAktif->label() : '2026/2027 Ganjil';
-        $semesterKe = $periodeAktif ? $periodeAktif->semesterKe($angkatan) : (int) config('mahasiswa.semester', 5);
-        $defaultTahun = explode(' ', $tahunAktifLabel)[0] ?? '2026/2027';
-
-        $mapItem = function (array $item, string $defaultTahunLabel) use ($defaultTahun, $angkatan): array {
+        $mapItem = function (array $item) use ($defaultTahun, $angkatan): array {
             $sks = isset($item['sks'])
                 ? (int) $item['sks']
                 : ((int) ($item['sks_teori'] ?? 0) + (int) ($item['sks_praktik'] ?? 0));
@@ -300,10 +285,10 @@ class MahasiswaController extends Controller
                 ? (int) $item['semester']
                 : null;
 
-            $semesterRaw = $item['periode'] ?? $item['jenis_semester'] ?? ($semesterAngka ?? 'Ganjil');
+            $semesterRaw = $item['periode'] ?? $item['jenis_semester'] ?? ($semesterAngka ?? 'Gasal');
             $periode = is_numeric($semesterRaw)
-                ? (((int) $semesterRaw % 2 === 1) ? 'Ganjil' : 'Genap')
-                : ucfirst(strtolower((string) $semesterRaw));
+                ? (((int) $semesterRaw % 2 === 1) ? 'Gasal' : 'Genap')
+                : SemesterAkademik::label(ucfirst(strtolower((string) $semesterRaw)));
 
             $tingkat = (int) ($item['tingkat'] ?? ($semesterAngka ? ceil($semesterAngka / 2) : 1));
             $kodeMk = trim((string) ($item['kode_mk'] ?? ''));
@@ -331,7 +316,7 @@ class MahasiswaController extends Controller
                 'mk' => $kodeMk !== '' ? "{$kodeMk} - {$namaMk}" : $namaMk,
                 'semester_ke' => $semesterAngka,
                 'tingkat' => max(1, min(4, $tingkat)),
-                'periode' => in_array($periode, ['Ganjil', 'Genap'], true) ? $periode : 'Ganjil',
+                'periode' => in_array($periode, ['Gasal', 'Genap'], true) ? $periode : 'Gasal',
                 'tahun' => $tahunBersih,
                 'sks' => $sks > 0 ? $sks : null,
             ];
@@ -359,7 +344,7 @@ class MahasiswaController extends Controller
             try {
                 $rawItems = $this->fetchMataKuliahApi($path, $params);
                 $mappedItems = collect($rawItems)
-                    ->map(fn ($item) => $mapItem((array) $item, $tahunAktifLabel))
+                    ->map(fn ($item) => $mapItem((array) $item))
                     ->values();
 
                 if ($tab === 'berjalan') {

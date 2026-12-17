@@ -2,19 +2,20 @@
 
 namespace App\BackendKel2\Akademik;
 
+use App\Support\SemesterAkademik;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 
 class PeriodeAkademik
 {
-    protected $tahunAkademik;
+    public readonly string $tahunAkademik;
 
-    protected $semester;
+    public readonly string $semester;
 
-    public function __construct($tahunAkademik, $semester = 'Ganjil')
+    public function __construct(string $tahunAkademik, string $semester = 'Gasal')
     {
-        $this->tahunAkademik = $tahunAkademik; // Contoh: "2026/2027" atau dari database
-        $this->semester = $semester;         // "Ganjil" atau "Genap"
+        $this->tahunAkademik = $tahunAkademik;
+        $this->semester = SemesterAkademik::label($semester);
     }
 
     /**
@@ -24,46 +25,16 @@ class PeriodeAkademik
      */
     public static function sekarang()
     {
-        // Cek data aktif dari database tabel 'tahun_akademik'
-        $aktif = DB::table('tahun_akademik')->where('status', true)->first();
+        $label = DB::table('tahun_akademik')->where('status', true)
+            ->orderByDesc('id_tahun_akademik')->value('tahun_akademik');
+        $term = SemesterAkademik::parse((string) $label) ?? SemesterAkademik::berjalan();
+        $tahun = $term['tahun_awal'];
 
-        if ($aktif) {
-            // Asumsi format string di DB: "Ganjil 2026/2027" atau "2026/2027 Ganjil"
-            // Kita pisahkan teksnya secara fleksibel
-            $teks = $aktif->tahun_akademik;
-            if (str_contains(strtolower($teks), 'ganjil')) {
-                $semester = 'Ganjil';
-                $tahun = trim(str_ireplace('ganjil', '', $teks));
-            } elseif (str_contains(strtolower($teks), 'genap')) {
-                $semester = 'Genap';
-                $tahun = trim(str_ireplace('genap', '', $teks));
-            } else {
-                $semester = 'Ganjil';
-                $tahun = $teks;
-            }
-
-            return new static($tahun, $semester);
-        }
-
-        // Fallback otomatis berdasarkan bulan berjalan (jika tabel belum di-seed)
-        $now = Carbon::now();
-        $year = $now->year;
-        $month = $now->month;
-
-        // Asumsi: Ganjil mulai Agustus (8), Genap mulai Februari (2)
-        if ($month >= 8 || $month <= 1) {
-            $tahunAkademik = ($month <= 1) ? ($year - 1).'/'.$year : $year.'/'.($year + 1);
-
-            return new static($tahunAkademik, 'Ganjil');
-        } else {
-            $tahunAkademik = ($year - 1).'/'.$year;
-
-            return new static($tahunAkademik, 'Genap');
-        }
+        return new static($tahun.'/'.($tahun + 1), $term['jenis'] === 'genap' ? 'Genap' : 'Gasal');
     }
 
     /**
-     * Mengembalikan label lengkap, contoh: "2026/2027 Ganjil"
+     * Mengembalikan label lengkap, contoh: "2026/2027 Gasal"
      */
     public function label()
     {
@@ -72,18 +43,14 @@ class PeriodeAkademik
 
     /**
      * Menghitung semester ke berapa suatu angkatan saat ini.
-     * Contoh: Angkatan 2024 pada periode Ganjil 2026/2027 adalah semester 5.
+     * Contoh: Angkatan 2024 pada periode Gasal 2026/2027 adalah semester 5.
      */
     public function semesterKe($angkatan)
     {
-        [$tahunMulai] = explode('/', $this->tahunAkademik);
-        $selisihTahun = intval($tahunMulai) - intval($angkatan);
-
-        if ($this->semester === 'Ganjil') {
-            return ($selisihTahun * 2) + 1;
-        } else {
-            return ($selisihTahun * 2) + 2;
-        }
+        return SemesterAkademik::semester((int) $angkatan, [
+            'tahun_awal' => (int) $this->tahunAkademik,
+            'jenis' => $this->semester === 'Genap' ? 'genap' : 'ganjil',
+        ]);
     }
 
     /**
@@ -92,7 +59,7 @@ class PeriodeAkademik
     public function mulai()
     {
         [$tahunMulai] = explode('/', $this->tahunAkademik);
-        if ($this->semester === 'Ganjil') {
+        if ($this->semester === 'Gasal') {
             return Carbon::createFromDate($tahunMulai, 8, 1)->startOfDay(); // 1 Agustus
         } else {
             [, $tahunSelesai] = explode('/', $this->tahunAkademik);
@@ -107,7 +74,7 @@ class PeriodeAkademik
     public function selesai()
     {
         [, $tahunSelesai] = explode('/', $this->tahunAkademik);
-        if ($this->semester === 'Ganjil') {
+        if ($this->semester === 'Gasal') {
             return Carbon::createFromDate($tahunSelesai, 1, 31)->endOfDay(); // 31 Januari
         } else {
             return Carbon::createFromDate($tahunSelesai, 7, 31)->endOfDay(); // 31 Juli
@@ -119,6 +86,6 @@ class PeriodeAkademik
      */
     public static function daftarTahun()
     {
-        return DB::table('tahun_akademik')->pluck('tahun_akademik');
+        return DB::table('tahun_akademik')->pluck('tahun_akademik')->map(SemesterAkademik::label(...));
     }
 }

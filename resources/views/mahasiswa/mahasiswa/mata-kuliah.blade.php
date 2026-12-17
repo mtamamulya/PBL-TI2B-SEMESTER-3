@@ -34,7 +34,7 @@
     $tingkatOpsi = [1 => 'Tingkat 1', 2 => 'Tingkat 2', 3 => 'Tingkat 3', 4 => 'Tingkat 4'];
     $tahunOptions = array_combine($tahunList, $tahunList) ?: [];
     $selects = [
-        ['semester', 'Semua Semester', ['Ganjil' => 'Ganjil', 'Genap' => 'Genap']],
+        ['semester', 'Semua Semester', ['Gasal' => 'Gasal', 'Genap' => 'Genap']],
         ['tingkat', 'Semua Tingkat', $tingkatOpsi],
         ['tahun', 'Tahun Akademik', $tahunOptions],
     ];
