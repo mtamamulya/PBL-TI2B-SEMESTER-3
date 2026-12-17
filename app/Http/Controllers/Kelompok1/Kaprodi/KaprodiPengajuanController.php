@@ -3,10 +3,10 @@
 namespace App\Http\Controllers\Kelompok1\Kaprodi;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Kelompok1\AdminKaprodi\DaftarPengajuan;
 use App\Repositories\SuratPersetujuanStore;
 use App\Repositories\TandaTanganStore;
 use App\Support\ApiException;
-use App\Support\PanggilApiWeb;
 use App\Support\SuratPersetujuan;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Storage;
  */
 class KaprodiPengajuanController extends Controller
 {
-    use PanggilApiWeb;
+    use DaftarPengajuan;
 
     public function __construct(
         private SuratPersetujuanStore $surat,
@@ -27,20 +27,22 @@ class KaprodiPengajuanController extends Controller
     /** Daftar: semua pengajuan yang pernah dikirim admin ke kaprodi */
     public function index(Request $request)
     {
-        $sorot = filter_var($request->query('sorot'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: null;
-        $hasil = $this->apiGet('/kaprodi/pengajuan', [
-            'per_page' => 100,
-            ...($sorot ? ['sorot' => $sorot] : []),
-        ]);
-        $rows = array_map(fn (array $r) => $this->bentukBaris($r), $hasil['data'] ?? []);
-
-        return view('kaprodi.pengajuan', compact('rows', 'sorot'));
+        return view('kaprodi.pengajuan', $this->daftarPengajuan($request, 'kaprodi'));
     }
 
     /** Detail + pratinjau surat + tombol tanda tangan */
     public function show(string $id)
     {
-        $p = $this->apiGet("/kaprodi/pengajuan/{$id}")['data'] ?? [];
+        try {
+            $p = $this->apiGet("/kaprodi/pengajuan/{$id}")['data'] ?? [];
+        } catch (ApiException $e) {
+            if (in_array($e->getStatusCode(), [401, 403, 404], true)) {
+                throw $e;
+            }
+
+            return redirect()->route('kaprodi.pengajuan')
+                ->with('error', 'Detail pengajuan gagal dimuat. Silakan buka kembali pengajuan.');
+        }
         $snap = $this->surat->find($id);
 
         $statusRaw = $p['status'] ?? 'direview';
@@ -116,36 +118,39 @@ class KaprodiPengajuanController extends Controller
             'catatan.max' => 'Catatan maksimal 1000 karakter.',
         ]);
 
-        if ($data['aksi'] === 'setujui') {
-            try {
-                $respons = $this->apiPost("/kaprodi/pengajuan/{$id}/keputusan", [
-                    'aksi' => 'setujui',
-                ]);
-            } catch (ApiException $e) {
-                if ($e->getStatusCode() < 500) {
-                    throw $e;
-                }
-
-                return redirect()->route('kaprodi.pengajuan.show', $id)->withErrors([
-                    'aksi' => $e->errors['aksi'][0] ?? 'Status persetujuan belum dapat dipastikan. Periksa status pengajuan sebelum mencoba lagi.',
-                ]);
-            }
-
-            return redirect()
-                ->route('kaprodi.pengajuan.show', $id)
-                ->with('success', $respons['message'] ?? 'Surat berhasil ditandatangani dan pengajuan disetujui.');
+        $setujui = $data['aksi'] === 'setujui';
+        $payload = ['aksi' => $data['aksi']];
+        if (! $setujui) {
+            $payload['catatan_revisi'] = trim((string) $data['catatan']);
         }
 
-        $respons = $this->apiPost("/kaprodi/pengajuan/{$id}/keputusan", [
-            'aksi' => $data['aksi'],
-            'catatan_revisi' => trim((string) ($data['catatan'] ?? '')),
-        ]);
+        try {
+            $respons = $this->apiPost("/kaprodi/pengajuan/{$id}/keputusan", $payload);
+        } catch (ApiException $e) {
+            if ($e->getStatusCode() === 409) {
+                return redirect()->route('kaprodi.pengajuan.show', $id)
+                    ->with('error', $e->getMessage());
+            }
+            if ($e->getStatusCode() < 500) {
+                throw $e;
+            }
 
-        $this->surat->delete($id);
+            $pesan = 'Keputusan belum dapat dipastikan. Periksa status pengajuan sebelum mencoba lagi.';
+
+            return redirect()->route('kaprodi.pengajuan.show', $id)->withErrors([
+                'aksi' => $e->errors['aksi'][0] ?? $pesan,
+            ]);
+        }
+
+        if (! $setujui) {
+            $this->surat->delete($id);
+        }
+
+        $pesan = $setujui ? 'Surat berhasil ditandatangani dan pengajuan disetujui.' : 'Keputusan Kaprodi berhasil disimpan.';
 
         return redirect()
             ->route('kaprodi.pengajuan.show', $id)
-            ->with('success', $respons['message'] ?? 'Keputusan Kaprodi berhasil disimpan.');
+            ->with('success', $respons['message'] ?? $pesan);
     }
 
     /** Gambar tanda tangan pada surat yang SUDAH ditandatangani */
@@ -165,44 +170,6 @@ class KaprodiPengajuanController extends Controller
     }
 
     /* ---------- bantu ---------- */
-
-    private function bentukBaris(array $r): array
-    {
-        $rawDate = $r['tanggal_mulai'] ?? ($r['tanggal_status'] ?? null);
-        $tanggalIndo = '-';
-        $semester = '';
-
-        if ($rawDate) {
-            $dt = Carbon::parse($rawDate);
-            $tanggalIndo = $dt->locale('id')->translatedFormat('j F Y');
-            $semester = ($dt->month >= 3 && $dt->month <= 8) ? 'Genap' : 'Ganjil';
-        }
-
-        return [
-            'id' => $r['id_kegiatan'],
-            'nama' => $r['nama_kegiatan'] ?? '-',
-            'kategori' => $r['kategori'] ?? '-',
-            'pengaju' => $r['pengaju']['nama'] ?? '-',
-            'tanggal' => $tanggalIndo,
-            'raw_date' => $rawDate,
-            'status' => $this->labelStatus($r['status'] ?? 'direview'),
-            'semester' => $semester,
-            'jenis_pengaju' => $r['pengaju']['jenis_pengaju'] ?? 'Mahasiswa',
-        ];
-    }
-
-    private function labelStatus(string $status): string
-    {
-        return match ($status) {
-            'direview' => 'Menunggu Tanda Tangan',
-            'diterima' => 'Menunggu Diselesaikan',
-            'selesai' => 'Selesai',
-            'direvisi' => 'Direvisi',
-            'ditolak' => 'Ditolak',
-            'diajukan' => 'Diajukan',
-            default => ucfirst($status),
-        };
-    }
 
     private function susunAnggota(array $p): array
     {

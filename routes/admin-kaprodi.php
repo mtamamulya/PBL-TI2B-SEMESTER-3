@@ -49,6 +49,7 @@ use App\Http\Controllers\Kelompok1\Kaprodi\KaprodiTandaTanganController;
 use App\Http\Controllers\Kelompok1\Landing\LandingKel1AkreditasiController;
 use App\Http\Controllers\Kelompok1\Landing\LandingKel1BeritaController;
 use App\Http\Controllers\Kelompok1\Landing\LandingKel1FasilitasController;
+use App\Http\Controllers\Kelompok1\Landing\LandingKel1FotoDosenController;
 use App\Http\Controllers\Kelompok1\Landing\LandingKel1KurikulumController;
 use App\Http\Controllers\Kelompok1\Landing\LandingKel1MataKuliahController;
 use App\Http\Controllers\Kelompok1\Landing\LandingKel1PrestasiController;
@@ -58,6 +59,7 @@ use App\Http\Middleware\KaprodiOnly;
 use Illuminate\Support\Facades\Route;
 
 // ---------- Publik ----------
+Route::get('/dosen-publik/{id}/foto', LandingKel1FotoDosenController::class)->whereNumber('id')->name('publik.dosen.foto');
 Route::get('/mata-kuliah', [LandingKel1MataKuliahController::class, 'index'])->name('mata-kuliah');
 Route::get('/mata-kuliah/data', [LandingKel1MataKuliahController::class, 'data'])->name('mata-kuliah.data');
 Route::get('/akreditasi', [LandingKel1AkreditasiController::class, 'index'])->name('akreditasi');
@@ -121,6 +123,9 @@ Route::prefix('admin')->middleware(AdminOnly::class)->group(function () use ($ru
     Route::get('/kurikulum/mata-kuliah', [AdminMataKuliahController::class, 'index'])->name('admin.kurikulum.mata-kuliah');
     Route::get('kurikulum/mata-kuliah/tambah', [AdminMataKuliahController::class, 'create'])->name('admin.kurikulum.mata-kuliah.create');
     Route::post('kurikulum/mata-kuliah', [AdminMataKuliahController::class, 'store'])->name('admin.kurikulum.mata-kuliah.store');
+    Route::get('kurikulum/mata-kuliah/{id}/edit', [AdminMataKuliahController::class, 'edit'])->whereNumber('id')->name('admin.kurikulum.mata-kuliah.edit');
+    Route::put('kurikulum/mata-kuliah/{id}', [AdminMataKuliahController::class, 'update'])->whereNumber('id')->name('admin.kurikulum.mata-kuliah.update');
+    Route::delete('kurikulum/mata-kuliah/{id}', [AdminMataKuliahController::class, 'destroy'])->whereNumber('id')->name('admin.kurikulum.mata-kuliah.destroy');
 
     // Tahun Akademik (Admin: daftar, tambah dan aktivasi)
     Route::get('/kurikulum/tahun-akademik', [AdminKaprodiTahunAkademikController::class, 'index'])
@@ -194,6 +199,7 @@ Route::prefix('admin')->middleware(AdminOnly::class)->group(function () use ($ru
     Route::get('/kegiatan/prodi/{id}', [AdminKegiatanDetailShowController::class, 'show'])->defaults('jenis', 'prodi')->name('admin.kegiatan.prodi.detail.show');
     Route::delete('/kegiatan/dosen/{id}', [AdminKaprodiKegiatanHapusController::class, 'dosen'])->name('admin.kegiatan.dosen.destroy');
     Route::delete('/kegiatan/mahasiswa/{id}', [AdminKaprodiKegiatanHapusController::class, 'mahasiswa'])->name('admin.kegiatan.mahasiswa.destroy');
+    Route::delete('/kegiatan/prodi/{id}', [AdminKaprodiKegiatanHapusController::class, 'prodi'])->whereNumber('id')->name('admin.kegiatan.prodi.destroy');
     // Jenis Dokumen
     Route::get('/kegiatan/jenis-dokumen', [AdminJenisDokumenController::class, 'index'])->name('admin.kegiatan.jenis-dokumen');
     Route::post('/kegiatan/jenis-dokumen', [AdminJenisDokumenController::class, 'store'])->name('admin.kegiatan.jenis-dokumen.store');
@@ -423,6 +429,7 @@ Route::prefix('kaprodi')->middleware(KaprodiOnly::class)->group(function () use 
 
     Route::delete('/kegiatan/dosen/{id}', [AdminKaprodiKegiatanHapusController::class, 'dosen'])->name('kaprodi.kegiatan.dosen.destroy');
     Route::delete('/kegiatan/mahasiswa/{id}', [AdminKaprodiKegiatanHapusController::class, 'mahasiswa'])->name('kaprodi.kegiatan.mahasiswa.destroy');
+    Route::delete('/kegiatan/prodi/{id}', [AdminKaprodiKegiatanHapusController::class, 'prodi'])->whereNumber('id')->name('kaprodi.kegiatan.prodi.destroy');
 
     Route::get('/pengajuan', [KaprodiPengajuanController::class, 'index'])->name('kaprodi.pengajuan');
     Route::get('/pengajuan/{id}', [KaprodiPengajuanController::class, 'show'])->name('kaprodi.pengajuan.show');

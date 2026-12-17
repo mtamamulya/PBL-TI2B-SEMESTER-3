@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Kelompok1\Admin;
 use App\BackendKel1\Berita\BeritaController;
 use App\Http\Controllers\Controller;
 use App\Support\ApiClient;
+use App\Support\ApiException;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 
@@ -172,7 +173,15 @@ class AdminBeritaController extends Controller
 
     public function tinjau(Request $request, string $id)
     {
-        $hasil = ApiClient::pengguna()->patch('/berita/'.$id.'/tinjau', $request->only(['aksi', 'catatan_revisi']));
+        try {
+            $hasil = ApiClient::pengguna()->patch('/berita/'.$id.'/tinjau', $request->only(['aksi', 'catatan_revisi']));
+        } catch (ApiException $e) {
+            if ($e->getStatusCode() !== 409) {
+                throw $e;
+            }
+
+            return redirect()->route('admin.berita.show', $id)->with('error', $e->getMessage());
+        }
 
         return redirect()->route('admin.berita')->with('status', $hasil['message'] ?? 'Tinjauan berita berhasil disimpan.');
     }

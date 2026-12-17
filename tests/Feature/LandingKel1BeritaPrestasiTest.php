@@ -11,6 +11,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 class LandingKel1BeritaPrestasiTest extends TestCase
@@ -90,7 +91,24 @@ class LandingKel1BeritaPrestasiTest extends TestCase
             ->assertSee('Foto dokumentasi Prestasi dengan foto');
     }
 
-    public function test_uploaded_photo_is_shown_on_home_and_prestasi_index(): void
+    #[TestWith([null, null])]
+    #[TestWith([
+        'https://drive.google.com/file/d/contoh-foto/view?resourcekey=0-contoh',
+        'https://drive.usercontent.google.com/download?id=contoh-foto&export=download&resourcekey=0-contoh',
+    ])]
+    #[TestWith([
+        'https://kampus-my.sharepoint.com/:i:/g/personal/akun_kampus/contoh-foto?e=token-uji',
+        'https://kampus-my.sharepoint.com/:i:/g/personal/akun_kampus/contoh-foto?e=token-uji&download=1',
+    ])]
+    #[TestWith([
+        'https://1drv.ms/i/s!contoh-foto?e=token-uji#preview',
+        'https://1drv.ms/i/s!contoh-foto?e=token-uji&download=1',
+    ])]
+    #[TestWith([
+        'https://onedrive.live.com/embed?resid=CONTOH%21123&authkey=%21izin-uji',
+        'https://onedrive.live.com/download?resid=CONTOH%21123&authkey=%21izin-uji&download=1',
+    ])]
+    public function test_foto_prestasi_tampil_di_beranda_daftar_dan_detail(?string $tautanFoto, ?string $urlFoto): void
     {
         $this->seed(DatabaseSeeder::class);
         $this->withoutVite();
@@ -118,20 +136,49 @@ class LandingKel1BeritaPrestasiTest extends TestCase
         $jenis = JenisDokumen::firstOrCreate([
             'nama_jenis_dokumen' => 'Dokumentasi kegiatan',
         ]);
-        $path = UploadedFile::fake()->image('foto-kartu.jpg')->store('bukti-prestasi', 'public');
+        $pdf = 'https://drive.google.com/file/d/contoh-sertifikat/view';
+        $sertifikat = JenisDokumen::firstOrCreate(['nama_jenis_dokumen' => 'Sertifikat']);
+        $prestasi->buktiPrestasi()->create([
+            'id_jenis_dokumen' => $sertifikat->getKey(),
+            'link' => $pdf,
+            'nama_file' => 'Sertifikat',
+        ]);
+
+        $pdfOneDrive = 'https://kampus-my.sharepoint.com/:b:/g/personal/akun_kampus/contoh-pdf?e=token-uji';
+        $prestasi->buktiPrestasi()->create([
+            'id_jenis_dokumen' => $jenis->getKey(),
+            'link' => $pdfOneDrive,
+            'nama_file' => 'Dokumentasi kegiatan',
+        ]);
+
+        $path = $tautanFoto ?? UploadedFile::fake()->image('foto-kartu.jpg')->store('bukti-prestasi', 'public');
         $prestasi->buktiPrestasi()->create([
             'id_jenis_dokumen' => $jenis->getKey(),
             'link' => $path,
-            'nama_file' => 'foto-kartu.jpg',
+            'nama_file' => $tautanFoto ? 'Dokumentasi kegiatan' : 'foto-kartu.jpg',
         ]);
-        $photoUrl = Storage::disk('public')->url($path);
+        $photoUrl = $urlFoto ?? Storage::disk('public')->url($path);
+        $fallback = "onerror=\"this.hidden = true; this.nextElementSibling.classList.remove('hidden');\"";
 
         $this->get(route('home'))
             ->assertOk()
-            ->assertSee($photoUrl, false);
+            ->assertSee($photoUrl)
+            ->assertSee($fallback, false)
+            ->assertDontSee('download?id=contoh-sertifikat');
 
         $this->get(route('publik.prestasi.index'))
             ->assertOk()
-            ->assertSee($photoUrl, false);
+            ->assertSee($photoUrl)
+            ->assertSee('x-on:error="item.img = null"', false)
+            ->assertDontSee('download?id=contoh-sertifikat');
+
+        $this->get(route('publik.prestasi.show', $prestasi->getKey()))
+            ->assertOk()
+            ->assertSee($photoUrl)
+            ->assertSee($pdf)
+            ->assertSee($pdfOneDrive)
+            ->assertSee($fallback, false)
+            ->assertDontSee($pdfOneDrive.'&download=1')
+            ->assertDontSee('download?id=contoh-sertifikat');
     }
 }

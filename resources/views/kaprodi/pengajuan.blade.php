@@ -8,7 +8,7 @@
 @section('title', 'Pengajuan Kegiatan')
 
 @php
-    $tabs = ['Semua', 'Diajukan', 'Direvisi', 'Disetujui'];
+    $tabs = ['Semua', 'Menunggu Tanda Tangan', 'Direvisi', 'Disetujui', 'Ditolak'];
     $selectCls = 'h-10 w-full appearance-none rounded-lg border border-[#E8E8EC] bg-white px-4 pr-10 text-base text-[#2E2E2E] outline-none focus:border-[#2277FF] cursor-pointer';
     $chev = '<svg class="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-[#1C2024]" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6l6 -6" /></svg>';
 @endphp
@@ -116,6 +116,8 @@
         <x-admin.breadcrumb :items="[['Dashboard', 'kaprodi.dashboard'], ['Pengajuan Kegiatan']]" />
     </div>
 
+    @include('admin-kaprodi.galat-kegiatan', ['daftar' => 'Daftar pengajuan'])
+
     @if (session('success'))
         <div class="rounded-md border border-[#D6EDB5] bg-[#E6F3D3] px-4 py-3 text-sm text-[#4C7D08]" role="status" data-success-banner>{{ session('success') }}</div>
     @endif
@@ -203,14 +205,6 @@
     // Nilai filter (tab status + 2 dropdown), dicek dari data asli baris
     var filter = { tab: 'Semua', semester: '', jenis: '' };
 
-    // Pengajuan yang belum ditandatangani kaprodi ikut masuk tab "Diajukan"
-    var DIAJUKAN = ['Diajukan', 'Menunggu Tanda Tangan'];
-    function cocokTab(status) {
-        if (filter.tab === 'Semua') return true;
-        if (filter.tab === 'Diajukan') return DIAJUKAN.indexOf(status) !== -1;
-        return status === filter.tab;
-    }
-
     function esc(s) {
         return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
             return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
@@ -235,7 +229,7 @@
     /* ---------- Filter tab status + semester + jenis pengaju (didaftarkan SEBELUM tabel dibuat) ---------- */
     DataTable.ext.search.push(function (settings, searchData, dataIndex, r) {
         if (settings.nTable.id !== 'tabel') return true;
-        return cocokTab(r.status) &&
+        return (filter.tab === 'Semua' || r.status === filter.tab) &&
                (!filter.semester || r.semester === filter.semester) &&
                (!filter.jenis || r.jenis_pengaju === filter.jenis);
     });
@@ -287,8 +281,8 @@
         layout: { topStart: null, topEnd: null, bottomStart: null, bottomEnd: null, bottom: 'paging' },
         pagingType: 'simple_numbers',
         language: {
-            emptyTable: 'Tidak ada kegiatan.',
-            zeroRecords: 'Tidak ada kegiatan.',
+            emptyTable: @js(empty($apiError) ? 'Tidak ada kegiatan.' : 'Daftar pengajuan gagal dimuat.'),
+            zeroRecords: @js(empty($apiError) ? 'Tidak ada kegiatan.' : 'Daftar pengajuan gagal dimuat.'),
             paginate: { previous: 'Sebelumnya', next: 'Berikutnya' }
         }
     });

@@ -8,13 +8,18 @@ use App\Models\Prodi;
 use App\Models\User;
 use App\Repositories\AkreditasiDbStore;
 use App\Repositories\DosenDbStore;
+use App\Repositories\DosenStore;
 use App\Repositories\KurikulumDbStore;
 use App\Repositories\MahasiswaDbStore;
+use App\Repositories\MahasiswaStore;
 use App\Repositories\MataKuliahDbStore;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -367,6 +372,34 @@ class DbStoreTest extends TestCase
         $this->assertNull($store->find('abc'));
     }
 
+    public function test_detail_mahasiswa_admin_dan_kaprodi_menampilkan_informasi_akademik_yang_sama(): void
+    {
+        config(['api_client.internal' => true, 'api_client.base_url' => 'http://localhost/api/v1']);
+        $this->seed(DatabaseSeeder::class);
+        $this->siapkanAkademik();
+        $store = app(MahasiswaDbStore::class);
+        $this->app->instance(MahasiswaStore::class, $store);
+        $data = $this->dataMahasiswa();
+        $id = $store->create($data)['id'];
+        foreach ([1 => 'admin', 2 => 'kaprodi'] as $role => $peran) {
+            $this->actingAs(User::where('id_role', $role)->firstOrFail());
+            $this->get(route($peran.'.mahasiswa.show', $id))->assertOk()
+                ->assertViewHas('history', $store->riwayatKelas($id))
+                ->assertSeeTextInOrder([
+                    'Angkatan', '2025', 'Program studi', 'Teknologi Rekayasa Komputer',
+                    'Tingkat saat ini', 'Tingkat 2', 'Kelas', 'TI-2B', 'Email akun', $data['email'],
+                    '2026/2027', 'TI-2B',
+                ]);
+        }
+
+        DB::table('enrollment_mahasiswa_tingkat_kelas')->where('id_mahasiswa', $id)->delete();
+
+        $this->get(route('kaprodi.mahasiswa.show', $id))->assertOk()
+            ->assertViewHas('academic', fn ($items) => in_array(['Kelas', '-'], $items, true))
+            ->assertViewHas('history', [])
+            ->assertSeeText('Belum ada riwayat enrollment.');
+    }
+
     public function test_mahasiswa_riwayat_kelas_dan_kegiatan_untuk_halaman_detail(): void
     {
         $this->seed(DatabaseSeeder::class);
@@ -464,5 +497,174 @@ class DbStoreTest extends TestCase
         $this->assertFalse($store->usedByOther('email', $row['email'], $row['id']));
         $this->assertFalse($store->exists('nip', '0000000000'));
         $this->assertNull($store->find('abc'));
+    }
+
+    // ---------- foto publik dosen (landing page) ----------
+
+    private function lewatiBilaFotoPublikBelumDimigrasi(): void
+    {
+        if (! DosenDbStore::adaKolomFotoPublik()) {
+            $this->markTestSkipped('Kolom dosen.foto_publik belum dimigrasi.');
+        }
+    }
+
+    public function test_url_foto_publik_berupa_path_relatif(): void
+    {
+        $this->assertNull(DosenDbStore::urlFotoPublik(null));
+        $this->assertNull(DosenDbStore::urlFotoPublik('   '));
+        $this->assertSame('/storage/foto-dosen-publik/a.jpg', DosenDbStore::urlFotoPublik('foto-dosen-publik/a.jpg'));
+        $this->assertSame('https://contoh.test/a.jpg', DosenDbStore::urlFotoPublik('https://contoh.test/a.jpg'));
+    }
+
+    public function test_dosen_foto_publik_terpisah_dari_foto_profil_dan_landing_hanya_memakai_foto_publik(): void
+    {
+        $this->lewatiBilaFotoPublikBelumDimigrasi();
+        $this->seed(DatabaseSeeder::class);
+        $store = app(DosenDbStore::class);
+
+        $a = $store->create($this->dataDosen(['foto' => 'foto-dosen/profil-a.jpg', 'foto_publik' => 'foto-dosen-publik/a.jpg']));
+        $b = $store->create($this->dataDosen(['foto' => 'foto-dosen/profil-b.jpg']));
+
+        $this->assertSame('foto-dosen/profil-a.jpg', $a['foto']);
+        $this->assertSame('foto-dosen-publik/a.jpg', $a['foto_publik']);
+        $this->assertNull($b['foto_publik']);
+
+        $landing = collect($store->publik());
+        $this->assertSame(route('publik.dosen.foto', $a['id'], false), $landing->firstWhere('id', $a['id'])['foto']);
+        $this->assertNull($landing->firstWhere('id', $b['id'])['foto'], 'foto profil tidak boleh dipakai di landing page');
+    }
+
+    public function test_dosen_update_foto_publik_tidak_mengubah_foto_profil_dan_sebaliknya(): void
+    {
+        $this->lewatiBilaFotoPublikBelumDimigrasi();
+        $this->seed(DatabaseSeeder::class);
+        $store = app(DosenDbStore::class);
+        $row = $store->create($this->dataDosen(['foto' => 'foto-dosen/p.jpg', 'foto_publik' => 'foto-dosen-publik/1.jpg']));
+        $dasar = [
+            'nama' => $row['nama'], 'nip' => $row['nip'], 'status' => 'aktif',
+            'email' => $row['email'], 'role' => 'dosen', 'status_akun' => 'aktif',
+        ];
+
+        $baru = $store->update($row['id'], $dasar + ['foto_publik' => 'foto-dosen-publik/2.jpg']);
+        $this->assertSame('foto-dosen-publik/2.jpg', $baru['foto_publik']);
+        $this->assertSame('foto-dosen/p.jpg', $baru['foto']);
+
+        $baru = $store->update($row['id'], $dasar + ['foto' => 'foto-dosen/q.jpg']);
+        $this->assertSame('foto-dosen/q.jpg', $baru['foto']);
+        $this->assertSame('foto-dosen-publik/2.jpg', $baru['foto_publik'], 'mengganti foto profil tidak boleh mengubah foto publik');
+
+        $baru = $store->update($row['id'], $dasar);
+        $this->assertSame('foto-dosen-publik/2.jpg', $baru['foto_publik'], 'tanpa kiriman, foto publik tetap');
+    }
+
+    /** API dosen secara bawaan bisa memakai simulasi JSON; paksa memakai versi database untuk tes ini. */
+    private function pakaiStoreDatabase(): void
+    {
+        $this->app->bind(DosenStore::class, DosenDbStore::class);
+    }
+
+    private function dataFormDosen(array $row, array $o = []): array
+    {
+        return array_merge([
+            'nama_lengkap' => $row['nama'], 'nip' => $row['nip'], 'status_dosen' => 'aktif',
+            'email' => $row['email'], 'role' => 'dosen', 'status_akun' => 'aktif',
+        ], $o);
+    }
+
+    public function test_api_admin_mengganti_foto_publik_dan_landing_membaca_database_tanpa_storage_publik(): void
+    {
+        $this->lewatiBilaFotoPublikBelumDimigrasi();
+        $this->pakaiStoreDatabase();
+        Storage::fake('public');
+        $this->seed(DatabaseSeeder::class);
+        $row = app(DosenDbStore::class)->create($this->dataDosen());
+        $admin = User::where('id_role', 1)->firstOrFail();
+
+        $url = '/api/v1/dosen/'.$row['id'];
+        $kirim = fn (UploadedFile $f) => $this->actingAs($admin, 'sanctum')->post(
+            $url,
+            $this->dataFormDosen($row, ['_method' => 'PUT', 'foto_publik' => $f]),
+            ['Accept' => 'application/json']
+        );
+
+        $fotoUrl = route('publik.dosen.foto', $row['id'], false);
+        $kirim(UploadedFile::fake()->image('satu.jpg'))
+            ->assertOk()->assertJsonPath('data.foto_publik', $fotoUrl);
+
+        $foto = UploadedFile::fake()->image('dua.png');
+        $kirim($foto)->assertOk()->assertJsonPath('data.foto_publik', $fotoUrl);
+        $this->assertSame([], Storage::disk('public')->allFiles());
+
+        $this->actingAs($admin, 'sanctum')->getJson($url)->assertOk()
+            ->assertJsonPath('data.profil.foto_publik', $fotoUrl);
+
+        auth()->forgetGuards();
+        auth()->shouldUse('web');
+        $this->assertGuest();
+        $this->assertSame($fotoUrl, collect(app(DosenDbStore::class)->publik())->firstWhere('id', $row['id'])['foto']);
+        $this->get($fotoUrl)->assertOk()->assertHeader('Content-Type', 'image/png')->assertHeader('X-Content-Type-Options', 'nosniff')
+            ->assertContent($foto->getContent());
+        $this->withoutVite();
+        Http::fake(['*' => Http::response(['data' => []])]);
+        $this->get(route('home'))->assertOk()->assertSee('src="'.$fotoUrl.'"', false);
+
+        User::where('email', $row['email'])->update(['status' => false]);
+        $this->get($fotoUrl)->assertNotFound();
+    }
+
+    public function test_foto_publik_lama_hanya_ditampilkan_jika_berkas_masih_tersedia(): void
+    {
+        $this->lewatiBilaFotoPublikBelumDimigrasi();
+        $this->seed(DatabaseSeeder::class);
+        Storage::fake('public');
+        $path = 'foto-dosen-publik/dosen-lama.jpg';
+        $row = app(DosenDbStore::class)->create($this->dataDosen(['foto_publik' => $path]));
+        $url = route('publik.dosen.foto', $row['id']);
+
+        $this->get($url)->assertNotFound();
+        $foto = UploadedFile::fake()->image('lama.jpg');
+        Storage::disk('public')->put($path, $foto->getContent());
+        $this->get($url)->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+    }
+
+    public function test_api_foto_publik_menolak_berkas_bukan_gambar_dan_terlalu_besar(): void
+    {
+        $this->lewatiBilaFotoPublikBelumDimigrasi();
+        $this->pakaiStoreDatabase();
+        Storage::fake('public');
+        $this->seed(DatabaseSeeder::class);
+        $row = app(DosenDbStore::class)->create($this->dataDosen());
+        $admin = User::where('id_role', 1)->firstOrFail();
+
+        foreach ([UploadedFile::fake()->create('dokumen.pdf', 10, 'application/pdf'), UploadedFile::fake()->image('besar.jpg')->size(3000)] as $berkas) {
+            $this->actingAs($admin, 'sanctum')->post(
+                '/api/v1/dosen/'.$row['id'],
+                $this->dataFormDosen($row, ['_method' => 'PUT', 'foto_publik' => $berkas]),
+                ['Accept' => 'application/json']
+            )->assertStatus(422)->assertJsonValidationErrors('foto_publik');
+        }
+
+        $this->assertSame([], Storage::disk('public')->allFiles());
+    }
+
+    public function test_api_dosen_pemilik_akun_tidak_bisa_mengubah_foto_publik(): void
+    {
+        $this->lewatiBilaFotoPublikBelumDimigrasi();
+        $this->pakaiStoreDatabase();
+        Storage::fake('public');
+        $this->seed(DatabaseSeeder::class);
+        $row = app(DosenDbStore::class)->create($this->dataDosen(['foto_publik' => 'foto-dosen-publik/asli.jpg']));
+        $pemilik = User::where('email', $row['email'])->firstOrFail();
+
+        $respons = $this->actingAs($pemilik, 'sanctum')->post(
+            '/api/v1/dosen/'.$row['id'],
+            $this->dataFormDosen($row, ['_method' => 'PUT', 'foto_publik' => UploadedFile::fake()->image('coba.jpg')]),
+            ['Accept' => 'application/json']
+        );
+
+        // Boleh ditolak (403) atau diterima tanpa mengubah foto publik; yang penting foto publik tidak berubah.
+        $this->assertContains($respons->getStatusCode(), [200, 403]);
+        $this->assertSame('foto-dosen-publik/asli.jpg', app(DosenDbStore::class)->find($row['id'])['foto_publik']);
+        $this->assertSame([], Storage::disk('public')->allFiles(), 'unggahan dosen pemilik tidak boleh tersimpan');
     }
 }

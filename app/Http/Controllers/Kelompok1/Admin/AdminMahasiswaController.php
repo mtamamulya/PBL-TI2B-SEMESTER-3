@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Kelompok1\Admin;
 
+use App\BackendKel1\Mahasiswa\InformasiAkademik;
 use App\Http\Controllers\Controller;
 use App\Support\ApiClient;
 use Illuminate\Http\RedirectResponse;
@@ -39,7 +40,7 @@ class AdminMahasiswaController extends Controller
         return view('admin.mahasiswa-detail', [
             'mahasiswa' => $hasil['data'] ?? [],
             'fotoUrl' => $hasil['fotoUrl'] ?? null,
-            'academic' => $hasil['academic'] ?? [],
+            'academic' => InformasiAkademik::dariApi($hasil),
             'history' => $hasil['history'] ?? [],
             'kegiatan' => $hasil['kegiatan'] ?? [],
         ]);

@@ -436,16 +436,16 @@
                     <a href="{{ route('publik.prestasi.show', $a['id']) }}" aria-label="Lihat detail prestasi {{ $a['title'] }}"
                         class="relative block h-[180px] overflow-hidden rounded-[12px] bg-[#DCE8FA] font-['Poppins',sans-serif] shadow-sm transition-transform hover:-translate-y-1">
                         @if (! empty($a['img']))
-                            <img src="{{ $a['img'] }}" alt="" class="absolute inset-0 h-full w-full object-cover">
-                        @else
-                            <svg class="absolute left-1/2 top-6 -translate-x-1/2" width="60" height="70" viewBox="0 0 120 140"
+                            <img src="{{ $a['img'] }}" alt="" class="absolute inset-0 h-full w-full object-cover"
+                                onerror="this.hidden = true; this.nextElementSibling.classList.remove('hidden');">
+                        @endif
+                            <svg class="absolute left-1/2 top-6 -translate-x-1/2 {{ ! empty($a['img']) ? 'hidden' : '' }}" width="60" height="70" viewBox="0 0 120 140"
                                 fill="none" aria-hidden="true">
                                 <path
                                     d="M60 72C76.5685 72 90 58.5685 90 42C90 25.4315 76.5685 12 60 12C43.4315 12 30 25.4315 30 42C30 58.5685 43.4315 72 60 72Z"
                                     fill="#9DBFF0" />
                                 <path d="M8 140C8 106 32 84 60 84C88 84 112 106 112 140H8Z" fill="#9DBFF0" />
                             </svg>
-                        @endif
 
                         <span class="absolute left-2.5 top-2.5 rounded-full px-2 py-0.5 text-[9px] font-semibold text-white"
                             style="background: {{ $a['color'] }}">{{ $a['badge'] }}</span>

@@ -95,7 +95,7 @@ class LandingKel1PrestasiController extends Controller
         }
 
         $hasil = Prestasi::query()
-            ->with(['kegiatan:id_kegiatan,nama_kegiatan', 'buktiPrestasi'])
+            ->with(['kegiatan:id_kegiatan,nama_kegiatan', 'buktiPrestasi.jenisDokumen:id_jenis_dokumen,nama_jenis_dokumen'])
             ->latest('id_prestasi')
             ->get()
             ->map(function (Prestasi $item): array {

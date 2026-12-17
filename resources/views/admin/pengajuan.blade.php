@@ -8,7 +8,7 @@
 @section('title', 'Pengajuan Kegiatan')
 
 @php
-    $tabs = ['Semua', 'Diajukan', 'Direvisi', 'Menunggu Diselesaikan', 'Selesai', 'Ditolak'];
+    $tabs = ['Semua', 'Diajukan', 'Menunggu Tanda Tangan', 'Direvisi', 'Menunggu Diselesaikan', 'Selesai', 'Ditolak'];
     $selectCls = 'h-10 w-full appearance-none rounded-lg border border-[#E8E8EC] bg-white px-4 pr-10 text-base text-[#2E2E2E] outline-none focus:border-[#2277FF] cursor-pointer';
     $chev = '<svg class="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-[#1C2024]" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6l6 -6" /></svg>';
 @endphp
@@ -116,6 +116,8 @@
         <x-admin.breadcrumb :items="[['Dashboard', 'admin.dashboard'], ['Pengajuan Kegiatan']]" />
     </div>
 
+    @include('admin-kaprodi.galat-kegiatan', ['daftar' => 'Daftar pengajuan'])
+
     @if (session('success'))
         <div class="rounded-md border border-[#D6EDB5] bg-[#E6F3D3] px-4 py-3 text-sm text-[#4C7D08]" role="status" data-success-banner>{{ session('success') }}</div>
     @endif
@@ -190,6 +192,7 @@
 
     var STATUS = {
         'Diajukan':  'border-[#AAC8F8] bg-[#CDDEF9] text-[#2277FF]',
+        'Menunggu Tanda Tangan': 'border-[#AAC8F8] bg-[#CDDEF9] text-[#2277FF]',
         'Direvisi':  'border-[#FAD4A8] bg-[#FBE5CB] text-[#854700]',
         'Menunggu Diselesaikan': 'border-[#D6EDB5] bg-[#E6F3D3] text-[#4C7D08]',
         'Selesai': 'border-[#B7E4C7] bg-[#D8F3DC] text-[#1B6E35]',
@@ -270,8 +273,8 @@
         layout: { topStart: null, topEnd: null, bottomStart: null, bottomEnd: null, bottom: 'paging' },
         pagingType: 'simple_numbers',
         language: {
-            emptyTable: 'Tidak ada kegiatan.',
-            zeroRecords: 'Tidak ada kegiatan.',
+            emptyTable: @js(empty($apiError) ? 'Tidak ada kegiatan.' : 'Daftar pengajuan gagal dimuat.'),
+            zeroRecords: @js(empty($apiError) ? 'Tidak ada kegiatan.' : 'Daftar pengajuan gagal dimuat.'),
             paginate: { previous: 'Sebelumnya', next: 'Berikutnya' }
         }
     });

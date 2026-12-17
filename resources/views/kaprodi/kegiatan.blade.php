@@ -128,6 +128,8 @@
         <x-admin.breadcrumb :items="[['Dashboard', 'kaprodi.dashboard'], ['Kegiatan']]" />
     </div>
 
+    @include('admin-kaprodi.galat-kegiatan', ['daftar' => 'Daftar kegiatan'])
+
     @if (session('success'))
         <div class="rounded-md border border-[#D6EDB5] bg-[#E6F3D3] px-4 py-3 text-sm text-[#4C7D08]" role="status" data-success-banner>{{ session('success') }}</div>
     @endif
@@ -278,7 +280,7 @@
         semua:     null,
         dosen:     @json(route('kaprodi.kegiatan.dosen.destroy', ['id' => '__ID__'])),
         mahasiswa: @json(route('kaprodi.kegiatan.mahasiswa.destroy', ['id' => '__ID__'])),
-        prodi:     null   // hapus kegiatan prodi menyusul (Fase C)
+        prodi:     @json(route('kaprodi.kegiatan.prodi.destroy', ['id' => '__ID__']))
     };
     var URL_LAPORAN = {
         semua:     @json(route('kaprodi.kegiatan.semua.laporan')),
@@ -378,8 +380,8 @@
         layout: { topStart: null, topEnd: null, bottomStart: null, bottomEnd: null, bottom: 'paging' },
         pagingType: 'simple_numbers',
         language: {
-            emptyTable: 'Tidak ada kegiatan yang disetujui.',
-            zeroRecords: 'Tidak ada kegiatan yang disetujui.',
+            emptyTable: @js(empty($apiError) ? 'Tidak ada kegiatan yang disetujui.' : 'Daftar kegiatan gagal dimuat.'),
+            zeroRecords: @js(empty($apiError) ? 'Tidak ada kegiatan yang disetujui.' : 'Daftar kegiatan gagal dimuat.'),
             paginate: { previous: 'Sebelumnya', next: 'Berikutnya' }
         }
     });
