@@ -42,8 +42,8 @@ class KurikulumDbStore extends KurikulumStore
             'deskripsi' => ($data['description'] ?? '') !== '' ? $data['description'] : null,
             'tahun_terbit' => ($data['year'] ?? '') !== '' ? (int) $data['year'] : null,
             'status' => true,
-            'link' => $pdf ? $pdf->store('kurikulum', 'public') : null,
-        ]))->save();
+        ]));
+        LinkFile::simpanPdf($k, $pdf, 'kurikulum');
 
         return $this->baris($k);
     }
@@ -60,11 +60,7 @@ class KurikulumDbStore extends KurikulumStore
             'deskripsi' => ($data['description'] ?? '') !== '' ? $data['description'] : null,
             'tahun_terbit' => ($data['year'] ?? '') !== '' ? (int) $data['year'] : null,
         ]));
-        if ($pdf) {
-            LinkFile::hapus($k->link);
-            $k->link = $pdf->store('kurikulum', 'public');
-        }
-        $k->save();
+        LinkFile::simpanPdf($k, $pdf, 'kurikulum');
 
         return $this->baris($k);
     }
@@ -92,8 +88,10 @@ class KurikulumDbStore extends KurikulumStore
         }
 
         abort_if(KurikulumAngkatan::milik((int) $id) !== [], 409, 'Kurikulum masih digunakan angkatan.');
-        $k->delete();
-        LinkFile::hapus($k->link);
+        if (! $k->delete()) {
+            throw new \RuntimeException('Data gagal dihapus.');
+        }
+        LinkFile::hapusSetelahCommit($k, $k->link, 'kurikulum');
 
         return true;
     }

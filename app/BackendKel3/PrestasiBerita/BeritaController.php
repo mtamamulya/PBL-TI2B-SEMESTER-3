@@ -126,7 +126,35 @@ class BeritaController extends Controller
             ->with(['kegiatan.kategori', 'kategori'])
             ->findOrFail($id);
 
-        return response()->json(['success' => true, 'message' => 'Detail berita berhasil diambil.', 'data' => $berita]);
+        return response()->json([
+            'success' => true,
+            'message' => 'Detail berita berhasil diambil.',
+            'data' => [
+                'id_berita' => $berita->id_berita,
+                'id' => $berita->id_berita,
+                'judul_berita' => $berita->judul_berita,
+                'isi_berita' => $berita->isi_berita,
+                'status' => $berita->status,
+                'sampul' => $berita->sampul,
+                'sampul_url' => $berita->sampul_url,
+                'id_prestasi' => $berita->id_prestasi,
+                'catatan_revisi' => $berita->catatan_revisi,
+                'created_at' => $berita->created_at,
+                'id_kegiatan' => $berita->id_kegiatan,
+                'id_kategori' => $berita->id_kategori,
+                'kategori' => $berita->kategori ? [
+                    'id_kategori' => $berita->kategori->id_kategori,
+                    'nama_kategori' => $berita->kategori->nama_kategori,
+                ] : null,
+                'kegiatan' => $berita->kegiatan ? [
+                    'id_kegiatan' => $berita->kegiatan->id_kegiatan,
+                    'nama_kegiatan' => $berita->kegiatan->nama_kegiatan,
+                    'kategori' => $berita->kegiatan->kategori ? [
+                        'nama_kategori' => $berita->kegiatan->kategori->nama_kategori,
+                    ] : null,
+                ] : null,
+            ],
+        ]);
     }
 
     public function update(BeritaRequest $request, int $id)
@@ -193,12 +221,17 @@ class BeritaController extends Controller
         $berita = Berita::where('id_user', $user->id_user)->findOrFail($id);
 
         abort_unless(in_array($berita->status, ['draft', 'direvisi', 'revisi'], true), 403, 'Berita ini tidak dapat dihapus.');
-        if ($berita->sampul) {
-            $oldPath = str_replace('/storage/', '', $berita->sampul);
-            Storage::disk('public')->delete($oldPath);
+        $path = preg_replace('#^/?storage/#', '', (string) $berita->sampul);
+        if (! $berita->delete()) {
+            throw new \RuntimeException('Berita gagal dihapus.');
         }
-
-        $berita->delete();
+        if (str_starts_with($path, 'berita/sampul/') && ! str_contains($path, '..')) {
+            DB::afterCommit(function () use ($path) {
+                if (! Berita::whereIn('sampul', [$path, 'storage/'.$path, '/storage/'.$path])->exists()) {
+                    Storage::disk('public')->delete($path);
+                }
+            });
+        }
 
         return response()->json(['success' => true, 'message' => 'Berita berhasil dihapus.']);
     }

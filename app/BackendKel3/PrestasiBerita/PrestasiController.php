@@ -66,14 +66,20 @@ class PrestasiController extends Controller
     public function opsi(Request $request)
     {
         $user = $request->user();
-        $kegiatan = Kegiatan::untukPrestasi($user)->denganTanggal()->with('detail.isianKategori')
-            ->orderBy('nama_kegiatan')->get()->map(fn (Kegiatan $k) => [
+
+        $kegiatan = Kegiatan::untukPrestasi($user)
+            ->denganTanggal()
+            ->with('detail.isianKategori')
+            ->orderBy('nama_kegiatan')
+            ->get()
+            ->map(fn (Kegiatan $k) => [
                 'id' => $k->getKey(),
                 'nama' => $k->nama_kegiatan,
                 'penyelenggara' => $k->nilaiIsian('penyelenggara'),
                 'mulai' => $k->tanggal_mulai?->toDateString(),
                 'selesai' => $k->tanggal_selesai?->toDateString(),
             ]);
+
         $kandidat = Dosen::whereNotNull('id_user')->get(['id_user', 'nama'])
             ->map(fn ($p) => ['id_user' => $p->id_user, 'nama' => $p->nama, 'status' => 'Dosen'])
             ->concat(Mahasiswa::whereNotNull('id_user')->get(['id_user', 'nama'])

@@ -3,6 +3,7 @@
 namespace App\BackendKel2\Prestasi;
 
 use App\Http\Controllers\Controller;
+use App\Models\AnggotaKegiatan;
 use App\Models\Kegiatan;
 use App\Models\Prestasi;
 use App\Support\PrestasiPhotoStorage;
@@ -52,7 +53,14 @@ class PrestasiController extends Controller
             ->get()
             ->groupBy('id_prestasi');
 
-        $data = $prestasiList->map(function ($row) use ($buktiMap) {
+        $anggota = DB::table('anggota_kegiatan as a')
+            ->join('mahasiswa as m', 'm.id_user', '=', 'a.id_user')
+            ->whereIn('a.id_prestasi', $prestasiList->pluck('id_prestasi'))
+            ->where('a.peran', 'anggota')
+            ->get(['a.id_prestasi', 'a.id_user', 'm.nama', 'a.peran'])
+            ->groupBy('id_prestasi');
+
+        $data = $prestasiList->map(function ($row) use ($buktiMap, $anggota) {
             $tingkatLabel = TingkatPrestasi::label($row->tingkat_kejuaraan);
 
             $jenisLabel = strtolower((string) $row->jenis_prestasi) === 'non-akademik'
@@ -73,6 +81,7 @@ class PrestasiController extends Controller
                 'tanggal' => $tanggal,
                 'tahun' => strlen($tanggal) >= 4 ? substr($tanggal, 0, 4) : '',
                 'kegiatan' => $row->nama_kegiatan,
+                'anggota' => ($anggota->get($row->id_prestasi) ?? collect())->values()->all(),
                 'bukti' => ($buktiMap->get($row->id_prestasi) ?? collect())->values()->all(),
             ];
         })->values();
@@ -135,6 +144,10 @@ class PrestasiController extends Controller
                 'updated_at' => now(),
             ], 'id_prestasi');
 
+            if ($request->sumber === 'mandiri' && $request->bentuk === 'Tim') {
+                $this->sinkronkanTim($request, Prestasi::findOrFail($idPrestasi));
+            }
+
             foreach ($request->dokumen as $dok) {
                 $idJenisDokumen = DB::table('jenis_dokumen')
                     ->where('nama_jenis_dokumen', $dok['jenis'])
@@ -167,6 +180,10 @@ class PrestasiController extends Controller
             }
 
             return redirect()->route('mahasiswa.prestasi')->with('status', 'Prestasi berhasil disimpan.');
+        } catch (ValidationException $e) {
+            DB::rollBack();
+
+            throw $e;
         } catch (\Exception $e) {
             DB::rollBack();
             report($e);
@@ -242,6 +259,7 @@ class PrestasiController extends Controller
                     'updated_at' => now(),
                 ]);
 
+            $this->sinkronkanTim($request, $record->refresh());
             $baru = $request->input('dokumen') ?? [];
             if ($request->hasAny(['dokumen', 'dokumen_pertahankan'])) {
                 $dipertahankan = $request->input('dokumen_pertahankan') ?? [];
@@ -338,6 +356,47 @@ class PrestasiController extends Controller
                 'message' => 'Gagal menghapus prestasi. Silakan coba lagi.',
             ], 500);
         }
+    }
+
+    private function sinkronkanTim(Request $request, Prestasi $record): void
+    {
+        $form = $record->form_data ?? [];
+        if ($request->sumber !== 'mandiri' || $request->bentuk !== 'Tim') {
+            $record->anggota()->delete();
+            if (isset($form['anggota'])) {
+                unset($form['anggota']);
+                $record->update(['form_data' => $form]);
+            }
+
+            return;
+        }
+
+        $data = $request->validate([
+            'anggota' => ['required', 'array', 'min:1'],
+            'anggota.*' => ['array'],
+            'anggota.*.id_user' => ['nullable', 'integer', 'min:1'],
+            'anggota.*.nama' => ['nullable', 'string', 'max:150'],
+        ]);
+        $pemilik = (int) $record->id_user;
+        $daftar = [$pemilik => ['id_user' => $pemilik, 'peran' => 'ketua']];
+        $form['anggota'] = [];
+        foreach ($data['anggota'] as $i => $item) {
+            $nama = trim($item['nama'] ?? '');
+            $id = $item['id_user'] ?? null;
+            $calon = DB::table('mahasiswa')
+                ->when($id, fn ($q) => $q->where('id_user', $id))
+                ->when($nama !== '', fn ($q) => $q->whereRaw('LOWER(nama) = ?', [mb_strtolower($nama)]))
+                ->limit(2)->get(['id_user', 'nama']);
+            if ((! $id && $nama === '') || $calon->count() !== 1 || isset($daftar[$calon->first()->id_user])) {
+                throw ValidationException::withMessages(["anggota.$i.nama" => 'Pilih mahasiswa terdaftar yang unik dan berbeda dari pengaju.']);
+            }
+            $m = $calon->first();
+            $daftar[$m->id_user] = ['id_user' => $m->id_user, 'peran' => 'anggota'];
+            $form['anggota'][] = ['nama' => $m->nama, 'peran' => 'Anggota'];
+        }
+
+        AnggotaKegiatan::simpanDaftar($record, array_values($daftar));
+        $record->update(['form_data' => $form]);
     }
 
     private function validasiKegiatan(Request $request): void

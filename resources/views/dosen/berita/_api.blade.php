@@ -23,8 +23,7 @@ async function apiBerita(path = '', method = 'GET', data = null) {
     let body = null;
     if (data !== null) {
         if (data instanceof FormData) {
-            body = data;
-            // Jangan set Content-Type untuk FormData, browser akan set otomatis dengan boundary
+            body = data; // Browser otomatis set multipart/form-data
         } else {
             headers['Content-Type'] = 'application/json';
             body = JSON.stringify(data);
@@ -51,10 +50,8 @@ async function apiBerita(path = '', method = 'GET', data = null) {
 
         // Handle validation error (422)
         if (response.status === 422 && result.errors) {
-            const messages = Object.values(result.errors).flat();
-            throw new Error(messages.join(', '));
+            throw new Error(Object.values(result.errors).flat().join(', '));
         }
-
         throw new Error(result.message || 'Gagal mengakses berita.');
     }
 
