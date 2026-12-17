@@ -70,6 +70,7 @@ Route::get('/kabar', [LandingKel1BeritaController::class, 'index'])->name('publi
 Route::get('/kabar/{id}/sampul', [LandingKel1BeritaController::class, 'sampul'])->whereNumber('id')->name('publik.berita.sampul');
 Route::get('/kabar/{slug}', [LandingKel1BeritaController::class, 'show'])->name('publik.berita.show');
 Route::get('/prestasi-trk', [LandingKel1PrestasiController::class, 'index'])->name('publik.prestasi.index');
+Route::get('/prestasi-trk/foto/{id}', [LandingKel1PrestasiController::class, 'foto'])->whereNumber('id')->name('publik.prestasi.foto');
 Route::get('/prestasi-trk/{prestasi}', [LandingKel1PrestasiController::class, 'show'])
     ->whereNumber('prestasi')
     ->name('publik.prestasi.show');

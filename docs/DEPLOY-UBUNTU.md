@@ -48,6 +48,12 @@ php artisan sikap:periksa-produksi
 
 Jalankan pemeriksaan sebagai pengguna proses PHP. Perintah menguji tulis, baca dan hapus file sementara acak pada kedua disk. Status keluar 1 berarti ada pemeriksaan yang gagal. Pemeriksaan tidak mengirim email dan tidak menguji koneksi HTTP ke situs.
 
+### Salinan foto publik Prestasi
+
+Setelah migrasi `2026_12_17_110000_create_prestasi_foto_salinan_table.php` berjalan, jalankan `php artisan prestasi:salin-foto` untuk memproses kelompok pertama bukti foto Google Drive yang sudah ada. Aktifkan `php artisan schedule:run` setiap menit di satu server aplikasi yang memakai database bersama. Jika scheduler Laravel sudah berjalan, jadwal penyalinan terdaftar otomatis. Di lokal, satu kelompok dapat diproses dengan perintah yang sama atau scheduler dapat dijalankan lewat `php artisan schedule:work`.
+
+Server yang menjalankan penyalinan perlu bisa membuka Google Drive. Perintah hanya menyimpan gambar JPG, PNG, dan WebP dari berkas asli yang dapat diunduh tanpa login, hingga 5 MB dan 12 megapiksel. Foto dirender ulang dalam format JPEG dengan sisi terpanjang maksimal 1.000 piksel. Jika Drive membatasi permintaan, scheduler mencoba lagi dengan jeda bertahap. Bukti PDF tetap berupa tautan. Mengganti atau menghapus bukti di aplikasi menghapus salinannya. Mencabut akses di Drive saja tidak menghapus foto yang sudah disalin.
+
 ## Uji penerimaan
 
 1. Login dengan akun uji keempat peran. Cek notifikasi, profil, katalog serta kesesuaian jumlah mahasiswa dan dosen dengan database.
