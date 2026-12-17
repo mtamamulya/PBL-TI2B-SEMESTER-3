@@ -138,6 +138,23 @@ class AdminTinjauPengajuanController extends Controller
 
             $respons = $this->apiPost("/admin/pengajuan/{$id}/keputusan", $payload);
         } catch (ApiException $e) {
+            if ($e->getStatusCode() === 422 && ! $request->expectsJson()) {
+                $galat = [];
+                foreach ($e->errors ?: ['api' => $e->getMessage()] as $kunci => $pesan) {
+                    $kolom = match (true) {
+                        $kunci === 'nomor_sk', $kunci === 'nomor_surat' => 'nomor_surat',
+                        $kunci === 'catatan_revisi', $kunci === 'catatan' => 'catatan',
+                        $kunci === 'lampiran', str_starts_with($kunci, 'lampiran.') => 'lampiran',
+                        default => 'api',
+                    };
+                    $galat[$kolom] = array_merge($galat[$kolom] ?? [], (array) $pesan);
+                }
+
+                return redirect()->route('admin.pengajuan.show', $id)
+                    ->withInput()
+                    ->withErrors($galat);
+            }
+
             if ($e->getStatusCode() === 409) {
                 return redirect()
                     ->route('admin.pengajuan.show', $id)

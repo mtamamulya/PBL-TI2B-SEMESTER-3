@@ -11,6 +11,52 @@ use Tests\TestCase;
 
 class DaftarPengajuanKel1Test extends TestCase
 {
+    public function test_validasi_api_keputusan_admin_tampil_di_isian_yang_tepat(): void
+    {
+        $base = $this->masukSebagai(1, 'admin');
+        Http::fake([
+            "$base/admin/pengajuan/123/keputusan" => Http::response(['errors' => [
+                'nomor_sk' => ['Periksa nomor surat.'],
+                'catatan_revisi' => ['Periksa catatan.'],
+                'lampiran' => ['Periksa pilihan lampiran.'],
+                'lampiran.0' => ['Lampiran yang dipilih tidak tersedia.'],
+                'tanggal_sk' => ['Tanggal surat tidak valid.'],
+            ]], 422),
+            "$base/admin/pengajuan/123" => Http::response(['success' => true, 'data' => [
+                'id_kegiatan' => 123,
+                'status' => 'diajukan',
+                'aksi_admin' => ['setujui', 'revisi', 'tolak'],
+                'dokumen' => [['id_dokumen' => 42, 'nama_file' => 'Berkas uji']],
+            ]]),
+            "$base/admin/notifikasi/*" => Http::response(['success' => true, 'data' => ['jumlah' => 0]]),
+        ]);
+
+        $this->post('/admin/pengajuan/123/keputusan', [
+            'aksi' => 'setujui',
+            'nomor_surat' => '001/UJI',
+            'catatan' => 'Catatan uji',
+            'lampiran' => [0],
+        ])->assertRedirect(route('admin.pengajuan.show', 123))
+            ->assertSessionHasErrors([
+                'nomor_surat' => 'Periksa nomor surat.',
+                'catatan' => 'Periksa catatan.',
+                'lampiran' => 'Periksa pilihan lampiran.',
+                'api' => 'Tanggal surat tidak valid.',
+            ]);
+
+        $respons = $this->get('/admin/pengajuan/123')->assertOk()
+            ->assertViewHas('lampiranTerpilih', [0])
+            ->assertSee('Tanggal surat tidak valid.');
+        $html = new \DOMDocument;
+        $html->loadHTML($respons->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
+        $this->assertSame('001/UJI', $html->getElementById('nomor_surat')->getAttribute('value'));
+        $this->assertSame('Catatan uji', $html->getElementById('catatan')->textContent);
+        $this->assertStringContainsString('Periksa nomor surat.', $html->getElementById('galat-nomor-surat')->textContent);
+        $this->assertStringContainsString('Periksa catatan.', $html->getElementById('galat-catatan')->textContent);
+        $this->assertStringContainsString('Periksa pilihan lampiran.', $html->getElementById('galat-lampiran')->textContent);
+        $this->assertStringContainsString('Lampiran yang dipilih tidak tersedia.', $html->getElementById('galat-lampiran')->textContent);
+    }
+
     #[TestWith(['diajukan', ['setujui', 'revisi', 'tolak'], true, true])]
     #[TestWith(['direvisi', ['setujui', 'revisi', 'tolak'], true, true])]
     #[TestWith(['direvisi', ['tolak'], false, true])]
