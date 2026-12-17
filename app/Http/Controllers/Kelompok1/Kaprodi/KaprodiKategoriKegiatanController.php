@@ -15,6 +15,7 @@ class KaprodiKategoriKegiatanController extends Controller
 
         return view('kaprodi.kategori-kegiatan', [
             'rows' => $data['rows'] ?? [],
+            'apiError' => $data['apiError'] ?? null,
         ]);
     }
 }

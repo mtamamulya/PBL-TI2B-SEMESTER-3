@@ -123,14 +123,7 @@
     {{-- Breadcrumb: Dashboard & Kegiatan bisa diklik, halaman aktif tidak --}}
     <x-admin.breadcrumb :items="[['Dashboard', 'admin.dashboard'], ['Kegiatan', 'admin.kegiatan.mahasiswa'], ['Kategori Kegiatan']]" />
 
-    @if (!empty($apiError))
-        <div class="mt-4 rounded-md border border-[#FAA8A8] bg-[#FBCBCB] px-4 py-3 text-sm text-[#B00000]" role="alert">
-            Gagal memuat data dari API: {{ $apiError }}
-        </div>
-    @endif
-    @if (session('error'))
-        <div class="mt-4 rounded-md border border-[#FAA8A8] bg-[#FBCBCB] px-4 py-3 text-sm text-[#B00000]" role="alert">{{ session('error') }}</div>
-    @endif
+    @include('admin-kaprodi.galat-kegiatan', ['daftar' => 'Daftar kategori kegiatan'])
 
     @if (in_array(request()->query('status'), ['ditambahkan', 'diperbarui'], true))
         <div class="mt-4 rounded-md border border-[#D6EDB5] bg-[#E6F3D3] px-4 py-3 text-sm text-[#4C7D08]" role="status" data-success-banner>
@@ -257,8 +250,8 @@
         layout: { topStart: null, topEnd: null, bottomStart: null, bottomEnd: null, bottom: 'paging' },
         pagingType: 'simple_numbers',
         language: {
-            emptyTable: 'Tidak ada kategori.',
-            zeroRecords: 'Tidak ada kategori.',
+            emptyTable: @js(empty($apiError) ? 'Tidak ada kategori.' : 'Daftar kategori kegiatan gagal dimuat.'),
+            zeroRecords: @js(empty($apiError) ? 'Tidak ada kategori.' : 'Daftar kategori kegiatan gagal dimuat.'),
             paginate: { previous: 'Sebelumnya', next: 'Berikutnya' }
         }
     });
