@@ -2,6 +2,7 @@
 
 namespace App\BackendKel1\PengajuanAdmin;
 
+use App\BackendKel1\KegiatanAdmin\IsianKegiatan;
 use App\Http\Controllers\Controller;
 use App\Models\BuktiHistory;
 use App\Models\Kegiatan;
@@ -253,13 +254,7 @@ class PengajuanAdminController extends Controller
             $out['template_surat'] = $k->kategori?->isi_surat;
             $out['lampiran_peserta'] = (bool) ($k->kategori?->lampiran_peserta ?? false);
 
-            $out['isian'] = $k->detail->map(fn ($d) => [
-                'id_detail_kegiatan' => $d->id_detail_kegiatan,
-                'id_isian_kategori' => $d->id_isian_kategori,
-                'input' => $d->isianKategori?->input,
-                'jenis_input' => $d->isianKategori?->jenis_input,
-                'isian' => $d->isian,
-            ])->all();
+            $out['isian'] = IsianKegiatan::detail($k, lengkap: true);
 
             $out['anggota'] = $k->anggota->map(function ($a) {
                 $profil = self::profilUser($a->user);

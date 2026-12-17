@@ -194,6 +194,19 @@ class AdminPrestasiApiTest extends TestCase
             ]);
     }
 
+    public function test_form_admin_hanya_menyediakan_tautan_bukti(): void
+    {
+        $opsi = $this->sebagai()->getJson(self::API.'/opsi')->assertOk()->json('data');
+        $this->withViewErrors([])->view('admin.partials.prestasi-form', $opsi + [
+            'action' => route('admin.prestasi.store'),
+            'method' => 'POST',
+            'prestasi' => null,
+        ])->assertSee('Google Drive atau OneDrive')
+            ->assertSee('id="link-dokumen"', false)
+            ->assertDontSee('Foto Dokumentasi Prestasi')
+            ->assertDontSee('type="file"', false);
+    }
+
     public function test_opsi_autocomplete_menggunakan_data_prestasi_sebelumnya(): void
     {
         $this->buatPrestasi();
@@ -287,25 +300,28 @@ class AdminPrestasiApiTest extends TestCase
         ]);
     }
 
-    public function test_admin_can_attach_photo_without_a_drive_link(): void
+    public function test_admin_rejects_new_uploads_even_with_a_valid_link_and_retains_legacy_photos(): void
     {
         Storage::fake('public');
         $pemilik = $this->pengguna('mahasiswa');
         $payload = $this->payloadUpdate($pemilik->id_user);
-        $payload['dokumen'] = [];
         $payload['foto'] = [UploadedFile::fake()->image('foto-prestasi.jpg')];
 
         $this->sebagai()
             ->withHeader('Accept', 'application/json')
             ->post(self::API, $payload)
-            ->assertCreated();
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('foto');
+        $this->assertSame([], Storage::disk('public')->allFiles());
 
-        $prestasi = Prestasi::where('id_user', $pemilik->id_user)->sole();
-        $bukti = $prestasi->buktiPrestasi()->sole();
-        $this->assertSame('Dokumentasi kegiatan', $bukti->jenisDokumen->nama_jenis_dokumen);
-        Storage::disk('public')->assertExists($bukti->link);
+        $prestasi = $this->buatPrestasi();
+        $bukti = $prestasi->buktiPrestasi()->create([
+            'id_jenis_dokumen' => JenisDokumen::firstOrCreate(['nama_jenis_dokumen' => 'Dokumentasi kegiatan'])->getKey(),
+            'link' => UploadedFile::fake()->image('lama.jpg')->store('bukti-prestasi', 'public'),
+            'nama_file' => 'lama.jpg',
+        ]);
 
-        $payload = $this->payloadUpdate($pemilik->id_user);
+        $payload = $this->payloadUpdate($prestasi->id_user);
         $payload['dokumen'] = [];
         $payload['dokumen_pertahankan'] = [$bukti->getKey()];
         $this->putJson(self::API.'/'.$prestasi->getKey(), $payload)

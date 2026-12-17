@@ -1486,9 +1486,10 @@ class PengajuanController extends Controller
         }
 
         $resultDocuments = [];
+        $resultError = null;
         try {
-            $hasilApi = $this->apiGet('kegiatan/'.$id.'/dokumen-hasil')['data'] ?? [];
-            if (is_array($hasilApi) && isset($hasilApi[0])) {
+            $hasilApi = $statusLabel === 'Selesai' ? ($this->apiGet('kegiatan/'.$id.'/dokumen-hasil')['data'] ?? []) : [];
+            if (isset($hasilApi[0])) {
                 $hasil = $hasilApi[0];
                 $resultDocuments[] = [
                     'name' => $hasil['nama_file'] ?? 'Dokumen hasil',
@@ -1497,7 +1498,11 @@ class PengajuanController extends Controller
                     'preview_url' => $hasil['link_preview'] ?? $hasil['url'] ?? $hasil['link_dokumen'] ?? null,
                 ];
             }
-        } catch (\Throwable) {
+        } catch (ApiException $e) {
+            if (in_array($e->getStatusCode(), [401, 403], true)) {
+                throw $e;
+            }
+            $resultError = 'Dokumen hasil gagal dimuat. Silakan muat ulang halaman.';
         }
 
         $item = $kegiatan->toArray();
@@ -1559,7 +1564,7 @@ class PengajuanController extends Controller
                 ->all();
         }
 
-        return view('mahasiswa.pengajuan.show', compact('row', 'steps', 'student', 'files', 'resultDocuments', 'item', 'detailFields', 'teamMembers'));
+        return view('mahasiswa.pengajuan.show', compact('row', 'steps', 'student', 'files', 'resultDocuments', 'resultError', 'item', 'detailFields', 'teamMembers'));
     }
 
     public function destroy(int $id)

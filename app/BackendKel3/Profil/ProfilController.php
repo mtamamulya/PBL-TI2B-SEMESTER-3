@@ -4,6 +4,7 @@ namespace App\BackendKel3\Profil;
 
 use App\BackendKel1\Autentikasi\PemulihanController;
 use App\Http\Controllers\Controller;
+use App\Models\UserProfilePhoto;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -73,27 +74,33 @@ class ProfilController extends Controller
         }
 
         if ($request->hasFile('foto_profil')) {
-            $path = $request->file('foto_profil')->store('foto-profil', 'public');
-            if (! $path) {
+            $foto = $request->file('foto_profil');
+            $isi = $foto->get();
+            $mime = $foto->getMimeType();
+            if (! is_string($isi) || $isi === '' || ! in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true)) {
                 return ApiResponse::gagal('Foto profil gagal diunggah.', 500);
             }
 
-            try {
-                $fotoLama = DB::transaction(function () use ($user, $path) {
-                    $akun = $user->newQuery()->lockForUpdate()->findOrFail($user->getKey());
-                    $lama = $akun->foto_profil;
-                    if (! $akun->update(['foto_profil' => $path])) {
-                        throw new \RuntimeException('Gagal memperbarui foto profil dosen.');
-                    }
+            $fotoLama = DB::transaction(function () use ($user, $isi, $mime) {
+                $akun = $user->newQuery()->lockForUpdate()->findOrFail($user->getKey());
+                $lama = $akun->pathFotoProfilLokal();
 
-                    return $lama;
-                });
-            } catch (\Throwable $error) {
-                Storage::disk('public')->delete($path);
-                throw $error;
+                UserProfilePhoto::upsert([[
+                    'id_user' => $akun->getKey(),
+                    'image_data' => $isi,
+                    'mime_type' => $mime,
+                ]], ['id_user'], ['image_data', 'mime_type']);
+
+                if (! $akun->update(['foto_profil' => null])) {
+                    throw new \RuntimeException('Gagal memperbarui foto profil dosen.');
+                }
+
+                return $lama;
+            });
+
+            if ($fotoLama !== null) {
+                DB::afterCommit(fn () => Storage::disk('public')->delete($fotoLama));
             }
-
-            DB::afterCommit(fn () => $this->hapusFotoLama($fotoLama));
             $user->refresh();
         }
 
@@ -146,23 +153,5 @@ class ProfilController extends Controller
             ->all();
 
         return ApiResponse::ok($riwayat, 'Riwayat pangkat dan golongan berhasil diambil.');
-    }
-
-    private function hapusFotoLama(?string $fotoProfil): void
-    {
-        if (! $fotoProfil) {
-            return;
-        }
-
-        if (str_starts_with($fotoProfil, 'http://') || str_starts_with($fotoProfil, 'https://')) {
-            return;
-        }
-
-        $normalized = ltrim($fotoProfil, '/');
-        $relativePath = str_starts_with($normalized, 'storage/')
-            ? substr($normalized, strlen('storage/'))
-            : $normalized;
-
-        Storage::disk('public')->delete($relativePath);
     }
 }

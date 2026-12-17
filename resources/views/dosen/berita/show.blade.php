@@ -63,12 +63,12 @@
                     <h2 class="text-2xl leading-snug font-bold" x-text="berita.judul"></h2>
 
                     {{-- Foto Sampul --}}
-                    <template x-if="berita.sampul && !berita._imgError">
-                        <img :src="berita.sampul.startsWith('berita/') ? '/storage/' + berita.sampul : berita.sampul"
+                    <template x-if="berita.sampul_url && !berita._imgError">
+                        <img :src="berita.sampul_url"
                              x-on:error="berita._imgError = true"
                              alt="Foto sampul" class="h-56 w-full object-cover rounded-lg">
                     </template>
-                    <template x-if="!berita.sampul || berita._imgError">
+                    <template x-if="!berita.sampul_url || berita._imgError">
                         <div class="flex h-56 items-center justify-center gap-2 rounded-lg bg-[#E4EDFB] text-sm text-[#8A8A90]">
                             <x-icon name="news" :size="40" :stroke="1.3" />
                         </div>
