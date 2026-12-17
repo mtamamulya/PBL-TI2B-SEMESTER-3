@@ -45,7 +45,7 @@ final class SuratPersetujuan
             $tipe = $item['jenis_input'] ?? null;
             $tanggal = in_array($tipe, ['tanggal', 'date'], true) || ($tipe === null && $bawaan);
             $labelAsli[$kunci] ??= $nama;
-            foreach ((array) ($item['isian'] ?? '-') as $nilai) {
+            foreach ((array) ($item['nilai_tampil'] ?? $item['isian'] ?? '-') as $nilai) {
                 $nilai = (string) $nilai;
                 if ($tanggal && preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', trim($nilai), $bagian)
                     && checkdate((int) $bagian[2], (int) $bagian[3], (int) $bagian[1])) {
