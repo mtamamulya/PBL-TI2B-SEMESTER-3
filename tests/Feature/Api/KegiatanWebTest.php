@@ -288,9 +288,19 @@ class KegiatanWebTest extends TestCase
         Http::assertSent(fn (Request $r) => $r->method() === 'DELETE' && str_ends_with($r->url(), '/admin/kegiatan/12'));
     }
 
-    public function test_kaprodi_delete_is_refused_by_the_api_with_a_clear_message(): void
+    public function test_kaprodi_hapus_kegiatan_kembali_ke_tab_asal(): void
     {
-        Http::fake(['*/admin/kegiatan/12' => Http::response(['success' => false, 'message' => 'Hanya admin yang dapat menghapus kegiatan.', 'errors' => []], 403)]);
+        Http::fake(['*/admin/kegiatan/12' => Http::response(['success' => true, 'message' => 'Kegiatan berhasil dihapus.', 'data' => null])]);
+        foreach (['dosen', 'mahasiswa'] as $jenis) {
+            $this->kaprodi()->delete(route("kaprodi.kegiatan.$jenis.destroy", 12))
+                ->assertRedirect(route('kaprodi.kegiatan.index', ['tab' => $jenis]))
+                ->assertSessionHas('success', 'Kegiatan berhasil dihapus.');
+        }
+    }
+
+    public function test_kaprodi_menerima_pesan_jika_api_menolak_penghapusan(): void
+    {
+        Http::fake(['*/admin/kegiatan/12' => Http::response(['success' => false, 'message' => 'Akses ditolak.', 'errors' => []], 403)]);
 
         $this->kaprodi()->delete(route('kaprodi.kegiatan.dosen.destroy', 12))
             ->assertRedirect(route('kaprodi.kegiatan.index', ['tab' => 'dosen']))

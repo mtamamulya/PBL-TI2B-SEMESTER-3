@@ -12,7 +12,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
-/** Data Kegiatan (disetujui) untuk admin (lihat+hapus) dan kaprodi (lihat). Rute: PeranApi 1,2. */
+/** Data kegiatan yang sudah disetujui untuk Admin dan Kaprodi. */
 class KegiatanAdminController extends Controller
 {
     public function index(Request $request): JsonResponse
@@ -87,13 +87,12 @@ class KegiatanAdminController extends Controller
 
     public function destroy(Request $request, int $id): JsonResponse
     {
-        if ((int) $request->user()?->id_role !== 1) {
-            return ApiResponse::gagal('Hanya admin yang dapat menghapus kegiatan.', 403);
-        }
-
         $k = KegiatanAdminQuery::dasar()->find($id);
         if (! $k) {
             return ApiResponse::gagal('Kegiatan tidak ditemukan.', 404);
+        }
+        if ((int) $request->user()->id_role === 2 && ! in_array(KegiatanAdminQuery::jenisKegiatan($k), ['dosen', 'mahasiswa'], true)) {
+            return ApiResponse::gagal('Kaprodi hanya dapat menghapus kegiatan dosen dan mahasiswa.', 403);
         }
 
         try {

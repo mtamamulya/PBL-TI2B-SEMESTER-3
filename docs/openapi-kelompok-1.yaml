@@ -2760,7 +2760,7 @@ paths:
     delete:
       tags: [Kegiatan Admin Kel1]
       summary: Hapus kegiatan
-      description: Khusus peran **admin** (kaprodi mendapat 403). Gagal 409 bila masih dipakai data lain.
+      description: Admin dapat menghapus kegiatan yang disetujui. Kaprodi dapat menghapus kegiatan Dosen dan Mahasiswa yang disetujui. Untuk kegiatan Prodi, Kaprodi menerima 403. Gagal 409 bila masih dipakai data lain.
       security:
         - bearerAuth: []
       parameters:

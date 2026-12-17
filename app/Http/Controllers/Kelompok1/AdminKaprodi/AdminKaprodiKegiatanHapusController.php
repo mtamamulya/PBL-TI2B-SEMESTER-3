@@ -10,7 +10,7 @@ use Illuminate\Http\Request;
 
 /**
  * Hapus kegiatan dosen / mahasiswa melalui API DELETE /admin/kegiatan/{id}.
- * Hanya admin yang diizinkan menghapus; kaprodi akan ditolak API (403).
+ * Tersedia bagi Admin dan Kaprodi.
  */
 class AdminKaprodiKegiatanHapusController extends Controller
 {
