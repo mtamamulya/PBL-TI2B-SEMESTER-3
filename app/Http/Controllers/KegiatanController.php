@@ -26,13 +26,15 @@ class KegiatanController extends Controller
     {
         $isDosen = $request->routeIs('dosen.*');
         $kegiatan = Kegiatan::untukUser($request->user())
-            ->with(['kategori.jenisKegiatan', 'statusTerkini', 'detail.isianKategori', 'prestasi', 'dokumen', 'anggota.user.mahasiswa', 'anggota.user.dosen'])
+            ->with(['kategori.jenisKegiatan', 'statusTerkini', 'detail.isianKategori', 'prestasi', 'dokumen.jenisDokumen', 'anggota.user.mahasiswa', 'anggota.user.dosen'])
             ->withCount('anggota')->denganTanggal()->orderByDesc('id_kegiatan')->get();
         $allActivities = $kegiatan->map(function ($k) use ($isDosen) {
             $members = $k->anggota->map(fn ($member) => [
                 'name' => $member->user?->mahasiswa?->nama ?? $member->user?->dosen?->nama ?? $member->user?->email ?? '—',
                 'role' => $member->peran,
             ])->values();
+            $penyelenggara = $k->nilaiIsian('penyelenggara');
+            $lokasi = $k->nilaiIsian('lokasi');
             if ($members->isEmpty() && $k->nilaiIsian('anggota')) {
                 $members = collect(json_decode($k->nilaiIsian('anggota'), true) ?? []);
             }
@@ -63,7 +65,8 @@ class KegiatanController extends Controller
                 'note' => $k->nilaiIsian('deskripsi') ?? $k->statusTerkini?->catatan_revisi,
                 'capaian' => $k->nilaiIsian('posisi_dalam_kegiatan') ?? '—',
                 'tingkat' => ucfirst($k->nilaiIsian('tingkat_kejuaraan') ?? '—'),
-                'penyelenggara' => $k->nilaiIsian('penyelenggara') ?? '—',
+                'penyelenggara' => filled($penyelenggara) ? $penyelenggara : ($lokasi ?: '—'),
+                'lokasi' => filled($penyelenggara) ? ($lokasi ?: '—') : '—',
                 'jenis' => $k->prestasi->first()?->jenis_prestasi ?? $k->nilaiIsian('jenis_prestasi') ?? '—',
                 'bentuk' => $k->nilaiIsian('bentuk_partisipasi') ?? ($k->anggota_count > 1 ? 'Tim' : 'Individu'),
                 'detail_url' => $isDosen ? route('dosen.kegiatan.show', $k->getKey()) : route('kegiatan.show', $k->getKey()),
@@ -75,7 +78,12 @@ class KegiatanController extends Controller
                 'documents' => $k->dokumen->map(fn ($document) => [
                     'name' => $document->nama_file,
                     'type' => $document->tipe_dokumen,
-                    'url' => $this->documentUrl($document->link_dokumen),
+                    'url' => $this->documentUrl(
+                        $document->link_dokumen,
+                        $k->getKey(),
+                        $document->jenisDokumen?->nama_jenis_dokumen,
+                        $isDosen
+                    ),
                 ]),
             ];
         })->values();
@@ -382,6 +390,8 @@ class KegiatanController extends Controller
             'kategori.jenisKegiatan', 'detail.isianKategori', 'statusTerkini', 'dokumen.jenisDokumen',
             'timeline', 'user.mahasiswa', 'anggota.user.mahasiswa', 'anggota.user.dosen', 'anggota.user.role',
         ])->findOrFail($id);
+        $penyelenggara = $kegiatan->nilaiIsian('penyelenggara');
+        $lokasi = $kegiatan->nilaiIsian('lokasi');
 
         return view($request->routeIs('dosen.*') ? 'dosen.kegiatan.show' : 'kegiatan.show', [
             'id' => $kegiatan->getKey(),
@@ -391,7 +401,8 @@ class KegiatanController extends Controller
                 'nama' => $kegiatan->nama_kegiatan,
                 'kategori' => $kegiatan->kategori?->nama_kategori ?? '—',
                 'jenis' => $kegiatan->kategori?->jenisKegiatan?->nama_jenis_kegiatan ?? '—',
-                'penyelenggara' => $kegiatan->nilaiIsian('penyelenggara') ?? '—',
+                'penyelenggara' => filled($penyelenggara) ? $penyelenggara : ($lokasi ?: '—'),
+                'lokasi' => filled($penyelenggara) ? ($lokasi ?: '—') : '—',
                 'tahun' => $kegiatan->tanggal_mulai?->year ?? '—',
                 'mulai' => $kegiatan->tanggal_mulai?->locale('id')->translatedFormat('j F Y') ?? '—',
                 'selesai' => $kegiatan->tanggal_selesai?->locale('id')->translatedFormat('j F Y') ?? '—',
@@ -409,17 +420,34 @@ class KegiatanController extends Controller
             ]),
             'dokumen' => $kegiatan->dokumen->map(fn ($d) => [
                 'file' => $d->nama_file, 'nama' => $d->nama_file,
-                'url' => $this->documentUrl($d->link_dokumen),
+                'url' => $this->documentUrl(
+                    $d->link_dokumen,
+                    $kegiatan->getKey(),
+                    $d->jenisDokumen?->nama_jenis_dokumen,
+                    $request->routeIs('dosen.*')
+                ),
                 'jenis' => $d->jenisDokumen?->nama_jenis_dokumen ?? $d->tipe_dokumen,
-                'keterangan' => null, 'tautan' => $this->documentUrl($d->link_dokumen),
+                'keterangan' => null,
+                'tautan' => $this->documentUrl(
+                    $d->link_dokumen,
+                    $kegiatan->getKey(),
+                    $d->jenisDokumen?->nama_jenis_dokumen,
+                    $request->routeIs('dosen.*')
+                ),
             ]),
         ]);
     }
 
-    private function documentUrl(?string $link): ?string
+    private function documentUrl(?string $link, int|string $kegiatanId, ?string $jenisDokumen, bool $isDosen): ?string
     {
         if (! $link || $link === '#') {
             return null;
+        }
+        if (! $isDosen && (
+            mb_strtolower(trim((string) $jenisDokumen)) === 'surat hasil'
+            || preg_match('~(?:^|/)surat-hasil/\d+$~i', $link) === 1
+        )) {
+            return route('pengajuan.surat', $kegiatanId);
         }
         if (preg_match('~^https?://~i', $link)) {
             return $link;

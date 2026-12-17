@@ -104,7 +104,7 @@ class Kegiatan extends Model implements Workflowable
         $kegiatan = DB::table('kegiatan')->select($columns);
         foreach (['tanggal_mulai', 'tanggal_selesai'] as $input) {
             $aliases = $input === 'tanggal_mulai'
-                ? ['tanggal mulai', 'tanggal mulai kegiatan', 'tanggal mulai pelaksanaan', 'tanggal pelaksanaan', 'tanggal kegiatan', 'waktu mulai', 'start date']
+                ? ['tanggal', 'tanggal mulai', 'tanggal mulai kegiatan', 'tanggal mulai pelaksanaan', 'tanggal pelaksanaan', 'tanggal kegiatan', 'waktu mulai', 'start date']
                 : ['tanggal selesai', 'tanggal selesai kegiatan', 'tanggal selesai pelaksanaan', 'waktu selesai', 'end date'];
             $tanggal = DB::table('detail_kegiatan as d')
                 ->join('isian_kategori as i', 'i.id_isian_kategori', '=', 'd.id_isian_kategori')
@@ -198,6 +198,10 @@ class Kegiatan extends Model implements Workflowable
 
         if (preg_match('/\b(penyelenggara|organizer|organiser|perusahaan|instansi|organisasi|tempat magang)\b/u', $kata) === 1) {
             return 'penyelenggara';
+        }
+
+        if ($kata === 'tanggal') {
+            return 'tanggal mulai';
         }
 
         if (preg_match('/\b(selesai|berakhir|akhir|end)\b/u', $kata) === 1

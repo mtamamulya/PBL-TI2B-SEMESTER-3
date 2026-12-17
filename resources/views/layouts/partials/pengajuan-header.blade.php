@@ -47,7 +47,7 @@
 
                 <div x-show="popup" x-cloak x-transition
                      x-on:click.outside="tutup()"
-                     class="absolute right-0 top-full z-[60] mt-2 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xl"
+                     class="fixed inset-x-3 top-16 z-[60] max-h-[calc(100dvh-5rem)] overflow-x-hidden overflow-y-auto overscroll-contain rounded-xl border border-gray-200 bg-white shadow-xl lg:absolute lg:inset-x-auto lg:right-0 lg:top-full lg:mt-2 lg:max-h-[calc(100dvh-6rem)] lg:w-80 lg:max-w-[calc(100vw-2rem)]"
                      role="region" aria-label="Notifikasi terbaru">
                     <div class="flex items-center justify-between border-b border-gray-100 px-3.5 py-3">
                         <span class="text-sm font-semibold text-gray-900">Notifikasi terbaru</span>
@@ -65,18 +65,18 @@
                         </span>
                         <span class="flex min-w-0 flex-1 flex-col gap-1">
                             <span class="flex items-start justify-between gap-2">
-                                <span class="line-clamp-2 text-sm font-semibold text-gray-900" x-text="popup?.title"></span>
-                                <span class="shrink-0 text-[11px] text-gray-400" x-text="popup?.time"></span>
+                                <span class="line-clamp-2 min-w-0 break-words text-sm font-semibold text-gray-900" x-text="popup?.title"></span>
+                                <span class="shrink-0 whitespace-nowrap text-[11px] text-gray-400" x-text="popup?.time"></span>
                             </span>
-                            <span class="line-clamp-3 text-xs leading-5 text-gray-600" x-text="popup?.body"></span>
+                            <span class="line-clamp-3 break-words text-xs leading-5 text-gray-600" x-text="popup?.body"></span>
                             <span class="mt-1 text-xs font-semibold text-blue-700">Buka notifikasi</span>
                         </span>
                     </a>
                 </div>
 
                 <div x-show="pollError && !popup" x-cloak role="alert"
-                     class="absolute right-0 top-full z-[60] mt-2 w-72 rounded-lg border border-red-200 bg-white p-3 text-xs text-red-700 shadow-lg">
-                    <span x-text="pollError"></span>
+                     class="fixed inset-x-3 top-16 z-[60] max-h-[calc(100dvh-5rem)] overflow-y-auto overscroll-contain rounded-lg border border-red-200 bg-white p-3 text-xs text-red-700 shadow-lg lg:absolute lg:inset-x-auto lg:right-0 lg:top-full lg:mt-2 lg:w-72">
+                    <span class="break-words" x-text="pollError"></span>
                     <button type="button" x-on:click="muatTerbaru()" class="ml-1 font-semibold underline">Coba lagi</button>
                 </div>
             </div>
