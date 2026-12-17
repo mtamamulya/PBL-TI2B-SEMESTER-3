@@ -3,11 +3,11 @@
 namespace App\Repositories;
 
 use App\Models\Dosen;
+use App\Models\DosenFotoPublik;
 use App\Models\HistoriPangkatGolongan;
 use App\Models\Kegiatan;
 use App\Models\Role;
 use App\Models\User;
-use App\Support\LinkFile;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -42,7 +42,7 @@ class DosenDbStore extends DosenStore
     }
 
     /** URL foto publik berupa path relatif (/storage/...), supaya tidak terkunci ke APP_URL komputer tertentu. */
-    public static function urlFotoPublik(?string $path): ?string
+    public static function urlFotoPublik(?string $path, ?int $id = null): ?string
     {
         $path = trim((string) $path);
         if ($path === '') {
@@ -50,6 +50,10 @@ class DosenDbStore extends DosenStore
         }
         if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://')) {
             return $path;
+        }
+
+        if ($id !== null) {
+            return route('publik.dosen.foto', $id, false);
         }
 
         return '/storage/'.ltrim($path, '/');
@@ -121,6 +125,7 @@ class DosenDbStore extends DosenStore
 
             $d = new Dosen;
             $d->forceFill($atribut)->save();
+            $this->simpanFotoPublik($d, $data);
 
             $this->tambahRiwayat($d, [
                 'pangkat' => $data['pangkat'],
@@ -160,6 +165,7 @@ class DosenDbStore extends DosenStore
                 $atribut['foto_publik'] = $data['foto_publik'];   // file lama sudah dihapus oleh controller
             }
             $d->forceFill($atribut)->save();
+            $this->simpanFotoPublik($d, $data);
 
             $u->forceFill([
                 'email' => $data['email'],
@@ -269,8 +275,7 @@ class DosenDbStore extends DosenStore
 
     /**
      * Dosen AKTIF untuk landing page: id, nama, jabatan (pangkat terbaru), dan URL foto (null bila belum ada).
-     * Foto landing = foto publik (dosen.foto_publik), terpisah dari foto profil akun. Kosong -> siluet bawaan di view.
-     * Sebelum migrasi foto_publik dijalankan, sementara memakai foto profil agar landing tidak kosong.
+     * Foto publik terpisah dari foto profil akun. Tampilkan siluet bila foto publik kosong.
      */
     public function publik(): ?array
     {
@@ -281,9 +286,9 @@ class DosenDbStore extends DosenStore
                 'id' => (string) $d->id_dosen,
                 'nama' => $d->nama,
                 'jabatan' => $d->historiPangkatGolongan->first()?->pangkat,
-                'foto' => self::adaKolomFotoPublik()
-                    ? self::urlFotoPublik($d->getAttributes()['foto_publik'] ?? null)
-                    : LinkFile::url($d->user?->foto_profil),
+                'foto' => $d->foto_publik_exists
+                    ? route('publik.dosen.foto', $d->getKey(), false)
+                    : self::urlFotoPublik($d->getAttributes()['foto_publik'] ?? null, $d->getKey()),
             ])->all();
     }
 
@@ -323,10 +328,12 @@ class DosenDbStore extends DosenStore
 
     private function query(): Builder
     {
-        return Dosen::query()->with([
+        $query = Dosen::query()->with([
             'user.role',
             'historiPangkatGolongan' => fn ($q) => $q->orderByDesc('tanggal_sk')->orderByDesc('created_at'),
         ]);
+
+        return Schema::hasTable('dosen_foto_publik') ? $query->withExists('fotoPublik') : $query;
     }
 
     private function baris(Dosen $d): array
@@ -351,9 +358,20 @@ class DosenDbStore extends DosenStore
             'role' => (string) $d->user?->role?->nama_role,
             'status_akun' => $status,
             'foto' => $d->user?->foto_profil,
-            'foto_publik' => $d->getAttributes()['foto_publik'] ?? null,   // path di disk 'public'
+            'foto_publik' => $d->foto_publik_exists
+                ? route('publik.dosen.foto', $d->getKey(), false)
+                : ($d->getAttributes()['foto_publik'] ?? null),
             'riwayat' => $riwayat,
         ];
+    }
+
+    private function simpanFotoPublik(Dosen $dosen, array $data): void
+    {
+        if (isset($data['foto_publik_data'])) {
+            DosenFotoPublik::upsert([
+                ['id_dosen' => $dosen->getKey()] + $data['foto_publik_data'],
+            ], ['id_dosen'], ['image_data', 'mime_type']);
+        }
     }
 
     private function tambahRiwayat(Dosen $d, array $r): void

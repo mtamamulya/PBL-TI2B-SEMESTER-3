@@ -8,6 +8,7 @@ use App\Repositories\DosenStore;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -100,7 +101,9 @@ class DosenController extends Controller
                     'status' => $row['status'],
                     'status_akun' => $row['status_akun'],
                     'foto' => ! empty($row['foto']) ? Storage::disk('public')->url($row['foto']) : null,
-                    'foto_publik' => DosenDbStore::urlFotoPublik($row['foto_publik'] ?? null),
+                    'foto_publik' => $this->store instanceof DosenDbStore
+                        ? DosenDbStore::urlFotoPublik($row['foto_publik'] ?? null, (int) $row['id'])
+                        : DosenDbStore::urlFotoPublik($row['foto_publik'] ?? null),
                 ],
                 'riwayat' => $riwayat,
                 'aktivitas' => $this->aktivitas($row),
@@ -160,12 +163,6 @@ class DosenController extends Controller
             $fotoPath = $request->file('foto')->store('foto-dosen', 'public');
         }
 
-        $fotoPublikPath = null;
-        if ($request->hasFile('foto_publik')) {
-            $this->pastikanFotoPublikDidukung();
-            $fotoPublikPath = $request->file('foto_publik')->store('foto-dosen-publik', 'public');
-        }
-
         $row = $this->store->create([
             'nama' => $data['nama_lengkap'],
             'nip' => $data['nip'],
@@ -174,12 +171,11 @@ class DosenController extends Controller
             'role' => $data['role'],
             'password' => $data['password'],
             'foto' => $fotoPath,
-            'foto_publik' => $fotoPublikPath,
             'pangkat' => $data['pangkat'],
             'golongan' => $data['golongan'],
             'sk' => $data['nomor_sk'],
             'tanggal' => $data['tanggal_sk'],
-        ]);
+        ] + $this->fotoPublikUntukSimpan($request));
 
         return response()->json([
             'success' => true,
@@ -277,15 +273,7 @@ class DosenController extends Controller
         }
 
         // Foto publik (tampil di landing page) hanya boleh diatur admin; dosen pemilik akun tidak bisa mengubahnya.
-        $fotoPublikPath = null;
-        if ($isAdmin && $request->hasFile('foto_publik')) {
-            $this->pastikanFotoPublikDidukung();
-            $fotoPublikPath = $request->file('foto_publik')->store('foto-dosen-publik', 'public');
-            if (! empty($lama['foto_publik'])) {
-                Storage::disk('public')->delete($lama['foto_publik']);
-            }
-        }
-
+        $fotoPublik = $isAdmin ? $this->fotoPublikUntukSimpan($request) : [];
         $updated = $this->store->update($id, [
             'nama' => $data['nama_lengkap'],
             'nip' => $data['nip'],
@@ -295,8 +283,7 @@ class DosenController extends Controller
             'status_akun' => $isAdmin ? $data['status_akun'] : $lama['status_akun'],
             'password' => $data['password'] ?? null,
             'foto' => $fotoPath,
-            'foto_publik' => $fotoPublikPath,
-        ], $riwayatBaru);
+        ] + $fotoPublik, $riwayatBaru);
 
         return response()->json([
             'success' => true,
@@ -305,14 +292,27 @@ class DosenController extends Controller
         ], 200);
     }
 
-    /** Tolak unggahan foto publik bila migrasi kolom dosen.foto_publik belum dijalankan (agar file tidak yatim). */
-    private function pastikanFotoPublikDidukung(): void
+    private function fotoPublikUntukSimpan(Request $request): array
     {
-        if ($this->store instanceof DosenDbStore && ! DosenDbStore::adaKolomFotoPublik()) {
+        $foto = $request->file('foto_publik');
+        if ($foto === null) {
+            return [];
+        }
+
+        if (! ($this->store instanceof DosenDbStore)) {
+            return ['foto_publik' => $foto->store('foto-dosen-publik', 'public')];
+        }
+
+        if (! Schema::hasTable('dosen_foto_publik')) {
             throw ValidationException::withMessages([
                 'foto_publik' => 'Fitur foto publik belum aktif. Jalankan migrasi database terlebih dahulu.',
             ]);
         }
+
+        return ['foto_publik_data' => [
+            'image_data' => $foto->getContent(),
+            'mime_type' => $foto->getMimeType(),
+        ]];
     }
 
     private function aktivitas(array $row): array

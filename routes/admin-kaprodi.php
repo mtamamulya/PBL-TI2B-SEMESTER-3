@@ -49,6 +49,7 @@ use App\Http\Controllers\Kelompok1\Kaprodi\KaprodiTandaTanganController;
 use App\Http\Controllers\Kelompok1\Landing\LandingKel1AkreditasiController;
 use App\Http\Controllers\Kelompok1\Landing\LandingKel1BeritaController;
 use App\Http\Controllers\Kelompok1\Landing\LandingKel1FasilitasController;
+use App\Http\Controllers\Kelompok1\Landing\LandingKel1FotoDosenController;
 use App\Http\Controllers\Kelompok1\Landing\LandingKel1KurikulumController;
 use App\Http\Controllers\Kelompok1\Landing\LandingKel1MataKuliahController;
 use App\Http\Controllers\Kelompok1\Landing\LandingKel1PrestasiController;
@@ -58,6 +59,7 @@ use App\Http\Middleware\KaprodiOnly;
 use Illuminate\Support\Facades\Route;
 
 // ---------- Publik ----------
+Route::get('/dosen-publik/{id}/foto', LandingKel1FotoDosenController::class)->whereNumber('id')->name('publik.dosen.foto');
 Route::get('/mata-kuliah', [LandingKel1MataKuliahController::class, 'index'])->name('mata-kuliah');
 Route::get('/mata-kuliah/data', [LandingKel1MataKuliahController::class, 'data'])->name('mata-kuliah.data');
 Route::get('/akreditasi', [LandingKel1AkreditasiController::class, 'index'])->name('akreditasi');

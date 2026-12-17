@@ -18,6 +18,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 use Tests\TestCase;
@@ -529,7 +530,7 @@ class DbStoreTest extends TestCase
         $this->assertNull($b['foto_publik']);
 
         $landing = collect($store->publik());
-        $this->assertSame('/storage/foto-dosen-publik/a.jpg', $landing->firstWhere('id', $a['id'])['foto']);
+        $this->assertSame(route('publik.dosen.foto', $a['id'], false), $landing->firstWhere('id', $a['id'])['foto']);
         $this->assertNull($landing->firstWhere('id', $b['id'])['foto'], 'foto profil tidak boleh dipakai di landing page');
     }
 
@@ -570,7 +571,7 @@ class DbStoreTest extends TestCase
         ], $o);
     }
 
-    public function test_api_admin_mengunggah_foto_publik_dan_file_lama_dihapus(): void
+    public function test_api_admin_mengganti_foto_publik_dan_landing_membaca_database_tanpa_storage_publik(): void
     {
         $this->lewatiBilaFotoPublikBelumDimigrasi();
         $this->pakaiStoreDatabase();
@@ -586,17 +587,44 @@ class DbStoreTest extends TestCase
             ['Accept' => 'application/json']
         );
 
-        $pertama = $kirim(UploadedFile::fake()->image('satu.jpg'))->assertOk()->json('data.foto_publik');
-        $this->assertStringStartsWith('foto-dosen-publik/', $pertama);
-        Storage::disk('public')->assertExists($pertama);
+        $fotoUrl = route('publik.dosen.foto', $row['id'], false);
+        $kirim(UploadedFile::fake()->image('satu.jpg'))
+            ->assertOk()->assertJsonPath('data.foto_publik', $fotoUrl);
 
-        $kedua = $kirim(UploadedFile::fake()->image('dua.png'))->assertOk()->json('data.foto_publik');
-        $this->assertNotSame($pertama, $kedua);
-        Storage::disk('public')->assertExists($kedua);
-        Storage::disk('public')->assertMissing($pertama);
+        $foto = UploadedFile::fake()->image('dua.png');
+        $kirim($foto)->assertOk()->assertJsonPath('data.foto_publik', $fotoUrl);
+        $this->assertSame([], Storage::disk('public')->allFiles());
 
         $this->actingAs($admin, 'sanctum')->getJson($url)->assertOk()
-            ->assertJsonPath('data.profil.foto_publik', '/storage/'.$kedua);
+            ->assertJsonPath('data.profil.foto_publik', $fotoUrl);
+
+        auth()->forgetGuards();
+        auth()->shouldUse('web');
+        $this->assertGuest();
+        $this->assertSame($fotoUrl, collect(app(DosenDbStore::class)->publik())->firstWhere('id', $row['id'])['foto']);
+        $this->get($fotoUrl)->assertOk()->assertHeader('Content-Type', 'image/png')->assertHeader('X-Content-Type-Options', 'nosniff')
+            ->assertContent($foto->getContent());
+        $this->withoutVite();
+        Http::fake(['*' => Http::response(['data' => []])]);
+        $this->get(route('home'))->assertOk()->assertSee('src="'.$fotoUrl.'"', false);
+
+        User::where('email', $row['email'])->update(['status' => false]);
+        $this->get($fotoUrl)->assertNotFound();
+    }
+
+    public function test_foto_publik_lama_hanya_ditampilkan_jika_berkas_masih_tersedia(): void
+    {
+        $this->lewatiBilaFotoPublikBelumDimigrasi();
+        $this->seed(DatabaseSeeder::class);
+        Storage::fake('public');
+        $path = 'foto-dosen-publik/dosen-lama.jpg';
+        $row = app(DosenDbStore::class)->create($this->dataDosen(['foto_publik' => $path]));
+        $url = route('publik.dosen.foto', $row['id']);
+
+        $this->get($url)->assertNotFound();
+        $foto = UploadedFile::fake()->image('lama.jpg');
+        Storage::disk('public')->put($path, $foto->getContent());
+        $this->get($url)->assertOk()->assertHeader('Content-Type', 'image/jpeg');
     }
 
     public function test_api_foto_publik_menolak_berkas_bukan_gambar_dan_terlalu_besar(): void

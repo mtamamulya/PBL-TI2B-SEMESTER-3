@@ -121,6 +121,8 @@ class ImportMataKuliahTest extends TestCase
 
     public function test_halaman_tambah_kaprodi_memuat_tautan_impor_excel(): void
     {
+        config(['api_client.internal' => true, 'api_client.base_url' => null]);
+
         $this->actingAs($this->user(2))
             ->get(route('kaprodi.kurikulum.mata-kuliah.create'))
             ->assertOk()
