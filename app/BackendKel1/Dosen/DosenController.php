@@ -100,7 +100,7 @@ class DosenController extends Controller
                     'golongan' => $row['golongan'],
                     'status' => $row['status'],
                     'status_akun' => $row['status_akun'],
-                    'foto' => ! empty($row['foto']) ? Storage::disk('public')->url($row['foto']) : null,
+                    'foto' => ! empty($row['foto']) ? (str_starts_with($row['foto'], '/') ? $row['foto'] : Storage::disk('public')->url($row['foto'])) : null,
                     'foto_publik' => $this->store instanceof DosenDbStore
                         ? DosenDbStore::urlFotoPublik($row['foto_publik'] ?? null, (int) $row['id'])
                         : DosenDbStore::urlFotoPublik($row['foto_publik'] ?? null),
@@ -158,11 +158,6 @@ class DosenController extends Controller
             'tanggal_sk.date' => 'Tanggal SK tidak valid.',
         ]);
 
-        $fotoPath = null;
-        if ($request->hasFile('foto')) {
-            $fotoPath = $request->file('foto')->store('foto-dosen', 'public');
-        }
-
         $row = $this->store->create([
             'nama' => $data['nama_lengkap'],
             'nip' => $data['nip'],
@@ -170,12 +165,11 @@ class DosenController extends Controller
             'email' => $data['email'],
             'role' => $data['role'],
             'password' => $data['password'],
-            'foto' => $fotoPath,
             'pangkat' => $data['pangkat'],
             'golongan' => $data['golongan'],
             'sk' => $data['nomor_sk'],
             'tanggal' => $data['tanggal_sk'],
-        ] + $this->fotoPublikUntukSimpan($request));
+        ] + $this->fotoPublikUntukSimpan($request) + $this->fotoAkun($request));
 
         return response()->json([
             'success' => true,
@@ -264,14 +258,6 @@ class DosenController extends Controller
             ]
             : null;
 
-        $fotoPath = null;
-        if ($request->hasFile('foto')) {
-            $fotoPath = $request->file('foto')->store('foto-dosen', 'public');
-            if (! empty($lama['foto'])) {
-                Storage::disk('public')->delete($lama['foto']);
-            }
-        }
-
         // Foto publik (tampil di landing page) hanya boleh diatur admin; dosen pemilik akun tidak bisa mengubahnya.
         $fotoPublik = $isAdmin ? $this->fotoPublikUntukSimpan($request) : [];
         $updated = $this->store->update($id, [
@@ -282,14 +268,31 @@ class DosenController extends Controller
             'role' => $isAdmin ? $data['role'] : $lama['role'],
             'status_akun' => $isAdmin ? $data['status_akun'] : $lama['status_akun'],
             'password' => $data['password'] ?? null,
-            'foto' => $fotoPath,
-        ] + $fotoPublik, $riwayatBaru);
+        ] + $fotoPublik + $this->fotoAkun($request), $riwayatBaru);
+
+        if (! ($this->store instanceof DosenDbStore) && $updated && $request->hasFile('foto')
+            && str_starts_with($lama['foto'] ?? '', 'foto-dosen/')) {
+            Storage::disk('public')->delete($lama['foto']);
+        }
 
         return response()->json([
             'success' => true,
             'message' => 'Perubahan data dosen berhasil disimpan.',
             'data' => $updated ?? $this->store->find($id),
         ], 200);
+    }
+
+    private function fotoAkun(Request $request): array
+    {
+        $file = $request->file('foto');
+        if (! $file) {
+            return [];
+        }
+        if ($this->store instanceof DosenDbStore) {
+            return ['unggahan_foto' => $file];
+        }
+
+        return ['foto' => $file->store('foto-dosen', 'public') ?: throw new \RuntimeException('Foto gagal disimpan.')];
     }
 
     private function fotoPublikUntukSimpan(Request $request): array
