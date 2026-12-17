@@ -407,4 +407,21 @@ class MahasiswaPrestasiDriveLinkTest extends TestCase
         $this->putJson($api.'/'.$dua, $data)->assertOk();
         Storage::disk('public')->assertMissing($path);
     }
+
+    public function test_kegagalan_simpan_bukti_membatalkan_prestasi_dan_tidak_menampilkan_sql(): void
+    {
+        $this->actingAs(User::firstOrFail(), 'sanctum');
+        $data = $this->dataPrestasi([['url' => 'https://1drv.ms/bukti', 'jenis' => 'Foto']]);
+        $gagal = true;
+        DB::listen(function ($query) use (&$gagal) {
+            if ($gagal && str_contains(strtolower($query->sql), 'insert into') && str_contains($query->sql, 'bukti_prestasi')) {
+                $gagal = false;
+                throw new \RuntimeException('Detail internal SQL');
+            }
+        });
+        $this->postJson('/api/v1/mahasiswa/prestasi', $data)
+            ->assertStatus(500)->assertJsonPath('status', 'error')->assertDontSee('Detail internal SQL');
+        $this->assertDatabaseCount('prestasi', 0);
+        $this->assertDatabaseCount('bukti_prestasi', 0);
+    }
 }

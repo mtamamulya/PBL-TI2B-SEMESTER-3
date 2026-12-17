@@ -176,15 +176,16 @@ class PrestasiController extends Controller
             return redirect()->route('mahasiswa.prestasi')->with('status', 'Prestasi berhasil disimpan.');
         } catch (\Exception $e) {
             DB::rollBack();
+            report($e);
 
             if ($request->expectsJson() || $request->is('api/*')) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'Gagal menyimpan data: '.$e->getMessage(),
+                    'message' => 'Gagal menyimpan prestasi. Silakan coba lagi.',
                 ], 500);
             }
 
-            return back()->withInput()->withErrors(['error' => 'Gagal menyimpan data: '.$e->getMessage()]);
+            return back()->withInput()->withErrors(['error' => 'Gagal menyimpan prestasi. Silakan coba lagi.']);
         }
     }
 
@@ -308,10 +309,11 @@ class PrestasiController extends Controller
             throw $e;
         } catch (\Exception $e) {
             DB::rollBack();
+            report($e);
 
             return response()->json([
                 'status' => 'error',
-                'message' => 'Gagal memperbarui data: '.$e->getMessage(),
+                'message' => 'Gagal memperbarui prestasi. Silakan coba lagi.',
             ], 500);
         }
     }
@@ -346,10 +348,11 @@ class PrestasiController extends Controller
             ]);
         } catch (\Exception $e) {
             DB::rollBack();
+            report($e);
 
             return response()->json([
                 'status' => 'error',
-                'message' => 'Gagal menghapus data: '.$e->getMessage(),
+                'message' => 'Gagal menghapus prestasi. Silakan coba lagi.',
             ], 500);
         }
     }
