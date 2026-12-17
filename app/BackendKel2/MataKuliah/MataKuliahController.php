@@ -18,7 +18,7 @@ class MataKuliahController extends Controller
     {
         $url = config('services.kelompok1.url')
             ?: config('services.kelompok1.base_url')
-            ?: 'http://127.0.0.1:8001/api/v1';
+            ?: config('api_client.base_url');
 
         return rtrim((string) $url, '/');
     }
@@ -48,7 +48,7 @@ class MataKuliahController extends Controller
             return $this->katalogLokal($query);
         }
 
-        $url = $this->baseApiUrl().'/mata-kuliah';
+        $url = ($this->baseApiUrl() ?: url('/api/v1')).'/mata-kuliah';
         $lokal = in_array(parse_url($url, PHP_URL_HOST), ['localhost', '127.0.0.1', '[::1]'], true);
 
         try {
