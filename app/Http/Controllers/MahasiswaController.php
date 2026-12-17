@@ -16,6 +16,7 @@ use App\Support\ApiException;
 use App\Support\PanggilApiWeb;
 use App\Support\PrestasiPhotoStorage;
 use App\Support\SemesterAkademik;
+use App\Support\TautanBukti;
 use App\Support\TingkatPrestasi;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -104,7 +105,10 @@ class MahasiswaController extends Controller
         $semuaMataKuliah = collect();
         $pesanApi = null;
         $pesanData = null;
-        if ($identitasAkademikTersedia) {
+        $contoh = app()->environment(['local', 'testing']) && $request->boolean('contoh')
+            ? ContohDashboardMahasiswa::data()
+            : null;
+        if (! $contoh && $identitasAkademikTersedia) {
             try {
                 $rawItems = $this->fetchMataKuliahApi('/mahasiswa/katalog-mk', [
                     'angkatan' => $angkatan,
@@ -121,7 +125,7 @@ class MahasiswaController extends Controller
                 ]);
                 $pesanApi = 'Data mata kuliah sementara tidak dapat dimuat. Silakan coba lagi nanti.';
             }
-        } else {
+        } elseif (! $contoh) {
             $pesanData = 'Data mata kuliah belum bisa ditampilkan karena program studi atau angkatan belum terhubung ke akun. Hubungi admin akademik.';
         }
 
@@ -133,22 +137,15 @@ class MahasiswaController extends Controller
         $sksTotal = $kurikulumAktif
             ? (int) DB::table('mata_kuliah')->where('id_kurikulum', $kurikulumAktif)->sum(DB::raw('sks_teori + sks_praktik'))
             : 0;
-        if ($pesanApi === null && $pesanData === null && $semuaMataKuliah->isEmpty()) {
+        if (! $contoh && $pesanApi === null && $pesanData === null && $semuaMataKuliah->isEmpty()) {
             $pesanData = 'Belum ada data mata kuliah untuk program studi dan angkatan akun Anda.';
-        } elseif ($pesanApi === null && $pesanData === null && ! $kurikulumAktif) {
+        } elseif (! $contoh && $pesanApi === null && $pesanData === null && ! $kurikulumAktif) {
             $pesanData = 'Data kurikulum program studi dan angkatan belum tersedia, sehingga total SKS kelulusan belum dapat dihitung.';
         }
 
-        $semua = $semuaMataKuliah
+        $semua = $contoh ? collect($contoh['mata_kuliah']) : $semuaMataKuliah
             ->map(fn ($row) => collect($row)->only(['mk', 'dosen', 'tingkat', 'semester', 'tahun'])->all())
             ->values();
-
-        $contoh = app()->environment(['local', 'testing']) && $request->boolean('contoh')
-            ? ContohDashboardMahasiswa::data()
-            : null;
-        if ($contoh) {
-            $semua = collect($contoh['mata_kuliah']);
-        }
 
         $filter = [
             'q' => trim((string) $request->query('q')),
@@ -210,6 +207,7 @@ class MahasiswaController extends Controller
                 ->mapWithKeys(fn ($t) => [$t => $t])
                 ->all(),
             'filter' => $filter,
+            'modeContoh' => $contoh !== null,
             'mataKuliah' => $mataKuliah,
             'pesanApi' => $pesanApi,
             'pesanData' => $pesanData,
@@ -640,25 +638,8 @@ class MahasiswaController extends Controller
             'dokumen.*' => ['array:url,jenis,nama'],
             'dokumen.*.nama' => ['nullable', 'string', 'max:255'],
             'dokumen.*.url' => [
-                'nullable', 'url', 'max:2048',
-                function (string $attribute, mixed $value, \Closure $fail) {
-                    if ($value === null || $value === '') {
-                        return;
-                    }
-
-                    $host = strtolower((string) parse_url($value, PHP_URL_HOST));
-                    $scheme = strtolower((string) parse_url($value, PHP_URL_SCHEME));
-                    $domainDiizinkan = in_array($host, [
-                        'drive.google.com',
-                        'docs.google.com',
-                        '1drv.ms',
-                        'onedrive.live.com',
-                    ], true) || str_ends_with($host, '.sharepoint.com');
-
-                    if ($scheme !== 'https' || ! $domainDiizinkan) {
-                        $fail('Tautan harus berupa tautan berbagi Google Drive atau OneDrive yang aman (https).');
-                    }
-                },
+                'bail', 'nullable', 'string', 'url', 'max:2048',
+                TautanBukti::validasi(...),
             ],
             'dokumen.*.jenis' => ['nullable', Rule::in($jenisDok)],
             'dokumen_pertahankan' => ['nullable', 'array', 'max:5'],
@@ -692,7 +673,8 @@ class MahasiswaController extends Controller
                 $validator->errors()->add('kegiatan', 'Pilih kegiatan yang sudah diterima dan Anda ikuti.');
             }
 
-            if ($request->input('sumber') === 'mandiri' && $request->input('bentuk') === 'Tim') {
+            if ($request->input('sumber') === 'mandiri' && $request->input('bentuk') === 'Tim'
+                && ! $validator->errors()->hasAny(['anggota', 'anggota.*'])) {
                 $anggota = collect($request->input('anggota', []));
                 $namaAnggota = $anggota->pluck('nama')->map(fn ($nama) => mb_strtolower(trim((string) $nama)));
                 if ($namaAnggota->contains(mb_strtolower((string) $request->user()?->mahasiswa?->nama))
@@ -719,11 +701,11 @@ class MahasiswaController extends Controller
                         continue;
                     }
 
-                    $punyaTaitan = filled($dokumen['url'] ?? null);
+                    $punyaTaitan = is_string($dokumen['url'] ?? null) && filled($dokumen['url']);
                     $punyaJenis = filled($dokumen['jenis'] ?? null);
                     if ($punyaTaitan && $punyaJenis) {
                         $jumlahDokumenBaru++;
-                        $tautan[] = strtolower($dokumen['url']);
+                        $tautan[] = TautanBukti::kunci($dokumen['url']);
                     }
 
                     if ($punyaTaitan !== $punyaJenis) {
@@ -735,6 +717,10 @@ class MahasiswaController extends Controller
                 }
             }
 
+            if ($validator->errors()->has('dokumen_pertahankan.*')) {
+                return;
+            }
+
             $dokumenDipertahankan = $request->input('dokumen_pertahankan', []);
             $dokumenDipertahankan = is_array($dokumenDipertahankan) ? array_unique($dokumenDipertahankan) : [];
             if ($record && $dokumenDipertahankan !== []) {
@@ -744,7 +730,7 @@ class MahasiswaController extends Controller
                 if ($dokumenLama->count() !== count($dokumenDipertahankan)) {
                     $validator->errors()->add('dokumen_pertahankan', 'Dokumen yang dipertahankan tidak valid.');
                 }
-                $tautan = array_merge($tautan, $dokumenLama->pluck('link')->map(fn ($link) => strtolower($link))->all());
+                $tautan = array_merge($tautan, $dokumenLama->pluck('link')->map(fn ($link) => TautanBukti::kunci($link))->all());
             } elseif (! $record && $dokumenDipertahankan !== []) {
                 $validator->errors()->add('dokumen_pertahankan', 'Dokumen lama tidak dapat digunakan untuk prestasi baru.');
             }

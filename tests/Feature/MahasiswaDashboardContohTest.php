@@ -23,23 +23,26 @@ class MahasiswaDashboardContohTest extends TestCase
 
     public function test_demo_query_shows_example_data_without_changing_default_empty_dashboard(): void
     {
-        $this->markTestSkipped('Menunggu penyesuaian kontrak mataKuliah non-pagination.');
-
         $user = new User;
         $user->id_role = 4;
         $user->status = true;
 
         $this->actingAs($user)
-            ->get('/mahasiswa/mahasiswa/dashboard?contoh=1')
+            ->get(route('mahasiswa.index', ['contoh' => 1]))
             ->assertOk()
-            ->assertViewHas('mataKuliah', fn ($courses) => $courses->total() === 5)
+            ->assertViewHas('mataKuliah', fn ($courses) => $courses->count() === 5)
             ->assertSee('Pemrograman Web Lanjut')
-            ->assertSee('18')
+            ->assertSee('name="contoh" value="1"', false)
+            ->assertSee('href="'.route('mahasiswa.index', ['contoh' => 1]).'"', false)
+            ->assertSee('3 mata kuliah • 11 SKS')
+            ->assertViewHas('pesanData', fn ($message) => $message === null)
+            ->assertViewHas('pesanApi', fn ($message) => $message === null)
             ->assertViewHas('ringkasan', fn (array $summary) => $summary['jumlah_mk'] === 3);
 
         $this->actingAs($user)
-            ->get('/mahasiswa/mahasiswa/dashboard')
+            ->get(route('mahasiswa.index'))
             ->assertOk()
+            ->assertDontSee('name="contoh"', false)
             ->assertViewHas('ringkasan', fn (array $summary) => $summary['sks_tempuh'] === 0)
             ->assertViewHas('mataKuliah', fn ($courses) => $courses->isEmpty());
     }

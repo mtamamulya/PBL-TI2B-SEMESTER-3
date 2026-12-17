@@ -907,4 +907,22 @@ class AdminPrestasiApiTest extends TestCase
             'id_kegiatan' => $kegiatan->id_kegiatan,
         ]);
     }
+
+    public function test_admin_mendapat_validasi_jika_bentuk_tautan_salah(): void
+    {
+        $payload = $this->payloadUpdate($this->pengguna('dosen')->id_user);
+        $payload['dokumen'] = [['jenis' => 'Sertifikat', 'url' => ['salah']]];
+        $this->sebagai()->postJson(self::API, $payload)
+            ->assertUnprocessable()->assertJsonValidationErrors('dokumen.0.url');
+    }
+
+    public function test_detail_admin_meneruskan_kunci_akses_ke_pratinjau_drive(): void
+    {
+        $this->sebagai();
+        $this->view('admin.prestasi-detail', ['prestasi' => [
+            'nama' => 'Lomba', 'catatan' => '', 'kategori' => 'Akademik',
+            'tipe' => 'Mahasiswa', 'tanggal' => '17 Desember 2026',
+            'bukti' => [['link' => 'https://drive.google.com/open?id=abc&resourcekey=0-Ab_C&usp=sharing']],
+        ]])->assertSee('src="https://drive.google.com/file/d/abc/preview?resourcekey=0-Ab_C"', false);
+    }
 }
