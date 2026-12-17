@@ -221,6 +221,24 @@ class PengajuanAdminApiTest extends TestCase
 
     // ---------- keputusan admin ----------
 
+    public function test_admin_hanya_meneruskan_pengajuan_sah_satu_kali(): void
+    {
+        $this->sebagai();
+        $payload = ['aksi' => 'setujui', 'nomor_sk' => 'SK/1'];
+        foreach (['diajukan', 'ditolak', 'draft', 'direvisi'] as $status) {
+            $k = $this->buatPengajuan($status === 'draft' ? 'diajukan' : $status);
+            $url = self::API.'/'.$k->getKey().'/keputusan';
+            if ($status === 'draft') {
+                $k->timeline()->delete();
+            }
+            if ($status === 'diajukan') {
+                $this->postJson($url, $payload)->assertOk();
+            }
+            $this->postJson($url, $payload)->assertStatus(409);
+            $this->assertSame($status === 'diajukan' ? 1 : 0, $k->timeline()->where('status', 'direview')->count());
+        }
+    }
+
     public function test_admin_can_approve_with_nomor_sk_and_selected_attachments(): void
     {
         $k = $this->buatPengajuan('diajukan', 'Lomba UI/UX');

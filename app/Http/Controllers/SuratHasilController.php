@@ -33,8 +33,8 @@ class SuratHasilController extends Controller
             || $kegiatan->anggota()->where('id_user', $user->getKey())->exists();
         abort_unless($boleh, 404);
 
-        $pdf = $service->ambilAtauBuatPdf((int) $kegiatan->getKey());
-        abort_unless($pdf !== null, 404);
+        $pdf = $service->ambilPdf((int) $kegiatan->getKey());
+        abort_unless($pdf !== null, 404, 'Arsip surat tidak tersedia. Hubungi admin untuk memulihkan PDF asli.');
 
         return response($pdf, 200, [
             'Content-Type' => 'application/pdf',

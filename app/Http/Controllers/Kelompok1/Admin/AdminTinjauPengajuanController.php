@@ -59,6 +59,7 @@ class AdminTinjauPengajuanController extends Controller
             'id' => (string) ($p['id_kegiatan'] ?? $id),
             'judul' => $p['nama_kegiatan'] ?? '-',
             'status' => $status,
+            'aksiAdmin' => $p['aksi_admin'] ?? (in_array($p['status'] ?? '', ['diajukan', 'direvisi'], true) ? ['setujui', 'revisi', 'tolak'] : []),
             'info' => SuratPersetujuan::infoTampil($info),
             'anggota' => $anggota,
             'dokumen' => $dokumen,

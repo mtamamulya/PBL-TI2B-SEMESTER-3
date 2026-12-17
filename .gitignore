@@ -26,6 +26,6 @@ composer-setup.php
 
 .env.lokal.bak
 *.bak
-
-.env.lokal.bak
-*.bak
+/Composer-Setup.exe
+/PBL-TI2B-SEMESTER-3/
+/sikap-kelompok3/
