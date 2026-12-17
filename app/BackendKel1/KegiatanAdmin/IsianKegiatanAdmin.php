@@ -6,7 +6,9 @@ use App\BackendKel1\KategoriKegiatan\PilihanBaku;
 use App\Models\Kategori;
 use App\Models\KelompokBidang;
 use App\Models\Skim;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -86,6 +88,28 @@ final class IsianKegiatanAdmin
         }
 
         return [$fields, $jawaban, array_values(array_unique($peserta))];
+    }
+
+    public static function namaKegiatan(Collection $fields, array $jawaban): ?string
+    {
+        $teks = $fields->whereIn('jenis_input', ['teks', 'paragraf'])
+            ->filter(fn ($field) => ! empty($jawaban[$field['id']]))
+            ->keyBy(fn ($field) => Str::slug($field['input'], '_'));
+        foreach (['nama_kegiatan', 'judul_kegiatan', 'judul_penelitian', 'judul_pengabdian', 'nama_lomba', 'judul'] as $label) {
+            $field = $teks->get($label);
+            if (! $field) {
+                continue;
+            }
+            $id = $field['id'];
+            $nama = trim(reset($jawaban[$id]));
+            if (mb_strlen($nama) > 255) {
+                throw ValidationException::withMessages(["detail.$id" => "{$field['input']} maksimal 255 karakter."]);
+            }
+
+            return $nama;
+        }
+
+        return null;
     }
 
     private static function aturanNilai(array $field): array
