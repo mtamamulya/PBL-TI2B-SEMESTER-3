@@ -12,6 +12,7 @@ use App\Models\Mahasiswa;
 use App\Models\Prestasi;
 use App\Models\Timeline;
 use App\Models\User;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -41,6 +42,21 @@ class IntegrasiKelompok3Test extends TestCase
         $jenis = DB::table('jenis_kegiatan')->insertGetId(['nama_jenis_kegiatan' => 'Kegiatan Dosen'], 'id_jenis_kegiatan');
         $this->category = DB::table('kategori')->insertGetId(['id_jenis_kegiatan' => $jenis, 'nama_kategori' => 'Penelitian', 'kebutuhan' => 'surat', 'isi_surat' => 'Surat untuk kegiatan'], 'id_kategori');
         $this->field = DB::table('isian_kategori')->insertGetId(['id_kategori' => $this->category, 'input' => 'tanggal_mulai', 'jenis_input' => 'tanggal', 'jumlah_isian' => 1], 'id_isian_kategori');
+    }
+
+    public function test_tanda_tangan_lama_tidak_diganti_jika_gagal_menulis_base64(): void
+    {
+        $this->owner->forceFill(['tanda_tangan_path' => 'tanda_tangan/lama.png'])->save();
+        $kegiatan = $this->activity();
+        $disk = \Mockery::mock(FilesystemAdapter::class);
+        $disk->shouldReceive('put')->once()->andReturn(false);
+        $disk->shouldNotReceive('delete');
+        Storage::set('public', $disk);
+        $this->actingAs($this->owner, 'sanctum')
+            ->postJson('/api/v1/dosen/pengajuan/'.$kegiatan->getKey().'/surat/tanda-tangan', [
+                'tanda_tangan_base64' => 'data:image/png;base64,'.base64_encode(UploadedFile::fake()->image('ttd.png')->get()),
+            ])->assertStatus(503);
+        $this->assertSame('tanda_tangan/lama.png', $this->owner->fresh()->tanda_tangan_path);
     }
 
     private function activity(?User $user = null): Kegiatan

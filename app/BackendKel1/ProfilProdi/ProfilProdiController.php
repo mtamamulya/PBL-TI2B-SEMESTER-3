@@ -5,6 +5,7 @@ namespace App\BackendKel1\ProfilProdi;
 use App\Http\Controllers\Controller;
 use App\Repositories\KetuaProdi;
 use App\Support\ApiResponse;
+use App\Support\BerkasPublik;
 use App\Support\ProfilProdi;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -109,12 +110,12 @@ class ProfilProdiController extends Controller
         }
 
         $kolom = self::KOLOM_LOGO[$request->input('jenis')];
-        $path = $request->file('file')->store('prodi', 'public');
+        $path = BerkasPublik::unggah($request->file('file'), 'prodi');
 
         $lama = $baris->{$kolom} ?? null;
         DB::table('prodi')->where('id_prodi', $baris->id_prodi)->update([$kolom => $path, 'updated_at' => now()]);
         if ($lama) {
-            Storage::disk('public')->delete($lama);
+            DB::afterCommit(fn () => Storage::disk('public')->delete($lama));
         }
 
         return ApiResponse::ok(self::bentuk($this->baris()), 'Logo berhasil diunggah.', 201);

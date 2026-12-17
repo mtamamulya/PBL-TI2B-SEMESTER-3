@@ -10,6 +10,7 @@ use App\Models\JenisDokumen;
 use App\Models\Kegiatan;
 use App\Models\User;
 use App\Support\ApiResponse;
+use App\Support\BerkasPublik;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -71,7 +72,7 @@ class DokumenSuratController extends Controller
 
                 $saved = collect();
                 foreach ($files ?: [null] as $file) {
-                    $path = $file ? $file->store('dokumen_perbaikan', 'public') : null;
+                    $path = $file ? BerkasPublik::unggah($file, 'dokumen_perbaikan') : null;
                     if ($path) {
                         $paths[] = $path;
                     }
@@ -193,7 +194,7 @@ class DokumenSuratController extends Controller
         $newPath = null;
 
         if ($file) {
-            $newPath = $file->store('tanda_tangan', 'public');
+            $newPath = BerkasPublik::unggah($file, 'tanda_tangan');
         } elseif (is_string($base64)) {
             if (! preg_match('#^data:image/(png|jpe?g);base64,([A-Za-z0-9+/=]+)$#', trim($base64), $matches)) {
                 return ApiResponse::gagal('Format tanda_tangan_base64 harus berupa gambar PNG atau JPG.', 422);
@@ -206,7 +207,7 @@ class DokumenSuratController extends Controller
 
             $ext = $matches[1] === 'jpeg' ? 'jpg' : $matches[1];
             $newPath = 'tanda_tangan/'.Str::uuid().'.'.$ext;
-            Storage::disk('public')->put($newPath, $binary);
+            BerkasPublik::tulis($newPath, $binary);
         }
 
         $user->forceFill([
@@ -216,7 +217,7 @@ class DokumenSuratController extends Controller
         if ($oldPath && $oldPath !== $newPath) {
             $cleanOld = ltrim((string) preg_replace('#^/?storage/#', '', $oldPath), '/');
             if ($cleanOld !== '' && ! str_contains($cleanOld, '..')) {
-                Storage::disk('public')->delete($cleanOld);
+                DB::afterCommit(fn () => Storage::disk('public')->delete($cleanOld));
             }
         }
 
