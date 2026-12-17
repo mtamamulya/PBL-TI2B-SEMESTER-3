@@ -49,7 +49,7 @@ class User extends Authenticatable
             ? $this->getRelation('fotoProfilTersimpan')
             : $this->fotoProfilTersimpan()->first(['id_user']);
 
-        if ($fotoTersimpan) {
+        if ($fotoTersimpan || $this->pathFotoProfilLokal() !== null) {
             return route('profile-photos.show', ['user' => $this->getKey()]);
         }
 
@@ -61,6 +61,17 @@ class User extends Authenticatable
         $path = ltrim($foto, '/');
 
         return str_starts_with($path, 'storage/') ? '/'.$path : '/storage/'.$path;
+    }
+
+    public function pathFotoProfilLokal(): ?string
+    {
+        $path = ltrim($this->foto_profil ?? '', '/');
+        if (str_starts_with($path, 'storage/')) {
+            $path = substr($path, strlen('storage/'));
+        }
+
+        return preg_match('/\Afoto-profil\/[A-Za-z0-9-]+\.(?:jpg|jpeg|png|webp)\z/i', $path) === 1
+            ? $path : null;
     }
 
     protected function casts(): array
