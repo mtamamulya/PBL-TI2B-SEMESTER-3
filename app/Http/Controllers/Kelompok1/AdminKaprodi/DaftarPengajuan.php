@@ -34,7 +34,7 @@ trait DaftarPengajuan
                 return ['rows' => [], 'sorot' => $sorot, 'apiError' => true];
             }
             foreach ($hasil['data'] ?? [] as $item) {
-                $rows[$item['id_kegiatan']] = $this->bentukBaris($item);
+                $rows[$item['id_kegiatan']] = $this->bentukBaris($item, $peran);
             }
             $page++;
         } while ($page <= (int) ($hasil['meta']['last_page'] ?? 1));
@@ -42,7 +42,7 @@ trait DaftarPengajuan
         return ['rows' => array_values($rows), 'sorot' => $sorot];
     }
 
-    private function bentukBaris(array $r): array
+    private function bentukBaris(array $r, string $peran): array
     {
         $rawDate = $r['tanggal_mulai'] ?? ($r['tanggal_status'] ?? null);
         $tanggalIndo = '-';
@@ -61,17 +61,18 @@ trait DaftarPengajuan
             'pengaju' => $r['pengaju']['nama'] ?? '-',
             'tanggal' => $tanggalIndo,
             'raw_date' => $rawDate,
-            'status' => $this->labelStatus($r['status'] ?? 'diajukan'),
+            'status' => $this->labelStatus($r['status'] ?? 'diajukan', $peran === 'admin'),
             'semester' => $semester,
             'jenis_pengaju' => $r['pengaju']['jenis_pengaju'] ?? 'Mahasiswa',
         ];
     }
 
-    private function labelStatus(string $status): string
+    private function labelStatus(string $status, bool $labelBaru = false): string
     {
         return match ($status) {
             'direview' => 'Menunggu Tanda Tangan',
-            'diterima', 'selesai' => 'Disetujui',
+            'diterima' => $labelBaru ? 'Menunggu Diselesaikan' : 'Disetujui',
+            'selesai' => $labelBaru ? 'Selesai' : 'Disetujui',
             'direvisi' => 'Direvisi',
             'ditolak' => 'Ditolak',
             'diajukan' => 'Diajukan',
