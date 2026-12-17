@@ -113,6 +113,16 @@ class PengajuanKaprodiApiTest extends TestCase
             ->assertJsonPath('data.0.nama_kegiatan', 'Menunggu TTD Kaprodi');
     }
 
+    public function test_template_kosong_membatalkan_persetujuan(): void
+    {
+        $k = $this->buatPengajuan();
+        $k->kategori->update(['isi_surat' => '']);
+        $this->sebagai()->postJson(self::API.'/'.$k->getKey().'/keputusan', ['aksi' => 'setujui'])
+            ->assertUnprocessable()->assertJsonValidationErrors('aksi');
+        $this->assertSame('direview', $k->fresh()->statusTerkini->status);
+        $this->assertDatabaseMissing('tanda_tangan_surat', ['id_kegiatan' => $k->getKey()]);
+    }
+
     public function test_gd_tidak_aktif_mencegah_persetujuan(): void
     {
         $k = $this->buatPengajuan('direview', 'Uji GD');
@@ -203,6 +213,8 @@ class PengajuanKaprodiApiTest extends TestCase
 
     public function test_kaprodi_can_approve_and_sign_submission(): void
     {
+        // Middleware mahasiswa memakai id_role 4 untuk halaman cetak.
+        DB::table('roles')->insert(['id_role' => 4, 'nama_role' => 'mahasiswa']);
         $k = $this->buatPengajuan('direview', 'Kompetisi Nasional');
         $k->kategori->update(['isi_surat' => 'Surat tugas [NOMOR_SURAT] pada [TANGGAL], uji [JADWAL_UJI]']);
         foreach (['Tanggal' => '2026-12-25', 'Jadwal Uji' => '2027-01-04'] as $label => $nilai) {
@@ -264,10 +276,15 @@ class PengajuanKaprodiApiTest extends TestCase
         Storage::disk('local')->delete($path);
         $this->assertSame($png, app(SuratPersetujuanStore::class)->gambar((string) $k->getKey(), $snap));
 
-        // Pastikan PDF tetap bisa dirender ulang dari database meski file lokal di laptop lain tidak ada
+        $asli = Storage::disk('local')->get(SuratHasilService::path($k->getKey()));
+        $k->kategori->update(['isi_surat' => 'Template pengganti']);
         Storage::fake('local');
-        $pdfUlang = app(SuratHasilService::class)->ambilAtauBuatPdf((int) $k->getKey());
-        $this->assertNotNull($pdfUlang);
+        $pdfUlang = app(SuratHasilService::class)->ambilPdf((int) $k->getKey());
+        $this->assertSame($asli, $pdfUlang);
+        $this->assertSame($asli, $this->actingAs($k->user, 'web')
+            ->get(route('pengajuan.surat', $k))->assertOk()->getContent());
+        DB::table('tanda_tangan_surat')->where('id_kegiatan', $k->getKey())->update(['pdf_sha256' => str_repeat('0', 64)]);
+        $this->assertNull(app(SuratHasilService::class)->ambilPdf($k->getKey()));
         $this->assertStringStartsWith('%PDF-', $pdfUlang);
 
         // Tidak bisa disetujui ulang jika sudah diterima
@@ -315,6 +332,10 @@ class PengajuanKaprodiApiTest extends TestCase
             'id_kegiatan' => $k->id_kegiatan,
             'nomor_sk' => null,
         ]);
+
+        $this->sebagai('admin')->postJson('/api/v1/admin/pengajuan/'.$k->getKey().'/keputusan', [
+            'aksi' => 'setujui', 'nomor_sk' => 'SK/REVISI',
+        ])->assertOk()->assertJsonPath('data.status', 'direview')->assertJsonPath('data.aksi_admin', []);
     }
 
     public function test_surat_tanpa_template_dapat_disorot_sebelum_paginasi_dan_dibuka(): void

@@ -150,10 +150,43 @@ class KegiatanWebTest extends TestCase
     {
         Http::fake(fn () => throw new ConnectionException('mati'));
 
-        $this->admin()->get(route('admin.kegiatan.index'))
-            ->assertOk()
-            ->assertViewHas('data', fn ($d) => $d['semua'] === [])
-            ->assertViewHas('apiError', fn ($e) => str_contains((string) $e, '503'));
+        foreach (['admin', 'kaprodi'] as $peran) {
+            $url = route($peran.'.kegiatan.index', ['tab' => 'mahasiswa']);
+            $this->{$peran}()->get($url)
+                ->assertOk()
+                ->assertViewHas('data', fn ($d) => $d['semua'] === [])
+                ->assertViewHas('apiError', fn ($e) => str_contains((string) $e, '503'))
+                ->assertSeeText('Daftar kegiatan gagal dimuat.')
+                ->assertSee('href="'.$url.'"', false)
+                ->assertSeeText('Muat Ulang');
+        }
+    }
+
+    public function test_gagal_memuat_kategori_ditampilkan_untuk_admin_dan_kaprodi(): void
+    {
+        Http::fake(['*/kategori-kegiatan*' => Http::response(['message' => 'Detail internal server'], 503)]);
+        foreach (['admin', 'kaprodi'] as $peran) {
+            $this->{$peran}()->get(route($peran.'.kegiatan.kategori-kegiatan'))
+                ->assertOk()
+                ->assertSeeText('Daftar kategori kegiatan gagal dimuat.')
+                ->assertSeeText('Muat Ulang')
+                ->assertDontSee('Detail internal server');
+        }
+    }
+
+    public function test_alasan_gagal_hapus_tampil_sekali_tanpa_mengulang_aksi(): void
+    {
+        $pesan = 'Kegiatan masih digunakan pada data prestasi.';
+        Http::fake([
+            '*/admin/kegiatan/12' => Http::response(['message' => $pesan], 409),
+            '*/admin/kegiatan*' => Http::response($this->daftar([])),
+        ]);
+        foreach (['admin', 'kaprodi'] as $peran) {
+            $url = route($peran.'.kegiatan.index', ['tab' => 'dosen']);
+            $this->{$peran}()->delete(route($peran.'.kegiatan.dosen.destroy', 12))->assertRedirect($url);
+            $this->get($url)->assertOk()->assertSeeText($pesan)->assertDontSeeText('Muat Ulang');
+            $this->get($url)->assertOk()->assertDontSeeText($pesan);
+        }
     }
 
     public function test_expired_token_redirects_to_login(): void
@@ -288,9 +321,42 @@ class KegiatanWebTest extends TestCase
         Http::assertSent(fn (Request $r) => $r->method() === 'DELETE' && str_ends_with($r->url(), '/admin/kegiatan/12'));
     }
 
-    public function test_kaprodi_delete_is_refused_by_the_api_with_a_clear_message(): void
+    public function test_admin_dan_kaprodi_bisa_hapus_dari_tab_prodi_dan_semua(): void
     {
-        Http::fake(['*/admin/kegiatan/12' => Http::response(['success' => false, 'message' => 'Hanya admin yang dapat menghapus kegiatan.', 'errors' => []], 403)]);
+        Http::fake([
+            '*/admin/kegiatan/12' => Http::response(['success' => true, 'message' => 'Kegiatan berhasil dihapus.', 'data' => null]),
+            '*/admin/kegiatan*' => Http::response($this->daftar([$this->baris(['id' => '12', 'jenis' => 'prodi'])])),
+        ]);
+
+        foreach (['admin', 'kaprodi'] as $peran) {
+            $this->{$peran}();
+            $daftar = $peran.'.kegiatan.index';
+            $hapus = $peran.'.kegiatan.prodi.destroy';
+            foreach (['semua', 'prodi'] as $tab) {
+                $this->get(route($daftar, ['tab' => $tab]))->assertOk()
+                    ->assertSee(json_encode(route($hapus, '__ID__')), false)
+                    ->assertSee('id="modalHapus"', false);
+            }
+            $this->delete(route($hapus, 12))
+                ->assertRedirect(route($daftar, ['tab' => 'prodi']))
+                ->assertSessionHas('success', 'Kegiatan berhasil dihapus.');
+        }
+        Http::assertSent(fn (Request $r) => $r->method() === 'DELETE' && str_ends_with($r->url(), '/admin/kegiatan/12'));
+    }
+
+    public function test_kaprodi_hapus_kegiatan_kembali_ke_tab_asal(): void
+    {
+        Http::fake(['*/admin/kegiatan/12' => Http::response(['success' => true, 'message' => 'Kegiatan berhasil dihapus.', 'data' => null])]);
+        foreach (['dosen', 'mahasiswa'] as $jenis) {
+            $this->kaprodi()->delete(route("kaprodi.kegiatan.$jenis.destroy", 12))
+                ->assertRedirect(route('kaprodi.kegiatan.index', ['tab' => $jenis]))
+                ->assertSessionHas('success', 'Kegiatan berhasil dihapus.');
+        }
+    }
+
+    public function test_kaprodi_menerima_pesan_jika_api_menolak_penghapusan(): void
+    {
+        Http::fake(['*/admin/kegiatan/12' => Http::response(['success' => false, 'message' => 'Akses ditolak.', 'errors' => []], 403)]);
 
         $this->kaprodi()->delete(route('kaprodi.kegiatan.dosen.destroy', 12))
             ->assertRedirect(route('kaprodi.kegiatan.index', ['tab' => 'dosen']))

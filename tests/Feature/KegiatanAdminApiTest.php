@@ -496,16 +496,46 @@ class KegiatanAdminApiTest extends TestCase
         $this->assertSame(0, Kegiatan::query()->count());
     }
 
-    public function test_kaprodi_tidak_boleh_hapus_admin_boleh(): void
+    #[TestWith([1, 2])]
+    #[TestWith([1, 3])]
+    #[TestWith([1, 4])]
+    #[TestWith([2, 1])]
+    #[TestWith([2, 3])]
+    #[TestWith([2, 4])]
+    public function test_admin_dan_kaprodi_boleh_hapus_kegiatan_prodi_dosen_dan_mahasiswa(int $peran, int $pemilik): void
+    {
+        $k = $this->kegiatan($this->user($pemilik), 'diterima');
+        $this->masuk($peran);
+        $this->deleteJson('/api/v1/admin/kegiatan/'.$k->id_kegiatan)->assertOk();
+        $this->assertModelMissing($k);
+    }
+
+    public function test_kaprodi_hapus_kegiatan_tanpa_pemilik_sesuai_jenis_kategori(): void
+    {
+        $k = $this->kegiatan($this->user(1), 'diterima');
+        $this->masuk(2);
+        $url = '/api/v1/admin/kegiatan/'.$k->id_kegiatan;
+        $jenis = JenisKegiatan::firstOrCreate(['nama_jenis_kegiatan' => 'Kegiatan Dosen']);
+        DB::table('kategori')->where('id_kategori', $this->kategori)->update(['id_jenis_kegiatan' => $jenis->getKey()]);
+        $this->deleteJson($url)->assertOk();
+        $this->assertModelMissing($k);
+    }
+
+    public function test_hapus_kegiatan_ditolak_untuk_tamu_dosen_mahasiswa_dan_kegiatan_belum_disetujui(): void
     {
         $k = $this->kegiatan($this->user(3), 'diterima');
+        $url = '/api/v1/admin/kegiatan/'.$k->id_kegiatan;
+        $this->deleteJson($url)->assertUnauthorized();
+        foreach ([3, 4] as $peran) {
+            $this->masuk($peran);
+            $this->deleteJson($url)->assertForbidden();
+        }
+        $this->assertModelExists($k);
 
+        $pending = $this->kegiatan($this->user(4), 'diajukan');
         $this->masuk(2);
-        $this->deleteJson('/api/v1/admin/kegiatan/'.$k->id_kegiatan)->assertStatus(403);
-
-        $this->masuk(1);
-        $this->deleteJson('/api/v1/admin/kegiatan/'.$k->id_kegiatan)->assertOk();
-        $this->assertNull(Kegiatan::query()->find($k->id_kegiatan));
+        $this->deleteJson('/api/v1/admin/kegiatan/'.$pending->id_kegiatan)->assertNotFound();
+        $this->assertModelExists($pending);
     }
 
     public function test_dokumentasi_privat_lima_file_lintas_peran_dan_kegiatan(): void
