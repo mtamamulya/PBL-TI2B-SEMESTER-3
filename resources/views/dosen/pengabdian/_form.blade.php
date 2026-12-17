@@ -121,7 +121,7 @@
 
             <div class="grid grid-cols-1 gap-4.5 md:grid-cols-2">
                 @foreach ($isian as $f)
-                    @continue(in_array(\Illuminate\Support\Str::slug($f['nama'], '_'), ['skim', 'kelompok_bidang'], true))
+                    @continue(in_array(\Illuminate\Support\Str::slug($f['nama'], '_'), ['skim', 'kelompok_bidang', 'tanggal_mulai', 'tanggal_selesai'], true))
                     @php $isi = old('detail.'.$f['nama'], $nilai[$f['nama']] ?? ''); @endphp
                     <div class="flex flex-col gap-2">
                         <label for="d-{{ $f['nama'] }}" class="{{ $labelClass }}">{{ $f['label'] }}@if ($f['wajib']) <span class="text-red-500" aria-label="wajib">*</span> @else (opsional)@endif</label>
