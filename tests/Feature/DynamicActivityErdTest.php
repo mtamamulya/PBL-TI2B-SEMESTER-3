@@ -137,6 +137,8 @@ class DynamicActivityErdTest extends TestCase
         $this->assertFalse($eligible($outsider));
         $activity->timeline()->create(['status' => 'direvisi', 'tanggal_status' => now()]);
         $this->assertFalse($eligible($activity->user));
+        $activity->timeline()->create(['status' => 'selesai', 'tanggal_status' => now()->addMinute()]);
+        $this->assertTrue($eligible($activity->user));
     }
 
     public function test_admin_can_record_an_achievement_only_for_an_eligible_owner(): void
