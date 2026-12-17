@@ -448,4 +448,16 @@ class MahasiswaPrestasiDriveLinkTest extends TestCase
         $this->putJson($api.'/'.$id, $data)->assertOk();
         $this->assertDatabaseHas('bukti_prestasi', ['id_prestasi' => $id, 'link' => 'https://1drv.ms/baru']);
     }
+
+    public function test_rute_edit_dan_hapus_hanya_menerima_id_prestasi_numerik(): void
+    {
+        $this->actingAs(User::firstOrFail(), 'sanctum');
+        $api = '/api/v1/mahasiswa/prestasi';
+        $data = $this->dataPrestasi([['url' => 'https://1drv.ms/bukti', 'jenis' => 'Foto']]);
+        $id = $this->postJson($api, $data)->assertCreated()->json('id_prestasi');
+        $this->putJson($api.'/'.$id.'-lama', $data)->assertNotFound();
+        $this->deleteJson($api.'/'.$id.'-lama')->assertNotFound();
+        $this->assertDatabaseHas('prestasi', ['id_prestasi' => $id]);
+        $this->assertDatabaseCount('bukti_prestasi', 1);
+    }
 }
