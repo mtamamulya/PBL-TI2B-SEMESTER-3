@@ -2883,7 +2883,7 @@ paths:
       tags: [Berita]
       summary: Opsi kategori dan daftar kegiatan untuk form berita
       description: |
-        Wajib login.
+        Khusus peran Admin dan Kaprodi.
         Mengembalikan daftar nama kategori dan seluruh kegiatan
         beserta dokumen gambar yang memiliki tautan.
         Kegiatan diurutkan berdasarkan id_kegiatan menurun.
@@ -2926,6 +2926,8 @@ paths:
                                   url: {type: string}
         '401':
           $ref: '#/components/responses/TidakLogin'
+        '403':
+          $ref: '#/components/responses/DilarangPeran'
 
   /berita/gambar-konten:
     post:
@@ -3057,6 +3059,7 @@ paths:
       summary: Tinjau pengajuan berita (terima, revisi, atau tolak)
       description: |
         Khusus peran admin.
+        Keputusan hanya dapat disimpan jika status berita masih diajukan.
         Aksi terima mengubah status menjadi publish.
         Aksi revisi mengubah status menjadi direvisi.
         Aksi tolak mengubah status menjadi ditolak.
@@ -3096,6 +3099,8 @@ paths:
           $ref: '#/components/responses/DilarangPeran'
         '404':
           $ref: '#/components/responses/TidakDitemukan'
+        '409':
+          description: Berita sudah diproses atau tidak lagi menunggu tinjauan.
         '422':
           $ref: '#/components/responses/ValidasiGagal'
 

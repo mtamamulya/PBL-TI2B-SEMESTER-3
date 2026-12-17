@@ -4,17 +4,7 @@
 
 @section('content')
 @php
-    $fotoPrestasi = $record->buktiPrestasi->first(function ($bukti) {
-        $link = (string) $bukti->link;
-        if (!str_starts_with($link, 'bukti-prestasi/') && !preg_match('~^https?://~i', $link)) {
-            return false;
-        }
-
-        $path = parse_url($link, PHP_URL_PATH) ?: $link;
-        $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
-
-        return in_array($extension, ['jpg', 'jpeg', 'png', 'webp'], true);
-    });
+    $fotoPrestasi = \App\Support\PrestasiPhotoStorage::firstPhotoUrl($record->buktiPrestasi);
 @endphp
 <div class="min-h-screen bg-white text-black" style="font-family: 'Plus Jakarta Sans', sans-serif;">
     <x-navbar-publik />
@@ -45,15 +35,14 @@
                 <article class="flex min-w-0 flex-col gap-6">
                     <div class="flex min-h-[220px] items-center justify-center rounded-xl bg-[#E4EDFB] text-[#2277FF] sm:min-h-[320px]">
                         @if ($fotoPrestasi)
-                            <img src="{{ \App\Support\PrestasiPhotoStorage::url($fotoPrestasi->link) }}"
+                            <img src="{{ $fotoPrestasi }}" onerror="this.hidden = true; this.nextElementSibling.classList.remove('hidden');"
                                  alt="Foto dokumentasi {{ $record->nama_lomba }}"
                                  class="h-full max-h-[480px] w-full rounded-xl object-contain">
-                        @else
-                            <svg xmlns="http://www.w3.org/2000/svg" width="88" height="88" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        @endif
+                            <svg class="{{ $fotoPrestasi ? 'hidden' : '' }}" xmlns="http://www.w3.org/2000/svg" width="88" height="88" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z" />
                                 <path d="M7 6H4v2a4 4 0 0 0 4 4M17 6h3v2a4 4 0 0 1-4 4" />
                             </svg>
-                        @endif
                     </div>
 
                     @if ($record->deskripsi)
