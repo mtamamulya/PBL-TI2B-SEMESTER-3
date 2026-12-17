@@ -640,7 +640,7 @@ class MahasiswaController extends Controller
             'dokumen.*' => ['array:url,jenis,nama'],
             'dokumen.*.nama' => ['nullable', 'string', 'max:255'],
             'dokumen.*.url' => [
-                'nullable', 'url', 'max:2048',
+                'bail', 'nullable', 'string', 'url', 'max:2048',
                 function (string $attribute, mixed $value, \Closure $fail) {
                     if ($value === null || $value === '') {
                         return;
@@ -719,7 +719,7 @@ class MahasiswaController extends Controller
                         continue;
                     }
 
-                    $punyaTaitan = filled($dokumen['url'] ?? null);
+                    $punyaTaitan = is_string($dokumen['url'] ?? null) && filled($dokumen['url']);
                     $punyaJenis = filled($dokumen['jenis'] ?? null);
                     if ($punyaTaitan && $punyaJenis) {
                         $jumlahDokumenBaru++;
@@ -733,6 +733,10 @@ class MahasiswaController extends Controller
                             : 'Masukkan tautan untuk jenis dokumen ini.');
                     }
                 }
+            }
+
+            if ($validator->errors()->has('dokumen_pertahankan.*')) {
+                return;
             }
 
             $dokumenDipertahankan = $request->input('dokumen_pertahankan', []);

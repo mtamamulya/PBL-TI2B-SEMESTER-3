@@ -907,4 +907,12 @@ class AdminPrestasiApiTest extends TestCase
             'id_kegiatan' => $kegiatan->id_kegiatan,
         ]);
     }
+
+    public function test_admin_mendapat_validasi_jika_bentuk_tautan_salah(): void
+    {
+        $payload = $this->payloadUpdate($this->pengguna('dosen')->id_user);
+        $payload['dokumen'] = [['jenis' => 'Sertifikat', 'url' => ['salah']]];
+        $this->sebagai()->postJson(self::API, $payload)
+            ->assertUnprocessable()->assertJsonValidationErrors('dokumen.0.url');
+    }
 }

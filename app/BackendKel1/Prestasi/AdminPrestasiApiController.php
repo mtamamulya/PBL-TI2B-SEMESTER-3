@@ -396,7 +396,7 @@ class AdminPrestasiApiController extends Controller
             'dokumen' => ['nullable', 'array', 'max:5'],
             'dokumen.*' => ['array:url,jenis'],
             'dokumen.*.url' => [
-                'nullable', 'url', 'max:2048',
+                'bail', 'nullable', 'string', 'url', 'max:2048',
                 function (string $attribute, mixed $value, \Closure $fail) {
                     if ($value === null || $value === '') {
                         return;
@@ -523,7 +523,7 @@ class AdminPrestasiApiController extends Controller
                         continue;
                     }
 
-                    $punyaTautan = filled($dokumen['url'] ?? null);
+                    $punyaTautan = is_string($dokumen['url'] ?? null) && filled($dokumen['url']);
                     $punyaJenis = filled($dokumen['jenis'] ?? null);
                     if ($punyaTautan && $punyaJenis) {
                         $jumlahDokumenBaru++;
@@ -536,6 +536,10 @@ class AdminPrestasiApiController extends Controller
                             : 'Masukkan tautan untuk jenis dokumen ini.');
                     }
                 }
+            }
+
+            if ($validator->errors()->has('dokumen_pertahankan.*')) {
+                return;
             }
 
             $dokumenDipertahankan = $request->input('dokumen_pertahankan', []);

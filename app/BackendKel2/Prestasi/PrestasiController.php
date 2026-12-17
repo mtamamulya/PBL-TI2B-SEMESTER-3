@@ -99,10 +99,9 @@ class PrestasiController extends Controller
             'bentuk' => 'required|in:Individu,Tim',
             'foto' => 'prohibited',
             'dokumen' => 'required|array|min:1|max:5',
-            'dokumen.*.jenis' => 'required|string',
+            'dokumen.*.jenis' => 'required|string|max:100',
             'dokumen.*.url' => [
-                'required',
-                'url',
+                'bail', 'required', 'string', 'url', 'max:2048',
                 function ($attribute, $value, $fail) {
                     $host = strtolower(parse_url($value, PHP_URL_HOST) ?? '');
                     $scheme = strtolower(parse_url($value, PHP_URL_SCHEME) ?? '');
@@ -217,10 +216,9 @@ class PrestasiController extends Controller
             'foto' => 'prohibited',
             'dokumen' => 'nullable|array|max:5',
             'dokumen.*' => 'array',
-            'dokumen.*.jenis' => 'required|string',
+            'dokumen.*.jenis' => 'required|string|max:100',
             'dokumen.*.url' => [
-                'required',
-                'url',
+                'bail', 'required', 'string', 'url', 'max:2048',
                 function ($attribute, $value, $fail) {
                     if (! $value) {
                         return;
