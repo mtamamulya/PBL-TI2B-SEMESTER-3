@@ -4,7 +4,6 @@ use App\BackendKel2\Mahasiswa\ProfilMahasiswaController;
 use App\BackendKel3\Autentikasi\PastikanDosenAktif;
 use App\BackendKel3\Dashboard\DosenDashboardController;
 use App\BackendKel3\Dashboard\NotifikasiController;
-use App\Http\Controllers\BackendKel3\DokumenSurat\DokumenSuratController;
 use App\Http\Controllers\BackendKel3\PengajuanDosenController;
 use App\Http\Controllers\BeritaController as MahasiswaBeritaController;
 use App\Http\Controllers\DashboardController;
@@ -15,7 +14,6 @@ use App\Http\Controllers\MahasiswaController;
 use App\Http\Controllers\PengajuanController;
 use App\Http\Controllers\SuratHasilController;
 use App\Http\Middleware\MahasiswaOnly;
-use App\Support\ApiClient;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 

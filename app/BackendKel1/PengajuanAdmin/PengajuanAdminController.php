@@ -12,11 +12,11 @@ use App\Repositories\KetuaProdi;
 use App\Repositories\SuratPersetujuanStore;
 use App\Support\ApiResponse;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 /**
  * GET  /api/v1/admin/pengajuan              (daftar antrean / filter pengajuan - khusus admin)
@@ -269,7 +269,7 @@ class PengajuanAdminController extends Controller
         } catch (\Throwable $e) {
             report($e);
 
-            if ($e instanceof \Symfony\Component\HttpKernel\Exception\HttpException) {
+            if ($e instanceof HttpException) {
                 throw $e;
             }
 
