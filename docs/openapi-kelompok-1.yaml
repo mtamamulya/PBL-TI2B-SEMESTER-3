@@ -3957,6 +3957,28 @@ paths:
         '422':
           $ref: '#/components/responses/ValidasiGagal'
 
+    delete:
+      tags: [Fasilitas Prodi]
+      summary: Hapus fasilitas beserta fotonya
+      description: Khusus Admin. Berkas unggahan fasilitas ikut dihapus.
+      security:
+        - bearerAuth: []
+      parameters:
+        - {name: fasilitas, in: path, required: true, schema: {type: integer, minimum: 1}}
+      responses:
+        '200':
+          description: Fasilitas berhasil dihapus.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PesanResponse'
+        '401':
+          $ref: '#/components/responses/TidakLogin'
+        '403':
+          $ref: '#/components/responses/DilarangPeran'
+        '404':
+          $ref: '#/components/responses/TidakDitemukan'
+
   /prodi/fasilitas/{fasilitas}/foto:
     post:
       tags: [Fasilitas Prodi]
