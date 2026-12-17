@@ -333,4 +333,36 @@ class MahasiswaPrestasiDriveLinkTest extends TestCase
         $prestasi = $this->postJson($api, $data)->assertCreated()->json('id_prestasi');
         $this->putJson($api.'/'.$prestasi, $data)->assertOk();
     }
+
+    public function test_api_tidak_menghapus_bukti_terakhir_atau_menerima_id_asing(): void
+    {
+        $this->actingAs(User::firstOrFail(), 'sanctum');
+        $api = '/api/v1/mahasiswa/prestasi';
+        $data = $this->dataPrestasi([['url' => 'https://1drv.ms/bukti', 'jenis' => 'Foto']]);
+        $id = $this->postJson($api, $data)->assertCreated()->json('id_prestasi');
+        $data['dokumen'] = [];
+        $this->putJson($api.'/'.$id, $data)->assertUnprocessable()->assertJsonValidationErrors('dokumen');
+        $data['dokumen_pertahankan'] = [999999];
+        $this->putJson($api.'/'.$id, $data)->assertUnprocessable()->assertJsonValidationErrors('dokumen_pertahankan');
+        $this->assertDatabaseHas('bukti_prestasi', ['id_prestasi' => $id, 'link' => 'https://1drv.ms/bukti']);
+    }
+
+    public function test_batas_lima_bukti_mencakup_dokumen_lama_dan_baru(): void
+    {
+        $this->actingAs(User::firstOrFail(), 'sanctum');
+        $api = '/api/v1/mahasiswa/prestasi';
+        $data = $this->dataPrestasi([['url' => 'https://1drv.ms/lama', 'jenis' => 'Foto']]);
+        $id = $this->postJson($api, $data)->assertCreated()->json('id_prestasi');
+        unset($data['dokumen']);
+        $this->putJson($api.'/'.$id, $data)->assertOk();
+        $data['dokumen_pertahankan'] = [DB::table('bukti_prestasi')->value('id_bukti_prestasi')];
+        foreach (range(1, 5) as $i) {
+            $data['dokumen'][] = ['url' => 'https://1drv.ms/baru'.$i, 'jenis' => 'Foto'];
+        }
+        $this->putJson($api.'/'.$id, $data)->assertUnprocessable()->assertJsonValidationErrors('dokumen');
+        $this->assertDatabaseCount('bukti_prestasi', 1);
+        array_pop($data['dokumen']);
+        $this->putJson($api.'/'.$id, $data)->assertOk();
+        $this->assertDatabaseCount('bukti_prestasi', 5);
+    }
 }

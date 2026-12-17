@@ -8,6 +8,7 @@ use App\Support\TingkatPrestasi;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class PrestasiController extends Controller
 {
@@ -215,9 +216,10 @@ class PrestasiController extends Controller
             'bentuk' => 'required|in:Individu,Tim',
             'foto' => 'prohibited',
             'dokumen' => 'nullable|array|max:5',
-            'dokumen.*.jenis' => 'required_with:dokumen.*.url|string',
+            'dokumen.*' => 'array',
+            'dokumen.*.jenis' => 'required|string',
             'dokumen.*.url' => [
-                'nullable',
+                'required',
                 'url',
                 function ($attribute, $value, $fail) {
                     if (! $value) {
@@ -232,7 +234,7 @@ class PrestasiController extends Controller
                 },
             ],
             'dokumen_pertahankan' => 'nullable|array|max:5',
-            'dokumen_pertahankan.*' => 'integer',
+            'dokumen_pertahankan.*' => 'integer|distinct',
         ]);
 
         $this->validasiKegiatan($request);
@@ -255,23 +257,22 @@ class PrestasiController extends Controller
                     'updated_at' => now(),
                 ]);
 
-            $dipertahankan = $request->input('dokumen_pertahankan', []);
-            if (is_array($dipertahankan) && count($dipertahankan) > 0) {
-                DB::table('bukti_prestasi')
-                    ->where('id_prestasi', $prestasi)
-                    ->whereNotIn('id_bukti_prestasi', $dipertahankan)
-                    ->delete();
-            } elseif ($request->has('dokumen')) {
-                DB::table('bukti_prestasi')
-                    ->where('id_prestasi', $prestasi)
-                    ->delete();
+            $baru = $request->input('dokumen') ?? [];
+            if ($request->hasAny(['dokumen', 'dokumen_pertahankan'])) {
+                $dipertahankan = $request->input('dokumen_pertahankan') ?? [];
+                $bukti = DB::table('bukti_prestasi')->where('id_prestasi', $prestasi);
+                $lama = (clone $bukti)->whereIn('id_bukti_prestasi', $dipertahankan)->pluck('link');
+                if ($lama->count() !== count($dipertahankan)) {
+                    throw ValidationException::withMessages(['dokumen_pertahankan' => 'Dokumen yang dipertahankan tidak valid.']);
+                }
+                $jumlah = $lama->count() + count($baru);
+                if ($jumlah < 1 || $jumlah > 5) {
+                    throw ValidationException::withMessages(['dokumen' => 'Sertakan 1 sampai 5 bukti prestasi.']);
+                }
+                $bukti->whereNotIn('id_bukti_prestasi', $dipertahankan)->delete();
             }
 
-            foreach ($request->input('dokumen', []) as $dok) {
-                if (empty($dok['url']) || empty($dok['jenis'])) {
-                    continue;
-                }
-
+            foreach ($baru as $dok) {
                 $idJenisDokumen = DB::table('jenis_dokumen')
                     ->where('nama_jenis_dokumen', $dok['jenis'])
                     ->value('id_jenis_dokumen');
@@ -298,6 +299,10 @@ class PrestasiController extends Controller
                 'status' => 'success',
                 'message' => 'Prestasi berhasil diperbarui.',
             ]);
+        } catch (ValidationException $e) {
+            DB::rollBack();
+
+            throw $e;
         } catch (\Exception $e) {
             DB::rollBack();
 
@@ -350,7 +355,7 @@ class PrestasiController extends Controller
     {
         if ($request->sumber === 'sebelumnya'
             && ! Kegiatan::untukPrestasi($request->user())->whereKey($request->integer('id_kegiatan'))->exists()) {
-            throw \Illuminate\Validation\ValidationException::withMessages([
+            throw ValidationException::withMessages([
                 'kegiatan' => 'Pilih kegiatan yang sudah diterima dan Anda ikuti.',
             ]);
         }
