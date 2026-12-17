@@ -76,12 +76,7 @@ class KaprodiMahasiswaController extends Controller
             ['Akun login', $row['status'] === 'Non-aktif' ? 'Nonaktif' : 'Aktif'],
         ];
 
-        // 3. Fallback dummy data ikut dirapikan agar jika database kosong, yang muncul tetap TRK D4 (bukan Teknik Informatika)
-        $history = $this->store->riwayatKelas($id) ?? [
-            ['year' => '2025/2026', 'current' => true, 'sem' => 'Ganjil', 'prodi' => config('admin.prodi.nama', 'Teknologi Rekayasa Komputer'), 'level' => $row['level'], 'cls' => Str::after($row['kelas'], 'TI-')],
-            ['year' => '2024/2025', 'sem' => 'Genap',  'prodi' => config('admin.prodi.nama', 'Teknologi Rekayasa Komputer'), 'level' => 'Tingkat 1', 'cls' => '1B'],
-            ['year' => '2024/2025', 'sem' => 'Ganjil', 'prodi' => config('admin.prodi.nama', 'Teknologi Rekayasa Komputer'), 'level' => 'Tingkat 1', 'cls' => '1B'],
-        ];
+        $history = $this->store->riwayatKelas($id) ?? [];
 
         $kegiatan = $this->store->kegiatan($id) ?? [
             ['title' => 'Kompetisi Pengembangan Aplikasi Web', 'year' => '2026', 'type' => 'Lomba',    'role' => 'Ketua Tim'],

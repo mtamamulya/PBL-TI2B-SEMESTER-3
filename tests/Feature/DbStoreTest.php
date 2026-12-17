@@ -10,6 +10,7 @@ use App\Repositories\AkreditasiDbStore;
 use App\Repositories\DosenDbStore;
 use App\Repositories\KurikulumDbStore;
 use App\Repositories\MahasiswaDbStore;
+use App\Repositories\MahasiswaStore;
 use App\Repositories\MataKuliahDbStore;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -365,6 +366,27 @@ class DbStoreTest extends TestCase
         $this->assertCount(1, array_filter($store->all(), fn ($r) => $r['id'] === $row['id']));
         $this->assertNull($store->update('999999', []));
         $this->assertNull($store->find('abc'));
+    }
+
+    public function test_detail_mahasiswa_kaprodi_hanya_menampilkan_enrollment_tercatat(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $this->siapkanAkademik();
+        $store = app(MahasiswaDbStore::class);
+        $this->app->instance(MahasiswaStore::class, $store);
+        $id = $store->create($this->dataMahasiswa())['id'];
+        $url = route('kaprodi.mahasiswa.show', $id);
+        $this->actingAs(User::where('id_role', 2)->firstOrFail());
+
+        $this->get($url)->assertOk()
+            ->assertViewHas('history', $store->riwayatKelas($id))
+            ->assertSeeText('2026/2027');
+
+        DB::table('enrollment_mahasiswa_tingkat_kelas')->where('id_mahasiswa', $id)->delete();
+
+        $this->get($url)->assertOk()
+            ->assertViewHas('history', [])
+            ->assertSeeText('Belum ada riwayat enrollment.');
     }
 
     public function test_mahasiswa_riwayat_kelas_dan_kegiatan_untuk_halaman_detail(): void
