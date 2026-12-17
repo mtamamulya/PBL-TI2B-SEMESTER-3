@@ -8,6 +8,7 @@ use App\Models\Kegiatan;
 use App\Models\User;
 use App\Support\ApiResponse;
 use App\Support\BerkasPublik;
+use App\Support\PencatatNotifikasiMahasiswa;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
@@ -61,7 +62,8 @@ class PengajuanMahasiswaController extends Controller
                 'dosen_pendamping' => $validated['dosen_pendamping'] ?? null,
             ]);
 
-            if (! $request->boolean('tanpa_timeline')) {
+            $tanpaTimeline = $request->boolean('tanpa_timeline');
+            if (! $tanpaTimeline) {
                 DB::table('timeline')->insert([
                     'id_kegiatan' => $kegiatan->id_kegiatan,
                     'status' => 'diajukan',
@@ -79,6 +81,9 @@ class PengajuanMahasiswaController extends Controller
                 $validated['participation'] ?? 'Individu',
                 $validated['member_ids'] ?? []
             );
+            if ($tanpaTimeline) {
+                app(PencatatNotifikasiMahasiswa::class)->kegiatanDitambahkan($kegiatan);
+            }
 
             $kegiatan->load(['kategori', 'statusTerkini', 'timeline', 'dokumen', 'detail']);
 
@@ -149,7 +154,7 @@ class PengajuanMahasiswaController extends Controller
             $query->where('id_user', $user->getKey());
         }
 
-        $kegiatan = $query->with('statusTerkini')->findOrFail($id);
+        $kegiatan = $query->with(['statusTerkini', 'kategori'])->findOrFail($id);
         $status = mb_strtolower(trim((string) ($kegiatan->statusTerkini?->status ?? 'diajukan')));
         if (mb_strtolower((string) $user->role?->nama_role) !== 'admin') {
             abort_unless(
@@ -163,6 +168,8 @@ class PengajuanMahasiswaController extends Controller
 
         return DB::transaction(function () use ($request, $kegiatan, $validated) {
             $statusSebelum = mb_strtolower(trim((string) ($kegiatan->statusTerkini?->status ?? '')));
+            $pencatat = app(PencatatNotifikasiMahasiswa::class);
+            $penerimaSebelum = $pencatat->penerimaKegiatan($kegiatan);
 
             $kegiatan->update(collect($validated)->only(['id_kategori', 'nama_kegiatan', 'dosen_pendamping'])->toArray());
 
@@ -178,7 +185,8 @@ class PengajuanMahasiswaController extends Controller
                 );
             }
 
-            if (in_array($statusSebelum, ['perlu revisi', 'direvisi'], true)) {
+            $dikirimUlang = in_array($statusSebelum, ['perlu revisi', 'direvisi'], true);
+            if ($dikirimUlang) {
                 DB::table('timeline')->insert([
                     'id_kegiatan' => $kegiatan->id_kegiatan,
                     'status' => 'diajukan',
@@ -187,6 +195,11 @@ class PengajuanMahasiswaController extends Controller
                     'updated_at' => now(),
                 ]);
             }
+
+            $sumber = strtolower((string) $kegiatan->kategori?->kebutuhan) === 'kegiatan'
+                ? 'kegiatan'
+                : 'pengajuan';
+            $pencatat->kegiatanDiperbarui($kegiatan, $penerimaSebelum, $sumber, $dikirimUlang);
 
             $kegiatan->load(['kategori', 'statusTerkini', 'timeline', 'dokumen', 'detail']);
 
@@ -204,6 +217,8 @@ class PengajuanMahasiswaController extends Controller
         }
 
         $kegiatan = $query->with('dokumen')->findOrFail($id);
+        $pencatat = app(PencatatNotifikasiMahasiswa::class);
+        $sumber = $kegiatan->timeline()->exists() ? 'pengajuan' : 'kegiatan';
 
         $kegiatan->dokumen->each(function ($doc) {
             if ($doc->link_dokumen
@@ -213,7 +228,10 @@ class PengajuanMahasiswaController extends Controller
             }
         });
 
-        $kegiatan->delete();
+        DB::transaction(function () use ($kegiatan, $pencatat, $sumber) {
+            $pencatat->kegiatanDihapus($kegiatan, $sumber);
+            $kegiatan->delete();
+        });
 
         return ApiResponse::ok([], 'Pengajuan kegiatan berhasil dihapus');
     }

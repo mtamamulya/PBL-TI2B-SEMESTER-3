@@ -14,6 +14,7 @@ use App\Models\Prestasi;
 use App\Models\User;
 use App\Support\ApiException;
 use App\Support\PanggilApiWeb;
+use App\Support\PencatatNotifikasiMahasiswa;
 use App\Support\PrestasiPhotoStorage;
 use App\Support\SemesterAkademik;
 use App\Support\TautanBukti;
@@ -604,7 +605,15 @@ class MahasiswaController extends Controller
             ->where('created_by', $request->user()->getKey())
             ->findOrFail($prestasi);
         $photoPaths = PrestasiPhotoStorage::localPaths($record);
-        $record->delete();
+        DB::transaction(function () use ($record) {
+            $pencatat = app(PencatatNotifikasiMahasiswa::class);
+            $pencatat->prestasiDihapus(
+                (string) ($record->nama_lomba ?: 'Prestasi #'.$record->getKey()),
+                (int) $record->getKey(),
+                $pencatat->penerimaPrestasi($record)
+            );
+            $record->delete();
+        });
         PrestasiPhotoStorage::deleteUnreferenced($photoPaths);
 
         return redirect()->route('mahasiswa.prestasi')->with('status', 'Prestasi berhasil dihapus.');
@@ -782,7 +791,10 @@ class MahasiswaController extends Controller
         ];
         $dokumenDipertahankan = $data['dokumen_pertahankan'] ?? [];
         $oldPhotoPaths = $record ? PrestasiPhotoStorage::localPaths($record) : [];
-        DB::transaction(function () use ($data, $attributes, $record, $dokumenDipertahankan) {
+        $isNew = $record === null;
+        $pencatat = app(PencatatNotifikasiMahasiswa::class);
+        $penerimaSebelum = $record ? $pencatat->penerimaPrestasi($record) : [];
+        DB::transaction(function () use ($data, $attributes, $record, $dokumenDipertahankan, $pencatat, $penerimaSebelum, $isNew) {
             if ($record) {
                 $record->update($attributes);
                 $record->buktiPrestasi()
@@ -827,6 +839,10 @@ class MahasiswaController extends Controller
                     'link' => $dokumen['url'],
                     'nama_file' => mb_substr($namaDokumen, 0, 255),
                 ]);
+            }
+
+            if (! $isNew) {
+                $pencatat->prestasiDiperbarui($record->refresh(), $penerimaSebelum);
             }
         });
 

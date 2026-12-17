@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AnggotaKegiatan;
 use App\Models\Kegiatan;
 use App\Models\Prestasi;
+use App\Support\PencatatNotifikasiMahasiswa;
 use App\Support\PrestasiPhotoStorage;
 use App\Support\TautanBukti;
 use App\Support\TingkatPrestasi;
@@ -240,6 +241,8 @@ class PrestasiController extends Controller
         ]);
 
         $this->validasiKegiatan($request);
+        $pencatat = app(PencatatNotifikasiMahasiswa::class);
+        $penerimaSebelum = $pencatat->penerimaPrestasi($record);
 
         DB::beginTransaction();
         try {
@@ -298,6 +301,7 @@ class PrestasiController extends Controller
                 ]);
             }
 
+            $pencatat->prestasiDiperbarui($record->refresh(), $penerimaSebelum);
             DB::commit();
 
             return response()->json([
@@ -336,6 +340,11 @@ class PrestasiController extends Controller
 
         DB::beginTransaction();
         try {
+            app(PencatatNotifikasiMahasiswa::class)->prestasiDihapus(
+                (string) ($record->nama_lomba ?: 'Prestasi #'.$record->getKey()),
+                (int) $record->getKey(),
+                app(PencatatNotifikasiMahasiswa::class)->penerimaPrestasi($record)
+            );
             $this->bersihkanFotoSetelahCommit($record);
             DB::table('anggota_kegiatan')->where('id_prestasi', $prestasi)->delete();
             DB::table('bukti_prestasi')->where('id_prestasi', $prestasi)->delete();

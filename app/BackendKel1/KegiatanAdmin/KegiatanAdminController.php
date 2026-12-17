@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Kategori;
 use App\Models\Kegiatan;
 use App\Support\ApiResponse;
+use App\Support\PencatatNotifikasiMahasiswa;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -97,6 +98,7 @@ class KegiatanAdminController extends Controller
                 $id = $k->getKey();
                 DB::table('kegiatan')->where('id_kegiatan', $id)->lockForUpdate()->firstOrFail();
                 $paths = DB::table('dokumentasi_kegiatan')->where('id_kegiatan', $id)->pluck('path_file')->all();
+                app(PencatatNotifikasiMahasiswa::class)->kegiatanDihapus($k, 'kegiatan');
                 $k->delete();
                 if ($paths) {
                     DB::afterCommit(fn () => Storage::disk('local')->delete($paths));

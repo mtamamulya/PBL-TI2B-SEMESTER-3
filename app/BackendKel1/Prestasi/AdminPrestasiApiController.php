@@ -10,6 +10,7 @@ use App\Models\Kegiatan;
 use App\Models\Prestasi;
 use App\Models\User;
 use App\Support\ApiResponse;
+use App\Support\PencatatNotifikasiMahasiswa;
 use App\Support\PrestasiPhotoStorage;
 use App\Support\TautanBukti;
 use App\Support\TingkatPrestasi;
@@ -593,7 +594,10 @@ class AdminPrestasiApiController extends Controller
         ];
         $dokumenDipertahankan = $data['dokumen_pertahankan'] ?? [];
 
-        DB::transaction(function () use ($data, $attributes, $item, $dokumenDipertahankan) {
+        $pencatat = app(PencatatNotifikasiMahasiswa::class);
+        $isNew = $item === null;
+        $penerimaSebelum = $item ? $pencatat->penerimaPrestasi($item) : [];
+        DB::transaction(function () use ($data, $attributes, $item, $dokumenDipertahankan, $pencatat, $isNew, $penerimaSebelum) {
             if ($item) {
                 $item->update($attributes);
 
@@ -630,6 +634,10 @@ class AdminPrestasiApiController extends Controller
                     'link' => $dokumen['url'],
                     'nama_file' => mb_substr(basename(parse_url($dokumen['url'], PHP_URL_PATH) ?? '') ?: $dokumen['jenis'], 0, 255),
                 ]);
+            }
+
+            if (! $isNew) {
+                $pencatat->prestasiDiperbarui($item->refresh(), $penerimaSebelum);
             }
         });
     }
@@ -673,6 +681,12 @@ class AdminPrestasiApiController extends Controller
             ->all();
 
         DB::transaction(function () use ($item) {
+            $pencatat = app(PencatatNotifikasiMahasiswa::class);
+            $pencatat->prestasiDihapus(
+                (string) ($item->nama_lomba ?: 'Prestasi #'.$item->getKey()),
+                (int) $item->getKey(),
+                $pencatat->penerimaPrestasi($item)
+            );
             $item->buktiPrestasi()->delete();
             $item->delete();
         });

@@ -141,6 +141,81 @@ class MahasiswaNotifikasiTest extends TestCase
             ->assertNotFound();
     }
 
+    public function test_activity_history_creation_tagging_edits_and_deletes_are_persistently_notified(): void
+    {
+        $pemilik = $this->user(4, 'activity-owner@example.test');
+        $anggota = $this->user(4, 'activity-member@example.test');
+        $kategori = $this->kegiatan($pemilik, 'Seed kategori kegiatan', 'kegiatan')->id_kategori;
+
+        $created = $this->actingAs($pemilik)
+            ->postJson('/api/v1/pengajuan-mahasiswa', [
+                'id_kategori' => $kategori,
+                'nama_kegiatan' => 'Kegiatan Riwayat Baru',
+                'participation' => 'Tim',
+                'member_ids' => [$anggota->getKey()],
+                'tanpa_timeline' => true,
+            ])
+            ->assertCreated()
+            ->json('data.id_kegiatan');
+
+        $this->assertDatabaseMissing('timeline', ['id_kegiatan' => $created]);
+        $this->assertDatabaseHas('notifikasi_mahasiswa', [
+            'id_user' => $pemilik->getKey(),
+            'sumber' => 'kegiatan',
+            'id_sumber' => $created,
+            'aksi' => 'ditambahkan',
+            'judul' => 'Kegiatan ditambahkan ke riwayat',
+        ]);
+        $tagEvent = DB::table('notifikasi_mahasiswa')
+            ->where('id_user', $anggota->getKey())
+            ->where('id_sumber', $created)
+            ->where('aksi', 'ditambahkan')
+            ->first();
+        $this->assertNotNull($tagEvent);
+
+        $this->actingAs($anggota)
+            ->get(route('mahasiswa.notifikasi'))
+            ->assertOk()
+            ->assertViewHas('notifikasi', fn (array $items): bool => collect($items)->contains(
+                fn (array $item): bool => $item['id'] === 'e-'.$tagEvent->id_notifikasi_mahasiswa
+                    && $item['title'] === 'Anda ditambahkan ke kegiatan'
+                    && $item['type'] === 'tim'
+            ));
+
+        $this->actingAs($pemilik)
+            ->putJson('/api/v1/pengajuan-mahasiswa/'.$created, [
+                'id_kategori' => $kategori,
+                'nama_kegiatan' => 'Kegiatan Riwayat Diperbarui',
+            ])
+            ->assertOk();
+
+        $this->assertDatabaseHas('notifikasi_mahasiswa', [
+            'id_user' => $anggota->getKey(),
+            'sumber' => 'kegiatan',
+            'id_sumber' => $created,
+            'aksi' => 'diperbarui',
+            'judul' => 'Kegiatan diperbarui',
+        ]);
+
+        $this->actingAs($pemilik)
+            ->deleteJson('/api/v1/pengajuan-mahasiswa/'.$created)
+            ->assertOk();
+
+        $this->assertDatabaseHas('notifikasi_mahasiswa', [
+            'id_user' => $anggota->getKey(),
+            'sumber' => 'kegiatan',
+            'id_sumber' => $created,
+            'aksi' => 'dihapus',
+            'judul' => 'Kegiatan dihapus',
+        ]);
+
+        $this->actingAs($anggota)
+            ->get(route('mahasiswa.notifikasi'))
+            ->assertOk()
+            ->assertSee('Kegiatan dihapus')
+            ->assertSee('Kegiatan Riwayat Diperbarui');
+    }
+
     public function test_student_can_mark_notifications_read_and_mark_all_read(): void
     {
         $mahasiswa = $this->user(4, 'student@example.test');
