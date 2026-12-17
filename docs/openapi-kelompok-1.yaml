@@ -3268,6 +3268,35 @@ paths:
         '422':
           $ref: '#/components/responses/ValidasiGagal'
 
+  /admin/pengajuan/{id}/selesaikan:
+    post:
+      tags: [Pengajuan Admin]
+      summary: Menyelesaikan pengajuan yang telah disetujui Kaprodi
+      description: Khusus role Admin. Mengubah status pengajuan dari diterima menjadi selesai.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: Pengajuan berhasil diselesaikan.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PengajuanAdminDetailResponse'
+        '401':
+          $ref: '#/components/responses/TidakLogin'
+        '403':
+          $ref: '#/components/responses/DilarangPeran'
+        '404':
+          $ref: '#/components/responses/TidakDitemukan'
+        '409':
+          description: Pengajuan belum dapat diselesaikan atau sudah selesai.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GalatUmum'
+
   /kaprodi/pengajuan:
     get:
       tags: [Pengajuan Kaprodi]

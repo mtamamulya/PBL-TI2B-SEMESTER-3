@@ -30,7 +30,7 @@ class SuratHasilController extends Controller
         $kegiatan = Kegiatan::findOrFail($id);
         $user = $request->user()->loadMissing('role');
         $role = strtolower((string) $user->role?->nama_role);
-        abort_unless(in_array($role, ['admin', 'kaprodi'], true) || ($role === 'dosen' && (int) $kegiatan->id_user === (int) $user->getKey()), 403);
+        abort_unless(in_array($role, ['admin', 'kaprodi'], true) || ($role === 'dosen' && (int) $kegiatan->id_user === (int) $user->getKey()), 404);
         $dok = $kegiatan->dokumen()->whereHas('jenisDokumen', fn ($q) => $q->whereRaw('LOWER(TRIM(nama_jenis_dokumen)) = ?', [mb_strtolower(SuratHasilService::JENIS)]))->latest('id_dokumen')->first();
         abort_if(! $dok, 404, 'Surat belum tersedia.');
 

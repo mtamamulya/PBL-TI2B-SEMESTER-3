@@ -89,8 +89,8 @@ Route::middleware(['auth', PastikanDosenAktif::class])->group(function () {
     Route::view('/pengajuan/dosen', 'dosen.pengajuan.dosen')->name('pengajuan.dosen');
     Route::view('/pengajuan/dosen/{id}', 'dosen.pengajuan.show', ['asal' => 'dosen'])->whereNumber('id')->name('pengajuan.dosen.show');
 
-    Route::view('/pengajuan/mahasiswa', 'pengajuan.mahasiswa')->name('pengajuan.mahasiswa');
-    Route::view('/pengajuan/mahasiswa/{id}', 'dosen.pengajuan.show', ['asal' => 'mahasiswa'])->whereNumber('id')->name('pengajuan.mahasiswa.show');
+    Route::get('/pengajuan/mahasiswa', [PengajuanDosenController::class, 'mahasiswa'])->name('pengajuan.mahasiswa');
+    Route::get('/pengajuan/mahasiswa/{id}', [PengajuanDosenController::class, 'tinjau'])->whereNumber('id')->name('pengajuan.mahasiswa.show');
 
     Route::view('/berita', 'dosen.berita.index')->name('berita.index');
     Route::view('/berita/create', 'dosen.berita.create')->name('berita.create');
