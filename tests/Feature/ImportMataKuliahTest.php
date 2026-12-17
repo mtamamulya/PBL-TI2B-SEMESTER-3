@@ -119,6 +119,15 @@ class ImportMataKuliahTest extends TestCase
         $this->pratinjau('admin', $f)->assertSessionHasErrors('berkas');
     }
 
+    public function test_halaman_tambah_kaprodi_memuat_tautan_impor_excel(): void
+    {
+        $this->actingAs($this->user(2))
+            ->get(route('kaprodi.kurikulum.mata-kuliah.create'))
+            ->assertOk()
+            ->assertSee('href="'.route('kaprodi.kurikulum.mata-kuliah.import').'"', false)
+            ->assertSeeText('Import dari Excel');
+    }
+
     public function test_kaprodi_bisa_impor(): void
     {
         $this->actingAs($this->user(2));
