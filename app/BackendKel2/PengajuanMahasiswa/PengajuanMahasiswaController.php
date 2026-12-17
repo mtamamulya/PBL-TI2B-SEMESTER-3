@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Kegiatan;
 use App\Models\User;
 use App\Support\ApiResponse;
+use App\Support\BerkasPublik;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
@@ -270,14 +271,14 @@ class PengajuanMahasiswaController extends Controller
                     $paths = [];
                     foreach ($fileOrList as $file) {
                         if ($file instanceof UploadedFile && $file->isValid()) {
-                            $paths[] = $file->store('lampiran-isian', 'public');
+                            $paths[] = BerkasPublik::unggah($file, 'lampiran-isian');
                         }
                     }
                     if ($paths !== []) {
                         $detail[$idIsian] = $paths;
                     }
                 } elseif ($fileOrList instanceof UploadedFile && $fileOrList->isValid()) {
-                    $detail[$idIsian] = $fileOrList->store('lampiran-isian', 'public');
+                    $detail[$idIsian] = BerkasPublik::unggah($fileOrList, 'lampiran-isian');
                 }
             }
         }
@@ -323,7 +324,7 @@ class PengajuanMahasiswaController extends Controller
                 ->value('id_jenis_dokumen');
             abort_if(! $idJenisDokumen, 422, 'Jenis dokumen belum tersedia.');
 
-            $path = $request->file('lampiran')->store('lampiran', 'public');
+            $path = BerkasPublik::unggah($request->file('lampiran'), 'lampiran');
             DB::table('dokumen')->insert([
                 'id_jenis_dokumen' => $idJenisDokumen,
                 'id_kegiatan' => $kegiatan->id_kegiatan,
