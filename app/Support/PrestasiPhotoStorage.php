@@ -2,12 +2,24 @@
 
 namespace App\Support;
 
+use App\Models\BuktiPrestasi;
 use App\Models\Prestasi;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 
 class PrestasiPhotoStorage
 {
+    public static function relasiBukti(): array
+    {
+        $relasi = ['buktiPrestasi.jenisDokumen:id_jenis_dokumen,nama_jenis_dokumen'];
+        if (Schema::hasTable('prestasi_foto_salinan')) {
+            $relasi[] = 'buktiPrestasi.fotoSalinan:id_bukti_prestasi,link_hash,siap';
+        }
+
+        return $relasi;
+    }
+
     public static function localPaths(Prestasi $prestasi): array
     {
         return $prestasi->buktiPrestasi()
@@ -62,7 +74,11 @@ class PrestasiPhotoStorage
             $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
             $host = strtolower((string) parse_url($link, PHP_URL_HOST));
             if ($host === 'drive.google.com') {
-                $sharedPhoto ??= self::drivePhotoUrl($link, $proof);
+                if ($proof instanceof BuktiPrestasi && $proof->relationLoaded('fotoSalinan') && $proof->fotoSalinan?->siap
+                    && $proof->fotoSalinan->link_hash === hash('sha256', $link)
+                    && self::driveDownloadUrl($link, $proof) !== null) {
+                    $sharedPhoto ??= route('publik.prestasi.foto', $proof->getKey(), false);
+                }
 
                 continue;
             }
@@ -81,10 +97,10 @@ class PrestasiPhotoStorage
         return $sharedPhoto;
     }
 
-    private static function drivePhotoUrl(string $link, object $proof): ?string
+    public static function driveDownloadUrl(string $link, object $proof): ?string
     {
         $parts = self::photoLinkParts($link, $proof);
-        if ($parts === null) {
+        if ($parts === null || strtolower($parts['host'] ?? '') !== 'drive.google.com') {
             return null;
         }
 
@@ -99,7 +115,7 @@ class PrestasiPhotoStorage
             return null;
         }
 
-        // Ambil berkas asli. Thumbnail Drive juga bisa berupa gambar halaman PDF.
+        // Periksa berkas asli agar thumbnail PDF tidak keliru disimpan sebagai foto.
         $parameters = ['id' => $id, 'export' => 'download'];
         $resourceKey = $query['resourcekey'] ?? null;
         if (is_string($resourceKey) && preg_match('/^[A-Za-z0-9_-]+$/D', $resourceKey)) {

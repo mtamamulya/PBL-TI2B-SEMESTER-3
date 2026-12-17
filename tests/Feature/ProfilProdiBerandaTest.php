@@ -11,6 +11,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 class ProfilProdiBerandaTest extends TestCase
@@ -127,5 +128,37 @@ class ProfilProdiBerandaTest extends TestCase
         $this->get('/')->assertOk()->assertSee('Deskripsi program studi belum tersedia.')
             ->assertSee('Visi program studi belum tersedia.')->assertSee('Misi program studi belum tersedia.')
             ->assertDontSee('Menerapkan budaya akademik yang berkarakter.');
+    }
+
+    #[TestWith([true, true])]
+    #[TestWith([true, false])]
+    #[TestWith([false, true])]
+    #[TestWith([false, false])]
+    public function test_beranda_menampilkan_tujuan_dan_profil_lulusan_jika_ada(bool $punyaTujuan, bool $punyaProfil): void
+    {
+        Http::fake([
+            '*/prodi/profil' => Http::response(['data' => [
+                'kode_prodi' => 'TRK',
+                'misi' => ['Misi uji'],
+                'tujuan' => $punyaTujuan ? ['Tujuan <Terapan>'] : [],
+                'profil_lulusan' => $punyaProfil ? [['judul' => 'Insinyur Perangkat Lunak', 'deskripsi' => 'Merancang aplikasi.']] : [],
+            ]]),
+            '*' => Http::response(['data' => []]),
+        ]);
+
+        $halaman = $this->get('/')->assertOk();
+        $urutan = ['Misi uji'];
+        if ($punyaTujuan) {
+            array_push($urutan, 'id="judul-tujuan-prodi"', 'Tujuan &lt;Terapan&gt;');
+        } else {
+            $halaman->assertDontSee('id="judul-tujuan-prodi"', false);
+        }
+        if ($punyaProfil) {
+            array_push($urutan, 'id="judul-profil-lulusan"', 'Insinyur Perangkat Lunak', 'Merancang aplikasi.');
+        } else {
+            $halaman->assertDontSee('id="judul-profil-lulusan"', false);
+        }
+
+        $halaman->assertSeeInOrder([...$urutan, 'id="dosen"'], false);
     }
 }
