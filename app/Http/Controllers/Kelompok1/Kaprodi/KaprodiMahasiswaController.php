@@ -36,6 +36,7 @@ class KaprodiMahasiswaController extends Controller
                 ['Program studi', config('admin.prodi.nama', 'Teknologi Rekayasa Komputer').', '.config('admin.prodi.jenjang', 'D4')],
                 ['Tingkat saat ini', $mahasiswa['level'] ?? '-'],
                 ['Kelas saat ini', Str::after($mahasiswa['kelas'] ?? '-', 'TI-')],
+                ['Email akun', filled($mahasiswa['email'] ?? null) ? $mahasiswa['email'] : '-'],
             ],
             'history' => $hasil['history'] ?? [],
             'kegiatan' => $hasil['kegiatan'] ?? [],

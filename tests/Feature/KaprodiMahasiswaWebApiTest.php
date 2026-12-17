@@ -38,6 +38,7 @@ class KaprodiMahasiswaWebApiTest extends TestCase
             ->assertViewHas('students', $daftar)
             ->assertDontSeeText('Tambah Mahasiswa')->assertDontSeeText('Sinkronisasi Kelas');
         $this->get(route('kaprodi.mahasiswa.show', 71))->assertOk()
+            ->assertViewHas('academic', fn ($items) => in_array(['Email akun', '-'], $items, true))
             ->assertSeeText('Mahasiswa API')->assertSee('/foto/uji71.jpg')
             ->assertSeeText('Seminar API')->assertDontSeeText('Edit Mahasiswa');
 

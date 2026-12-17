@@ -375,12 +375,14 @@ class DbStoreTest extends TestCase
         $this->siapkanAkademik();
         $store = app(MahasiswaDbStore::class);
         $this->app->instance(MahasiswaStore::class, $store);
-        $id = $store->create($this->dataMahasiswa())['id'];
+        $data = $this->dataMahasiswa();
+        $id = $store->create($data)['id'];
         $url = route('kaprodi.mahasiswa.show', $id);
         $this->actingAs(User::where('id_role', 2)->firstOrFail());
 
         $this->get($url)->assertOk()
             ->assertViewHas('history', $store->riwayatKelas($id))
+            ->assertSeeTextInOrder(['Email akun', $data['email']])
             ->assertSeeText('2026/2027');
 
         DB::table('enrollment_mahasiswa_tingkat_kelas')->where('id_mahasiswa', $id)->delete();
