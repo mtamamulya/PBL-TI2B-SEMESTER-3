@@ -24,6 +24,10 @@ class KegiatanWebTest extends TestCase
         parent::setUp();
 
         $this->withSession(['api_token' => 'token-uji']);
+        Http::preventStrayRequests();
+        Http::fake([
+            '*/notifikasi/jumlah' => Http::response(['success' => true, 'data' => ['belum_dibaca' => 0]]),
+        ]);
     }
 
     /** User tiruan: tidak disimpan ke database, role dipasang langsung agar tidak ada query. */

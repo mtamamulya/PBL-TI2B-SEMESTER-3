@@ -3,10 +3,15 @@
 namespace App\BackendKel2\Prestasi;
 
 use App\Http\Controllers\Controller;
+use App\Models\Kegiatan;
+use App\Models\Prestasi;
+use App\Support\PrestasiPhotoStorage;
+use App\Support\TautanBukti;
 use App\Support\TingkatPrestasi;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class PrestasiController extends Controller
 {
@@ -84,7 +89,7 @@ class PrestasiController extends Controller
 
         $request->validate([
             'sumber' => 'required|in:sebelumnya,mandiri',
-            'id_kegiatan' => 'required_if:sumber,sebelumnya',
+            'id_kegiatan' => 'exclude_unless:sumber,sebelumnya|required|integer|min:1',
             'kegiatan' => 'required_if:sumber,sebelumnya',
             'nama_lomba' => 'required|string|max:255',
             'penyelenggara' => 'required|string|max:150',
@@ -97,50 +102,15 @@ class PrestasiController extends Controller
             'bentuk' => 'required|in:Individu,Tim',
             'foto' => 'prohibited',
             'dokumen' => 'required|array|min:1|max:5',
-            'dokumen.*.jenis' => 'required|string',
+            'dokumen.*.jenis' => 'required|string|max:100',
             'dokumen.*.url' => [
-                'required',
-                'url',
-                function ($attribute, $value, $fail) {
-                    $host = strtolower(parse_url($value, PHP_URL_HOST) ?? '');
-                    $scheme = strtolower(parse_url($value, PHP_URL_SCHEME) ?? '');
-                    $allowed = ['drive.google.com', 'docs.google.com', '1drv.ms', 'onedrive.live.com'];
-                    if ($scheme !== 'https' || (! in_array($host, $allowed) && ! str_ends_with($host, '.sharepoint.com'))) {
-                        $fail('Tautan harus berasal dari Google Drive atau OneDrive.');
-                    }
-                },
+                'bail', 'required', 'string', 'url', 'max:2048',
+                TautanBukti::validasi(...),
             ],
         ]);
 
-        if ($request->sumber === 'sebelumnya') {
-            $kegiatanMilikUser = DB::table('kegiatan')
-                ->where('id_kegiatan', $request->id_kegiatan)
-                ->where(function ($query) use ($userId) {
-                    $query->where('id_user', $userId)
-                        ->orWhereExists(function ($sub) use ($userId) {
-                            $sub->select(DB::raw(1))
-                                ->from('anggota_kegiatan')
-                                ->whereColumn('anggota_kegiatan.id_kegiatan', 'kegiatan.id_kegiatan')
-                                ->where('anggota_kegiatan.id_user', $userId);
-                        });
-                })
-                ->exists();
-
-            $statusTerakhir = DB::table('timeline')
-                ->where('id_kegiatan', $request->id_kegiatan)
-                ->orderByDesc('tanggal_status')
-                ->orderByDesc('id_timeline')
-                ->value('status');
-
-            if (! $kegiatanMilikUser || ! in_array(strtolower((string) $statusTerakhir), ['diterima', 'selesai'], true)) {
-                if ($request->expectsJson() || $request->is('api/*')) {
-                }
-
-                return back()->withInput()->withErrors([
-                    'kegiatan' => 'Kegiatan yang dipilih tidak valid, belum diterima, atau belum selesai.',
-                ]);
-            }
-        }
+        $this->validasiKegiatan($request);
+        $this->validasiTautan(array_column($request->input('dokumen'), 'url'));
 
         DB::beginTransaction();
         try {
@@ -199,15 +169,16 @@ class PrestasiController extends Controller
             return redirect()->route('mahasiswa.prestasi')->with('status', 'Prestasi berhasil disimpan.');
         } catch (\Exception $e) {
             DB::rollBack();
+            report($e);
 
             if ($request->expectsJson() || $request->is('api/*')) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'Gagal menyimpan data: '.$e->getMessage(),
+                    'message' => 'Gagal menyimpan prestasi. Silakan coba lagi.',
                 ], 500);
             }
 
-            return back()->withInput()->withErrors(['error' => 'Gagal menyimpan data: '.$e->getMessage()]);
+            return back()->withInput()->withErrors(['error' => 'Gagal menyimpan prestasi. Silakan coba lagi.']);
         }
     }
 
@@ -215,8 +186,7 @@ class PrestasiController extends Controller
     {
         $userId = $request->user()?->getKey() ?? auth()->id();
 
-        $record = DB::table('prestasi')
-            ->where('id_prestasi', $prestasi)
+        $record = Prestasi::query()->whereKey($prestasi)
             ->where('created_by', $userId)
             ->first();
 
@@ -229,7 +199,7 @@ class PrestasiController extends Controller
 
         $request->validate([
             'sumber' => 'required|in:sebelumnya,mandiri',
-            'id_kegiatan' => 'required_if:sumber,sebelumnya',
+            'id_kegiatan' => 'exclude_unless:sumber,sebelumnya|required|integer|min:1',
             'kegiatan' => 'required_if:sumber,sebelumnya',
             'nama_lomba' => 'required|string|max:255',
             'penyelenggara' => 'required|string|max:150',
@@ -242,44 +212,17 @@ class PrestasiController extends Controller
             'bentuk' => 'required|in:Individu,Tim',
             'foto' => 'prohibited',
             'dokumen' => 'nullable|array|max:5',
-            'dokumen.*.jenis' => 'required_with:dokumen.*.url|string',
+            'dokumen.*' => 'array',
+            'dokumen.*.jenis' => 'required|string|max:100',
             'dokumen.*.url' => [
-                'nullable',
-                'url',
-                function ($attribute, $value, $fail) {
-                    if (! $value) {
-                        return;
-                    }
-                    $host = strtolower(parse_url($value, PHP_URL_HOST) ?? '');
-                    $scheme = strtolower(parse_url($value, PHP_URL_SCHEME) ?? '');
-                    $allowed = ['drive.google.com', 'docs.google.com', '1drv.ms', 'onedrive.live.com'];
-                    if ($scheme !== 'https' || (! in_array($host, $allowed) && ! str_ends_with($host, '.sharepoint.com'))) {
-                        $fail('Tautan harus berasal dari Google Drive atau OneDrive.');
-                    }
-                },
+                'bail', 'required', 'string', 'url', 'max:2048',
+                TautanBukti::validasi(...),
             ],
             'dokumen_pertahankan' => 'nullable|array|max:5',
-            'dokumen_pertahankan.*' => 'integer',
+            'dokumen_pertahankan.*' => 'integer|distinct',
         ]);
 
-        if ($request->sumber === 'sebelumnya') {
-            $kegiatanMilikUser = DB::table('kegiatan')
-                ->where('id_kegiatan', $request->id_kegiatan)
-                ->where('id_user', $userId)
-                ->exists();
-
-            $statusTerakhir = DB::table('timeline')
-                ->where('id_kegiatan', $request->id_kegiatan)
-                ->orderByDesc('tanggal_status')
-                ->value('status');
-
-            if (! $kegiatanMilikUser || strtolower((string) $statusTerakhir) !== 'diterima') {
-                return response()->json([
-                    'message' => 'Kegiatan yang dipilih tidak valid atau belum diterima.',
-                    'errors' => ['kegiatan' => ['Kegiatan yang dipilih tidak valid atau belum diterima.']],
-                ], 422);
-            }
-        }
+        $this->validasiKegiatan($request);
 
         DB::beginTransaction();
         try {
@@ -299,23 +242,24 @@ class PrestasiController extends Controller
                     'updated_at' => now(),
                 ]);
 
-            $dipertahankan = $request->input('dokumen_pertahankan', []);
-            if (is_array($dipertahankan) && count($dipertahankan) > 0) {
-                DB::table('bukti_prestasi')
-                    ->where('id_prestasi', $prestasi)
-                    ->whereNotIn('id_bukti_prestasi', $dipertahankan)
-                    ->delete();
-            } elseif ($request->has('dokumen')) {
-                DB::table('bukti_prestasi')
-                    ->where('id_prestasi', $prestasi)
-                    ->delete();
+            $baru = $request->input('dokumen') ?? [];
+            if ($request->hasAny(['dokumen', 'dokumen_pertahankan'])) {
+                $dipertahankan = $request->input('dokumen_pertahankan') ?? [];
+                $bukti = DB::table('bukti_prestasi')->where('id_prestasi', $prestasi);
+                $lama = (clone $bukti)->whereIn('id_bukti_prestasi', $dipertahankan)->pluck('link');
+                if ($lama->count() !== count($dipertahankan)) {
+                    throw ValidationException::withMessages(['dokumen_pertahankan' => 'Dokumen yang dipertahankan tidak valid.']);
+                }
+                $jumlah = $lama->count() + count($baru);
+                if ($jumlah < 1 || $jumlah > 5) {
+                    throw ValidationException::withMessages(['dokumen' => 'Sertakan 1 sampai 5 bukti prestasi.']);
+                }
+                $this->validasiTautan([...$lama->all(), ...array_column($baru, 'url')]);
+                $this->bersihkanFotoSetelahCommit($record);
+                $bukti->whereNotIn('id_bukti_prestasi', $dipertahankan)->delete();
             }
 
-            foreach ($request->input('dokumen', []) as $dok) {
-                if (empty($dok['url']) || empty($dok['jenis'])) {
-                    continue;
-                }
-
+            foreach ($baru as $dok) {
                 $idJenisDokumen = DB::table('jenis_dokumen')
                     ->where('nama_jenis_dokumen', $dok['jenis'])
                     ->value('id_jenis_dokumen');
@@ -342,12 +286,17 @@ class PrestasiController extends Controller
                 'status' => 'success',
                 'message' => 'Prestasi berhasil diperbarui.',
             ]);
+        } catch (ValidationException $e) {
+            DB::rollBack();
+
+            throw $e;
         } catch (\Exception $e) {
             DB::rollBack();
+            report($e);
 
             return response()->json([
                 'status' => 'error',
-                'message' => 'Gagal memperbarui data: '.$e->getMessage(),
+                'message' => 'Gagal memperbarui prestasi. Silakan coba lagi.',
             ], 500);
         }
     }
@@ -356,8 +305,7 @@ class PrestasiController extends Controller
     {
         $userId = $request->user()?->getKey() ?? auth()->id();
 
-        $record = DB::table('prestasi')
-            ->where('id_prestasi', $prestasi)
+        $record = Prestasi::query()->whereKey($prestasi)
             ->where('created_by', $userId)
             ->first();
 
@@ -370,6 +318,7 @@ class PrestasiController extends Controller
 
         DB::beginTransaction();
         try {
+            $this->bersihkanFotoSetelahCommit($record);
             DB::table('anggota_kegiatan')->where('id_prestasi', $prestasi)->delete();
             DB::table('bukti_prestasi')->where('id_prestasi', $prestasi)->delete();
             DB::table('prestasi')->where('id_prestasi', $prestasi)->delete();
@@ -382,11 +331,38 @@ class PrestasiController extends Controller
             ]);
         } catch (\Exception $e) {
             DB::rollBack();
+            report($e);
 
             return response()->json([
                 'status' => 'error',
-                'message' => 'Gagal menghapus data: '.$e->getMessage(),
+                'message' => 'Gagal menghapus prestasi. Silakan coba lagi.',
             ], 500);
+        }
+    }
+
+    private function validasiKegiatan(Request $request): void
+    {
+        if ($request->sumber === 'sebelumnya'
+            && ! Kegiatan::untukPrestasi($request->user())->whereKey($request->integer('id_kegiatan'))->exists()) {
+            throw ValidationException::withMessages([
+                'kegiatan' => 'Pilih kegiatan yang sudah diterima dan Anda ikuti.',
+            ]);
+        }
+    }
+
+    private function validasiTautan(array $tautan): void
+    {
+        $kunci = array_map([TautanBukti::class, 'kunci'], $tautan);
+        if (count($kunci) !== count(array_unique($kunci))) {
+            throw ValidationException::withMessages(['dokumen' => 'Tautan dokumen tidak boleh duplikat.']);
+        }
+    }
+
+    private function bersihkanFotoSetelahCommit(Prestasi $record): void
+    {
+        $paths = PrestasiPhotoStorage::localPaths($record);
+        if ($paths !== []) {
+            DB::afterCommit(fn () => PrestasiPhotoStorage::deleteUnreferenced($paths));
         }
     }
 }

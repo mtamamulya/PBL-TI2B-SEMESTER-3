@@ -3,6 +3,7 @@
 namespace Tests;
 
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Illuminate\Support\Facades\Storage;
 
 abstract class TestCase extends BaseTestCase
 {
@@ -27,6 +28,8 @@ abstract class TestCase extends BaseTestCase
     {
         parent::setUp();
 
+        // Mode JSON memakai disk lokal. Jangan menulis data simulasi ke berkas pengembang.
+        Storage::fake('local');
         $this->withoutVite();
     }
 }
