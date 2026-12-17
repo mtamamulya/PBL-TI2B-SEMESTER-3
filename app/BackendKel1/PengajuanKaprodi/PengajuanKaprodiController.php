@@ -116,6 +116,7 @@ class PengajuanKaprodiController extends Controller
         $data = $request->validate([
             'aksi' => ['required', 'in:setujui,revisi,tolak'],
             'catatan_revisi' => ['nullable', 'string', 'max:1000', 'required_if:aksi,revisi,tolak'],
+            'nomor_sk_pratinjau' => ['sometimes', 'nullable', 'string', 'max:100'],
         ], [
             'aksi.required' => 'Aksi keputusan wajib dipilih.',
             'aksi.in' => 'Aksi keputusan tidak valid.',
@@ -139,6 +140,11 @@ class PengajuanKaprodiController extends Controller
                 : now();
 
             if ($data['aksi'] === 'setujui') {
+                if (array_key_exists('nomor_sk_pratinjau', $data)
+                    && (string) $data['nomor_sk_pratinjau'] !== (string) $k->nomor_sk) {
+                    throw new HttpResponseException(ApiResponse::gagal('Nomor surat sudah dikoreksi Admin. Periksa pratinjau terbaru sebelum menandatangani.', 409));
+                }
+
                 $template = $k->kategori()->lockForUpdate()->value('isi_surat');
                 $teks = html_entity_decode(strip_tags((string) $template), ENT_QUOTES | ENT_HTML5, 'UTF-8');
                 if (! preg_match('/[^\s\p{Z}\p{Cf}]/u', $teks)) {

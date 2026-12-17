@@ -90,7 +90,9 @@ class DaftarPengajuanKel1Test extends TestCase
 
         $html = new \DOMDocument;
         $html->loadHTML($respons->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
-        $this->assertSame(! $bisaSetujui, $html->getElementById('nomor_surat')->hasAttribute('disabled'));
+        $this->assertSame(! $bisaSetujui && $status !== 'direview', $html->getElementById('nomor_surat')->hasAttribute('disabled'));
+        $this->assertSame($status === 'direview' ? route('admin.pengajuan.nomor-surat', 123) : route('admin.pengajuan.keputusan', 123),
+            $html->getElementById('form-keputusan')->getAttribute('action'));
         $this->assertSame($bisaSetujui ? 'SURAT-BELUM-DISIMPAN' : 'SURAT-TERSIMPAN', $html->getElementById('nomor_surat')->getAttribute('value'));
         $this->assertSame(! $bisaIsiCatatan, $html->getElementById('catatan')->hasAttribute('disabled'));
         $this->assertSame($bisaIsiCatatan ? 'Catatan draf' : 'Catatan tersimpan', $html->getElementById('catatan')->textContent);
@@ -101,6 +103,20 @@ class DaftarPengajuanKel1Test extends TestCase
             $this->assertSame(! $bisaSetujui, $checkbox->hasAttribute('disabled'));
             $this->assertSame($i === ($bisaSetujui ? 1 : 0), $checkbox->hasAttribute('checked'));
         }
+    }
+
+    public function test_web_admin_meneruskan_koreksi_nomor_surat_saja(): void
+    {
+        $base = $this->masukSebagai(1, 'admin');
+        Http::fake([
+            "$base/admin/pengajuan/123/nomor-surat" => Http::response(['success' => true, 'message' => 'Nomor surat berhasil dikoreksi.']),
+        ]);
+
+        $this->put(route('admin.pengajuan.nomor-surat', 123), ['nomor_surat' => '002/2026', 'aksi' => 'setujui', 'lampiran' => [4]])
+            ->assertRedirect(route('admin.pengajuan.show', 123))
+            ->assertSessionHas('success', 'Nomor surat berhasil dikoreksi.');
+        Http::assertSent(fn (Request $request) => $request->method() === 'PUT'
+            && $request->data() === ['nomor_sk' => '002/2026']);
     }
 
     #[TestWith([1, 'admin'])]
@@ -167,13 +183,19 @@ class DaftarPengajuanKel1Test extends TestCase
         $this->assertSame([1, 2], $pages);
         $rows = $response->viewData('rows');
         $this->assertCount(105, $rows);
-        $this->assertSame(['Ditolak', 'Disetujui', 'Disetujui', 'Direvisi', 'Menunggu Tanda Tangan'], array_column(array_slice($rows, 100), 'status'));
-        foreach (['Semua', 'Menunggu Tanda Tangan', 'Direvisi', 'Disetujui', 'Ditolak'] as $tab) {
-            $response->assertSee('data-tab="'.$tab.'"', false);
+        $statusAkhir = $peran === 'admin'
+            ? ['Ditolak', 'Menunggu Diselesaikan', 'Selesai', 'Direvisi', 'Menunggu Tanda Tangan']
+            : ['Ditolak', 'Disetujui', 'Disetujui', 'Direvisi', 'Menunggu Tanda Tangan'];
+        $this->assertSame($statusAkhir, array_column(array_slice($rows, 100), 'status'));
+
+        $tabLama = ['Semua', 'Menunggu Tanda Tangan', 'Direvisi', 'Disetujui', 'Ditolak'];
+        $tab = $peran === 'admin'
+            ? ['Semua', 'Diajukan', 'Menunggu Tanda Tangan', 'Direvisi', 'Menunggu Diselesaikan', 'Selesai', 'Ditolak']
+            : $tabLama;
+        foreach ($tab as $namaTab) {
+            $response->assertSee('data-tab="'.$namaTab.'"', false);
         }
-        if ($peran === 'admin') {
-            $response->assertSee('data-tab="Diajukan"', false);
-        } else {
+        if ($peran === 'kaprodi') {
             $response->assertDontSee('data-tab="Diajukan"', false);
         }
     }

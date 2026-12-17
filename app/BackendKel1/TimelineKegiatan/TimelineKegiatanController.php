@@ -56,11 +56,11 @@ class TimelineKegiatanController extends Controller
 
         return ApiResponse::paginated(
             $paginator,
-            $paginator->getCollection()->map(fn (Kegiatan $k) => self::bentuk($k))->all()
+            $paginator->getCollection()->map(fn (Kegiatan $k) => self::bentuk($k, $peran))->all()
         );
     }
 
-    private static function bentuk(Kegiatan $k): array
+    private static function bentuk(Kegiatan $k, string $peran): array
     {
         $terkini = $k->statusTerkini;
         $status = $terkini?->status ?? 'diajukan';
@@ -71,7 +71,9 @@ class TimelineKegiatanController extends Controller
             'kategori' => $k->kategori?->nama_kategori,
             'jenis' => $k->kategori?->jenisKegiatan?->nama_jenis_kegiatan,
             'status' => $status,
-            'label_status' => self::labelStatus($status),
+            'label_status' => $peran === 'mahasiswa' && $status === 'diterima'
+                ? 'Disetujui'
+                : self::labelStatus($status),
             'nomor_sk' => $k->nomor_sk,
             'tanggal_sk' => $k->tanggal_sk?->toDateString(),
             'timeline' => $k->timeline
@@ -94,7 +96,7 @@ class TimelineKegiatanController extends Controller
             'direvisi' => 'Direvisi',
             'ditolak' => 'Ditolak',
             'direview' => 'Menunggu Tanda Tangan Kaprodi',
-            'diterima' => 'Disetujui',
+            'diterima' => 'Menunggu Diselesaikan Admin',
             'selesai' => 'Selesai',
             default => ucfirst($status),
         };

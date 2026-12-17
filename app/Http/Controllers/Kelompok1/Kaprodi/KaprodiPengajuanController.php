@@ -45,9 +45,10 @@ class KaprodiPengajuanController extends Controller
         }
         $snap = $this->surat->find($id);
 
-        $status = $this->labelStatus($p['status'] ?? 'direview');
-        $sudahTtd = $status === 'Disetujui' && $snap !== null;
-        $bisaTtd = $status === 'Menunggu Tanda Tangan';
+        $statusRaw = $p['status'] ?? 'direview';
+        $status = $this->labelStatus($statusRaw);
+        $sudahTtd = $statusRaw === 'diterima' && $snap !== null;
+        $bisaTtd = $statusRaw === 'direview';
         $ttdAktif = $this->ttd->aktif(TandaTanganStore::kunci()) !== null;
 
         if ($sudahTtd) {
@@ -112,6 +113,7 @@ class KaprodiPengajuanController extends Controller
         $data = $request->validate([
             'aksi' => ['required', 'in:setujui,revisi,tolak'],
             'catatan' => ['nullable', 'string', 'max:1000', 'required_if:aksi,revisi,tolak'],
+            'nomor_sk_pratinjau' => ['sometimes', 'nullable', 'string', 'max:100'],
         ], [
             'catatan.required_if' => 'Catatan wajib diisi saat meminta revisi atau menolak.',
             'catatan.max' => 'Catatan maksimal 1000 karakter.',
@@ -121,6 +123,8 @@ class KaprodiPengajuanController extends Controller
         $payload = ['aksi' => $data['aksi']];
         if (! $setujui) {
             $payload['catatan_revisi'] = trim((string) $data['catatan']);
+        } elseif (array_key_exists('nomor_sk_pratinjau', $data)) {
+            $payload['nomor_sk_pratinjau'] = $data['nomor_sk_pratinjau'];
         }
 
         try {

@@ -83,6 +83,7 @@ class AdminTinjauPengajuanController extends Controller
             'status' => $status,
             'keputusanTerkunci' => $keputusanTerkunci,
             'aksiAdmin' => $aksiAdmin,
+            'bisaKoreksiNomorSurat' => $statusMentah === 'direview',
             'info' => SuratPersetujuan::infoTampil($info),
             'anggota' => $anggota,
             'dokumen' => $dokumen,
@@ -97,6 +98,33 @@ class AdminTinjauPengajuanController extends Controller
             'namaKaprodi' => $p['penandatangan']['nama'] ?? 'Belum tersedia',
             'nipKaprodi' => $p['penandatangan']['nip'] ?? '-',
         ]);
+    }
+
+    public function koreksiNomorSurat(Request $request, string $id)
+    {
+        $data = $request->validate(['nomor_surat' => ['required', 'string', 'max:100']], [
+            'nomor_surat.required' => 'Nomor surat wajib diisi.',
+            'nomor_surat.max' => 'Nomor surat maksimal 100 karakter.',
+        ]);
+        $detail = redirect()->route('admin.pengajuan.show', $id);
+
+        try {
+            $hasil = $this->apiPut("/admin/pengajuan/{$id}/nomor-surat", ['nomor_sk' => $data['nomor_surat']]);
+        } catch (ApiException $e) {
+            if ($e->getStatusCode() === 422) {
+                return $detail->withInput()->withErrors(['nomor_surat' => $e->errors['nomor_sk'] ?? $e->getMessage()]);
+            }
+            if ($e->getStatusCode() === 409) {
+                return $detail->with('error', $e->getMessage());
+            }
+            if ($e->getStatusCode() >= 500) {
+                return $detail->with('error', 'Koreksi nomor surat belum dapat dipastikan. Periksa nomor surat sebelum mencoba lagi.');
+            }
+
+            throw $e;
+        }
+
+        return $detail->with('success', $hasil['message'] ?? 'Nomor surat berhasil dikoreksi.');
     }
 
     public function keputusan(Request $request, string $id)
@@ -174,6 +202,74 @@ class AdminTinjauPengajuanController extends Controller
             ->with('success', $respons['message'] ?? 'Keputusan pengajuan berhasil disimpan.');
     }
 
+    public function selesaikan(string $id)
+    {
+        try {
+            $respons = $this->apiPost("/admin/pengajuan/{$id}/selesaikan", []);
+        } catch (ApiException $e) {
+            report($e);
+
+            return redirect()->route('admin.pengajuan.show', $id)
+                ->with('error', $e->getMessage() ?: 'Pengajuan gagal diselesaikan.');
+        } catch (\Throwable $e) {
+            report($e);
+
+            return redirect()->route('admin.pengajuan.show', $id)
+                ->with('error', 'Terjadi kesalahan saat menyelesaikan pengajuan. Silakan coba lagi.');
+        }
+
+        return redirect()->route('admin.pengajuan.show', $id)
+            ->with('success', $respons['message'] ?? 'Pengajuan berhasil diselesaikan.');
+    }
+
+    private function susunInfo(array $p): array
+    {
+        $mulai = ! empty($p['tanggal_mulai'])
+            ? Carbon::parse($p['tanggal_mulai'])->locale('id')->translatedFormat('j F Y')
+            : '-';
+        $selesai = ! empty($p['tanggal_selesai'])
+            ? Carbon::parse($p['tanggal_selesai'])->locale('id')->translatedFormat('j F Y')
+            : null;
+        $tanggal = ($selesai && $selesai !== $mulai) ? "{$mulai} s.d. {$selesai}" : $mulai;
+
+        // Kumpulkan isian per nama. Isian "lebih dari satu" muncul sebagai beberapa
+        // item dengan nama sama, jadi nilainya digabung (bukan saling menimpa).
+        $isianMap = [];   // kunci huruf kecil => nilai gabungan
+        $labelAsli = [];  // kunci huruf kecil => label asli (huruf besar/kecil dipertahankan)
+        foreach (($p['isian'] ?? []) as $item) {
+            $nama = trim((string) ($item['input'] ?? ''));
+            if ($nama === '') {
+                continue;
+            }
+
+            $kunci = strtolower($nama);
+            $nilai = $item['isian'] ?? '-';
+            $labelAsli[$kunci] ??= $nama;
+            $isianMap[$kunci][] = is_array($nilai) ? implode(', ', $nilai) : (string) $nilai;
+        }
+        $isianMap = array_map(fn (array $v) => implode(', ', $v), $isianMap);
+
+        $rows = [
+            ['Pengaju', $p['pengaju']['nama'] ?? '-'],
+            ['NIM/NIP', $p['pengaju']['identitas'] ?? '-'],
+            ['Kategori', $p['kategori'] ?? '-'],
+            ['Jenis', $p['jenis'] ?? '-'],
+            ['Penyelenggara', $isianMap['penyelenggara'] ?? '-'],
+            ['Lokasi', $isianMap['lokasi'] ?? ($isianMap['penyelenggara'] ?? '-')],
+            ['Tanggal', $tanggal],
+        ];
+
+        // Tambahkan isian dinamis lainnya, memakai label asli (bukan versi huruf kecil)
+        $sudahAda = ['penyelenggara', 'lokasi', 'tanggal_mulai', 'tanggal_selesai'];
+        foreach ($isianMap as $kunci => $nilai) {
+            if (! in_array($kunci, $sudahAda, true)) {
+                $rows[] = [$labelAsli[$kunci], $nilai];
+            }
+        }
+
+        return $rows;
+    }
+
     private function susunAnggota(array $p): array
     {
         return array_map(
@@ -231,7 +327,8 @@ class AdminTinjauPengajuanController extends Controller
             'direvisi' => 'Direvisi',
             'ditolak' => 'Ditolak',
             'direview' => 'Menunggu Tanda Tangan',
-            'diterima', 'selesai' => 'Disetujui',
+            'diterima' => 'Menunggu Diselesaikan',
+            'selesai' => 'Selesai',
             default => ucfirst($status),
         };
     }

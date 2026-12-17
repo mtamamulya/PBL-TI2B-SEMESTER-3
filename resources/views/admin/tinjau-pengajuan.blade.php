@@ -15,7 +15,10 @@
     $bisaRevisi = in_array('revisi', $aksiAdmin, true);
     $bisaTolak = in_array('tolak', $aksiAdmin, true);
     $bisaIsiCatatan = $bisaRevisi || $bisaTolak;
-    $nilaiNomorSurat = $bisaSetujui ? old('nomor_surat', $nomorSurat) : $nomorSurat;
+    $bisaKoreksiNomorSurat = $bisaKoreksiNomorSurat ?? false;
+    $bisaIsiNomorSurat = $bisaSetujui || $bisaKoreksiNomorSurat;
+    $pakaiIsianLama = $bisaSetujui || ($bisaKoreksiNomorSurat && !old('aksi'));
+    $nilaiNomorSurat = $pakaiIsianLama ? old('nomor_surat', $nomorSurat) : $nomorSurat;
     $galatLampiran = collect($errors->get('lampiran'))->merge(\Illuminate\Support\Arr::flatten($errors->get('lampiran.*')))->unique();
 
     // ---- Data untuk preview surat ----
@@ -62,6 +65,9 @@
 
     @if (session('success'))
         <div class="rounded-md border border-[#D6EDB5] bg-[#E6F3D3] px-4 py-3 text-sm text-[#4C7D08]" role="status" data-success-banner>{{ session('success') }}</div>
+    @endif
+    @if (session('error'))
+        <div class="rounded-md border border-[#FAA8A8] bg-[#FBCBCB] px-4 py-3 text-sm text-[#9B1C1C]" role="alert">{{ session('error') }}</div>
     @endif
 
     @include('admin-kaprodi.galat-kegiatan', ['pesanTambahan' => $errors->first('api') ?: $errors->first('aksi')])
@@ -169,8 +175,11 @@
                     <div class="text-sm font-semibold">Keputusan Admin</div>
                 </div>
 
-                <form id="form-keputusan" method="POST" action="{{ route('admin.pengajuan.keputusan', $id) }}" class="flex flex-col gap-6 p-3" novalidate>
+                <form id="form-keputusan" method="POST" action="{{ route($bisaKoreksiNomorSurat ? 'admin.pengajuan.nomor-surat' : 'admin.pengajuan.keputusan', $id) }}" class="flex flex-col gap-6 p-3" novalidate>
                     @csrf
+                    @if ($bisaKoreksiNomorSurat)
+                        @method('PUT')
+                    @endif
 
                     {{-- Catatan revisi --}}
                     <div class="flex flex-col gap-2">
@@ -193,7 +202,7 @@
                     <div class="flex flex-col gap-2">
                         <label for="nomor_surat" class="text-base font-medium text-[#2E2E2E]">Nomor surat</label>
                         <input id="nomor_surat" name="nomor_surat" type="text" maxlength="100"
-                               @disabled(!$bisaSetujui)
+                               @disabled(!$bisaIsiNomorSurat)
                                @if ($errors->has('nomor_surat')) aria-invalid="true" aria-describedby="galat-nomor-surat" @endif
                                value="{{ $nilaiNomorSurat }}"
                                placeholder="Contoh: 123/PL4.5/KP/2026 (wajib diisi jika menyetujui)"
@@ -246,12 +255,22 @@
                                 </div>
                             </div>
                         </button>
-                        @if ($bisaSetujui)
+                        @if ($bisaIsiNomorSurat)
                             <p class="text-xs text-[#A8A8A8]">Nomor surat otomatis memperbarui isi pratinjau surat saat Anda mengetik.</p>
                         @endif
                     </div>
 
-                    @if ($keputusanTerkunci ?? false)
+                    @if ($bisaKoreksiNomorSurat)
+                        <p class="text-sm text-gray-600">Pengajuan sedang menunggu tanda tangan Kaprodi. Nomor surat masih bisa dikoreksi.</p>
+                        <button type="submit" class="rounded-md border border-[#2277FF] px-4 py-2 text-lg font-medium text-[#2277FF] hover:bg-[#EEF4FF]">
+                            Simpan koreksi nomor surat
+                        </button>
+                    @elseif ($status === 'Menunggu Diselesaikan')
+                        <button type="submit" formaction="{{ route('admin.pengajuan.selesaikan', $id) }}" formmethod="POST" name="selesaikan" value="1"
+                                class="rounded-md border border-[#2277FF] px-4 py-2 text-lg font-medium text-[#2277FF] shadow-[0_1px_2px_rgba(0,0,0,0.12)] hover:bg-[#EEF4FF]">
+                            Selesaikan
+                        </button>
+                    @elseif ($keputusanTerkunci ?? false)
                         <div class="rounded-md border border-[#D6EDB5] bg-[#F4FAEB] px-4 py-3 text-sm font-medium text-[#4C7D08]" role="status" data-locked-notice>
                             Pengajuan sudah disetujui Kaprodi. Keputusan tidak dapat diubah.
                         </div>
@@ -441,10 +460,30 @@
 @push('scripts')
 <script>
 (() => {
+    // Pengaman form tidak boleh bergantung pada modal surat.
+    const formKeputusan = document.getElementById('form-keputusan');
+    const tombolKeputusan = formKeputusan ? Array.from(formKeputusan.querySelectorAll('button[type="submit"]')) : [];
+    formKeputusan?.addEventListener('submit', (event) => {
+        if (formKeputusan.dataset.submitting === 'true') {
+            event.preventDefault();
+            return;
+        }
+
+        // Biarkan submit native selesai agar name/value tombol terkirim.
+        formKeputusan.dataset.submitting = 'true';
+        setTimeout(() => {
+            tombolKeputusan.forEach((tombol) => {
+                tombol.disabled = true;
+                tombol.classList.add('cursor-not-allowed', 'opacity-60');
+            });
+            if (event.submitter) event.submitter.textContent = 'Memproses...';
+        }, 0);
+    });
+
     const modal = document.getElementById('modal-surat');
     if (!modal) return;
 
-    // Pindahkan ke <body> supaya tidak terpotong/tertutup stacking context layout
+    // Pindahkan ke <body> supaya tidak terpotong/tertutup stacking context
     document.body.appendChild(modal);
 
     const input = document.getElementById('nomor_surat');
