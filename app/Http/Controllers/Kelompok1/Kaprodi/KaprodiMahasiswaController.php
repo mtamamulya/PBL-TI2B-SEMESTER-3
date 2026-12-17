@@ -2,10 +2,10 @@
 
 namespace App\Http\Controllers\Kelompok1\Kaprodi;
 
+use App\BackendKel1\Mahasiswa\InformasiAkademik;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Kelompok1\Admin\AdminMahasiswaController;
 use App\Support\ApiClient;
-use Illuminate\Support\Str;
 
 class KaprodiMahasiswaController extends Controller
 {
@@ -31,13 +31,7 @@ class KaprodiMahasiswaController extends Controller
 
         return view('kaprodi.mahasiswa-detail', [
             'mahasiswa' => $mahasiswa,
-            'academic' => [
-                ['Angkatan', $mahasiswa['angkatan'] ?? '-'],
-                ['Program studi', config('admin.prodi.nama', 'Teknologi Rekayasa Komputer').', '.config('admin.prodi.jenjang', 'D4')],
-                ['Tingkat saat ini', $mahasiswa['level'] ?? '-'],
-                ['Kelas saat ini', Str::after($mahasiswa['kelas'] ?? '-', 'TI-')],
-                ['Email akun', filled($mahasiswa['email'] ?? null) ? $mahasiswa['email'] : '-'],
-            ],
+            'academic' => InformasiAkademik::dariApi($hasil),
             'history' => $hasil['history'] ?? [],
             'kegiatan' => $hasil['kegiatan'] ?? [],
         ]);

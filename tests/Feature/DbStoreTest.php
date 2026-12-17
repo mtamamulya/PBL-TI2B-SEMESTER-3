@@ -368,7 +368,7 @@ class DbStoreTest extends TestCase
         $this->assertNull($store->find('abc'));
     }
 
-    public function test_detail_mahasiswa_kaprodi_hanya_menampilkan_enrollment_tercatat(): void
+    public function test_detail_mahasiswa_admin_dan_kaprodi_menampilkan_informasi_akademik_yang_sama(): void
     {
         config(['api_client.internal' => true, 'api_client.base_url' => 'http://localhost/api/v1']);
         $this->seed(DatabaseSeeder::class);
@@ -377,17 +377,21 @@ class DbStoreTest extends TestCase
         $this->app->instance(MahasiswaStore::class, $store);
         $data = $this->dataMahasiswa();
         $id = $store->create($data)['id'];
-        $url = route('kaprodi.mahasiswa.show', $id);
-        $this->actingAs(User::where('id_role', 2)->firstOrFail());
-
-        $this->get($url)->assertOk()
-            ->assertViewHas('history', $store->riwayatKelas($id))
-            ->assertSeeTextInOrder(['Email akun', $data['email']])
-            ->assertSeeText('2026/2027');
+        foreach ([1 => 'admin', 2 => 'kaprodi'] as $role => $peran) {
+            $this->actingAs(User::where('id_role', $role)->firstOrFail());
+            $this->get(route($peran.'.mahasiswa.show', $id))->assertOk()
+                ->assertViewHas('history', $store->riwayatKelas($id))
+                ->assertSeeTextInOrder([
+                    'Angkatan', '2025', 'Program studi', 'Teknologi Rekayasa Komputer',
+                    'Tingkat saat ini', 'Tingkat 2', 'Kelas', 'TI-2B', 'Email akun', $data['email'],
+                    '2026/2027', 'TI-2B',
+                ]);
+        }
 
         DB::table('enrollment_mahasiswa_tingkat_kelas')->where('id_mahasiswa', $id)->delete();
 
-        $this->get($url)->assertOk()
+        $this->get(route('kaprodi.mahasiswa.show', $id))->assertOk()
+            ->assertViewHas('academic', fn ($items) => in_array(['Kelas', '-'], $items, true))
             ->assertViewHas('history', [])
             ->assertSeeText('Belum ada riwayat enrollment.');
     }
