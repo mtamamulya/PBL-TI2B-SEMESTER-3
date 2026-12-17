@@ -45,8 +45,12 @@ class TautanDokumenService
         $host = mb_strtolower(rtrim($bagian['host'], '.'));
         $path = $bagian['path'] ?? '';
 
-        if ($host === 'drive.google.com' && preg_match('#^/file/d/([^/]+)/(?:view|edit)$#', $path, $cocok)) {
-            return 'https://drive.google.com/file/d/'.$cocok[1].'/preview';
+        if ($host === 'drive.google.com' && preg_match('#^/file/d/([^/]+)/(?:view|edit|preview)/?$#', $path, $cocok)) {
+            $preview = 'https://drive.google.com/file/d/'.$cocok[1].'/preview';
+            parse_str($bagian['query'] ?? '', $query);
+            $key = $query['resourcekey'] ?? null;
+
+            return is_string($key) && $key !== '' ? $preview.'?resourcekey='.rawurlencode($key) : $preview;
         }
 
         return $tautan;
