@@ -183,13 +183,19 @@ class DaftarPengajuanKel1Test extends TestCase
         $this->assertSame([1, 2], $pages);
         $rows = $response->viewData('rows');
         $this->assertCount(105, $rows);
-        $this->assertSame(['Ditolak', 'Disetujui', 'Disetujui', 'Direvisi', 'Menunggu Tanda Tangan'], array_column(array_slice($rows, 100), 'status'));
-        foreach (['Semua', 'Menunggu Tanda Tangan', 'Direvisi', 'Disetujui', 'Ditolak'] as $tab) {
-            $response->assertSee('data-tab="'.$tab.'"', false);
+        $statusAkhir = $peran === 'admin'
+            ? ['Ditolak', 'Menunggu Diselesaikan', 'Selesai', 'Direvisi', 'Menunggu Tanda Tangan']
+            : ['Ditolak', 'Disetujui', 'Disetujui', 'Direvisi', 'Menunggu Tanda Tangan'];
+        $this->assertSame($statusAkhir, array_column(array_slice($rows, 100), 'status'));
+
+        $tabLama = ['Semua', 'Menunggu Tanda Tangan', 'Direvisi', 'Disetujui', 'Ditolak'];
+        $tab = $peran === 'admin'
+            ? ['Semua', 'Diajukan', 'Menunggu Tanda Tangan', 'Direvisi', 'Menunggu Diselesaikan', 'Selesai', 'Ditolak']
+            : $tabLama;
+        foreach ($tab as $namaTab) {
+            $response->assertSee('data-tab="'.$namaTab.'"', false);
         }
-        if ($peran === 'admin') {
-            $response->assertSee('data-tab="Diajukan"', false);
-        } else {
+        if ($peran === 'kaprodi') {
             $response->assertDontSee('data-tab="Diajukan"', false);
         }
     }
