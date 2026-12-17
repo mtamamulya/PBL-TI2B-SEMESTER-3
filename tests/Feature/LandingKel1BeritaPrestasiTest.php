@@ -91,9 +91,24 @@ class LandingKel1BeritaPrestasiTest extends TestCase
             ->assertSee('Foto dokumentasi Prestasi dengan foto');
     }
 
-    #[TestWith([false])]
-    #[TestWith([true])]
-    public function test_foto_prestasi_tampil_di_beranda_daftar_dan_detail(bool $googleDrive): void
+    #[TestWith([null, null])]
+    #[TestWith([
+        'https://drive.google.com/file/d/contoh-foto/view?resourcekey=0-contoh',
+        'https://drive.usercontent.google.com/download?id=contoh-foto&export=download&resourcekey=0-contoh',
+    ])]
+    #[TestWith([
+        'https://kampus-my.sharepoint.com/:i:/g/personal/akun_kampus/contoh-foto?e=token-uji',
+        'https://kampus-my.sharepoint.com/:i:/g/personal/akun_kampus/contoh-foto?e=token-uji&download=1',
+    ])]
+    #[TestWith([
+        'https://1drv.ms/i/s!contoh-foto?e=token-uji#preview',
+        'https://1drv.ms/i/s!contoh-foto?e=token-uji&download=1',
+    ])]
+    #[TestWith([
+        'https://onedrive.live.com/embed?resid=CONTOH%21123&authkey=%21izin-uji',
+        'https://onedrive.live.com/download?resid=CONTOH%21123&authkey=%21izin-uji&download=1',
+    ])]
+    public function test_foto_prestasi_tampil_di_beranda_daftar_dan_detail(?string $tautanFoto, ?string $urlFoto): void
     {
         $this->seed(DatabaseSeeder::class);
         $this->withoutVite();
@@ -129,32 +144,41 @@ class LandingKel1BeritaPrestasiTest extends TestCase
             'nama_file' => 'Sertifikat',
         ]);
 
-        $path = $googleDrive
-            ? 'https://drive.google.com/file/d/contoh-foto/view?resourcekey=0-contoh'
-            : UploadedFile::fake()->image('foto-kartu.jpg')->store('bukti-prestasi', 'public');
+        $pdfOneDrive = 'https://kampus-my.sharepoint.com/:b:/g/personal/akun_kampus/contoh-pdf?e=token-uji';
+        $prestasi->buktiPrestasi()->create([
+            'id_jenis_dokumen' => $jenis->getKey(),
+            'link' => $pdfOneDrive,
+            'nama_file' => 'Dokumentasi kegiatan',
+        ]);
+
+        $path = $tautanFoto ?? UploadedFile::fake()->image('foto-kartu.jpg')->store('bukti-prestasi', 'public');
         $prestasi->buktiPrestasi()->create([
             'id_jenis_dokumen' => $jenis->getKey(),
             'link' => $path,
-            'nama_file' => $googleDrive ? 'Dokumentasi kegiatan' : 'foto-kartu.jpg',
+            'nama_file' => $tautanFoto ? 'Dokumentasi kegiatan' : 'foto-kartu.jpg',
         ]);
-        $photoUrl = $googleDrive
-            ? 'https://drive.usercontent.google.com/download?id=contoh-foto&export=download&resourcekey=0-contoh'
-            : Storage::disk('public')->url($path);
+        $photoUrl = $urlFoto ?? Storage::disk('public')->url($path);
+        $fallback = "onerror=\"this.hidden = true; this.nextElementSibling.classList.remove('hidden');\"";
 
         $this->get(route('home'))
             ->assertOk()
             ->assertSee($photoUrl)
+            ->assertSee($fallback, false)
             ->assertDontSee('download?id=contoh-sertifikat');
 
         $this->get(route('publik.prestasi.index'))
             ->assertOk()
             ->assertSee($photoUrl)
+            ->assertSee('x-on:error="item.img = null"', false)
             ->assertDontSee('download?id=contoh-sertifikat');
 
         $this->get(route('publik.prestasi.show', $prestasi->getKey()))
             ->assertOk()
             ->assertSee($photoUrl)
             ->assertSee($pdf)
+            ->assertSee($pdfOneDrive)
+            ->assertSee($fallback, false)
+            ->assertDontSee($pdfOneDrive.'&download=1')
             ->assertDontSee('download?id=contoh-sertifikat');
     }
 }
