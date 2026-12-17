@@ -11,6 +11,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 class LandingKel1BeritaPrestasiTest extends TestCase
@@ -90,7 +91,9 @@ class LandingKel1BeritaPrestasiTest extends TestCase
             ->assertSee('Foto dokumentasi Prestasi dengan foto');
     }
 
-    public function test_uploaded_photo_is_shown_on_home_and_prestasi_index(): void
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function test_foto_prestasi_tampil_di_beranda_daftar_dan_detail(bool $googleDrive): void
     {
         $this->seed(DatabaseSeeder::class);
         $this->withoutVite();
@@ -118,20 +121,40 @@ class LandingKel1BeritaPrestasiTest extends TestCase
         $jenis = JenisDokumen::firstOrCreate([
             'nama_jenis_dokumen' => 'Dokumentasi kegiatan',
         ]);
-        $path = UploadedFile::fake()->image('foto-kartu.jpg')->store('bukti-prestasi', 'public');
+        $pdf = 'https://drive.google.com/file/d/contoh-sertifikat/view';
+        $sertifikat = JenisDokumen::firstOrCreate(['nama_jenis_dokumen' => 'Sertifikat']);
+        $prestasi->buktiPrestasi()->create([
+            'id_jenis_dokumen' => $sertifikat->getKey(),
+            'link' => $pdf,
+            'nama_file' => 'Sertifikat',
+        ]);
+
+        $path = $googleDrive
+            ? 'https://drive.google.com/file/d/contoh-foto/view?resourcekey=0-contoh'
+            : UploadedFile::fake()->image('foto-kartu.jpg')->store('bukti-prestasi', 'public');
         $prestasi->buktiPrestasi()->create([
             'id_jenis_dokumen' => $jenis->getKey(),
             'link' => $path,
-            'nama_file' => 'foto-kartu.jpg',
+            'nama_file' => $googleDrive ? 'Dokumentasi kegiatan' : 'foto-kartu.jpg',
         ]);
-        $photoUrl = Storage::disk('public')->url($path);
+        $photoUrl = $googleDrive
+            ? 'https://drive.usercontent.google.com/download?id=contoh-foto&export=download&resourcekey=0-contoh'
+            : Storage::disk('public')->url($path);
 
         $this->get(route('home'))
             ->assertOk()
-            ->assertSee($photoUrl, false);
+            ->assertSee($photoUrl)
+            ->assertDontSee('download?id=contoh-sertifikat');
 
         $this->get(route('publik.prestasi.index'))
             ->assertOk()
-            ->assertSee($photoUrl, false);
+            ->assertSee($photoUrl)
+            ->assertDontSee('download?id=contoh-sertifikat');
+
+        $this->get(route('publik.prestasi.show', $prestasi->getKey()))
+            ->assertOk()
+            ->assertSee($photoUrl)
+            ->assertSee($pdf)
+            ->assertDontSee('download?id=contoh-sertifikat');
     }
 }

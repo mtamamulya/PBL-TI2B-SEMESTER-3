@@ -20,7 +20,7 @@ class LandingKel1HomeController extends Controller
     public function index()
     {
         $prestasi = Prestasi::query()
-            ->with(['kegiatan:id_kegiatan,nama_kegiatan', 'buktiPrestasi'])
+            ->with(['kegiatan:id_kegiatan,nama_kegiatan', 'buktiPrestasi.jenisDokumen:id_jenis_dokumen,nama_jenis_dokumen'])
             ->latest('id_prestasi')
             ->take(8)
             ->get()
