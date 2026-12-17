@@ -117,7 +117,14 @@
                 @include('dosen.kegiatan._detail-kategori')
 
                 <template x-for="f in isianAdminTampil" :key="f.id_isian_kategori">
-                    <div class="flex flex-col gap-2" :class="f.jenis_input === 'berkas' ? 'md:col-span-2' : ''">
+                    <div class="flex flex-col gap-2"
+        :class="(() => {
+         const lebar = x => x.jenis_input === 'berkas';
+         if (lebar(f)) return 'md:col-span-2';
+         let c = 0;
+         for (const x of isianAdminTampil) { if (x === f) break; c = lebar(x) ? 0 : (c + 1) % 2; }
+         return (isianAdminTampil[isianAdminTampil.length - 1] === f && c === 0) ? 'md:col-span-2' : '';
+        })()">
                         <label class="{{ $labelClass }}" :for="`isian-admin-${f.id_isian_kategori}`">
                             <span x-text="f.input"></span>
                             <span x-show="f.wajib" class="text-red-600">*</span>
@@ -183,7 +190,7 @@
                                                    x-on:input="jawabanAdmin[f.id_isian_kategori][index] = $event.target.value = $event.target.value.replace(/\D/g, '').replace(/\B(?=(\d{3})+(?!\d))/g, '.')"
                                                    class="{{ $inputClass }}">
                                         </template>
-                                        <template x-if="!f.pilihan?.length && f.jenis_input !== 'paragraf' && f.jenis_input !== 'ranah' && f.jenis_input !== 'rupiah'">
+                                        <template x-if="!f.pilihan?.length && !['paragraf', 'ranah', 'rupiah', 'skim', 'penelitian_sebelumnya'].includes(f.jenis_input)">
                                             <input :id="`isian-admin-${f.id_isian_kategori}-${index}`"
                                                    :name="Number(f.jumlah_isian) === 0 ? `detail[${f.input}][]` : `detail[${f.input}]`"
                                                    :type="f.jenis_input === 'angka' ? 'number' : (f.jenis_input === 'tanggal' ? 'date' : 'text')"

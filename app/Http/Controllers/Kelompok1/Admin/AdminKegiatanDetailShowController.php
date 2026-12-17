@@ -100,7 +100,7 @@ class AdminKegiatanDetailShowController extends Controller
                 continue; // Metadata lampiran lama, bukan isian informasi kegiatan.
             }
             $label = $this->labelDari($input);
-            $nilai = is_scalar($i['isian'] ?? null) ? trim((string) $i['isian']) : '';
+            $nilai = trim($this->teks($i, 'nilai_tampil', $this->teks($i, 'isian', '')));
             if ($nilai === '') {
                 continue;
             }

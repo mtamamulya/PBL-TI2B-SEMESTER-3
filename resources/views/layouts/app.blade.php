@@ -63,10 +63,12 @@
                       class="absolute top-0.5 right-0 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red-600 px-1 text-[11px] font-semibold text-white"></span>
             </a>
             {{-- Akun: klik untuk membuka menu kecil (Profil Saya dan Keluar). Tutup dengan klik di luar menu atau tombol Esc. --}}
-            <div class="relative" x-data="{ akun: false, foto: @js($fotoDosenUrl) }"
+            <div class="relative" x-data="{ akun: false, openLogoutModal: false, foto: @js($fotoDosenUrl) }"
+                 x-init="$watch('openLogoutModal', buka => $nextTick(() => (buka ? $refs.batalLogout : $refs.tombolAkun).focus()))"
                  x-on:profil-foto-diperbarui.window="foto = $event.detail.foto_profil"
                  x-on:click.outside="akun = false" x-on:keydown.escape.window="akun = false">
-                <button type="button" x-on:click="akun = !akun" aria-haspopup="menu" aria-controls="menu-akun" :aria-expanded="akun"
+                <button type="button" x-ref="tombolAkun" x-on:click="akun = !akun" aria-haspopup="menu" aria-controls="menu-akun" :aria-expanded="akun"
+                        aria-label="Menu akun {{ $namaDosen }}"
                         class="-m-1 flex cursor-pointer items-center gap-2.5 rounded-lg p-1 hover:bg-gray-100"
                         :class="akun ? 'bg-gray-100' : ''">
                     <template x-if="foto">
@@ -85,31 +87,34 @@
                 <div id="menu-akun" x-show="akun" x-cloak role="menu" aria-label="Menu akun"
                      x-transition:enter="transition duration-150 ease-out" x-transition:enter-start="-translate-y-1 opacity-0" x-transition:enter-end="translate-y-0 opacity-100"
                      x-transition:leave="transition duration-100 ease-in" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"
-                     class="absolute top-full right-0 z-40 mt-3 w-64 rounded-xl border border-gray-100 bg-white p-4 shadow-lg">
-                    <div class="flex flex-col gap-0.5 pb-3">
-                        <p class="truncate text-[15px] font-bold" title="{{ $namaDosen }}">{{ $namaDosen }}</p>
+                     class="absolute top-full right-0 z-40 mt-2 w-64 rounded-2xl border border-gray-200 bg-white p-5 shadow-[0_10px_25px_rgba(0,0,0,0.08)]">
+                    <div class="flex flex-col gap-0.5 border-b border-gray-200 pb-4">
+                        <p class="truncate text-lg font-bold" title="{{ $namaDosen }}">{{ $namaDosen }}</p>
                         <p class="text-sm text-gray-500">Dosen</p>
                     </div>
 
-                    <div class="flex flex-col gap-1">
+                    <div class="flex flex-col gap-2 pt-4">
                         <a href="{{ route('profil') }}" role="menuitem"
-                           class="-mx-2 flex items-center gap-3 rounded-lg px-2 py-2.5 text-[15px] text-gray-800 hover:bg-gray-100">
+                           class="flex items-center gap-3 rounded-xl px-2 py-1.5 text-base font-medium text-gray-700 transition hover:bg-gray-100">
                             <svg class="size-5 text-gray-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>
                             Profil Saya
                         </a>
                         @auth
-                            <form method="POST" action="{{ route('logout') }}" class="-mx-2 mt-1 border-t border-gray-100 pt-1">
-                                @csrf
-                                <button type="submit" role="menuitem" class="flex w-full cursor-pointer items-center gap-3 rounded-lg px-2 py-2.5 text-left text-[15px] text-red-600 hover:bg-red-50">
-                                    <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17v3H4V4h6v3M8 12h13m-4-4 4 4-4 4"/></svg>
-                                    Keluar
-                                </button>
-                            </form>
+                            <button type="button" role="menuitem" aria-haspopup="dialog"
+                                    x-on:click="akun = false; openLogoutModal = true"
+                                    class="flex w-full cursor-pointer items-center gap-3 rounded-xl px-2 py-1.5 text-left text-base font-semibold text-[#E5484D] transition hover:bg-[#FEF2F2]">
+                                <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 16l4-4m0 0-4-4m4 4H7m6 4v1a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h4a3 3 0 0 1 3 3v1"/></svg>
+                                Keluar
+                            </button>
                         @else
                             <a href="{{ route('login') }}" role="menuitem" class="block rounded-lg px-2 py-2.5 text-sm text-brand hover:bg-blue-50">Masuk</a>
                         @endauth
                     </div>
                 </div>
+
+                @auth
+                    <x-modal-logout peran="dosen" />
+                @endauth
             </div>
         </div>
     </header>

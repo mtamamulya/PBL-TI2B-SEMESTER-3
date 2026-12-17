@@ -15,7 +15,7 @@ class SuratPersetujuanStore
 
     public function find(string $id): ?array
     {
-        $row = DB::table('tanda_tangan_surat')->where('id_kegiatan', $id)->first();
+        $row = DB::table('tanda_tangan_surat')->where('id_kegiatan', $id)->first(['metadata', 'png_base64']);
         if ($row) {
             return json_decode($row->metadata, true, flags: JSON_THROW_ON_ERROR) + ['png_base64' => $row->png_base64];
         }

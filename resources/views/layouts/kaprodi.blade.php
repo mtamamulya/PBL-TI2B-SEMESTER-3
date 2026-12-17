@@ -118,6 +118,7 @@
         </div>
     </div>
 
+    @include('admin-kaprodi.dialog-kel-1')
     @include('layouts.kel_1-success-banner-script')
     @stack('scripts')
 </body>

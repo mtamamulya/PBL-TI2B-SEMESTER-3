@@ -568,6 +568,7 @@
     function nilaiContoh(nama) {
         if (nama in SAMPLE) return SAMPLE[nama];
         const ketemu = isian.find((f) => jadiVar(f.label) === nama);
+        if (ketemu?.tipe === 'tanggal') return SAMPLE.TANGGAL;
         return ketemu ? `Contoh ${ketemu.label.trim()}` : null;
     }
 
@@ -642,7 +643,8 @@
         });
         const json = await res.json().catch(() => ({}));
         if (!res.ok) {
-            throw new Error(json.errors ? Object.values(json.errors)[0][0] : (json.message || 'Terjadi kesalahan.'));
+           const pesanError = json.errors ? Object.values(json.errors).flat()[0] : null;
+throw new Error(pesanError || json.message || 'Terjadi kesalahan.');
         }
         return json;
     }

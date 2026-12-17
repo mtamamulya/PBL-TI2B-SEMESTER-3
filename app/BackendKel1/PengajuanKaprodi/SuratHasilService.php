@@ -11,6 +11,7 @@ use App\Models\Timeline;
 use App\Repositories\SuratPersetujuanStore;
 use App\Support\SuratPersetujuan;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -25,6 +26,11 @@ class SuratHasilService
 
     public function __construct(private SuratPersetujuanStore $store) {}
 
+    public function gdTersedia(): bool
+    {
+        return extension_loaded('gd') && function_exists('imagecreatefrompng') && function_exists('imagepng');
+    }
+
     /** Lokasi file di disk `local`. Satu surat per kegiatan, jadi namanya tetap. */
     public static function path(int|string $idKegiatan): string
     {
@@ -37,47 +43,24 @@ class SuratHasilService
         return '/surat-hasil/'.$idDokumen;
     }
 
-    /**
-     * Ambil file PDF dari disk lokal, atau render ulang dari data database (TiDB)
-     * jika diakses dari perangkat/laptop lain yang belum memiliki cache file lokal.
-     */
-    public function ambilAtauBuatPdf(int $idKegiatan): ?string
+    /** Jangan membuat ulang surat bertanda tangan dari data yang bisa berubah. */
+    public function ambilPdf(int $idKegiatan): ?string
     {
-        $path = self::path($idKegiatan);
-        if (Storage::disk('local')->exists($path)) {
-            return Storage::disk('local')->get($path);
+        $arsip = DB::table('tanda_tangan_surat')
+            ->where('id_kegiatan', $idKegiatan)
+            ->first(['pdf_base64', 'pdf_sha256']);
+
+        if ($arsip?->pdf_base64 !== null || $arsip?->pdf_sha256 !== null) {
+            $pdf = base64_decode((string) $arsip->pdf_base64, true);
+
+            return $pdf !== false && str_starts_with($pdf, '%PDF-')
+                && hash_equals((string) $arsip->pdf_sha256, hash('sha256', $pdf)) ? $pdf : null;
         }
 
-        $kegiatan = Kegiatan::query()
-            ->with([
-                'kategori.jenisKegiatan',
-                'user.mahasiswa',
-                'user.dosen',
-                'user.role',
-                'statusTerkini',
-                'timeline',
-                'detail.isianKategori',
-                'dokumen',
-                'anggota.user.mahasiswa',
-                'anggota.user.dosen',
-                'anggota.user.role',
-            ])
-            ->find($idKegiatan);
+        // Sebelum migrasi hanya PDF asli di disk privat yang tersedia.
+        $pdf = Storage::disk('local')->get(self::path($idKegiatan));
 
-        if (! $kegiatan) {
-            return null;
-        }
-
-        $snap = $this->store->find((string) $idKegiatan);
-        $png = $snap ? $this->store->gambar((string) $idKegiatan, $snap) : null;
-        if (! $snap || ! $png) {
-            return null;
-        }
-
-        $pdf = $this->renderPdf(PengajuanAdminController::bentuk($kegiatan, true), $snap, $png);
-        Storage::disk('local')->put($path, $pdf);
-
-        return $pdf;
+        return is_string($pdf) && str_starts_with($pdf, '%PDF-') ? $pdf : null;
     }
 
     /**
@@ -96,6 +79,15 @@ class SuratHasilService
 
         $pdf = $this->renderPdf($data, $snap, $png);
 
+        $tersimpan = DB::table('tanda_tangan_surat')
+            ->where('id_kegiatan', $idKegiatan)
+            ->whereNull('pdf_base64')
+            ->whereNull('pdf_sha256')
+            ->update(['pdf_base64' => base64_encode($pdf), 'pdf_sha256' => hash('sha256', $pdf)]);
+        if ($tersimpan !== 1) {
+            throw new RuntimeException('Arsip surat tidak dapat disimpan atau sudah ada.');
+        }
+
         $jenis = JenisDokumen::firstOrCreate(['nama_jenis_dokumen' => self::JENIS]);
 
         $dokumen = Dokumen::updateOrCreate(
@@ -109,27 +101,27 @@ class SuratHasilService
         );
         $dokumen->update(['link_dokumen' => self::tautan($dokumen->getKey())]);
 
-        Storage::disk('local')->put(self::path($idKegiatan), $pdf);
-
         BuktiHistory::firstOrCreate([
             'id_dokumen' => $dokumen->getKey(),
             'id_timeline' => $timeline->getKey(),
         ]);
+
+        if (! Storage::disk('local')->put(self::path($idKegiatan), $pdf)) {
+            throw new RuntimeException('PDF surat gagal ditulis ke penyimpanan privat.');
+        }
 
         return $dokumen;
     }
 
     private function renderPdf(array $data, array $snap, string $png): string
     {
+        abort_unless($this->gdTersedia(), 503, 'Ekstensi GD pada PHP belum aktif. Hubungi pengelola server.');
+
         $info = SuratPersetujuan::info($data);
         $judul = (string) ($data['nama_kegiatan'] ?? '-');
         $tanggalSurat = SuratPersetujuan::tanggalIndo($data['tanggal_sk'] ?? null);
         $nomor = (string) ($data['nomor_sk'] ?? '-');
-        $template = $data['template_surat'] ?? null;
-
-        $isiSurat = $template
-            ? SuratPersetujuan::isiTeks($template, $info, $judul, $nomor, $tanggalSurat)
-            : 'Surat persetujuan kegiatan "'.$judul.'".';
+        $isiSurat = SuratPersetujuan::isiTeks($data['template_surat'], $info, $judul, $nomor, $tanggalSurat);
 
         $lampiranDokumen = collect($data['dokumen'] ?? [])
             ->filter(fn (array $d) => (bool) ($d['is_lampiran'] ?? false))
@@ -145,7 +137,7 @@ class SuratHasilService
         $logoPath = public_path('images/logo.png');
         $logo = is_file($logoPath) ? 'data:image/png;base64,'.base64_encode((string) file_get_contents($logoPath)) : null;
 
-        return Pdf::loadView('surat.hasil-pdf', [
+        $pdf = Pdf::loadView('surat.hasil-pdf', [
             'judul' => $judul,
             'nomor' => $nomor,
             'tanggalSurat' => $tanggalSurat ?? '-',
@@ -159,5 +151,11 @@ class SuratHasilService
             'lampiranDokumen' => $lampiranDokumen,
             'jumlahLampiran' => ($adaLampiran ? 1 : 0) + count($lampiranDokumen),
         ])->setPaper('a4')->output();
+
+        if (! str_starts_with($pdf, '%PDF-')) {
+            throw new RuntimeException('Hasil pembuatan PDF surat tidak valid.');
+        }
+
+        return $pdf;
     }
 }

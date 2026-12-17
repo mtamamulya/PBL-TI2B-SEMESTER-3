@@ -20,7 +20,7 @@ openapi: 3.0.3
 
 info:
   title: API SIKAP / TRK - Kelompok 1
-  version: 1.1.0
+  version: 1.1.1
   description: |
     Kontrak API Kelompok 1 untuk landing page, Admin, Kaprodi, dan layanan lintas peran
     yang diimplementasikan di BackendKel1. Gunakan token sesuai peran pada setiap operasi.
@@ -29,6 +29,12 @@ info:
     ## Panduan integrasi
     - **Kurikulum** — gunakan `GET /kurikulum/opsi-angkatan` untuk melihat penetapan per prodi.
       Perubahan tahun terbit tidak memindahkan angkatan. Periksa penetapan sebelum menambah paket pengajaran.
+    - **Mata kuliah mahasiswa** — gunakan `GET /mata-kuliah` untuk katalog kurikulum per prodi,
+      angkatan, dan semester. Untuk paket yang ditetapkan Admin atau Kaprodi pada periode tertentu,
+      gunakan `GET /penetapan-pengajaran/mahasiswa` dengan token mahasiswa dan `id_tahun_akademik`.
+    - **Slideshow** — ambil daftar aktif dari `GET /prodi/slideshow`, lalu muat gambar melalui
+      `foto_url`. Admin dan Kaprodi dapat meninjau semua slide melalui `GET /prodi/slideshow/staf`.
+      Hanya Admin yang dapat mengelola slide. Pertahankan 1–5 slide aktif.
     - **Kegiatan** — ambil kategori langsung dengan `GET /kategori-kegiatan?kebutuhan=kegiatan`,
       baca detail kategori, lalu kirim jawaban ke `POST /admin/kegiatan`. Kategori surat melalui pengajuan.
     - **Prestasi** — kirim tautan melalui JSON atau unggah foto dengan multipart/form-data.
@@ -1204,11 +1210,21 @@ paths:
   /mata-kuliah:
     get:
       tags: [Mata Kuliah]
-      summary: Daftar mata kuliah (berhalaman)
+      summary: Katalog mata kuliah berdasarkan kurikulum atau angkatan
       description: |
-        Publik. Contoh `GET /mata-kuliah?kode_prodi=TRK&angkatan=2025&semester=3`.
-        Sesuaikan kode dengan data prodi. Jika angkatan belum dipetakan, respons 200 berisi daftar kosong.
+        Publik. Gunakan kode prodi dari penempatan mahasiswa dan tahun masuk sebagai angkatan.
+        Contoh untuk prodi TI angkatan 2025 (sesuaikan kode dengan data di server tujuan)
+
+        - Seluruh semester: `GET /mata-kuliah?kode_prodi=TI&angkatan=2025&per_page=100`
+        - Semester 3: `GET /mata-kuliah?kode_prodi=TI&angkatan=2025&semester=3&per_page=100`
+
+        Pemanggil menentukan nomor semester. Parameter `tahun_akademik` tidak memfilter katalog.
+        Hasil mengikuti kurikulum yang dipetakan ke angkatan, terlepas dari penetapan paket pengajaran.
         Untuk menelusuri kurikulum tertentu secara langsung, gunakan `id_kurikulum` tanpa `angkatan`.
+
+        Jika `meta.total` bernilai 0, periksa pemetaan angkatan, lalu coba tanpa filter `semester`
+        dan `q`. Kode prodi yang tidak terdaftar menghasilkan 422. Untuk menghitung total SKS,
+        jumlahkan `sks_teori` dan `sks_praktik` tiap mata kuliah sampai halaman `meta.last_page`.
       parameters:
         - name: kode_prodi
           in: query
@@ -1241,6 +1257,22 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/MataKuliahListResponse'
+              examples:
+                satuHasil:
+                  summary: Contoh satu mata kuliah semester 3
+                  value:
+                    success: true
+                    message: Data berhasil diambil
+                    data:
+                      - {id_mk: 15, id_kurikulum: 3, semester: 3, kode_mk: "432-241-301", nama_mk: Pancasila, sks_teori: 2, sks_praktik: 0, jam_teori: 0, jam_praktek: 0}
+                    meta: {current_page: 1, per_page: 100, total: 1, last_page: 1}
+                kosong:
+                  summary: Angkatan belum dipetakan atau filter tidak cocok
+                  value:
+                    success: true
+                    message: Data berhasil diambil
+                    data: []
+                    meta: {current_page: 1, per_page: 100, total: 0, last_page: 1}
         '422':
           $ref: '#/components/responses/ValidasiGagal'
 
@@ -1314,7 +1346,7 @@ paths:
     get:
       tags: [Tahun Akademik]
       summary: Daftar tahun akademik
-      description: Publik. Periode aktif tampil dahulu, lalu periode terbaru menurut tahun akademik dan semester. Genap mendahului Ganjil pada tahun yang sama. Jika sama, ID terbesar tampil dahulu.
+      description: Publik. Periode aktif tampil dahulu, lalu periode terbaru menurut tahun akademik dan semester. Genap mendahului Gasal pada tahun yang sama. Label lama Ganjil tetap dikenali. Jika sama, ID terbesar tampil dahulu.
       responses:
         '200':
           description: Daftar tahun akademik berhasil diambil.
@@ -1324,8 +1356,8 @@ paths:
                 $ref: '#/components/schemas/TahunAkademikListResponse'
     post:
       tags: [Tahun Akademik]
-      summary: Tambah dan aktifkan tahun akademik baru
-      description: Khusus peran **admin**. Menambahkan tahun akademik baru dan otomatis menjadikannya satu-satunya yang berstatus aktif.
+      summary: Tambah tahun akademik
+      description: Khusus peran **admin**. Gunakan aktifkan=false untuk menyimpan periode tanpa mengubah semester berjalan. Jika tidak dikirim, periode langsung aktif untuk kompatibilitas klien lama.
       security:
         - bearerAuth: []
       requestBody:
@@ -1336,7 +1368,7 @@ paths:
               $ref: '#/components/schemas/TahunAkademikInput'
       responses:
         '201':
-          description: Tahun akademik berhasil ditambahkan dan diaktifkan.
+          description: Tahun akademik berhasil ditambahkan.
           content:
             application/json:
               schema:
@@ -1349,6 +1381,34 @@ paths:
           $ref: '#/components/responses/ValidasiGagal'
 
   /tahun-akademik/aktif:
+    patch:
+      tags: [Tahun Akademik]
+      summary: Admin memilih satu periode aktif tanpa mengganti riwayat kelas
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id_tahun_akademik]
+              properties:
+                id_tahun_akademik:
+                  type: integer
+      responses:
+        '200':
+          description: Periode pilihan aktif.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TahunAkademikResponse'
+        '401':
+          $ref: '#/components/responses/TidakLogin'
+        '403':
+          $ref: '#/components/responses/DilarangPeran'
+        '422':
+          $ref: '#/components/responses/ValidasiGagal'
     get:
       tags: [Tahun Akademik]
       summary: Tahun akademik yang sedang aktif
@@ -3148,8 +3208,9 @@ paths:
         dan meneruskan pengajuan kepada Kaprodi.
         Aksi revisi mengubah status menjadi direvisi.
         Aksi tolak mengubah status menjadi ditolak.
-        Pengajuan berstatus diterima atau selesai tidak dapat
-        diubah keputusannya melalui endpoint ini.
+        Admin dapat memproses pengajuan baru dan revisi dari Kaprodi.
+        Revisi dari Admin hanya dapat ditolak sampai pengaju mengirim ulang.
+        Status lainnya tidak menerima keputusan. Detail memuat daftar aksi_admin yang tersedia.
         Setiap keputusan mencatat riwayat status dan pelakunya.
         Persetujuan Admin bukan persetujuan akhir Kaprodi.
       security:
@@ -3194,7 +3255,7 @@ paths:
         '404':
           $ref: '#/components/responses/TidakDitemukan'
         '409':
-          description: Pengajuan berstatus diterima atau selesai.
+          description: Keputusan tidak tersedia untuk status terkini atau sudah diproses.
           content:
             application/json:
               schema:
@@ -3292,8 +3353,8 @@ paths:
         Saat disetujui, identitas penandatangan dan tanda tangan disimpan untuk surat tersebut.
         Perubahan profil berikutnya tidak mengganti identitas pada surat yang sudah disetujui.
         Tautan PDF menggunakan jalur web `/surat-hasil/{id_dokumen}` dengan ID dokumen surat.
-        Jika PDF lokal tidak tersedia, sistem dapat membuat ulang PDF dari data surat dan tanda tangan tersimpan.
-        Persetujuan gagal dengan 422 jika tanda tangan belum tersedia (`tanda_tangan`)
+        PDF final dan checksum disimpan di database. PDF lama memakai arsip privat asli.
+        Persetujuan gagal dengan 422 jika template kosong (`aksi`), tanda tangan belum tersedia (`tanda_tangan`)
         atau nama dan NIP Ketua Prodi belum lengkap di Profil Prodi (`nama_kaprodi`).
         Aksi revisi mengubah status menjadi direvisi.
         Aksi tolak mengubah status menjadi ditolak.
@@ -3354,6 +3415,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/GalatValidasi'
+        '503':
+          description: |
+            GD pada PHP tidak tersedia atau pembuatan maupun penyimpanan PDF gagal.
+            Persetujuan dibatalkan. Tampilkan pesan dari `errors.aksi[0]` pada halaman tinjau.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GalatUmum'
 
   /prestasi:
     get:
@@ -4070,6 +4139,11 @@ paths:
         dikurangi tingkat kelas pada periode tersebut ditambah satu. Contoh untuk 2026/2027
         tingkat 2, sistem mengambil paket angkatan 2025. Jika tingkat belum tersedia atau label
         periode tidak terbaca, sistem menggunakan tahun masuk mahasiswa.
+
+        Contoh `GET /penetapan-pengajaran/mahasiswa?id_tahun_akademik=8` dengan ID periode yang valid.
+        Hasil berisi paket aktif untuk periode dan angkatan tersebut, diurutkan menurut kode mata kuliah.
+        Jika belum ada paket aktif, `data` berupa daftar kosong meskipun katalog kurikulum sudah terisi.
+        `id_dosen_utama` dan `nama_dosen_utama` menunjukkan pengampu utama paket dan dapat bernilai null.
       security:
         - bearerAuth: []
       parameters:
@@ -5121,6 +5195,9 @@ components:
                   input: {type: string, nullable: true}
                   jenis_input: {type: string, nullable: true}
                   isian: {type: string, nullable: true}
+                  nilai_tampil:
+                    type: string
+                    description: Nama dosen untuk isian bertipe dosen yang menyimpan ID. Jika ID tidak ditemukan, bernilai "Dosen tidak ditemukan". Jika properti ini tidak ada, gunakan isian.
             anggota:
               type: array
               items:
@@ -5366,6 +5443,9 @@ components:
                 properties:
                   input: {type: string}
                   isian: {type: string}
+                  nilai_tampil:
+                    type: string
+                    description: Nama dosen untuk isian bertipe dosen yang menyimpan ID. Jika ID tidak ditemukan, bernilai "Dosen tidak ditemukan". Jika properti ini tidak ada, gunakan isian.
             anggota:
               type: array
               items:
@@ -7628,8 +7708,11 @@ components:
       properties:
         semester:
           type: string
-          enum: [Ganjil, Genap]
-          example: Ganjil
+          enum: [Gasal, Genap, Ganjil]
+          example: Gasal
+        aktifkan:
+          type: boolean
+          default: true
         tahun_ajaran:
           type: string
           pattern: '^\d{4}/\d{4}$'

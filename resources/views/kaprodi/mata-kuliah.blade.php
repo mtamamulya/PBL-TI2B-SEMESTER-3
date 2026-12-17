@@ -150,8 +150,9 @@
     // Ganti kurikulum / semester -> muat ulang dengan pilihan baru (cari tetap terbawa).
     // Konfirmasi sebelum hapus mata kuliah.
     document.querySelectorAll('form[data-confirm]').forEach(function (f) {
-        f.addEventListener('submit', function (e) {
-            if (!confirm(f.dataset.confirm)) e.preventDefault();
+        f.addEventListener('submit', async function (e) {
+            e.preventDefault();
+            if (await Kel1Dialog.tanya('Hapus mata kuliah?', f.dataset.confirm, 'Hapus', 'hapus')) f.submit();
         });
     });
 

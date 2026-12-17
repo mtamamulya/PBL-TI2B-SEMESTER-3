@@ -10,4 +10,5 @@ Route::get('/tahun-akademik/aktif', [TahunAkademikController::class, 'aktif']);
 // Terproteksi Sanctum (Validasi khusus Admin ada di controller)
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/tahun-akademik', [TahunAkademikController::class, 'store']);
+    Route::patch('/tahun-akademik/aktif', [TahunAkademikController::class, 'aktifkan']);
 });

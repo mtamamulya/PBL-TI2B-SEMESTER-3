@@ -6,8 +6,8 @@
     $asal  = $asal ?? 'dosen';
     $dosen = $asal === 'dosen';
     $pengajuanId = (int) ($id ?? request()->route('id') ?? 1);
-    $pengaju = auth()->user()->dosen->nama ?? auth()->user()->email ?? 'Dosen';
-    $judulKeputusan = $dosen ? 'Keputusan Peninjau' : 'Keputusan Anda';
+    $pengaju = $pengaju ?? auth()->user()->dosen->nama ?? auth()->user()->email ?? 'Dosen';
+    $judulKeputusan = 'Keputusan Peninjau';
     $cardClass = 'flex flex-col gap-4 rounded-lg border border-gray-200 bg-white p-4';
 @endphp
 

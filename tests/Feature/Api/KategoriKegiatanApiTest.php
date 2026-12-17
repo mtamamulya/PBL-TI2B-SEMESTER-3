@@ -230,7 +230,7 @@ class KategoriKegiatanApiTest extends TestCase
         $this->sebagai('mahasiswa')->getJson(self::API.'/9999')->assertNotFound();
     }
 
-    public function test_research_fields_return_master_and_user_specific_choices(): void
+    public function test_research_fields_return_master_and_shared_lecturer_choices(): void
     {
         $user = $this->pengguna('dosen');
         $jenis = $this->jenis('Kegiatan Dosen');
@@ -251,14 +251,43 @@ class KategoriKegiatanApiTest extends TestCase
             'id_kategori' => $idKategori,
             'nama_kegiatan' => 'Riset terdahulu',
         ]);
+        $dosenLain = $this->pengguna('dosen');
+        Dosen::create([
+            'id_user' => $dosenLain->getKey(),
+            'nip' => (string) random_int(10 ** 9, 10 ** 10 - 1),
+            'nama' => 'Dosen lain',
+        ]);
+        $previousFromOtherLecturer = Kegiatan::create([
+            'id_user' => $dosenLain->getKey(),
+            'id_kategori' => $idKategori,
+            'nama_kegiatan' => 'Riset dosen lain',
+        ]);
+        $jenisMahasiswa = $this->jenis('Kegiatan Mahasiswa');
+        $kategoriMahasiswa = DB::table('kategori')->insertGetId([
+            'id_jenis_kegiatan' => $jenisMahasiswa->getKey(),
+            'nama_kategori' => 'Penelitian Mahasiswa',
+        ], 'id_kategori');
+        Kegiatan::create([
+            'id_user' => $user->getKey(),
+            'id_kategori' => $kategoriMahasiswa,
+            'nama_kegiatan' => 'Riset mahasiswa',
+        ]);
 
-        $this->actingAs($user, 'sanctum')->getJson(self::API.'/'.$idKategori)
+        $response = $this->actingAs($user, 'sanctum')->getJson(self::API.'/'.$idKategori)
             ->assertOk()
             ->assertJsonPath('data.isian.0.pilihan.0.nilai', (string) $idSkim)
             ->assertJsonPath('data.isian.0.pilihan.0.label', 'Penelitian Dasar')
-            ->assertJsonPath('data.isian.1.pilihan.0.label', 'Teknologi Informasi')
-            ->assertJsonPath('data.isian.2.pilihan.0.nilai', (string) $previous->getKey())
-            ->assertJsonPath('data.isian.2.pilihan.0.label', 'Riset terdahulu');
+            ->assertJsonPath('data.isian.1.pilihan.0.label', 'Teknologi Informasi');
+        $pilihan = $response->json('data.isian.2.pilihan');
+        $this->assertContains(
+            ['nilai' => (string) $previous->getKey(), 'label' => 'Riset terdahulu'],
+            $pilihan
+        );
+        $this->assertContains(
+            ['nilai' => (string) $previousFromOtherLecturer->getKey(), 'label' => 'Riset dosen lain'],
+            $pilihan
+        );
+        $this->assertCount(2, $pilihan);
     }
 
     public function test_standard_choice_fields_come_with_their_options(): void
