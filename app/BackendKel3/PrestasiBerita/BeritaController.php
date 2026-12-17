@@ -96,6 +96,7 @@ class BeritaController extends Controller
 
         $this->periksaSumber($request, $validated);
 
+        $this->periksaIsi($validated);
         $sampul = $request->hasFile('sampul')
             ? BeritaSampul::dariUpload($request->file('sampul'))
             : [];
@@ -145,9 +146,7 @@ class BeritaController extends Controller
             if (array_key_exists('isi_berita', $validated)) {
                 $validated['isi_berita'] ??= '';
             }
-            if (($validated['status'] ?? null) === 'diajukan' && blank(strip_tags($validated['isi_berita'] ?? $berita->isi_berita))) {
-                throw ValidationException::withMessages(['isi_berita' => 'Isi berita sebelum mengajukan.']);
-            }
+            $this->periksaIsi($validated, $berita);
 
             unset($validated['sampul']);
             if ($request->hasFile('sampul')) {
@@ -167,6 +166,15 @@ class BeritaController extends Controller
             'message' => 'Berita berhasil diperbarui.',
             'data' => $berita->fresh(),
         ]);
+    }
+
+    private function periksaIsi(array $data, ?Berita $berita = null): void
+    {
+        $isi = $data['isi_berita'] ?? $berita?->isi_berita ?? '';
+        $teks = html_entity_decode(strip_tags($isi), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        if (($data['status'] ?? null) === 'diajukan' && ! preg_match('/[^\s\p{Z}\p{Cf}]/u', $teks)) {
+            throw ValidationException::withMessages(['isi_berita' => 'Isi berita sebelum mengajukan.']);
+        }
     }
 
     private function periksaSumber(Request $request, array $validated): void

@@ -1275,6 +1275,7 @@ paths:
   '/dosen/pengajuan/{id}/timeline':
     get:
       summary: 'Riwayat status dan catatan revisi'
+      description: Tersedia bagi dosen pemilik atau pembimbing pengajuan mahasiswa yang sudah dikirim.
       responses:
         '200':
           description: 'Riwayat status dan catatan revisi'
@@ -1751,7 +1752,7 @@ paths:
   '/dosen/pengajuan/{id}/surat/pdf-final':
     get:
       summary: 'Buka surat final PDF'
-      description: 'Memerlukan surat yang sudah terbit dan template kategori. Respons berupa berkas PDF.'
+      description: 'Mengunduh arsip PDF asli yang disetujui Kaprodi. Jika arsip tidak tersedia, API mengembalikan 404.'
       responses:
         '200':
           description: 'Buka surat final PDF'

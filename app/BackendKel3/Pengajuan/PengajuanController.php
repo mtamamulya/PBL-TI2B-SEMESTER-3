@@ -23,6 +23,7 @@ class PengajuanController extends Controller
         $search = $request->query('search');
 
         $query = Kegiatan::with(['kategori', 'statusTerkini'])
+            ->whereHas('kategori', fn ($q) => $q->butuhSurat())
             ->withMin([
                 'timeline as tanggal_pengajuan' => fn ($q) => $q->where('status', AlurPengajuan::STATUS_DIAJUKAN),
             ], 'tanggal_status')
@@ -57,8 +58,9 @@ class PengajuanController extends Controller
         $idUser = (int) $request->user()->getKey();
 
         $kegiatan = Kegiatan::with(['kategori', 'timeline.pelaku.role', 'statusTerkini', 'skim', 'kelompokBidang'])
-            ->where('id_kegiatan', $id) // Sesuai kolom id_kegiatan[cite: 7]
-            ->where('id_user', $idUser)
+            ->where('id_kegiatan', $id)
+            ->where(fn ($q) => $q->where('id_user', $idUser)
+                ->orWhere(fn ($bimbingan) => $bimbingan->bimbinganDosen($request->user())))
             ->firstOrFail();
 
         return response()->json([

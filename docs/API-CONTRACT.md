@@ -127,7 +127,7 @@ Semua endpoint mengembalikan JSON dengan bentuk yang sama.
 | PATCH | `/api/v1/admin/berita/{berita}/review` | Sanctum (Admin) | Review berita (`publish`, `revisi`, `ditolak`) | ✅ ada |
 | GET | `/api/v1/admin/laporan` | Sanctum (Admin) | Rekap laporan kegiatan | ✅ ada |
 | GET | `/api/v1/admin/laporan/export` | Sanctum (Admin) | Ekspor laporan (`pdf` / `xls`) | ✅ ada |
-```[cite: 14, 19, 20, 21, 22, 23, 24, 25, 33]
+```
 
 ## Endpoint yang KITA panggil (milik Kelompok 1)
 
