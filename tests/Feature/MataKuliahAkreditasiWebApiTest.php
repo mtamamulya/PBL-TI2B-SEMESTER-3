@@ -22,6 +22,11 @@ class MataKuliahAkreditasiWebApiTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        Http::preventStrayRequests();
+        Http::fake([
+            '*/notifikasi/jumlah' => Http::response($this->amplop(['belum_dibaca' => 0])),
+            '*/prodi/profil' => Http::response($this->amplop([])),
+        ]);
         $this->seed(DatabaseSeeder::class);
     }
 
