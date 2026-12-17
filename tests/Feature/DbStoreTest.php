@@ -10,6 +10,7 @@ use App\Repositories\AkreditasiDbStore;
 use App\Repositories\DosenDbStore;
 use App\Repositories\KurikulumDbStore;
 use App\Repositories\MahasiswaDbStore;
+use App\Repositories\MahasiswaStore;
 use App\Repositories\MataKuliahDbStore;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -365,6 +366,34 @@ class DbStoreTest extends TestCase
         $this->assertCount(1, array_filter($store->all(), fn ($r) => $r['id'] === $row['id']));
         $this->assertNull($store->update('999999', []));
         $this->assertNull($store->find('abc'));
+    }
+
+    public function test_detail_mahasiswa_admin_dan_kaprodi_menampilkan_informasi_akademik_yang_sama(): void
+    {
+        config(['api_client.internal' => true, 'api_client.base_url' => 'http://localhost/api/v1']);
+        $this->seed(DatabaseSeeder::class);
+        $this->siapkanAkademik();
+        $store = app(MahasiswaDbStore::class);
+        $this->app->instance(MahasiswaStore::class, $store);
+        $data = $this->dataMahasiswa();
+        $id = $store->create($data)['id'];
+        foreach ([1 => 'admin', 2 => 'kaprodi'] as $role => $peran) {
+            $this->actingAs(User::where('id_role', $role)->firstOrFail());
+            $this->get(route($peran.'.mahasiswa.show', $id))->assertOk()
+                ->assertViewHas('history', $store->riwayatKelas($id))
+                ->assertSeeTextInOrder([
+                    'Angkatan', '2025', 'Program studi', 'Teknologi Rekayasa Komputer',
+                    'Tingkat saat ini', 'Tingkat 2', 'Kelas', 'TI-2B', 'Email akun', $data['email'],
+                    '2026/2027', 'TI-2B',
+                ]);
+        }
+
+        DB::table('enrollment_mahasiswa_tingkat_kelas')->where('id_mahasiswa', $id)->delete();
+
+        $this->get(route('kaprodi.mahasiswa.show', $id))->assertOk()
+            ->assertViewHas('academic', fn ($items) => in_array(['Kelas', '-'], $items, true))
+            ->assertViewHas('history', [])
+            ->assertSeeText('Belum ada riwayat enrollment.');
     }
 
     public function test_mahasiswa_riwayat_kelas_dan_kegiatan_untuk_halaman_detail(): void

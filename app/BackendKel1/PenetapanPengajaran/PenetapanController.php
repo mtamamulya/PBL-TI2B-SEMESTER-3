@@ -111,7 +111,12 @@ class PenetapanController
         $d = $r->validate(['id_tahun_akademik' => 'sometimes|'.self::PERIODE, 'angkatan' => 'sometimes|'.self::ANGKATAN]);
 
         return ApiResponse::ok([
-            'periode' => DB::table('tahun_akademik')->orderByDesc('id_tahun_akademik')->get(['id_tahun_akademik', 'tahun_akademik as label']),
+            'periode' => DB::table('tahun_akademik')->get(['id_tahun_akademik', 'tahun_akademik', 'status'])
+                ->sortByDesc(fn ($ta) => [(bool) $ta->status, SemesterAkademik::urutan($ta->tahun_akademik), $ta->id_tahun_akademik])
+                ->map(fn ($ta) => [
+                    'id_tahun_akademik' => $ta->id_tahun_akademik,
+                    'label' => SemesterAkademik::label($ta->tahun_akademik),
+                ])->values(),
             'angkatan' => KurikulumAngkatan::tersedia(KurikulumAngkatan::prodiProfil() ?? 0),
             'id_kurikulum' => isset($d['angkatan']) ? KurikulumAngkatan::idUntukAngkatan($d['angkatan']) : null,
             'mata_kuliah' => isset($d['angkatan']) ? $this->matkul($d['angkatan'])->orderBy('kode_mk')->get(['id_mk', 'kode_mk', 'nama_mk']) : [],

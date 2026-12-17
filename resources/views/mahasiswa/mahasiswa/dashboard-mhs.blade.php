@@ -134,7 +134,7 @@
             </div>
 
             @foreach ([
-                ['semester', 'Semua Semester', ['Ganjil' => 'Ganjil', 'Genap' => 'Genap']],
+                ['semester', 'Semua Semester', ['Gasal' => 'Gasal', 'Genap' => 'Genap']],
                 ['tingkat',  'Semua Tingkat',  [1 => 'Tingkat 1', 2 => 'Tingkat 2', 3 => 'Tingkat 3', 4 => 'Tingkat 4']],
                 ['tahun',    'Tahun Akademik', $tahunList],
             ] as [$field, $placeholder, $options])

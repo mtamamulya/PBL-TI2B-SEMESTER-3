@@ -8,14 +8,6 @@
 @section('title', 'Detail Mahasiswa')
 
 @php
-    // Ambil email dari array $identity bawaan controller
-    $emailAkun = $identity[0][1] ?? '-';
-
-    // Hapus grup "Identitas dan akun", sisakan Informasi akademik saja
-    $groups = [
-        ['title' => 'Informasi akademik', 'items' => $academic],
-    ];
-
     $tag        = 'inline-flex items-center rounded-lg border border-[#AAC8F8] bg-[#CDDEF9] px-2 py-0.5 text-xs font-medium leading-4 tracking-[-0.12px] text-[#2277FF]';
     $cardShadow = 'shadow-[1px_0_3px_rgba(0,0,0,0.02),5px_2px_6px_rgba(0,0,0,0.02)]';
 
@@ -70,19 +62,7 @@
             </div>
         </div>
 
-        @foreach ($groups as $g)
-            <div class="flex w-full flex-col gap-3">
-                <div class="text-base font-medium text-[#2E2E2E]">{{ $g['title'] }}</div>
-                <div class="flex flex-col gap-6 rounded-lg bg-[rgba(34,119,255,0.06)] p-5 sm:flex-row sm:items-center sm:justify-between">
-                    @foreach ($g['items'] as [$k, $v])
-                        <div class="flex flex-col gap-1.5">
-                            <div class="text-base font-medium text-[#A8A8A8]">{{ $k }}</div>
-                            <div class="whitespace-nowrap text-base font-semibold text-[#2E2E2E]">{{ $v }}</div>
-                        </div>
-                    @endforeach
-                </div>
-            </div>
-        @endforeach
+        @include('admin-kaprodi.informasi-akademik-mahasiswa')
     </section>
 
     {{-- Riwayat --}}
@@ -121,10 +101,10 @@
                                     @endif
                                 </div>
                             </td>
-                            <td class="p-2">{{ $r['sem'] }}</td>
+                            <td class="p-2">{{ \App\Support\SemesterAkademik::label($r['sem']) }}</td>
                             <td class="p-2">{{ $r['prodi'] }}</td>
                             <td class="p-2">{{ $r['level'] }}</td>
-                            <td class="p-2">{{ $r['cls'] }}</td>
+                            <td class="p-2">{{ \App\BackendKel1\Mahasiswa\InformasiAkademik::kelas($r['cls'] ?? null) }}</td>
                         </tr>
                     @empty
                         <tr class="border-t border-[rgba(0,0,47,0.15)]">

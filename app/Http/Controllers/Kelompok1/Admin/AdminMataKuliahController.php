@@ -19,7 +19,7 @@ class AdminMataKuliahController extends Controller
 
     protected string $viewTambah = 'admin.tambah-mata-kuliah';
 
-    protected string $viewEdit = 'kaprodi.mata-kuliah-edit';
+    protected string $viewEdit = 'admin.mata-kuliah-edit';
 
     protected string $rutaDaftar = 'admin.kurikulum.mata-kuliah';
 

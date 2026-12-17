@@ -1,6 +1,6 @@
 {{--
     resources/views/kaprodi/partials/mata-kuliah-form.blade.php
-    Form mata kuliah (kaprodi), dipakai halaman tambah & edit.
+    Form tambah dan edit Kaprodi serta edit Admin.
     Variabel: $action (url), $method (POST|PUT), $kurikulumOptions [id => nama], $nilai (array nilai awal / data yang diedit).
 --}}
 @php
@@ -131,12 +131,12 @@
 
                 {{-- Tombol --}}
                 <div class="flex flex-wrap items-center justify-between gap-4">
-                    <a href="{{ route('kaprodi.kurikulum.mata-kuliah', array_filter(['kurikulum' => $nilai['kurikulum'] ?? null, 'semester' => $nilai['semester'] ?? null])) }}" class="inline-flex items-center gap-1 rounded-sm bg-[#CDDEF9] px-4 py-2 text-lg font-medium text-[#2277FF] shadow-[0_1px_2px_rgba(0,0,0,0.12)]">
+                    <a href="{{ route($routeDaftar ?? 'kaprodi.kurikulum.mata-kuliah', array_filter(['kurikulum' => $nilai['kurikulum'] ?? null, 'semester' => $nilai['semester'] ?? null])) }}" class="inline-flex items-center gap-1 rounded-sm bg-[#CDDEF9] px-4 py-2 text-lg font-medium text-[#2277FF] shadow-[0_1px_2px_rgba(0,0,0,0.12)]">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6l6 6" /></svg>
                         Kembali
                     </a>
                     <div class="flex items-center gap-4 sm:pr-4">
-                        <a href="{{ route('kaprodi.kurikulum.mata-kuliah', array_filter(['kurikulum' => $nilai['kurikulum'] ?? null, 'semester' => $nilai['semester'] ?? null])) }}" class="rounded-sm bg-[#FF3B3B] px-4 py-2 text-base font-medium text-white">Batal</a>
+                        <a href="{{ route($routeDaftar ?? 'kaprodi.kurikulum.mata-kuliah', array_filter(['kurikulum' => $nilai['kurikulum'] ?? null, 'semester' => $nilai['semester'] ?? null])) }}" class="rounded-sm bg-[#FF3B3B] px-4 py-2 text-base font-medium text-white">Batal</a>
                         <button type="submit" class="rounded-sm bg-[#2277FF] px-4 py-2 text-base font-medium text-white">Simpan</button>
                     </div>
                 </div>

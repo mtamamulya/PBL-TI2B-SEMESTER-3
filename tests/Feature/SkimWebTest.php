@@ -147,10 +147,24 @@ class SkimWebTest extends TestCase
         Http::assertNothingSent();
     }
 
-    public function test_api_terpisah_mati_menghasilkan_503(): void
+    #[DataProvider('peran')]
+    public function test_daftar_skim_memuat_seluruh_halaman_api(string $prefix, int $idRole): void
+    {
+        Http::fake(['*/skim*' => Http::sequence()
+            ->push(['data' => [$this->item(7, 'Hibah Internal')], 'meta' => ['last_page' => 2]])
+            ->push(['data' => [$this->item(9, 'Riset Terapan')], 'meta' => ['last_page' => 2]]),
+        ]);
+
+        $res = $this->masuk($prefix, $idRole)->get(route("{$prefix}.kegiatan.skim"))->assertOk();
+        $this->assertSame([7, 9], array_column($res->viewData('rows'), 'id'));
+        Http::assertSent(fn ($r) => str_contains($r->url(), '/skim?') && str_contains($r->url(), 'page=2'));
+    }
+
+    #[DataProvider('peran')]
+    public function test_api_terpisah_mati_menghasilkan_503(string $prefix, int $idRole): void
     {
         Http::fake(fn () => throw new ConnectionException('refused'));
 
-        $this->masuk('admin', 1)->get(route('admin.kegiatan.skim'))->assertStatus(503);
+        $this->masuk($prefix, $idRole)->get(route("{$prefix}.kegiatan.skim"))->assertStatus(503);
     }
 }
