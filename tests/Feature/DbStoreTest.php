@@ -370,6 +370,7 @@ class DbStoreTest extends TestCase
 
     public function test_detail_mahasiswa_kaprodi_hanya_menampilkan_enrollment_tercatat(): void
     {
+        config(['api_client.internal' => true, 'api_client.base_url' => 'http://localhost/api/v1']);
         $this->seed(DatabaseSeeder::class);
         $this->siapkanAkademik();
         $store = app(MahasiswaDbStore::class);

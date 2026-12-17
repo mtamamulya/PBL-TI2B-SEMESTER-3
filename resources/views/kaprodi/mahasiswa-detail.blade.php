@@ -8,10 +8,6 @@
 @section('title', 'Detail Mahasiswa')
 
 @php
-    // Ambil email dari array $identity bawaan controller
-    $emailAkun = $identity[0][1] ?? '-';
-
-    // Hapus grup "Identitas dan akun", sisakan Informasi akademik saja
     $groups = [
         ['title' => 'Informasi akademik', 'items' => $academic],
     ];
