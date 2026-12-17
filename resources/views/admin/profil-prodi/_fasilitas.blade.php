@@ -24,8 +24,8 @@
                     @csrf
                     <input type="hidden" name="form_fasilitas" value="baru">
                     @include('admin.profil-prodi._fasilitas-field', ['item' => null, 'isianLama' => old('form_fasilitas') === 'baru', 'urutanBaru' => min(999999, ($fasilitasProdi->max('urutan') ?? 0) + 1)])
-                    <label class="block text-sm">Foto (JPG, PNG, WEBP, maksimal 4 MB per foto)
-                        <input class="mt-1 block w-full text-sm" type="file" name="foto[]" accept="image/jpeg,image/png,image/webp" multiple required>
+                    <label class="block text-sm font-medium text-[#111]">Foto (JPG, PNG, WEBP, maksimal 4 MB per foto)
+                        <input class="mt-2 block w-full cursor-pointer text-xs text-[#6E6E76] file:mr-3 file:cursor-pointer file:rounded-[7px] file:border-0 file:bg-[#EEF4FF] file:px-3.5 file:py-2 file:text-xs file:font-medium file:text-[#226CFF] hover:file:bg-[#DCE8FF]" type="file" name="foto[]" accept="image/jpeg,image/png,image/webp" multiple required>
                     </label>
                     <p class="text-sm text-gray-600">Foto pertama menjadi foto utama. Pilihan ini bisa diubah setelah disimpan.</p>
                     <button class="{{ $tombolSimpan }}">Simpan fasilitas</button>
@@ -75,13 +75,15 @@
                                 <button class="{{ $tombolSimpan }}">Simpan perubahan</button>
                             </form>
                         </details>
-                        <form method="POST" action="{{ route('admin.prodi.fasilitas.foto.store', $item) }}" enctype="multipart/form-data" class="mt-4 flex flex-wrap items-end gap-2">
+                        <form method="POST" action="{{ route('admin.prodi.fasilitas.foto.store', $item) }}" enctype="multipart/form-data" class="mt-4 rounded-lg border border-[#EFEFF1] bg-[#FAFAFB] p-3.5">
                             @csrf
                             <input type="hidden" name="form_fasilitas" value="foto-{{ $item->id }}">
-                            <label class="max-w-full text-sm">Tambah foto
-                                <input class="block max-w-full text-sm" type="file" name="foto[]" accept="image/jpeg,image/png,image/webp" multiple required>
+                            <label class="block text-xs font-medium text-[#111]">Tambah foto
+                                <input class="mt-2 block w-full cursor-pointer text-xs text-[#6E6E76] file:mr-3 file:cursor-pointer file:rounded-[7px] file:border-0 file:bg-[#EEF4FF] file:px-3.5 file:py-2 file:text-xs file:font-medium file:text-[#226CFF] hover:file:bg-[#DCE8FF]" type="file" name="foto[]" accept="image/jpeg,image/png,image/webp" multiple required>
                             </label>
-                            <button class="{{ $tombolSimpan }}">Unggah foto</button>
+                            <div class="mt-3 flex flex-wrap items-center gap-2 border-t border-[#EFEFF1] pt-3">
+                                <button type="submit" class="inline-flex cursor-pointer items-center gap-1.5 rounded-[7px] bg-[#226CFF] px-4 py-2 text-xs font-medium text-white shadow-xs transition-colors hover:bg-[#1b5ae0]">Unggah foto</button>
+                            </div>
                         </form>
                         <form method="POST" action="{{ route('admin.prodi.fasilitas.destroy', $item) }}"
                             class="mt-4" data-hapus-fasilitas="{{ $item->nama }}">

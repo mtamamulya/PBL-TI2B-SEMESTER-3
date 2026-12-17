@@ -48,7 +48,7 @@ class KegiatanAdminSimpan
     public static function aturan(bool $dinamis = false): array
     {
         return [
-            'nama_kegiatan' => ['required', 'string', 'max:255'],
+            'nama_kegiatan' => [$dinamis ? 'nullable' : 'required', 'string', 'max:255'],
         ] + ($dinamis ? [
             'id_kategori' => ['required', 'integer'],
             'pemilik' => ['nullable', 'string', 'regex:/^(dosen|mahasiswa):\d+$/i'],
@@ -109,6 +109,8 @@ class KegiatanAdminSimpan
                     $dokumen = [];
 
                     [$fields, $jawaban, $peserta] = IsianKegiatanAdmin::validasi($kategori, $detailMentah);
+                    $d['nama_kegiatan'] = IsianKegiatanAdmin::namaKegiatan($fields, $jawaban)
+                        ?? $d['nama_kegiatan'] ?? $kategori->nama_kategori;
 
                     $fieldKepesertaan = $fields->first(fn (array $field) => $field['jenis_input'] === 'kepesertaan'
                         || strcasecmp(trim($field['input']), 'Kepesertaan') === 0);

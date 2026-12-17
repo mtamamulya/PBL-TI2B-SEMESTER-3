@@ -69,7 +69,7 @@ class AdminKegiatanTambahController extends Controller
         $dinamis = $request->boolean('isian_dinamis') || $request->has('detail');
         $data = $request->validate([
             'id_kategori' => ['required', 'integer'],
-            'nama_kegiatan' => ['required', 'string', 'max:200'],
+            'nama_kegiatan' => [$dinamis ? 'nullable' : 'required', 'string', 'max:200'],
         ] + ($dinamis ? [
             'pemilik' => ['nullable', 'string', 'regex:/^(Dosen|Mahasiswa):\d+$/'],
             'anggota' => ['prohibited'],
@@ -116,8 +116,10 @@ class AdminKegiatanTambahController extends Controller
 
         $kirim = [
             'id_kategori' => $data['id_kategori'],
-            'nama_kegiatan' => $data['nama_kegiatan'],
         ];
+        if (isset($data['nama_kegiatan'])) {
+            $kirim['nama_kegiatan'] = $data['nama_kegiatan'];
+        }
         $berkas = [];
         if ($dinamis) {
             $kirim['isian_dinamis'] = 1;

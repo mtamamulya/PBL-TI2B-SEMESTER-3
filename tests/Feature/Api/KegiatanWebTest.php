@@ -497,9 +497,11 @@ class KegiatanWebTest extends TestCase
         // Tidak perlu data kandidat peserta untuk menguji pilihan kategori.
         DB::pretend(function () {
             $this->admin()->get(route('admin.kegiatan.create'))->assertOk()
+                ->assertDontSee('name="nama_kegiatan"', false)
                 ->assertSee('Penelitian (Butuh surat)')
                 ->assertSee('Tambah kategori langsung');
             $response = $this->kaprodi()->get(route('kaprodi.kegiatan.create'))->assertOk()
+                ->assertDontSee('name="nama_kegiatan"', false)
                 ->assertDontSee('Tambah kategori langsung');
             $this->assertMatchesRegularExpression('/<option value="4"[^>]*disabled[^>]*>Penelitian/', $response->getContent());
             $this->assertMatchesRegularExpression('/<option value="5"(?![^>]*disabled)[^>]*>Seminar/', $response->getContent());
@@ -536,7 +538,6 @@ class KegiatanWebTest extends TestCase
         $this->kaprodi()->from(route('kaprodi.kegiatan.create'))->post(route('kaprodi.kegiatan.store'), [
             'id_kategori' => 3,
             'isian_dinamis' => 1,
-            'nama_kegiatan' => 'Kegiatan dinamis',
             'pemilik' => 'Dosen:1',
             'detail' => [42 => ['Jawaban pertama', 'Jawaban kedua']],
         ])->assertRedirect(route('kaprodi.kegiatan.create'))

@@ -13,26 +13,31 @@ use Symfony\Component\HttpFoundation\Response;
 
 class SlideshowController extends Controller
 {
+    // Menampilkan semua slide yang tersedia, kecuali yang nonaktif
     public function index(): JsonResponse
     {
         return ApiResponse::ok(SlideshowProdi::daftar());
     }
 
+    // Menampilkan semua slide yang tersedia, termasuk yang nonaktif
     public function staf(): JsonResponse
     {
         return ApiResponse::ok(SlideshowProdi::daftar(true))->header('Cache-Control', 'private, no-store');
     }
 
+    // Menampilkan slide ber-id tertentu
     public function foto(int $id): Response
     {
         return $this->gambar($id, false);
     }
 
+    // Menampilkan slide ber-id tertentu, termasuk yang nonaktif
     public function fotoStaf(int $id): Response
     {
         return $this->gambar($id, true);
     }
 
+    // Mendapatkan gambar/foto dari slide dan menampilkannya ke client
     private function gambar(int $id, bool $staf): Response
     {
         $rows = DB::table('slideshow_prodi as s')
@@ -50,16 +55,19 @@ class SlideshowController extends Controller
         ]);
     }
 
+    // Membuat slide berdasarkan isi yang dikirim ke server
     public function store(Request $request): JsonResponse
     {
         return $this->simpan($request, null);
     }
 
+    // Mengubah slide berdasarkan isi yang dikirim ke server
     public function update(Request $request, int $id): JsonResponse
     {
         return $this->simpan($request, $id);
     }
 
+    // Fungsi untuk memeriksa permintaan tambah slide dan menyimpannya di database
     private function simpan(Request $request, ?int $id): JsonResponse
     {
         $data = $request->validate([
@@ -102,6 +110,7 @@ class SlideshowController extends Controller
         return ApiResponse::ok(['id' => $hasil], 'Slide berhasil disimpan.', $id ? 200 : 201);
     }
 
+    // Memindahkan urutan slide
     public function geser(Request $request, int $id): JsonResponse
     {
         $arah = $request->validate(['arah' => ['required', 'in:naik,turun']])['arah'];
@@ -120,6 +129,7 @@ class SlideshowController extends Controller
         return ApiResponse::ok(['id' => $id], 'Urutan slide diperbarui.');
     }
 
+    // Menghapus slide sesuai id yang dikirim
     public function destroy(int $id): JsonResponse
     {
         DB::transaction(function () use ($id) {
@@ -145,6 +155,7 @@ class SlideshowController extends Controller
         return [$prodi, $slides];
     }
 
+    // Memeriksa apakah jumlah slide yang aktif melebihi atau kurang dari batas (minimum satu, maksimal lima)
     private function cekAktif(int $jumlah): void
     {
         if ($jumlah < 1 || $jumlah > 5) {
