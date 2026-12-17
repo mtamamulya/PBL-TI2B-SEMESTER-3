@@ -77,12 +77,6 @@
                 </div>
             </div>
 
-            <div class="flex min-w-0 flex-col gap-2">
-                <label for="nama_kegiatan" class="{{ $label }}">Nama kegiatan</label>
-                <input id="nama_kegiatan" name="nama_kegiatan" type="text" value="{{ old('nama_kegiatan') }}" placeholder="Contoh: Seminar Nasional AI 2026" class="{{ $field }}">
-                @error('nama_kegiatan') <p class="{{ $error }}">{{ $message }}</p> @enderror
-            </div>
-
             {{-- Pemilik kegiatan: ketik minimal 1 huruf --}}
             <div id="bagianPemilik" class="relative hidden space-y-2">
                 <label for="pemilik_cari" class="{{ $label }}">Pemilik kegiatan (opsional)</label>
