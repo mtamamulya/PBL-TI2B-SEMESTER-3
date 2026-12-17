@@ -19,8 +19,18 @@ class PrestasiPhotoStorage
     public static function deleteUnreferenced(array $paths): void
     {
         foreach (array_unique($paths) as $path) {
-            if (! DB::table('bukti_prestasi')->where('link', $path)->exists()) {
-                Storage::disk('public')->delete($path);
+            if (! is_string($path) || ! str_starts_with($path, 'bukti-prestasi/') || str_contains($path, '..')) {
+                continue;
+            }
+
+            // Perubahan data sudah tersimpan. Gagal menghapus berkas tidak membatalkan transaksi.
+            try {
+                if (! DB::table('bukti_prestasi')->where('link', $path)->exists()
+                    && ! Storage::disk('public')->delete($path)) {
+                    report(new \RuntimeException('Berkas bukti prestasi lama gagal dihapus: '.$path));
+                }
+            } catch (\Throwable $e) {
+                report($e);
             }
         }
     }

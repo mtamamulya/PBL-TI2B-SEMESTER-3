@@ -434,4 +434,18 @@ class MahasiswaPrestasiDriveLinkTest extends TestCase
             ->assertUnprocessable()->assertJsonValidationErrors('anggota.0.nama');
         $this->assertDatabaseCount('prestasi', 0);
     }
+
+    public function test_gagal_membersihkan_foto_tidak_membatalkan_edit_yang_sudah_disimpan(): void
+    {
+        $this->actingAs(User::firstOrFail(), 'sanctum');
+        $api = '/api/v1/mahasiswa/prestasi';
+        $data = $this->dataPrestasi([['url' => 'https://1drv.ms/baru', 'jenis' => 'Foto']]);
+        $id = $this->postJson($api, $data)->assertCreated()->json('id_prestasi');
+        DB::table('bukti_prestasi')->where('id_prestasi', $id)->update(['link' => 'bukti-prestasi/lama.jpg']);
+        Storage::shouldReceive('disk')->with('public')->once()->andReturnSelf();
+        Storage::shouldReceive('delete')->with('bukti-prestasi/lama.jpg')->once()
+            ->andThrow(new \RuntimeException('Disk tidak tersedia'));
+        $this->putJson($api.'/'.$id, $data)->assertOk();
+        $this->assertDatabaseHas('bukti_prestasi', ['id_prestasi' => $id, 'link' => 'https://1drv.ms/baru']);
+    }
 }
