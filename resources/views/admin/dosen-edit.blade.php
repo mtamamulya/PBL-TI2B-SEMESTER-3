@@ -14,6 +14,8 @@
     $error    = 'text-sm text-[#FF3F3F]';
     $chev     = '<svg class="pointer-events-none absolute right-4 top-1/2 size-[18px] -translate-y-1/2 text-[#1C2024]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6l6 -6" /></svg>';
     $fotoLama = $dosen['foto'] ?? null;
+    $fotoPublikLama = $dosen['foto_publik'] ?? null;
+    $fotoPublikLama = $fotoPublikLama ? (\Illuminate\Support\Str::startsWith($fotoPublikLama, ['http://', 'https://', '/']) ? $fotoPublikLama : '/storage/'.$fotoPublikLama) : null;
     $inisial  = strtoupper(mb_substr(trim($dosen['nama_lengkap'] ?? '') ?: 'D', 0, 1));
 @endphp
 
@@ -143,6 +145,38 @@
                         @error('foto') <p class="{{ $error }}">{{ $message }}</p> @enderror
                     </div>
                 </div>
+
+                <div class="flex flex-col gap-4 md:flex-row md:items-start">
+                {{-- Foto publik (opsional): tampil di halaman depan (landing page), terpisah dari foto profil akun --}}
+                <div class="flex min-w-0 flex-1 flex-col gap-2">
+                    <span class="{{ $label }}">Foto publik<span class="text-[#A8A8A8]"> (opsional, untuk halaman depan)</span></span>
+
+                    <div class="flex items-center gap-4">
+                        <div class="relative h-[128px] w-[96px] shrink-0">
+                            <div class="flex size-full items-center justify-center overflow-hidden rounded-xl bg-[#E5E7EB] text-[#9CA3AF]">
+                                <img id="foto-publik-preview" alt="Foto publik" src="{{ $fotoPublikLama }}" class="{{ $fotoPublikLama ? '' : 'hidden' }} size-full object-cover">
+                                <svg id="foto-publik-placeholder" class="h-[86%] w-full {{ $fotoPublikLama ? 'hidden' : '' }}" viewBox="0 0 120 150" fill="currentColor" aria-hidden="true">
+                                    <circle cx="60" cy="42" r="27" />
+                                    <path d="M10 150C10 112 32 88 60 88C88 88 110 112 110 150Z" />
+                                </svg>
+                            </div>
+
+                            <button type="button" onclick="document.getElementById('foto_publik').click()" title="Pilih foto publik" aria-label="Pilih foto publik"
+                                class="absolute bottom-0 right-0 flex size-8 items-center justify-center rounded-full border-2 border-white bg-[#2277FF] text-white shadow hover:bg-[#1A63D8]">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L18.5 9.5a2.828 2.828 0 1 0 -4 -4L4 16v4" /><path d="M13.5 6.5l4 4" /></svg>
+                            </button>
+                        </div>
+
+                        <p id="foto-publik-info" class="{{ $hint }}">
+                            {{ $fotoPublikLama ? 'Foto saat ini. Klik pensil untuk mengganti.' : 'Belum ada foto publik, halaman depan menampilkan siluet. Klik pensil untuk memilih. JPG, PNG, atau WebP, maksimal 2 MB.' }}
+                        </p>
+                    </div>
+
+                    <input id="foto_publik" name="foto_publik" type="file" accept="image/png,image/jpeg,image/webp" class="sr-only">
+                    @error('foto_publik') <p class="{{ $error }}">{{ $message }}</p> @enderror
+                </div>
+                    <div class="hidden flex-1 md:block"></div>
+                </div>
             </section>
 
             {{-- ============ 3. Pangkat dan golongan ============ --}}
@@ -256,6 +290,33 @@
                 iconEyeOff.classList.toggle('hidden', !isHidden);
             });
         }
+    })();
+</script>
+
+<script>
+    // Pratinjau foto publik (terpisah dari foto profil)
+    (function () {
+        var input = document.getElementById('foto_publik');
+        if (!input) return;
+        var img = document.getElementById('foto-publik-preview');
+        var ph = document.getElementById('foto-publik-placeholder');
+        var info = document.getElementById('foto-publik-info');
+
+        input.addEventListener('change', function () {
+            var f = input.files && input.files[0];
+            if (!f) return;
+            if (f.size > 2 * 1024 * 1024) {
+                info.textContent = 'Ukuran foto melebihi 2 MB. Pilih foto lain.';
+                info.classList.add('text-[#E11D2E]');
+                input.value = '';
+                return;
+            }
+            info.classList.remove('text-[#E11D2E]');
+            info.textContent = f.name;
+            img.src = URL.createObjectURL(f);
+            img.classList.remove('hidden');
+            ph.classList.add('hidden');
+        });
     })();
 </script>
 @endpush

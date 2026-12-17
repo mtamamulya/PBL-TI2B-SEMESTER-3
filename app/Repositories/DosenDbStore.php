@@ -33,6 +33,28 @@ class DosenDbStore extends DosenStore
     /** @var array<string, array<int, string>> */
     private array $enumCache = [];
 
+    /** Kolom dosen.foto_publik baru ada setelah migrasi dijalankan; sebelum itu fitur foto publik dilewati. */
+    public static function adaKolomFotoPublik(): bool
+    {
+        static $ada = null;
+
+        return $ada ??= Schema::hasColumn('dosen', 'foto_publik');
+    }
+
+    /** URL foto publik berupa path relatif (/storage/...), supaya tidak terkunci ke APP_URL komputer tertentu. */
+    public static function urlFotoPublik(?string $path): ?string
+    {
+        $path = trim((string) $path);
+        if ($path === '') {
+            return null;
+        }
+        if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://')) {
+            return $path;
+        }
+
+        return '/storage/'.ltrim($path, '/');
+    }
+
     public function all(): array
     {
         return $this->query()->orderBy('id_dosen')->get()
@@ -88,12 +110,17 @@ class DosenDbStore extends DosenStore
                 'foto_profil' => $data['foto'] ?? null,
             ])->save();
 
-            $d = new Dosen;
-            $d->forceFill([
+            $atribut = [
                 'id_user' => $u->id_user,
                 'nip' => $data['nip'],
                 'nama' => $data['nama'],
-            ])->save();
+            ];
+            if (self::adaKolomFotoPublik() && ! empty($data['foto_publik'])) {
+                $atribut['foto_publik'] = $data['foto_publik'];   // path di disk 'public'
+            }
+
+            $d = new Dosen;
+            $d->forceFill($atribut)->save();
 
             $this->tambahRiwayat($d, [
                 'pangkat' => $data['pangkat'],
@@ -128,7 +155,11 @@ class DosenDbStore extends DosenStore
                 return false;
             }
 
-            $d->forceFill(['nama' => $data['nama'], 'nip' => $data['nip']])->save();
+            $atribut = ['nama' => $data['nama'], 'nip' => $data['nip']];
+            if (self::adaKolomFotoPublik() && ! empty($data['foto_publik'])) {
+                $atribut['foto_publik'] = $data['foto_publik'];   // file lama sudah dihapus oleh controller
+            }
+            $d->forceFill($atribut)->save();
 
             $u->forceFill([
                 'email' => $data['email'],
@@ -236,7 +267,11 @@ class DosenDbStore extends DosenStore
         return $this->find($id);
     }
 
-    /** Dosen AKTIF untuk landing page: id, nama, jabatan (pangkat terbaru), dan URL foto (null bila belum ada). */
+    /**
+     * Dosen AKTIF untuk landing page: id, nama, jabatan (pangkat terbaru), dan URL foto (null bila belum ada).
+     * Foto landing = foto publik (dosen.foto_publik), terpisah dari foto profil akun. Kosong -> siluet bawaan di view.
+     * Sebelum migrasi foto_publik dijalankan, sementara memakai foto profil agar landing tidak kosong.
+     */
     public function publik(): ?array
     {
         return $this->query()
@@ -246,7 +281,9 @@ class DosenDbStore extends DosenStore
                 'id' => (string) $d->id_dosen,
                 'nama' => $d->nama,
                 'jabatan' => $d->historiPangkatGolongan->first()?->pangkat,
-                'foto' => LinkFile::url($d->user?->foto_profil),
+                'foto' => self::adaKolomFotoPublik()
+                    ? self::urlFotoPublik($d->getAttributes()['foto_publik'] ?? null)
+                    : LinkFile::url($d->user?->foto_profil),
             ])->all();
     }
 
@@ -314,6 +351,7 @@ class DosenDbStore extends DosenStore
             'role' => (string) $d->user?->role?->nama_role,
             'status_akun' => $status,
             'foto' => $d->user?->foto_profil,
+            'foto_publik' => $d->getAttributes()['foto_publik'] ?? null,   // path di disk 'public'
             'riwayat' => $riwayat,
         ];
     }

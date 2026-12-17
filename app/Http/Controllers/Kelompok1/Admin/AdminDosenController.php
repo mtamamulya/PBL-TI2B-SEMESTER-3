@@ -87,7 +87,7 @@ class AdminDosenController extends Controller
             'role', 'password', 'pangkat', 'golongan', 'nomor_sk', 'tanggal_sk',
         ]);
 
-        $files = $request->hasFile('foto') ? ['foto' => $request->file('foto')] : [];
+        $files = $this->berkasFoto($request);
 
         $hasil = ApiClient::pengguna()->post('/dosen', $payload, $files);
         $idBaru = $hasil['data']['id'] ?? null;
@@ -118,6 +118,7 @@ class AdminDosenController extends Controller
                 'role' => $profil['role_key'] ?? 'dosen',
                 'status_akun' => $profil['status_akun'] ?? 'aktif',
                 'foto' => $profil['foto'] ?? null,
+                'foto_publik' => $profil['foto_publik'] ?? null,
                 'pangkat' => '',
                 'golongan' => '',
                 'nomor_sk' => '',
@@ -142,13 +143,26 @@ class AdminDosenController extends Controller
 
         $payload['status_akun'] = $payload['status_dosen'] ?? 'aktif';
 
-        $files = $request->hasFile('foto') ? ['foto' => $request->file('foto')] : [];
+        $files = $this->berkasFoto($request);
 
         ApiClient::pengguna()->put("/dosen/{$id}", $payload, $files);
 
         return redirect()
             ->route('admin.dosen.show', $id)
             ->with('status', 'Perubahan data dosen berhasil disimpan.');
+    }
+
+    /** Berkas foto yang ikut dikirim ke API: foto profil dan foto publik (landing page). */
+    private function berkasFoto(Request $request): array
+    {
+        $files = [];
+        foreach (['foto', 'foto_publik'] as $nama) {
+            if ($request->hasFile($nama)) {
+                $files[$nama] = $request->file($nama);
+            }
+        }
+
+        return $files;
     }
 
     /**

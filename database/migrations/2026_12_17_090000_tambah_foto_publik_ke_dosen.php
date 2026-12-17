@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        // Database dipakai bersama; pengecekan ini mencegah error kalau temanmu menjalankan migrate setelah kolomnya ada.
+        // Database dipakai bersama; pengecekan ini mencegah error bila kolomnya sudah ada.
         if (! Schema::hasColumn('dosen', 'foto_publik')) {
             Schema::table('dosen', function (Blueprint $table) {
                 $table->string('foto_publik')->nullable();
