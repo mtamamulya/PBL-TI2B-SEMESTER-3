@@ -3,10 +3,10 @@
 namespace App\Http\Controllers\Kelompok1\Kaprodi;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Kelompok1\AdminKaprodi\DaftarPengajuan;
 use App\Repositories\SuratPersetujuanStore;
 use App\Repositories\TandaTanganStore;
 use App\Support\ApiException;
-use App\Support\PanggilApiWeb;
 use App\Support\SuratPersetujuan;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Storage;
  */
 class KaprodiPengajuanController extends Controller
 {
-    use PanggilApiWeb;
+    use DaftarPengajuan;
 
     public function __construct(
         private SuratPersetujuanStore $surat,
@@ -27,14 +27,7 @@ class KaprodiPengajuanController extends Controller
     /** Daftar: semua pengajuan yang pernah dikirim admin ke kaprodi */
     public function index(Request $request)
     {
-        $sorot = filter_var($request->query('sorot'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: null;
-        $hasil = $this->apiGet('/kaprodi/pengajuan', [
-            'per_page' => 100,
-            ...($sorot ? ['sorot' => $sorot] : []),
-        ]);
-        $rows = array_map(fn (array $r) => $this->bentukBaris($r), $hasil['data'] ?? []);
-
-        return view('kaprodi.pengajuan', compact('rows', 'sorot'));
+        return view('kaprodi.pengajuan', $this->daftarPengajuan($request, 'kaprodi'));
     }
 
     /** Detail + pratinjau surat + tombol tanda tangan */
@@ -164,43 +157,6 @@ class KaprodiPengajuanController extends Controller
     }
 
     /* ---------- bantu ---------- */
-
-    private function bentukBaris(array $r): array
-    {
-        $rawDate = $r['tanggal_mulai'] ?? ($r['tanggal_status'] ?? null);
-        $tanggalIndo = '-';
-        $semester = '';
-
-        if ($rawDate) {
-            $dt = Carbon::parse($rawDate);
-            $tanggalIndo = $dt->locale('id')->translatedFormat('j F Y');
-            $semester = ($dt->month >= 3 && $dt->month <= 8) ? 'Genap' : 'Ganjil';
-        }
-
-        return [
-            'id' => $r['id_kegiatan'],
-            'nama' => $r['nama_kegiatan'] ?? '-',
-            'kategori' => $r['kategori'] ?? '-',
-            'pengaju' => $r['pengaju']['nama'] ?? '-',
-            'tanggal' => $tanggalIndo,
-            'raw_date' => $rawDate,
-            'status' => $this->labelStatus($r['status'] ?? 'direview'),
-            'semester' => $semester,
-            'jenis_pengaju' => $r['pengaju']['jenis_pengaju'] ?? 'Mahasiswa',
-        ];
-    }
-
-    private function labelStatus(string $status): string
-    {
-        return match ($status) {
-            'direview' => 'Menunggu Tanda Tangan',
-            'diterima', 'selesai' => 'Disetujui',
-            'direvisi' => 'Direvisi',
-            'ditolak' => 'Ditolak',
-            'diajukan' => 'Diajukan',
-            default => ucfirst($status),
-        };
-    }
 
     private function susunAnggota(array $p): array
     {
