@@ -1291,7 +1291,8 @@
                     this.galatDok = 'Pilih jenis dokumen.';
                     return;
                 }
-                if ([...this.docs, ...this.dokLama].some(d => d.url && d.url.toLowerCase() === url.toLowerCase())) {
+                const kunci = link => link.trim().replace(/^https:\/\/[^/?#]+/i, host => host.toLowerCase());
+                if ([...this.docs, ...this.dokLama].some(d => d.url && kunci(d.url) === kunci(url))) {
                     this.galatDok = 'Tautan tersebut sudah ditambahkan.';
                     return;
                 }

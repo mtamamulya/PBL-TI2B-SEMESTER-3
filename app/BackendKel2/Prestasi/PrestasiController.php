@@ -4,6 +4,7 @@ namespace App\BackendKel2\Prestasi;
 
 use App\Http\Controllers\Controller;
 use App\Models\Kegiatan;
+use App\Support\TautanBukti;
 use App\Support\TingkatPrestasi;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -114,6 +115,7 @@ class PrestasiController extends Controller
         ]);
 
         $this->validasiKegiatan($request);
+        $this->validasiTautan(array_column($request->input('dokumen'), 'url'));
 
         DB::beginTransaction();
         try {
@@ -267,6 +269,7 @@ class PrestasiController extends Controller
                 if ($jumlah < 1 || $jumlah > 5) {
                     throw ValidationException::withMessages(['dokumen' => 'Sertakan 1 sampai 5 bukti prestasi.']);
                 }
+                $this->validasiTautan([...$lama->all(), ...array_column($baru, 'url')]);
                 $bukti->whereNotIn('id_bukti_prestasi', $dipertahankan)->delete();
             }
 
@@ -356,6 +359,14 @@ class PrestasiController extends Controller
             throw ValidationException::withMessages([
                 'kegiatan' => 'Pilih kegiatan yang sudah diterima dan Anda ikuti.',
             ]);
+        }
+    }
+
+    private function validasiTautan(array $tautan): void
+    {
+        $kunci = array_map([TautanBukti::class, 'kunci'], $tautan);
+        if (count($kunci) !== count(array_unique($kunci))) {
+            throw ValidationException::withMessages(['dokumen' => 'Tautan dokumen tidak boleh duplikat.']);
         }
     }
 }

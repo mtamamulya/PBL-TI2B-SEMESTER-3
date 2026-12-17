@@ -377,4 +377,18 @@ class MahasiswaPrestasiDriveLinkTest extends TestCase
         }
         $this->assertDatabaseCount('prestasi', 0);
     }
+
+    public function test_id_drive_peka_huruf_tetapi_domain_tidak(): void
+    {
+        $this->actingAs(User::firstOrFail(), 'sanctum');
+        $data = $this->dataPrestasi([
+            ['url' => 'https://drive.google.com/file/d/Ab/view', 'jenis' => 'Sertifikat'],
+            ['url' => 'https://DRIVE.google.com/file/d/Ab/view', 'jenis' => 'Sertifikat'],
+        ]);
+        $api = '/api/v1/mahasiswa/prestasi';
+        $this->postJson($api, $data)->assertUnprocessable()->assertJsonValidationErrors('dokumen');
+        $data['dokumen'][1]['url'] = 'https://drive.google.com/file/d/ab/view';
+        $this->postJson($api, $data)->assertCreated();
+        $this->post(route('mahasiswa.prestasi.simpan'), $data)->assertSessionHasNoErrors();
+    }
 }

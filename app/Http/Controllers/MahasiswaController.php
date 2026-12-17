@@ -16,6 +16,7 @@ use App\Support\ApiException;
 use App\Support\PanggilApiWeb;
 use App\Support\PrestasiPhotoStorage;
 use App\Support\SemesterAkademik;
+use App\Support\TautanBukti;
 use App\Support\TingkatPrestasi;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -723,7 +724,7 @@ class MahasiswaController extends Controller
                     $punyaJenis = filled($dokumen['jenis'] ?? null);
                     if ($punyaTaitan && $punyaJenis) {
                         $jumlahDokumenBaru++;
-                        $tautan[] = strtolower($dokumen['url']);
+                        $tautan[] = TautanBukti::kunci($dokumen['url']);
                     }
 
                     if ($punyaTaitan !== $punyaJenis) {
@@ -748,7 +749,7 @@ class MahasiswaController extends Controller
                 if ($dokumenLama->count() !== count($dokumenDipertahankan)) {
                     $validator->errors()->add('dokumen_pertahankan', 'Dokumen yang dipertahankan tidak valid.');
                 }
-                $tautan = array_merge($tautan, $dokumenLama->pluck('link')->map(fn ($link) => strtolower($link))->all());
+                $tautan = array_merge($tautan, $dokumenLama->pluck('link')->map(fn ($link) => TautanBukti::kunci($link))->all());
             } elseif (! $record && $dokumenDipertahankan !== []) {
                 $validator->errors()->add('dokumen_pertahankan', 'Dokumen lama tidak dapat digunakan untuk prestasi baru.');
             }

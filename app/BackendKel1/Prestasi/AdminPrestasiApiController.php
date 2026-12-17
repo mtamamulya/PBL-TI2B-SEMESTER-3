@@ -11,6 +11,7 @@ use App\Models\Prestasi;
 use App\Models\User;
 use App\Support\ApiResponse;
 use App\Support\PrestasiPhotoStorage;
+use App\Support\TautanBukti;
 use App\Support\TingkatPrestasi;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -527,7 +528,7 @@ class AdminPrestasiApiController extends Controller
                     $punyaJenis = filled($dokumen['jenis'] ?? null);
                     if ($punyaTautan && $punyaJenis) {
                         $jumlahDokumenBaru++;
-                        $tautan[] = strtolower($dokumen['url']);
+                        $tautan[] = TautanBukti::kunci($dokumen['url']);
                     }
                     if ($punyaTautan !== $punyaJenis) {
                         $field = $punyaTautan ? "dokumen.$index.jenis" : "dokumen.$index.url";
@@ -554,7 +555,7 @@ class AdminPrestasiApiController extends Controller
                     $validator->errors()->add('dokumen_pertahankan', 'Dokumen yang dipertahankan tidak valid.');
                 }
                 foreach ($buktiDipertahankan as $bukti) {
-                    $tautan[] = strtolower($bukti->link);
+                    $tautan[] = TautanBukti::kunci($bukti->link);
                 }
             } elseif (! $item && $dokumenDipertahankan !== []) {
                 $validator->errors()->add('dokumen_pertahankan', 'Dokumen lama tidak dapat digunakan untuk prestasi baru.');
