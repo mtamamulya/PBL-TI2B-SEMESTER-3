@@ -83,6 +83,14 @@
                             </label>
                             <button class="{{ $tombolSimpan }}">Unggah foto</button>
                         </form>
+                        <form method="POST" action="{{ route('admin.prodi.fasilitas.destroy', $item) }}"
+                            class="mt-4" data-hapus-fasilitas="{{ $item->nama }}">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit" class="rounded-md border border-red-200 px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50">
+                                Hapus fasilitas
+                            </button>
+                        </form>
                     @endif
                 </article>
             @empty
@@ -91,3 +99,19 @@
         </div>
     @endif
 </section>
+
+@if ($bolehUbah)
+    @push('scripts')
+        <script>
+            document.querySelectorAll('form[data-hapus-fasilitas]').forEach((form) => {
+                form.addEventListener('submit', async (event) => {
+                    event.preventDefault();
+                    const pesan = `${form.dataset.hapusFasilitas} beserta seluruh fotonya akan dihapus dari daftar fasilitas.`;
+                    if (await Kel1Dialog.tanya('Hapus fasilitas?', pesan, 'Hapus', 'hapus')) {
+                        form.submit();
+                    }
+                });
+            });
+        </script>
+    @endpush
+@endif

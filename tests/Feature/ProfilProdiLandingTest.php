@@ -41,7 +41,7 @@ class ProfilProdiLandingTest extends TestCase
             ->assertSee('prodi@polines.ac.id')
             ->assertSee('https://wa.me/6281234567890', false)
             ->assertSee('Gedung Baru, Tembalang')
-            ->assertSee('https://instagram.com/trk_polines', false)
+            ->assertSeeInOrder(['Reach us', 'https://instagram.com/trk_polines'], false)
             ->assertDontSee('tiktok.com')
             ->assertDontSee('sekretariat@polines.ac.id');
     }
