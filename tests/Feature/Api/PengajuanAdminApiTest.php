@@ -231,11 +231,12 @@ class PengajuanAdminApiTest extends TestCase
             if ($status === 'draft') {
                 $k->timeline()->delete();
             }
-            if ($status === 'diajukan') {
+            if (in_array($status, ['diajukan', 'direvisi'], true)) {
                 $this->postJson($url, $payload)->assertOk();
+            } else {
+                $this->postJson($url, $payload)->assertStatus(409);
             }
-            $this->postJson($url, $payload)->assertStatus(409);
-            $this->assertSame($status === 'diajukan' ? 1 : 0, $k->timeline()->where('status', 'direview')->count());
+            $this->assertSame(in_array($status, ['diajukan', 'direvisi'], true) ? 1 : 0, $k->timeline()->where('status', 'direview')->count());
         }
     }
 
@@ -285,7 +286,7 @@ class PengajuanAdminApiTest extends TestCase
         $this->actingAs($admin, 'sanctum')
             ->postJson(self::API.'/'.$k->id_kegiatan.'/keputusan', $payload)
             ->assertStatus(409)
-            ->assertJsonPath('message', 'Pengajuan ini sudah diproses.');
+            ->assertJsonPath('message', 'Pengajuan sudah disetujui Kaprodi, keputusan tidak dapat diubah.');
 
         $this->assertDatabaseCount('timeline', 2);
         $this->assertDatabaseHas('timeline', [

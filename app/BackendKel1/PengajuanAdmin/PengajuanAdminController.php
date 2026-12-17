@@ -27,6 +27,8 @@ class PengajuanAdminController extends Controller
 {
     private const STATUS_VALID = ['diajukan', 'direvisi', 'direview', 'ditolak', 'diterima', 'selesai'];
 
+    private const STATUS_TERKUNCI = ['direview', 'diterima', 'selesai'];
+
     public function index(Request $request): JsonResponse
     {
         if ($this->bukanAdmin($request)) {
