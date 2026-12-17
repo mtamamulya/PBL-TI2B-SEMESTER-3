@@ -369,7 +369,7 @@ class MahasiswaPrestasiDriveLinkTest extends TestCase
     public function test_tautan_tidak_valid_ditolak_tanpa_error_server(): void
     {
         $this->actingAs(User::firstOrFail(), 'sanctum');
-        foreach ([['salah'], 'https://1drv.ms/'.str_repeat('x', 2048)] as $url) {
+        foreach ([['salah'], 'https://1drv.ms/'.str_repeat('x', 2048), 'https://nama@1drv.ms/file', 'https://1drv.ms:8443/file'] as $url) {
             $data = $this->dataPrestasi([['url' => $url, 'jenis' => 'Sertifikat']]);
             foreach (['/api/v1/mahasiswa/prestasi', route('mahasiswa.prestasi.simpan')] as $endpoint) {
                 $this->postJson($endpoint, $data)->assertUnprocessable()->assertJsonValidationErrors('dokumen.0.url');

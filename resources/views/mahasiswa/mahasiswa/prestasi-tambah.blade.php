@@ -653,7 +653,7 @@
                         'onedrive.live.com',
                     ].includes(host) || host.endsWith('.sharepoint.com');
 
-                    return url.protocol === 'https:' && domainDiizinkan;
+                    return url.protocol === 'https:' && domainDiizinkan && !url.username && !url.password && !url.port;
                 } catch {
                     return false;
                 }

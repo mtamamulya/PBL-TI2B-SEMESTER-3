@@ -398,24 +398,7 @@ class AdminPrestasiApiController extends Controller
             'dokumen.*' => ['array:url,jenis'],
             'dokumen.*.url' => [
                 'bail', 'nullable', 'string', 'url', 'max:2048',
-                function (string $attribute, mixed $value, \Closure $fail) {
-                    if ($value === null || $value === '') {
-                        return;
-                    }
-
-                    $host = strtolower((string) parse_url($value, PHP_URL_HOST));
-                    $scheme = strtolower((string) parse_url($value, PHP_URL_SCHEME));
-                    $domainDiizinkan = in_array($host, [
-                        'drive.google.com',
-                        'docs.google.com',
-                        '1drv.ms',
-                        'onedrive.live.com',
-                    ], true) || str_ends_with($host, '.sharepoint.com');
-
-                    if ($scheme !== 'https' || ! $domainDiizinkan) {
-                        $fail('Tautan harus berupa tautan berbagi Google Drive atau OneDrive yang aman (https).');
-                    }
-                },
+                TautanBukti::validasi(...),
             ],
             'dokumen.*.jenis' => ['nullable', Rule::in(['Sertifikat', 'Dokumentasi kegiatan'])],
             'dokumen_pertahankan' => ['nullable', 'array', 'max:5'],

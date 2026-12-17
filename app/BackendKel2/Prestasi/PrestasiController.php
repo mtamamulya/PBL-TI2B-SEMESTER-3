@@ -105,14 +105,7 @@ class PrestasiController extends Controller
             'dokumen.*.jenis' => 'required|string|max:100',
             'dokumen.*.url' => [
                 'bail', 'required', 'string', 'url', 'max:2048',
-                function ($attribute, $value, $fail) {
-                    $host = strtolower(parse_url($value, PHP_URL_HOST) ?? '');
-                    $scheme = strtolower(parse_url($value, PHP_URL_SCHEME) ?? '');
-                    $allowed = ['drive.google.com', 'docs.google.com', '1drv.ms', 'onedrive.live.com'];
-                    if ($scheme !== 'https' || (! in_array($host, $allowed) && ! str_ends_with($host, '.sharepoint.com'))) {
-                        $fail('Tautan harus berasal dari Google Drive atau OneDrive.');
-                    }
-                },
+                TautanBukti::validasi(...),
             ],
         ]);
 
@@ -223,17 +216,7 @@ class PrestasiController extends Controller
             'dokumen.*.jenis' => 'required|string|max:100',
             'dokumen.*.url' => [
                 'bail', 'required', 'string', 'url', 'max:2048',
-                function ($attribute, $value, $fail) {
-                    if (! $value) {
-                        return;
-                    }
-                    $host = strtolower(parse_url($value, PHP_URL_HOST) ?? '');
-                    $scheme = strtolower(parse_url($value, PHP_URL_SCHEME) ?? '');
-                    $allowed = ['drive.google.com', 'docs.google.com', '1drv.ms', 'onedrive.live.com'];
-                    if ($scheme !== 'https' || (! in_array($host, $allowed) && ! str_ends_with($host, '.sharepoint.com'))) {
-                        $fail('Tautan harus berasal dari Google Drive atau OneDrive.');
-                    }
-                },
+                TautanBukti::validasi(...),
             ],
             'dokumen_pertahankan' => 'nullable|array|max:5',
             'dokumen_pertahankan.*' => 'integer|distinct',
