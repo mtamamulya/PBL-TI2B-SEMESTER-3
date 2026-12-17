@@ -3,18 +3,6 @@
 @section('title', 'Pengajuan Mahasiswa')
 
 @php
-    // DATA TIRUAN. Nanti diganti data dari controller / database oleh tim backend.
-    // status: Diajukan | Direview | Direvisi | Ditolak | Diterima | Selesai
-    $daftar = [
-        ['judul' => 'Volunteer Bakti Sosial',      'oleh' => 'Fajar Nugroho',   'nim' => null,       'kategori' => 'Pengabdian', 'tanggal' => '6 Oktober 2026',    'status' => 'Diajukan', 'catatan' => null],
-        ['judul' => 'Lomba KMIPN 2026',            'oleh' => 'Mukhlis Pratama', 'nim' => '43325121', 'kategori' => 'Lomba',      'tanggal' => '1 September 2026',  'status' => 'Direview', 'catatan' => null],
-        ['judul' => 'Kunjungan Industri Bandung',  'oleh' => 'Dimas Pratama',   'nim' => null,       'kategori' => 'Pengabdian', 'tanggal' => '20 Agustus 2026',   'status' => 'Direvisi', 'catatan' => 'Lengkapi surat izin dan jadwal kegiatan.'],
-        ['judul' => 'Lomba Desain Poster',         'oleh' => 'Eka Putri',       'nim' => null,       'kategori' => 'Pengabdian', 'tanggal' => '5 Agustus 2026',    'status' => 'Ditolak',  'catatan' => 'Lomba tidak termasuk daftar kegiatan yang diakui program studi.'],
-        ['judul' => 'Magang Industri',             'oleh' => 'Citra Lestari',   'nim' => null,       'kategori' => 'Pengabdian', 'tanggal' => '15 Januari 2026',   'status' => 'Diterima', 'catatan' => null],
-        ['judul' => 'Magang MSIB',                 'oleh' => 'Gita Maharani',   'nim' => null,       'kategori' => 'Pengabdian', 'tanggal' => '10 Februari 2026',  'status' => 'Selesai',  'catatan' => null],
-    ];
-    $dosenPembimbing = 'Kuwat Santoso'; // nanti diganti nama dosen yang login
-
     // Status => keadaan 4 langkah (Diajukan, Direview, Keputusan, Selesai).
     // d = sudah lewat (centang biru), a = sedang berjalan, m = belum, h = selesai hijau
     $alur = [
@@ -32,9 +20,6 @@
         $k['label3']  = $a['label3'];
         return $k;
     }, $daftar);
-    // id tetap (1, 2, 3, ...) supaya tombol Tinjau tidak berubah saat daftar difilter oleh tab atau pencarian.
-    foreach ($daftar as $n => &$d) { $d['id'] = $n + 1; }
-    unset($d);
 @endphp
 
 @section('content')
@@ -63,9 +48,9 @@
 
         {{-- Pencarian --}}
         <div class="relative">
-            <label for="q" class="sr-only">Cari kegiatan atau nama dosen</label>
+            <label for="q" class="sr-only">Cari kegiatan atau nama mahasiswa</label>
             <svg class="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/></svg>
-            <input id="q" type="search" x-model="cari" placeholder="Cari kegiatan atau nama dosen..."
+            <input id="q" type="search" x-model="cari" placeholder="Cari kegiatan atau nama mahasiswa..."
                    class="h-10 w-full rounded-lg border border-gray-200 bg-white pr-3 pl-10 text-[15px] placeholder:text-gray-400">
         </div>
 
@@ -155,7 +140,7 @@
                 const q = this.cari.trim().toLowerCase();
                 return this.daftar.filter(k =>
                     (this.aktif === 'Semua' || k.status === this.aktif) &&
-                    (q === '' || k.judul.toLowerCase().includes(q) || k.oleh.toLowerCase().includes(q) || this.dosen.toLowerCase().includes(q))
+                    (q === '' || k.judul.toLowerCase().includes(q) || k.oleh.toLowerCase().includes(q) || String(k.nim || '').includes(q))
                 );
             },
 

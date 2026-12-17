@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\BackendKel1\PengajuanKaprodi\SuratHasilService;
 use App\BackendKel2\PengajuanMahasiswa\PengajuanMahasiswaController;
 use App\BackendKel3\Pengajuan\AlurPengajuan;
 use App\Models\JenisDokumen;
@@ -2581,6 +2582,18 @@ class PengajuanController extends Controller
         }
     }
 
+    private function arsipSurat(int $id)
+    {
+        $pdf = app(SuratHasilService::class)->ambilPdf($id);
+        abort_unless($pdf !== null, 404, 'Arsip surat tidak tersedia. Hubungi admin untuk memulihkan PDF asli.');
+
+        return response($pdf, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="Surat-'.$id.'.pdf"',
+            'Cache-Control' => 'private, no-store',
+        ]);
+    }
+
     public function surat(int $id)
     {
         if ($this->canUseExternalApi()) {
@@ -2602,7 +2615,9 @@ class PengajuanController extends Controller
                     );
 
                     $student = $apiData['student'] ?? $this->studentProfile();
-                    $snap = app(SuratPersetujuanStore::class)->find((string) $id);
+                    if (app(SuratPersetujuanStore::class)->find((string) $id) !== null) {
+                        return $this->arsipSurat($id);
+                    }
 
                     $isianMap = [];
                     foreach ($apiData['detail'] ?? [] as $row) {
@@ -2657,7 +2672,6 @@ class PengajuanController extends Controller
                     ];
 
                     $isiSurat = nl2br(e(str_replace(array_keys($pemetaan), array_values($pemetaan), $template)));
-                    $ttdUrl = $snap !== null ? route('pengajuan.surat.ttd', $id) : null;
 
                     $peserta = collect($apiData['anggota'] ?? [])
                         ->map(fn (array $a) => [$a['nama'] ?? $a['email'] ?? '-', ucfirst((string) ($a['peran'] ?? 'Anggota'))])
@@ -2675,9 +2689,9 @@ class PengajuanController extends Controller
                         'nomorSurat' => $nomorSurat,
                         'tanggalSurat' => $tanggalSurat,
                         'isiSurat' => $isiSurat,
-                        'namaKaprodi' => $snap['kaprodi']['nama'] ?? 'Ketua Program Studi',
-                        'nipKaprodi' => $snap['kaprodi']['nip'] ?? '-',
-                        'ttdUrl' => $ttdUrl,
+                        'namaKaprodi' => 'Ketua Program Studi',
+                        'nipKaprodi' => '-',
+                        'ttdUrl' => null,
                         'adaLampiran' => (bool) ($apiData['lampiran_peserta'] ?? false),
                         'peserta' => $peserta,
                         'lampiranDokumen' => $lampiranDokumen,
@@ -2713,7 +2727,9 @@ class PengajuanController extends Controller
         );
 
         $student = $this->studentProfile($kegiatan->user);
-        $snap = app(SuratPersetujuanStore::class)->find((string) $id);
+        if (app(SuratPersetujuanStore::class)->find((string) $id) !== null) {
+            return $this->arsipSurat($id);
+        }
 
         $detailRows = DB::table('detail_kegiatan')
             ->join('isian_kategori', 'detail_kegiatan.id_isian_kategori', '=', 'isian_kategori.id_isian_kategori')
@@ -2774,10 +2790,6 @@ class PengajuanController extends Controller
 
         $isiSurat = nl2br(e(str_replace(array_keys($pemetaan), array_values($pemetaan), $template)));
 
-        $ttdUrl = $snap !== null
-            ? route('pengajuan.surat.ttd', $id)
-            : null;
-
         $peserta = [];
         if (Schema::hasTable('anggota_kegiatan')) {
             $peserta = DB::table('anggota_kegiatan')
@@ -2809,9 +2821,9 @@ class PengajuanController extends Controller
             'nomorSurat' => $nomorSurat,
             'tanggalSurat' => $tanggalSurat,
             'isiSurat' => $isiSurat,
-            'namaKaprodi' => $snap['kaprodi']['nama'] ?? 'Ketua Program Studi',
-            'nipKaprodi' => $snap['kaprodi']['nip'] ?? '-',
-            'ttdUrl' => $ttdUrl,
+            'namaKaprodi' => 'Ketua Program Studi',
+            'nipKaprodi' => '-',
+            'ttdUrl' => null,
             'adaLampiran' => (bool) ($kegiatan->lampiran_peserta ?? false),
             'peserta' => $peserta,
             'lampiranDokumen' => $lampiranDokumen,

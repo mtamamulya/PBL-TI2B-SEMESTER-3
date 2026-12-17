@@ -233,18 +233,29 @@
                         </div>
                     @else
                         <div class="flex flex-col gap-3">
-                            <button type="submit" name="aksi" value="setujui"
-                                    class="rounded-md border border-[#2277FF] px-4 py-2 text-lg font-medium text-[#2277FF] shadow-[0_1px_2px_rgba(0,0,0,0.12)] hover:bg-[#EEF4FF]">
-                                Setujui
-                            </button>
-                            <button type="submit" name="aksi" value="revisi"
-                                    class="rounded-md border border-[#FAD4A8] px-4 py-2 text-lg font-medium text-[#F80] shadow-[0_1px_2px_rgba(0,0,0,0.12)] hover:bg-[#FFF6EC]">
-                                Minta revisi
-                            </button>
-                            <button type="submit" name="aksi" value="tolak"
-                                    class="rounded-md border border-[#FAA8A8] px-4 py-2 text-lg font-medium text-[#F00] shadow-[0_1px_2px_rgba(0,0,0,0.12)] hover:bg-[#FFF0F0]">
-                                Tolak
-                            </button>
+                            @if (empty($aksiAdmin))
+                                <p class="text-sm text-gray-600">Pengajuan ini sudah diproses.</p>
+                            @elseif (!in_array('setujui', $aksiAdmin, true))
+                                <p class="text-sm text-gray-600">Menunggu pengaju mengirim ulang hasil revisi.</p>
+                            @endif
+                            @if (in_array('setujui', $aksiAdmin, true))
+                                <button type="submit" name="aksi" value="setujui"
+                                        class="rounded-md border border-[#2277FF] px-4 py-2 text-lg font-medium text-[#2277FF] shadow-[0_1px_2px_rgba(0,0,0,0.12)] hover:bg-[#EEF4FF]">
+                                    Setujui
+                                </button>
+                            @endif
+                            @if (in_array('revisi', $aksiAdmin, true))
+                                <button type="submit" name="aksi" value="revisi"
+                                        class="rounded-md border border-[#FAD4A8] px-4 py-2 text-lg font-medium text-[#F80] shadow-[0_1px_2px_rgba(0,0,0,0.12)] hover:bg-[#FFF6EC]">
+                                    Minta revisi
+                                </button>
+                            @endif
+                            @if (in_array('tolak', $aksiAdmin, true))
+                                <button type="submit" name="aksi" value="tolak"
+                                        class="rounded-md border border-[#FAA8A8] px-4 py-2 text-lg font-medium text-[#F00] shadow-[0_1px_2px_rgba(0,0,0,0.12)] hover:bg-[#FFF0F0]">
+                                    Tolak
+                                </button>
+                            @endif
                         </div>
                     @endif
                 </form>

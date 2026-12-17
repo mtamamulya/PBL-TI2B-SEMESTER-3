@@ -13,6 +13,7 @@ use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Throwable;
 
 /**
@@ -138,6 +139,14 @@ class PengajuanKaprodiController extends Controller
                 : now();
 
             if ($data['aksi'] === 'setujui') {
+                $template = $k->kategori()->lockForUpdate()->value('isi_surat');
+                $teks = html_entity_decode(strip_tags((string) $template), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                if (! preg_match('/[^\s\p{Z}\p{Cf}]/u', $teks)) {
+                    throw ValidationException::withMessages([
+                        'aksi' => 'Lengkapi template surat kategori sebelum menyetujui pengajuan.',
+                    ]);
+                }
+
                 $timeline = new Timeline;
                 $timeline->forceFill([
                     'id_kegiatan' => $k->id_kegiatan,

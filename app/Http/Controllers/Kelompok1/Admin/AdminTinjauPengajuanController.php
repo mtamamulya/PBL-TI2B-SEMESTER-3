@@ -65,6 +65,7 @@ class AdminTinjauPengajuanController extends Controller
             'judul' => $p['nama_kegiatan'] ?? '-',
             'status' => $status,
             'keputusanTerkunci' => in_array($statusMentah, self::STATUS_TERKUNCI, true),
+            'aksiAdmin' => $p['aksi_admin'] ?? (in_array($statusMentah, ['diajukan', 'direvisi'], true) ? ['setujui', 'revisi', 'tolak'] : []),
             'info' => SuratPersetujuan::infoTampil($info),
             'anggota' => $anggota,
             'dokumen' => $dokumen,
@@ -97,41 +98,41 @@ class AdminTinjauPengajuanController extends Controller
         ]);
 
         try {
-          // Konversi indeks checkbox [0, 1, ...] dari form Blade menjadi id_dokumen asli dari API
-          $lampiranIds = [];
-          if ($data['aksi'] === 'setujui' && ! empty($data['lampiran'])) {
-              $detail = $this->apiGet("/admin/pengajuan/{$id}")['data'] ?? [];
-              $daftarDokumen = $detail['dokumen'] ?? [];
+            // Konversi indeks checkbox [0, 1, ...] dari form Blade menjadi id_dokumen asli dari API
+            $lampiranIds = [];
+            if ($data['aksi'] === 'setujui' && ! empty($data['lampiran'])) {
+                $detail = $this->apiGet("/admin/pengajuan/{$id}")['data'] ?? [];
+                $daftarDokumen = $detail['dokumen'] ?? [];
 
-              foreach (array_unique(array_map('intval', $data['lampiran'])) as $idx) {
-                  if (isset($daftarDokumen[$idx]['id_dokumen'])) {
-                      $lampiranIds[] = (int) $daftarDokumen[$idx]['id_dokumen'];
-                  }
-              }
-          }
+                foreach (array_unique(array_map('intval', $data['lampiran'])) as $idx) {
+                    if (isset($daftarDokumen[$idx]['id_dokumen'])) {
+                        $lampiranIds[] = (int) $daftarDokumen[$idx]['id_dokumen'];
+                    }
+                }
+            }
 
-          $payload = [
-              'aksi' => $data['aksi'],
-              'nomor_sk' => $data['aksi'] === 'setujui' ? trim((string) $data['nomor_surat']) : null,
-              'tanggal_sk' => $data['aksi'] === 'setujui' ? now()->toDateString() : null,
-              'catatan_revisi' => $data['aksi'] !== 'setujui' ? trim((string) $data['catatan']) : null,
-              'lampiran' => $lampiranIds,
-          ];
+            $payload = [
+                'aksi' => $data['aksi'],
+                'nomor_sk' => $data['aksi'] === 'setujui' ? trim((string) $data['nomor_surat']) : null,
+                'tanggal_sk' => $data['aksi'] === 'setujui' ? now()->toDateString() : null,
+                'catatan_revisi' => $data['aksi'] !== 'setujui' ? trim((string) $data['catatan']) : null,
+                'lampiran' => $lampiranIds,
+            ];
 
-          $respons = $this->apiPost("/admin/pengajuan/{$id}/keputusan", $payload);
-      } catch (ApiException $e) {
-          if ($e->getStatusCode() === 409) {
-              return redirect()
-                  ->route('admin.pengajuan.show', $id)
-                  ->with('error', $e->getMessage());
-          }
+            $respons = $this->apiPost("/admin/pengajuan/{$id}/keputusan", $payload);
+        } catch (ApiException $e) {
+            if ($e->getStatusCode() === 409) {
+                return redirect()
+                    ->route('admin.pengajuan.show', $id)
+                    ->with('error', $e->getMessage());
+            }
 
-          throw $e;
-      }
+            throw $e;
+        }
 
-      return redirect()
-          ->route('admin.pengajuan.show', $id)
-          ->with('success', $respons['message'] ?? 'Keputusan pengajuan berhasil disimpan.');
+        return redirect()
+            ->route('admin.pengajuan.show', $id)
+            ->with('success', $respons['message'] ?? 'Keputusan pengajuan berhasil disimpan.');
     }
 
     private function susunAnggota(array $p): array

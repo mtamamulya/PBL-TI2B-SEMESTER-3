@@ -3208,8 +3208,9 @@ paths:
         dan meneruskan pengajuan kepada Kaprodi.
         Aksi revisi mengubah status menjadi direvisi.
         Aksi tolak mengubah status menjadi ditolak.
-        Pengajuan berstatus diterima atau selesai tidak dapat
-        diubah keputusannya melalui endpoint ini.
+        Admin dapat memproses pengajuan baru dan revisi dari Kaprodi.
+        Revisi dari Admin hanya dapat ditolak sampai pengaju mengirim ulang.
+        Status lainnya tidak menerima keputusan. Detail memuat daftar aksi_admin yang tersedia.
         Setiap keputusan mencatat riwayat status dan pelakunya.
         Persetujuan Admin bukan persetujuan akhir Kaprodi.
       security:
@@ -3254,7 +3255,7 @@ paths:
         '404':
           $ref: '#/components/responses/TidakDitemukan'
         '409':
-          description: Pengajuan berstatus diterima atau selesai.
+          description: Keputusan tidak tersedia untuk status terkini atau sudah diproses.
           content:
             application/json:
               schema:
@@ -3352,8 +3353,8 @@ paths:
         Saat disetujui, identitas penandatangan dan tanda tangan disimpan untuk surat tersebut.
         Perubahan profil berikutnya tidak mengganti identitas pada surat yang sudah disetujui.
         Tautan PDF menggunakan jalur web `/surat-hasil/{id_dokumen}` dengan ID dokumen surat.
-        Jika PDF lokal tidak tersedia, sistem dapat membuat ulang PDF dari data surat dan tanda tangan tersimpan.
-        Persetujuan gagal dengan 422 jika tanda tangan belum tersedia (`tanda_tangan`)
+        PDF final dan checksum disimpan di database. PDF lama memakai arsip privat asli.
+        Persetujuan gagal dengan 422 jika template kosong (`aksi`), tanda tangan belum tersedia (`tanda_tangan`)
         atau nama dan NIP Ketua Prodi belum lengkap di Profil Prodi (`nama_kaprodi`).
         Aksi revisi mengubah status menjadi direvisi.
         Aksi tolak mengubah status menjadi ditolak.
