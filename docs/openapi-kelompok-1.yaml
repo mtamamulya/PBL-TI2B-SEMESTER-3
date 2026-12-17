@@ -5634,7 +5634,7 @@ components:
 
     KegiatanDinamisDasar:
       type: object
-      required: [id_kategori, nama_kegiatan]
+      required: [id_kategori]
       not:
         anyOf:
           - required: [anggota]
@@ -5646,7 +5646,10 @@ components:
             - {type: integer, enum: [1]}
             - {type: boolean, enum: [true]}
         id_kategori: {type: integer, example: 7}
-        nama_kegiatan: {type: string, maxLength: 255}
+        nama_kegiatan:
+          type: string
+          maxLength: 255
+          description: Opsional untuk klien lama. Nama diambil dari isian nama atau judul kategori, lalu nilai ini, lalu nama kategori.
         anggota_tim:
           type: array
           description: Peserta tambahan untuk Tim. Gunakan format peserta yang diizinkan oleh jenis kegiatan.

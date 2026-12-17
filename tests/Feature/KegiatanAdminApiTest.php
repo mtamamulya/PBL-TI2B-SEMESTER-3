@@ -216,6 +216,27 @@ class KegiatanAdminApiTest extends TestCase
         $this->getJson('/api/v1/admin/kegiatan?jenis=prodi')->assertJsonCount(1, 'data');
     }
 
+    #[TestWith([1, 'Nama Kegiatan'])]
+    #[TestWith([2, 'nama_kegiatan'])]
+    public function test_nama_kegiatan_dari_jawaban_kategori(int $role, string $label): void
+    {
+        $this->masuk($role);
+        $payload = ['isian_dinamis' => 1, 'id_kategori' => $this->kategori];
+        $url = '/api/v1/admin/kegiatan';
+        $id = $this->postJson($url, $payload)->assertCreated()->json('data.id');
+        $this->assertDatabaseHas('kegiatan', ['id_kegiatan' => $id, 'nama_kegiatan' => 'Kategori Uji']);
+
+        $field = DB::table('isian_kategori')->insertGetId([
+            'id_kategori' => $this->kategori, 'input' => $label, 'jenis_input' => 'teks',
+            'aturan' => 'NOT NULL', 'jumlah_isian' => 1,
+        ]);
+        $this->postJson($url, $payload)->assertJsonValidationErrors("detail.$field");
+        $payload['detail'] = [$field => ['Kuliah Tamu Robotika']];
+        $id = $this->postJson($url, $payload)->assertCreated()->json('data.id');
+        $this->assertDatabaseHas('kegiatan', ['id_kegiatan' => $id, 'nama_kegiatan' => 'Kuliah Tamu Robotika']);
+        $this->assertDatabaseHas('detail_kegiatan', ['id_kegiatan' => $id, 'id_isian_kategori' => $field, 'isian' => 'Kuliah Tamu Robotika']);
+    }
+
     public function test_tambah_dinamis_memeriksa_master_terbaru_dan_menyimpan_jawaban_berulang(): void
     {
         $lokasi = DB::table('isian_kategori')->insertGetId([
