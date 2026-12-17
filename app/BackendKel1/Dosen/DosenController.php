@@ -3,12 +3,14 @@
 namespace App\BackendKel1\Dosen;
 
 use App\Http\Controllers\Controller;
+use App\Repositories\DosenDbStore;
 use App\Repositories\DosenStore;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class DosenController extends Controller
 {
@@ -98,6 +100,7 @@ class DosenController extends Controller
                     'status' => $row['status'],
                     'status_akun' => $row['status_akun'],
                     'foto' => ! empty($row['foto']) ? Storage::disk('public')->url($row['foto']) : null,
+                    'foto_publik' => DosenDbStore::urlFotoPublik($row['foto_publik'] ?? null),
                 ],
                 'riwayat' => $riwayat,
                 'aktivitas' => $this->aktivitas($row),
@@ -126,6 +129,7 @@ class DosenController extends Controller
             'role' => ['required', Rule::in(array_keys(DosenStore::ROLE))],
             'password' => ['required', 'string', 'min:8'],
             'foto' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'foto_publik' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'pangkat' => ['required', Rule::in($this->store->opsiPangkat())],
             'golongan' => ['required', Rule::in($this->store->opsiGolongan())],
             'nomor_sk' => ['required', 'string', 'max:100'],
@@ -141,6 +145,9 @@ class DosenController extends Controller
             'foto.image' => 'File harus berupa gambar.',
             'foto.mimes' => 'Foto harus JPG, PNG, atau WebP.',
             'foto.max' => 'Ukuran foto maksimal 2 MB.',
+            'foto_publik.image' => 'File foto publik harus berupa gambar.',
+            'foto_publik.mimes' => 'Foto publik harus JPG, PNG, atau WebP.',
+            'foto_publik.max' => 'Ukuran foto publik maksimal 2 MB.',
             'pangkat.required' => 'Pangkat wajib dipilih.',
             'golongan.required' => 'Golongan wajib dipilih.',
             'nomor_sk.required' => 'Nomor SK wajib diisi.',
@@ -153,6 +160,12 @@ class DosenController extends Controller
             $fotoPath = $request->file('foto')->store('foto-dosen', 'public');
         }
 
+        $fotoPublikPath = null;
+        if ($request->hasFile('foto_publik')) {
+            $this->pastikanFotoPublikDidukung();
+            $fotoPublikPath = $request->file('foto_publik')->store('foto-dosen-publik', 'public');
+        }
+
         $row = $this->store->create([
             'nama' => $data['nama_lengkap'],
             'nip' => $data['nip'],
@@ -161,6 +174,7 @@ class DosenController extends Controller
             'role' => $data['role'],
             'password' => $data['password'],
             'foto' => $fotoPath,
+            'foto_publik' => $fotoPublikPath,
             'pangkat' => $data['pangkat'],
             'golongan' => $data['golongan'],
             'sk' => $data['nomor_sk'],
@@ -220,6 +234,7 @@ class DosenController extends Controller
             'status_akun' => [$isAdmin ? 'required' : 'nullable', Rule::in(['aktif', 'nonaktif'])],
             'password' => ['nullable', 'string', 'min:8'],
             'foto' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'foto_publik' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'pangkat' => ['nullable', 'required_with:golongan,nomor_sk,tanggal_sk', Rule::in($this->store->opsiPangkat())],
             'golongan' => ['nullable', 'required_with:pangkat,nomor_sk,tanggal_sk', Rule::in($this->store->opsiGolongan())],
             'nomor_sk' => ['nullable', 'required_with:pangkat,golongan,tanggal_sk', 'string', 'max:100'],
@@ -234,6 +249,9 @@ class DosenController extends Controller
             'foto.image' => 'File harus berupa gambar.',
             'foto.mimes' => 'Foto harus JPG, PNG, atau WebP.',
             'foto.max' => 'Ukuran foto maksimal 2 MB.',
+            'foto_publik.image' => 'File foto publik harus berupa gambar.',
+            'foto_publik.mimes' => 'Foto publik harus JPG, PNG, atau WebP.',
+            'foto_publik.max' => 'Ukuran foto publik maksimal 2 MB.',
             'pangkat.required_with' => 'Pangkat wajib diisi bila menambah riwayat.',
             'golongan.required_with' => 'Golongan wajib diisi bila menambah riwayat.',
             'nomor_sk.required_with' => 'Nomor SK wajib diisi bila menambah riwayat.',
@@ -258,6 +276,16 @@ class DosenController extends Controller
             }
         }
 
+        // Foto publik (tampil di landing page) hanya boleh diatur admin; dosen pemilik akun tidak bisa mengubahnya.
+        $fotoPublikPath = null;
+        if ($isAdmin && $request->hasFile('foto_publik')) {
+            $this->pastikanFotoPublikDidukung();
+            $fotoPublikPath = $request->file('foto_publik')->store('foto-dosen-publik', 'public');
+            if (! empty($lama['foto_publik'])) {
+                Storage::disk('public')->delete($lama['foto_publik']);
+            }
+        }
+
         $updated = $this->store->update($id, [
             'nama' => $data['nama_lengkap'],
             'nip' => $data['nip'],
@@ -267,6 +295,7 @@ class DosenController extends Controller
             'status_akun' => $isAdmin ? $data['status_akun'] : $lama['status_akun'],
             'password' => $data['password'] ?? null,
             'foto' => $fotoPath,
+            'foto_publik' => $fotoPublikPath,
         ], $riwayatBaru);
 
         return response()->json([
@@ -274,6 +303,16 @@ class DosenController extends Controller
             'message' => 'Perubahan data dosen berhasil disimpan.',
             'data' => $updated ?? $this->store->find($id),
         ], 200);
+    }
+
+    /** Tolak unggahan foto publik bila migrasi kolom dosen.foto_publik belum dijalankan (agar file tidak yatim). */
+    private function pastikanFotoPublikDidukung(): void
+    {
+        if ($this->store instanceof DosenDbStore && ! DosenDbStore::adaKolomFotoPublik()) {
+            throw ValidationException::withMessages([
+                'foto_publik' => 'Fitur foto publik belum aktif. Jalankan migrasi database terlebih dahulu.',
+            ]);
+        }
     }
 
     private function aktivitas(array $row): array
