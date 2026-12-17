@@ -136,6 +136,8 @@ class BeritaController extends Controller
                 'isi_berita' => $berita->isi_berita,
                 'status' => $berita->status,
                 'sampul' => $berita->sampul,
+                'sampul_url' => $berita->sampul_url,
+                'id_prestasi' => $berita->id_prestasi,
                 'catatan_revisi' => $berita->catatan_revisi,
                 'created_at' => $berita->created_at,
                 'id_kegiatan' => $berita->id_kegiatan,

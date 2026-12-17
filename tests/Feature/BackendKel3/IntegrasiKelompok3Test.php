@@ -713,7 +713,8 @@ class IntegrasiKelompok3Test extends TestCase
         $this->post($url, ['_method' => 'PATCH', 'foto' => UploadedFile::fake()->createWithContent('sampul.png', $png)],
             ['Accept' => 'application/json'])->assertOk();
         $sampul = route('berita.sampul', ['berita' => $id], false);
-        $this->getJson($url)->assertOk()->assertJsonPath('data.sampul_url', $sampul);
+        $this->getJson($url)->assertOk()->assertJsonPath('data.sampul_url', $sampul)
+            ->assertJsonPath('data.id_prestasi', $prestasi->getKey());
         $this->get($sampul)->assertOk()->assertContent($png);
         $this->get("/berita/$id/edit")->assertOk()->assertSee("formBerita($id)", false)
             ->assertSee('Ganti sampul')->assertSee('Batalkan pilihan');

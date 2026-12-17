@@ -7,6 +7,5 @@
     <p class="text-2xl text-gray-400">Dashboard / Pengajuan / Berita / Edit</p>
 </div>
 
-{{-- Form akan otomatis fetch data berdasarkan $id yang dilempar ke sini --}}
-@include('dosen.berita._form', ['awal' => [], 'id' => $id])
+@include('dosen.berita._form', ['idBerita' => (int) $id])
 @endsection
