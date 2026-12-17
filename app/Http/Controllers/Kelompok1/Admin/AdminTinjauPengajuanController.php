@@ -23,8 +23,16 @@ class AdminTinjauPengajuanController extends Controller
 
     public function show(string $id)
     {
-        $hasil = $this->apiGet("/admin/pengajuan/{$id}");
-        $p = $hasil['data'] ?? [];
+        try {
+            $p = $this->apiGet("/admin/pengajuan/{$id}")['data'] ?? [];
+        } catch (ApiException $e) {
+            if (in_array($e->getStatusCode(), [401, 403, 404], true)) {
+                throw $e;
+            }
+
+            return redirect()->route('admin.pengajuan')
+                ->with('error', 'Detail pengajuan gagal dimuat. Silakan buka kembali pengajuan.');
+        }
 
         $statusMentah = (string) ($p['status'] ?? 'diajukan');
         $status = $this->labelStatus($statusMentah);
@@ -125,6 +133,11 @@ class AdminTinjauPengajuanController extends Controller
                 return redirect()
                     ->route('admin.pengajuan.show', $id)
                     ->with('error', $e->getMessage());
+            }
+
+            if ($e->getStatusCode() >= 500) {
+                return redirect()->route('admin.pengajuan.show', $id)
+                    ->with('error', 'Keputusan belum dapat dipastikan. Periksa status pengajuan sebelum mencoba lagi.');
             }
 
             throw $e;

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Kelompok1\AdminKaprodi;
 
+use App\Support\ApiException;
 use App\Support\PanggilApiWeb;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -18,12 +19,20 @@ trait DaftarPengajuan
 
         // Filter dan pencarian DataTables bekerja pada seluruh daftar yang boleh dilihat peran ini.
         do {
-            $hasil = $this->apiGet("/{$peran}/pengajuan", [
-                'status' => 'semua',
-                'per_page' => 100,
-                'page' => $page,
-                ...($sorot ? ['sorot' => $sorot] : []),
-            ]);
+            try {
+                $hasil = $this->apiGet("/{$peran}/pengajuan", [
+                    'status' => 'semua',
+                    'per_page' => 100,
+                    'page' => $page,
+                    ...($sorot ? ['sorot' => $sorot] : []),
+                ]);
+            } catch (ApiException $e) {
+                if (in_array($e->getStatusCode(), [401, 403], true)) {
+                    throw $e;
+                }
+
+                return ['rows' => [], 'sorot' => $sorot, 'apiError' => true];
+            }
             foreach ($hasil['data'] ?? [] as $item) {
                 $rows[$item['id_kegiatan']] = $this->bentukBaris($item);
             }

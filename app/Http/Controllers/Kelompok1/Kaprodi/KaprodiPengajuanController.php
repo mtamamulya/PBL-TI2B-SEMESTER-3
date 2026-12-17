@@ -33,7 +33,16 @@ class KaprodiPengajuanController extends Controller
     /** Detail + pratinjau surat + tombol tanda tangan */
     public function show(string $id)
     {
-        $p = $this->apiGet("/kaprodi/pengajuan/{$id}")['data'] ?? [];
+        try {
+            $p = $this->apiGet("/kaprodi/pengajuan/{$id}")['data'] ?? [];
+        } catch (ApiException $e) {
+            if (in_array($e->getStatusCode(), [401, 403, 404], true)) {
+                throw $e;
+            }
+
+            return redirect()->route('kaprodi.pengajuan')
+                ->with('error', 'Detail pengajuan gagal dimuat. Silakan buka kembali pengajuan.');
+        }
         $snap = $this->surat->find($id);
 
         $status = $this->labelStatus($p['status'] ?? 'direview');
@@ -108,36 +117,39 @@ class KaprodiPengajuanController extends Controller
             'catatan.max' => 'Catatan maksimal 1000 karakter.',
         ]);
 
-        if ($data['aksi'] === 'setujui') {
-            try {
-                $respons = $this->apiPost("/kaprodi/pengajuan/{$id}/keputusan", [
-                    'aksi' => 'setujui',
-                ]);
-            } catch (ApiException $e) {
-                if ($e->getStatusCode() < 500) {
-                    throw $e;
-                }
-
-                return redirect()->route('kaprodi.pengajuan.show', $id)->withErrors([
-                    'aksi' => $e->errors['aksi'][0] ?? 'Status persetujuan belum dapat dipastikan. Periksa status pengajuan sebelum mencoba lagi.',
-                ]);
-            }
-
-            return redirect()
-                ->route('kaprodi.pengajuan.show', $id)
-                ->with('success', $respons['message'] ?? 'Surat berhasil ditandatangani dan pengajuan disetujui.');
+        $setujui = $data['aksi'] === 'setujui';
+        $payload = ['aksi' => $data['aksi']];
+        if (! $setujui) {
+            $payload['catatan_revisi'] = trim((string) $data['catatan']);
         }
 
-        $respons = $this->apiPost("/kaprodi/pengajuan/{$id}/keputusan", [
-            'aksi' => $data['aksi'],
-            'catatan_revisi' => trim((string) ($data['catatan'] ?? '')),
-        ]);
+        try {
+            $respons = $this->apiPost("/kaprodi/pengajuan/{$id}/keputusan", $payload);
+        } catch (ApiException $e) {
+            if ($e->getStatusCode() === 409) {
+                return redirect()->route('kaprodi.pengajuan.show', $id)
+                    ->with('error', $e->getMessage());
+            }
+            if ($e->getStatusCode() < 500) {
+                throw $e;
+            }
 
-        $this->surat->delete($id);
+            $pesan = 'Keputusan belum dapat dipastikan. Periksa status pengajuan sebelum mencoba lagi.';
+
+            return redirect()->route('kaprodi.pengajuan.show', $id)->withErrors([
+                'aksi' => $e->errors['aksi'][0] ?? $pesan,
+            ]);
+        }
+
+        if (! $setujui) {
+            $this->surat->delete($id);
+        }
+
+        $pesan = $setujui ? 'Surat berhasil ditandatangani dan pengajuan disetujui.' : 'Keputusan Kaprodi berhasil disimpan.';
 
         return redirect()
             ->route('kaprodi.pengajuan.show', $id)
-            ->with('success', $respons['message'] ?? 'Keputusan Kaprodi berhasil disimpan.');
+            ->with('success', $respons['message'] ?? $pesan);
     }
 
     /** Gambar tanda tangan pada surat yang SUDAH ditandatangani */

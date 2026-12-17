@@ -116,6 +116,8 @@
         <x-admin.breadcrumb :items="[['Dashboard', 'admin.dashboard'], ['Pengajuan Kegiatan']]" />
     </div>
 
+    @include('admin-kaprodi.galat-kegiatan', ['daftar' => 'Daftar pengajuan'])
+
     @if (session('success'))
         <div class="rounded-md border border-[#D6EDB5] bg-[#E6F3D3] px-4 py-3 text-sm text-[#4C7D08]" role="status" data-success-banner>{{ session('success') }}</div>
     @endif
@@ -270,8 +272,8 @@
         layout: { topStart: null, topEnd: null, bottomStart: null, bottomEnd: null, bottom: 'paging' },
         pagingType: 'simple_numbers',
         language: {
-            emptyTable: 'Tidak ada kegiatan.',
-            zeroRecords: 'Tidak ada kegiatan.',
+            emptyTable: @js(empty($apiError) ? 'Tidak ada kegiatan.' : 'Daftar pengajuan gagal dimuat.'),
+            zeroRecords: @js(empty($apiError) ? 'Tidak ada kegiatan.' : 'Daftar pengajuan gagal dimuat.'),
             paginate: { previous: 'Sebelumnya', next: 'Berikutnya' }
         }
     });
