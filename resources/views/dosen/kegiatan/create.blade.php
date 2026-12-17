@@ -117,7 +117,14 @@
                 @include('dosen.kegiatan._detail-kategori')
 
                 <template x-for="f in isianAdminTampil" :key="f.id_isian_kategori">
-                    <div class="flex flex-col gap-2" :class="f.jenis_input === 'berkas' ? 'md:col-span-2' : ''">
+                    <div class="flex flex-col gap-2"
+        :class="(() => {
+         const lebar = x => x.jenis_input === 'berkas';
+         if (lebar(f)) return 'md:col-span-2';
+         let c = 0;
+         for (const x of isianAdminTampil) { if (x === f) break; c = lebar(x) ? 0 : (c + 1) % 2; }
+         return (isianAdminTampil[isianAdminTampil.length - 1] === f && c === 0) ? 'md:col-span-2' : '';
+        })()">
                         <label class="{{ $labelClass }}" :for="`isian-admin-${f.id_isian_kategori}`">
                             <span x-text="f.input"></span>
                             <span x-show="f.wajib" class="text-red-600">*</span>
