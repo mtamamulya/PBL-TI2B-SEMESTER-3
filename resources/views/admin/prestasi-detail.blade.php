@@ -70,7 +70,16 @@
             ];
         }
 
-        if ($pratinjau) break;
+        if ($pratinjau) {
+            if (in_array($host, ['drive.google.com', 'docs.google.com'], true) && $pratinjau['url'] !== $url) {
+                parse_str(parse_url($url, PHP_URL_QUERY) ?? '', $params);
+                $key = $params['resourcekey'] ?? null;
+                if (is_string($key) && $key !== '') {
+                    $pratinjau['url'] .= '?resourcekey='.rawurlencode($key);
+                }
+            }
+            break;
+        }
     }
 
     $pdfBukti = $tautanBukti->first(
