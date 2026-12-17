@@ -94,7 +94,15 @@ class LandingKel1BeritaPrestasiTest extends TestCase
     #[TestWith([null, null])]
     #[TestWith([
         'https://drive.google.com/file/d/contoh-foto/view?resourcekey=0-contoh',
-        'https://drive.usercontent.google.com/download?id=contoh-foto&export=download&resourcekey=0-contoh',
+        'https://drive.google.com/thumbnail?id=contoh-foto&sz=w1000&resourcekey=0-contoh',
+    ])]
+    #[TestWith([
+        'https://drive.google.com/open?id=contoh-foto',
+        'https://drive.google.com/thumbnail?id=contoh-foto&sz=w1000',
+    ])]
+    #[TestWith([
+        'https://drive.google.com/uc?id=contoh-foto',
+        'https://drive.google.com/thumbnail?id=contoh-foto&sz=w1000',
     ])]
     #[TestWith([
         'https://kampus-my.sharepoint.com/:i:/g/personal/akun_kampus/contoh-foto?e=token-uji',
@@ -144,6 +152,13 @@ class LandingKel1BeritaPrestasiTest extends TestCase
             'nama_file' => 'Sertifikat',
         ]);
 
+        $pdfDrive = 'https://drive.google.com/file/d/contoh-pdf-drive/view';
+        $prestasi->buktiPrestasi()->create([
+            'id_jenis_dokumen' => $jenis->getKey(),
+            'link' => $pdfDrive,
+            'nama_file' => 'dokumentasi.pdf',
+        ]);
+
         $pdfOneDrive = 'https://kampus-my.sharepoint.com/:b:/g/personal/akun_kampus/contoh-pdf?e=token-uji';
         $prestasi->buktiPrestasi()->create([
             'id_jenis_dokumen' => $jenis->getKey(),
@@ -164,21 +179,29 @@ class LandingKel1BeritaPrestasiTest extends TestCase
             ->assertOk()
             ->assertSee($photoUrl)
             ->assertSee($fallback, false)
-            ->assertDontSee('download?id=contoh-sertifikat');
+            ->assertDontSee('download?id=contoh-sertifikat')
+            ->assertDontSee('thumbnail?id=contoh-sertifikat')
+            ->assertDontSee('thumbnail?id=contoh-pdf-drive');
 
         $this->get(route('publik.prestasi.index'))
             ->assertOk()
             ->assertSee($photoUrl)
             ->assertSee('x-on:error="item.img = null"', false)
-            ->assertDontSee('download?id=contoh-sertifikat');
+            ->assertDontSee('download?id=contoh-sertifikat')
+            ->assertDontSee('thumbnail?id=contoh-sertifikat')
+            ->assertDontSee('thumbnail?id=contoh-pdf-drive');
 
         $this->get(route('publik.prestasi.show', $prestasi->getKey()))
             ->assertOk()
             ->assertSee($photoUrl)
             ->assertSee($pdf)
             ->assertSee($pdfOneDrive)
+            ->assertSee($pdfDrive)
+            ->assertSee($tautanFoto ?? Storage::disk('public')->url($path))
             ->assertSee($fallback, false)
             ->assertDontSee($pdfOneDrive.'&download=1')
-            ->assertDontSee('download?id=contoh-sertifikat');
+            ->assertDontSee('download?id=contoh-sertifikat')
+            ->assertDontSee('thumbnail?id=contoh-sertifikat')
+            ->assertDontSee('thumbnail?id=contoh-pdf-drive');
     }
 }

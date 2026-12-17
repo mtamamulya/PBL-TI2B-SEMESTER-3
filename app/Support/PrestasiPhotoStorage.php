@@ -89,14 +89,15 @@ class PrestasiPhotoStorage
             return null;
         }
 
-        // Ambil berkas asli. Thumbnail Drive juga bisa berupa gambar halaman PDF.
-        $parameters = ['id' => $id, 'export' => 'download'];
+        // Gunakan thumbnail untuk preview; endpoint unduhan dapat menolak request img.
+        // Jenis dokumen dan ekstensi yang diketahui diperiksa oleh photoLinkParts.
+        $parameters = ['id' => $id, 'sz' => 'w1000'];
         $resourceKey = $query['resourcekey'] ?? null;
         if (is_string($resourceKey) && preg_match('/^[A-Za-z0-9_-]+$/D', $resourceKey)) {
             $parameters['resourcekey'] = $resourceKey;
         }
 
-        return 'https://drive.usercontent.google.com/download?'.http_build_query($parameters);
+        return 'https://drive.google.com/thumbnail?'.http_build_query($parameters);
     }
 
     private static function oneDrivePhotoUrl(string $link, object $proof): ?string
