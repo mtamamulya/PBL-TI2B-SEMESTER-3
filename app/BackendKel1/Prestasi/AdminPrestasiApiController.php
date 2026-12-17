@@ -429,10 +429,11 @@ class AdminPrestasiApiController extends Controller
                 if (is_array($anggota)) {
                     $idAnggota = collect($anggota)
                         ->pluck('id_user')
+                        ->filter(fn ($id) => is_scalar($id))
                         ->map(fn ($id) => (string) $id)
                         ->all();
 
-                    if (! in_array((string) $request->input('id_user'), $idAnggota, true)) {
+                    if (is_scalar($request->input('id_user')) && ! in_array((string) $request->input('id_user'), $idAnggota, true)) {
                         $validator->errors()->add(
                             'anggota',
                             'Pemilik prestasi wajib menjadi anggota tim.'

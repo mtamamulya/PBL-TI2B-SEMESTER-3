@@ -673,7 +673,8 @@ class MahasiswaController extends Controller
                 $validator->errors()->add('kegiatan', 'Pilih kegiatan yang sudah diterima dan Anda ikuti.');
             }
 
-            if ($request->input('sumber') === 'mandiri' && $request->input('bentuk') === 'Tim') {
+            if ($request->input('sumber') === 'mandiri' && $request->input('bentuk') === 'Tim'
+                && ! $validator->errors()->hasAny(['anggota', 'anggota.*'])) {
                 $anggota = collect($request->input('anggota', []));
                 $namaAnggota = $anggota->pluck('nama')->map(fn ($nama) => mb_strtolower(trim((string) $nama)));
                 if ($namaAnggota->contains(mb_strtolower((string) $request->user()?->mahasiswa?->nama))

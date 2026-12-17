@@ -424,4 +424,14 @@ class MahasiswaPrestasiDriveLinkTest extends TestCase
         $this->assertDatabaseCount('prestasi', 0);
         $this->assertDatabaseCount('bukti_prestasi', 0);
     }
+
+    public function test_nama_anggota_tim_harus_teks_sebelum_pencarian_mahasiswa(): void
+    {
+        $data = $this->dataPrestasi([['url' => 'https://1drv.ms/tim', 'jenis' => 'Sertifikat']]);
+        $data['bentuk'] = 'Tim';
+        $data['anggota'] = [['nama' => ['Budi'], 'peran' => 'Anggota']];
+        $this->postJson(route('mahasiswa.prestasi.simpan'), $data)
+            ->assertUnprocessable()->assertJsonValidationErrors('anggota.0.nama');
+        $this->assertDatabaseCount('prestasi', 0);
+    }
 }
