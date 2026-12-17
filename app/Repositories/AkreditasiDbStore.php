@@ -53,8 +53,8 @@ class AkreditasiDbStore extends AkreditasiStore
                 'tahun_terbit' => (int) $data['year'],
                 'berlaku_sampai' => ($data['berlaku_sampai'] ?? '') !== '' ? $data['berlaku_sampai'] : null,
                 'status' => $jadiAktif,
-                'link' => $pdf ? $pdf->store('akreditasi', 'public') : null,
-            ]))->save();
+            ]));
+            LinkFile::simpanPdf($a, $pdf, 'akreditasi');
 
             return $this->baris($a);
         });
@@ -74,11 +74,7 @@ class AkreditasiDbStore extends AkreditasiStore
             'nomor_sk' => ($data['nomor_sk'] ?? '') !== '' ? $data['nomor_sk'] : null,
             'berlaku_sampai' => ($data['berlaku_sampai'] ?? '') !== '' ? $data['berlaku_sampai'] : null,
         ]));
-        if ($pdf) {
-            LinkFile::hapus($a->link);
-            $a->link = $pdf->store('akreditasi', 'public');
-        }
-        $a->save();
+        LinkFile::simpanPdf($a, $pdf, 'akreditasi');
 
         return $this->baris($a);
     }
@@ -112,8 +108,10 @@ class AkreditasiDbStore extends AkreditasiStore
             return 'aktif';
         }
 
-        LinkFile::hapus($a->link);
-        $a->delete();
+        if (! $a->delete()) {
+            throw new RuntimeException('Data gagal dihapus.');
+        }
+        LinkFile::hapusSetelahCommit($a, $a->link, 'akreditasi');
 
         return 'ok';
     }

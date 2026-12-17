@@ -313,4 +313,181 @@ class MahasiswaPrestasiDriveLinkTest extends TestCase
             ->assertRedirect(route('mahasiswa.prestasi.tambah'))
             ->assertSessionHasErrors(['dokumen']);
     }
+
+    public function test_api_memvalidasi_kegiatan_saat_tambah_dan_edit_prestasi_anggota(): void
+    {
+        $this->actingAs(User::firstOrFail(), 'sanctum');
+        $pemilik = User::factory()->create(['id_role' => 4]);
+        $jenis = DB::table('jenis_kegiatan')->where('nama_jenis_kegiatan', 'Kegiatan Mahasiswa')->value('id_jenis_kegiatan')
+            ?? DB::table('jenis_kegiatan')->insertGetId(['nama_jenis_kegiatan' => 'Kegiatan Mahasiswa'], 'id_jenis_kegiatan');
+        $kategori = DB::table('kategori')->insertGetId(['id_jenis_kegiatan' => $jenis, 'nama_kategori' => 'Lomba'], 'id_kategori');
+        $id = DB::table('kegiatan')->insertGetId(['id_user' => $pemilik->getKey(), 'id_kategori' => $kategori, 'nama_kegiatan' => 'Tim'], 'id_kegiatan');
+        DB::table('anggota_kegiatan')->insert(['id_kegiatan' => $id, 'id_user' => auth()->id(), 'peran' => 'anggota']);
+        $data = $this->dataPrestasi([['url' => 'https://1drv.ms/tim', 'jenis' => 'Foto']]);
+        $data['sumber'] = 'sebelumnya';
+        $data['id_kegiatan'] = $id;
+        $data['kegiatan'] = 'Tim';
+        $api = '/api/v1/mahasiswa/prestasi';
+        $this->postJson($api, $data)->assertUnprocessable()->assertJsonValidationErrors('kegiatan');
+        DB::table('timeline')->insert(['id_kegiatan' => $id, 'status' => 'diterima', 'tanggal_status' => now()]);
+        $prestasi = $this->postJson($api, $data)->assertCreated()->json('id_prestasi');
+        $this->putJson($api.'/'.$prestasi, $data)->assertOk();
+    }
+
+    public function test_api_tidak_menghapus_bukti_terakhir_atau_menerima_id_asing(): void
+    {
+        $this->actingAs(User::firstOrFail(), 'sanctum');
+        $api = '/api/v1/mahasiswa/prestasi';
+        $data = $this->dataPrestasi([['url' => 'https://1drv.ms/bukti', 'jenis' => 'Foto']]);
+        $id = $this->postJson($api, $data)->assertCreated()->json('id_prestasi');
+        $data['dokumen'] = [];
+        $this->putJson($api.'/'.$id, $data)->assertUnprocessable()->assertJsonValidationErrors('dokumen');
+        $data['dokumen_pertahankan'] = [999999];
+        $this->putJson($api.'/'.$id, $data)->assertUnprocessable()->assertJsonValidationErrors('dokumen_pertahankan');
+        $this->assertDatabaseHas('bukti_prestasi', ['id_prestasi' => $id, 'link' => 'https://1drv.ms/bukti']);
+    }
+
+    public function test_batas_lima_bukti_mencakup_dokumen_lama_dan_baru(): void
+    {
+        $this->actingAs(User::firstOrFail(), 'sanctum');
+        $api = '/api/v1/mahasiswa/prestasi';
+        $data = $this->dataPrestasi([['url' => 'https://1drv.ms/lama', 'jenis' => 'Foto']]);
+        $id = $this->postJson($api, $data)->assertCreated()->json('id_prestasi');
+        unset($data['dokumen']);
+        $this->putJson($api.'/'.$id, $data)->assertOk();
+        $data['dokumen_pertahankan'] = [DB::table('bukti_prestasi')->value('id_bukti_prestasi')];
+        foreach (range(1, 5) as $i) {
+            $data['dokumen'][] = ['url' => 'https://1drv.ms/baru'.$i, 'jenis' => 'Foto'];
+        }
+        $this->putJson($api.'/'.$id, $data)->assertUnprocessable()->assertJsonValidationErrors('dokumen');
+        $this->assertDatabaseCount('bukti_prestasi', 1);
+        array_pop($data['dokumen']);
+        $this->putJson($api.'/'.$id, $data)->assertOk();
+        $this->assertDatabaseCount('bukti_prestasi', 5);
+    }
+
+    public function test_tautan_tidak_valid_ditolak_tanpa_error_server(): void
+    {
+        $this->actingAs(User::firstOrFail(), 'sanctum');
+        foreach ([['salah'], 'https://1drv.ms/'.str_repeat('x', 2048), 'https://nama@1drv.ms/file', 'https://1drv.ms:8443/file'] as $url) {
+            $data = $this->dataPrestasi([['url' => $url, 'jenis' => 'Sertifikat']]);
+            foreach (['/api/v1/mahasiswa/prestasi', route('mahasiswa.prestasi.simpan')] as $endpoint) {
+                $this->postJson($endpoint, $data)->assertUnprocessable()->assertJsonValidationErrors('dokumen.0.url');
+            }
+        }
+        $this->assertDatabaseCount('prestasi', 0);
+    }
+
+    public function test_id_drive_peka_huruf_tetapi_domain_tidak(): void
+    {
+        $this->actingAs(User::firstOrFail(), 'sanctum');
+        $data = $this->dataPrestasi([
+            ['url' => 'https://drive.google.com/file/d/Ab/view', 'jenis' => 'Sertifikat'],
+            ['url' => 'https://DRIVE.google.com/file/d/Ab/view', 'jenis' => 'Sertifikat'],
+        ]);
+        $api = '/api/v1/mahasiswa/prestasi';
+        $this->postJson($api, $data)->assertUnprocessable()->assertJsonValidationErrors('dokumen');
+        $data['dokumen'][1]['url'] = 'https://drive.google.com/file/d/ab/view';
+        $this->postJson($api, $data)->assertCreated();
+        $this->post(route('mahasiswa.prestasi.simpan'), $data)->assertSessionHasNoErrors();
+    }
+
+    public function test_api_membersihkan_foto_lama_hanya_setelah_referensi_terakhir_hilang(): void
+    {
+        Storage::fake('public');
+        $this->actingAs(User::firstOrFail(), 'sanctum');
+        $api = '/api/v1/mahasiswa/prestasi';
+        $data = $this->dataPrestasi([['url' => 'https://1drv.ms/bukti', 'jenis' => 'Foto']]);
+        $satu = $this->postJson($api, $data)->assertCreated()->json('id_prestasi');
+        $dua = $this->postJson($api, $data)->assertCreated()->json('id_prestasi');
+        $path = UploadedFile::fake()->image('lama.jpg')->store('bukti-prestasi', 'public');
+        DB::table('bukti_prestasi')->whereIn('id_prestasi', [$satu, $dua])->update(['link' => $path]);
+        $this->deleteJson($api.'/'.$satu)->assertOk();
+        Storage::disk('public')->assertExists($path);
+        $this->putJson($api.'/'.$dua, $data)->assertOk();
+        Storage::disk('public')->assertMissing($path);
+    }
+
+    public function test_kegagalan_simpan_bukti_membatalkan_prestasi_dan_tidak_menampilkan_sql(): void
+    {
+        $this->actingAs(User::firstOrFail(), 'sanctum');
+        $data = $this->dataPrestasi([['url' => 'https://1drv.ms/bukti', 'jenis' => 'Foto']]);
+        $gagal = true;
+        DB::listen(function ($query) use (&$gagal) {
+            if ($gagal && str_contains(strtolower($query->sql), 'insert into') && str_contains($query->sql, 'bukti_prestasi')) {
+                $gagal = false;
+                throw new \RuntimeException('Detail internal SQL');
+            }
+        });
+        $this->postJson('/api/v1/mahasiswa/prestasi', $data)
+            ->assertStatus(500)->assertJsonPath('status', 'error')->assertDontSee('Detail internal SQL');
+        $this->assertDatabaseCount('prestasi', 0);
+        $this->assertDatabaseCount('bukti_prestasi', 0);
+    }
+
+    public function test_nama_anggota_tim_harus_teks_sebelum_pencarian_mahasiswa(): void
+    {
+        $data = $this->dataPrestasi([['url' => 'https://1drv.ms/tim', 'jenis' => 'Sertifikat']]);
+        $data['bentuk'] = 'Tim';
+        $data['anggota'] = [['nama' => ['Budi'], 'peran' => 'Anggota']];
+        $this->postJson(route('mahasiswa.prestasi.simpan'), $data)
+            ->assertUnprocessable()->assertJsonValidationErrors('anggota.0.nama');
+        $this->assertDatabaseCount('prestasi', 0);
+    }
+
+    public function test_gagal_membersihkan_foto_tidak_membatalkan_edit_yang_sudah_disimpan(): void
+    {
+        $this->actingAs(User::firstOrFail(), 'sanctum');
+        $api = '/api/v1/mahasiswa/prestasi';
+        $data = $this->dataPrestasi([['url' => 'https://1drv.ms/baru', 'jenis' => 'Foto']]);
+        $id = $this->postJson($api, $data)->assertCreated()->json('id_prestasi');
+        DB::table('bukti_prestasi')->where('id_prestasi', $id)->update(['link' => 'bukti-prestasi/lama.jpg']);
+        Storage::shouldReceive('disk')->with('public')->once()->andReturnSelf();
+        Storage::shouldReceive('delete')->with('bukti-prestasi/lama.jpg')->once()
+            ->andThrow(new \RuntimeException('Disk tidak tersedia'));
+        $this->putJson($api.'/'.$id, $data)->assertOk();
+        $this->assertDatabaseHas('bukti_prestasi', ['id_prestasi' => $id, 'link' => 'https://1drv.ms/baru']);
+    }
+
+    public function test_rute_edit_dan_hapus_hanya_menerima_id_prestasi_numerik(): void
+    {
+        $this->actingAs(User::firstOrFail(), 'sanctum');
+        $api = '/api/v1/mahasiswa/prestasi';
+        $data = $this->dataPrestasi([['url' => 'https://1drv.ms/bukti', 'jenis' => 'Foto']]);
+        $id = $this->postJson($api, $data)->assertCreated()->json('id_prestasi');
+        $this->putJson($api.'/'.$id.'-lama', $data)->assertNotFound();
+        $this->deleteJson($api.'/'.$id.'-lama')->assertNotFound();
+        $this->assertDatabaseHas('prestasi', ['id_prestasi' => $id]);
+        $this->assertDatabaseCount('bukti_prestasi', 1);
+    }
+
+    public function test_anggota_prestasi_tim_tersimpan(): void
+    {
+        $user = User::firstOrFail();
+        $this->actingAs($user, 'sanctum');
+        $other = DB::table('users')->insertGetId(['email' => 'other@example.test', 'password' => bcrypt('test'), 'id_role' => 4, 'status' => true]);
+        foreach ([$user->getKey() => 'Pengaju Audit', $other => 'Anggota Audit'] as $id => $name) {
+            DB::table('mahasiswa')->insert(['id_user' => $id, 'nim' => '2026'.str_pad($id, 6, '0', STR_PAD_LEFT), 'nama' => $name, 'tahun_masuk' => 2026]);
+        }
+        $data = $this->dataPrestasi([['url' => 'https://1drv.ms/example', 'jenis' => 'Dokumentasi kegiatan']]);
+        $data['bentuk'] = 'Tim';
+        $data['anggota'] = [['nama' => 'Anggota Audit', 'id_user' => $other, 'peran' => 'Anggota']];
+        $res = $this->postJson('/api/v1/mahasiswa/prestasi', $data);
+        $record = $res->assertCreated()->json('id_prestasi');
+        $members = DB::table('anggota_kegiatan')->where('id_prestasi', $record)->pluck('id_user')->all();
+        $this->assertEqualsCanonicalizing([$user->getKey(), $other], $members);
+        $url = '/api/v1/mahasiswa/prestasi';
+        $this->getJson($url)->assertOk()->assertJsonPath('data.0.anggota.0.nama', 'Anggota Audit');
+        $data['anggota'][] = $data['anggota'][0];
+        $this->putJson($url.'/'.$record, $data)->assertUnprocessable();
+        $this->assertSame(2, DB::table('anggota_kegiatan')->where('id_prestasi', $record)->count());
+        $data['anggota'] = [['nama' => 'Anggota Audit']];
+        $this->putJson($url.'/'.$record, $data)->assertOk();
+        $this->assertDatabaseHas('anggota_kegiatan', ['id_prestasi' => $record, 'id_user' => $other, 'peran' => 'anggota']);
+        $data['bentuk'] = 'Individu';
+        unset($data['anggota']);
+        $this->putJson($url.'/'.$record, $data)->assertOk();
+        $this->assertDatabaseMissing('anggota_kegiatan', ['id_prestasi' => $record]);
+        $this->assertArrayNotHasKey('anggota', Prestasi::findOrFail($record)->form_data);
+    }
 }

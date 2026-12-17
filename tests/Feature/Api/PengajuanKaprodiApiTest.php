@@ -248,8 +248,18 @@ class PengajuanKaprodiApiTest extends TestCase
         ]);
         $this->getJson(self::API.'/'.$k->id_kegiatan)->assertOk()
             ->assertJsonPath('data.penandatangan.nama', 'Dr. Ketua Uji');
+        $nomorLama = $k->nomor_sk;
+        $this->actingAs($this->pengguna('admin'), 'sanctum')
+            ->putJson('/api/v1/admin/pengajuan/'.$k->id_kegiatan.'/nomor-surat', ['nomor_sk' => '013/KOREKSI/2026'])
+            ->assertOk();
+        $this->actingAs($kaprodi, 'sanctum')->postJson(self::API.'/'.$k->id_kegiatan.'/keputusan', [
+            'aksi' => 'setujui',
+            'nomor_sk_pratinjau' => $nomorLama,
+        ])->assertConflict()->assertJsonPath('message', 'Nomor surat sudah dikoreksi Admin. Periksa pratinjau terbaru sebelum menandatangani.');
+        $this->assertSame('direview', $k->fresh()->statusTerkini->status);
         $this->postJson(self::API.'/'.$k->id_kegiatan.'/keputusan', [
             'aksi' => 'setujui',
+            'nomor_sk_pratinjau' => '013/KOREKSI/2026',
         ])->assertOk()
             ->assertJsonPath('data.status', 'diterima');
 
@@ -260,6 +270,7 @@ class PengajuanKaprodiApiTest extends TestCase
 
         // Pastikan link_dokumen tersimpan sebagai path relatif (bukan hardcoded domain lokal)
         $this->assertStringContainsString('pada 25 Desember 2026, uji 4 Januari 2027', $teksPdf);
+        $this->assertStringContainsString('013/KOREKSI/2026', $teksPdf);
         $dokumenSurat = $k->fresh()->dokumen()->first();
         $this->assertNotNull($dokumenSurat);
         $this->assertSame('/surat-hasil/'.$dokumenSurat->getKey(), $dokumenSurat->link_dokumen);

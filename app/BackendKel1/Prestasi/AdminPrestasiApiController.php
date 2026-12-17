@@ -11,6 +11,7 @@ use App\Models\Prestasi;
 use App\Models\User;
 use App\Support\ApiResponse;
 use App\Support\PrestasiPhotoStorage;
+use App\Support\TautanBukti;
 use App\Support\TingkatPrestasi;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -396,25 +397,8 @@ class AdminPrestasiApiController extends Controller
             'dokumen' => ['nullable', 'array', 'max:5'],
             'dokumen.*' => ['array:url,jenis'],
             'dokumen.*.url' => [
-                'nullable', 'url', 'max:2048',
-                function (string $attribute, mixed $value, \Closure $fail) {
-                    if ($value === null || $value === '') {
-                        return;
-                    }
-
-                    $host = strtolower((string) parse_url($value, PHP_URL_HOST));
-                    $scheme = strtolower((string) parse_url($value, PHP_URL_SCHEME));
-                    $domainDiizinkan = in_array($host, [
-                        'drive.google.com',
-                        'docs.google.com',
-                        '1drv.ms',
-                        'onedrive.live.com',
-                    ], true) || str_ends_with($host, '.sharepoint.com');
-
-                    if ($scheme !== 'https' || ! $domainDiizinkan) {
-                        $fail('Tautan harus berupa tautan berbagi Google Drive atau OneDrive yang aman (https).');
-                    }
-                },
+                'bail', 'nullable', 'string', 'url', 'max:2048',
+                TautanBukti::validasi(...),
             ],
             'dokumen.*.jenis' => ['nullable', Rule::in(['Sertifikat', 'Dokumentasi kegiatan'])],
             'dokumen_pertahankan' => ['nullable', 'array', 'max:5'],
@@ -445,10 +429,11 @@ class AdminPrestasiApiController extends Controller
                 if (is_array($anggota)) {
                     $idAnggota = collect($anggota)
                         ->pluck('id_user')
+                        ->filter(fn ($id) => is_scalar($id))
                         ->map(fn ($id) => (string) $id)
                         ->all();
 
-                    if (! in_array((string) $request->input('id_user'), $idAnggota, true)) {
+                    if (is_scalar($request->input('id_user')) && ! in_array((string) $request->input('id_user'), $idAnggota, true)) {
                         $validator->errors()->add(
                             'anggota',
                             'Pemilik prestasi wajib menjadi anggota tim.'
@@ -523,11 +508,11 @@ class AdminPrestasiApiController extends Controller
                         continue;
                     }
 
-                    $punyaTautan = filled($dokumen['url'] ?? null);
+                    $punyaTautan = is_string($dokumen['url'] ?? null) && filled($dokumen['url']);
                     $punyaJenis = filled($dokumen['jenis'] ?? null);
                     if ($punyaTautan && $punyaJenis) {
                         $jumlahDokumenBaru++;
-                        $tautan[] = strtolower($dokumen['url']);
+                        $tautan[] = TautanBukti::kunci($dokumen['url']);
                     }
                     if ($punyaTautan !== $punyaJenis) {
                         $field = $punyaTautan ? "dokumen.$index.jenis" : "dokumen.$index.url";
@@ -536,6 +521,10 @@ class AdminPrestasiApiController extends Controller
                             : 'Masukkan tautan untuk jenis dokumen ini.');
                     }
                 }
+            }
+
+            if ($validator->errors()->has('dokumen_pertahankan.*')) {
+                return;
             }
 
             $dokumenDipertahankan = $request->input('dokumen_pertahankan', []);
@@ -550,7 +539,7 @@ class AdminPrestasiApiController extends Controller
                     $validator->errors()->add('dokumen_pertahankan', 'Dokumen yang dipertahankan tidak valid.');
                 }
                 foreach ($buktiDipertahankan as $bukti) {
-                    $tautan[] = strtolower($bukti->link);
+                    $tautan[] = TautanBukti::kunci($bukti->link);
                 }
             } elseif (! $item && $dokumenDipertahankan !== []) {
                 $validator->errors()->add('dokumen_pertahankan', 'Dokumen lama tidak dapat digunakan untuk prestasi baru.');

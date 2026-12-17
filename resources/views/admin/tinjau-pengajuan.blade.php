@@ -11,9 +11,19 @@
     $card  = 'flex flex-col gap-6 rounded-md border border-[#0A0A0A]/[0.06] bg-white px-4 pb-6 pt-4';
     $input = 'rounded-lg border border-[#000932]/[0.12] bg-white/90 p-3 text-base shadow-[0_1.5px_2px_rgba(0,0,0,0.1)_inset] outline-none placeholder:text-[#A8A8A8] focus:border-[#2277FF]';
 
+    $bisaSetujui = in_array('setujui', $aksiAdmin, true);
+    $bisaRevisi = in_array('revisi', $aksiAdmin, true);
+    $bisaTolak = in_array('tolak', $aksiAdmin, true);
+    $bisaIsiCatatan = $bisaRevisi || $bisaTolak;
+    $bisaKoreksiNomorSurat = $bisaKoreksiNomorSurat ?? false;
+    $bisaIsiNomorSurat = $bisaSetujui || $bisaKoreksiNomorSurat;
+    $pakaiIsianLama = $bisaSetujui || ($bisaKoreksiNomorSurat && !old('aksi'));
+    $nilaiNomorSurat = $pakaiIsianLama ? old('nomor_surat', $nomorSurat) : $nomorSurat;
+    $galatLampiran = collect($errors->get('lampiran'))->merge(\Illuminate\Support\Arr::flatten($errors->get('lampiran.*')))->unique();
+
     // ---- Data untuk preview surat ----
     $tanggalSurat = $tanggalSurat ?? \Carbon\Carbon::now()->locale('id')->translatedFormat('j F Y');
-    $nomorAwal    = trim((string) old('nomor_surat', $nomorSurat));
+    $nomorAwal    = trim((string) $nilaiNomorSurat);
 
     // Lampiran: berkas pengaju yang dicentang admin + daftar peserta (jika kategori memintanya)
     $lampiranDokumen = collect($lampiranTerpilih ?? [])->map(fn ($i) => $dokumen[$i])->values()->all();
@@ -56,6 +66,11 @@
     @if (session('success'))
         <div class="rounded-md border border-[#D6EDB5] bg-[#E6F3D3] px-4 py-3 text-sm text-[#4C7D08]" role="status" data-success-banner>{{ session('success') }}</div>
     @endif
+    @if (session('error'))
+        <div class="rounded-md border border-[#FAA8A8] bg-[#FBCBCB] px-4 py-3 text-sm text-[#9B1C1C]" role="alert">{{ session('error') }}</div>
+    @endif
+
+    @include('admin-kaprodi.galat-kegiatan', ['pesanTambahan' => $errors->first('api') ?: $errors->first('aksi')])
 
     <div class="grid items-stretch gap-3 rounded-lg bg-white p-4 pb-6 shadow-sm lg:grid-cols-2">
 
@@ -107,13 +122,22 @@
                                     <td class="p-2 text-center">
                                         <input type="checkbox" form="form-keputusan" name="lampiran[]" value="{{ $i }}" data-nama="{{ $nama }}"
                                                aria-label="Jadikan {{ $nama }} sebagai lampiran"
-                                               class="js-lampiran size-4 cursor-pointer accent-[#2277FF]" @checked(in_array($i, $lampiranTerpilih ?? [], true))>
+                                               @if ($galatLampiran->isNotEmpty()) aria-invalid="true" aria-describedby="galat-lampiran" @endif
+                                               class="js-lampiran size-4 cursor-pointer accent-[#2277FF] disabled:cursor-not-allowed disabled:opacity-60"
+                                               @disabled(!$bisaSetujui) @checked(in_array($i, $lampiranTerpilih ?? [], true))>
                                     </td>
                                 </tr>
                             @endforeach
                         </tbody>
                     </table>
                 </div>
+                @if ($galatLampiran->isNotEmpty())
+                    <ul id="galat-lampiran" class="space-y-1 text-sm text-[#F00]">
+                        @foreach ($galatLampiran as $pesan)
+                            <li>{{ $pesan }}</li>
+                        @endforeach
+                    </ul>
+                @endif
             </section>
 
             <section class="{{ $card }} flex-1">
@@ -151,30 +175,45 @@
                     <div class="text-sm font-semibold">Keputusan Admin</div>
                 </div>
 
-                <form id="form-keputusan" method="POST" action="{{ route('admin.pengajuan.keputusan', $id) }}" class="flex flex-col gap-6 p-3" novalidate>
+                <form id="form-keputusan" method="POST" action="{{ route($bisaKoreksiNomorSurat ? 'admin.pengajuan.nomor-surat' : 'admin.pengajuan.keputusan', $id) }}" class="flex flex-col gap-6 p-3" novalidate>
                     @csrf
+                    @if ($bisaKoreksiNomorSurat)
+                        @method('PUT')
+                    @endif
 
                     {{-- Catatan revisi --}}
                     <div class="flex flex-col gap-2">
                         <label for="catatan" class="text-base font-medium text-[#2E2E2E]">Catatan revisi</label>
                         <textarea id="catatan" name="catatan" maxlength="1000"
+                                  @disabled(!$bisaIsiCatatan)
+                                  @if ($errors->has('catatan')) aria-invalid="true" aria-describedby="galat-catatan" @endif
                                   placeholder="Wajib diisi jika meminta revisi atau menolak"
-                                  class="h-20 resize-none {{ $input }}">{{ old('catatan', $catatan) }}</textarea>
-                        @error('catatan')
-                            <p class="text-sm text-[#F00]">{{ $message }}</p>
-                        @enderror
+                                  class="h-20 resize-none {{ $input }} disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500">{{ $bisaIsiCatatan ? old('catatan', $catatan) : $catatan }}</textarea>
+                        @if ($errors->has('catatan'))
+                            <ul id="galat-catatan" class="space-y-1 text-sm text-[#F00]">
+                                @foreach ($errors->get('catatan') as $pesan)
+                                    <li>{{ $pesan }}</li>
+                                @endforeach
+                            </ul>
+                        @endif
                     </div>
 
                     {{-- Nomor surat --}}
                     <div class="flex flex-col gap-2">
                         <label for="nomor_surat" class="text-base font-medium text-[#2E2E2E]">Nomor surat</label>
                         <input id="nomor_surat" name="nomor_surat" type="text" maxlength="100"
-                               value="{{ old('nomor_surat', $nomorSurat) }}"
+                               @disabled(!$bisaIsiNomorSurat)
+                               @if ($errors->has('nomor_surat')) aria-invalid="true" aria-describedby="galat-nomor-surat" @endif
+                               value="{{ $nilaiNomorSurat }}"
                                placeholder="Contoh: 123/PL4.5/KP/2026 (wajib diisi jika menyetujui)"
-                               class="{{ $input }}">
-                        @error('nomor_surat')
-                            <p class="text-sm text-[#F00]">{{ $message }}</p>
-                        @enderror
+                               class="{{ $input }} disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500">
+                        @if ($errors->has('nomor_surat'))
+                            <ul id="galat-nomor-surat" class="space-y-1 text-sm text-[#F00]">
+                                @foreach ($errors->get('nomor_surat') as $pesan)
+                                    <li>{{ $pesan }}</li>
+                                @endforeach
+                            </ul>
+                        @endif
                     </div>
 
                     {{-- Pratinjau surat (klik untuk membuka penuh) --}}
@@ -216,34 +255,52 @@
                                 </div>
                             </div>
                         </button>
-                        <p class="text-xs text-[#A8A8A8]">Nomor surat otomatis memperbarui isi pratinjau surat saat Anda mengetik.</p>
+                        @if ($bisaIsiNomorSurat)
+                            <p class="text-xs text-[#A8A8A8]">Nomor surat otomatis memperbarui isi pratinjau surat saat Anda mengetik.</p>
+                        @endif
                     </div>
 
-                    <div class="flex flex-col gap-3">
-                        @if (empty($aksiAdmin))
-                            <p class="text-sm text-gray-600">Pengajuan ini sudah diproses.</p>
-                        @elseif (!in_array('setujui', $aksiAdmin, true))
-                            <p class="text-sm text-gray-600">Menunggu pengaju mengirim ulang hasil revisi.</p>
-                        @endif
-                        @if (in_array('setujui', $aksiAdmin, true))
-                            <button type="submit" name="aksi" value="setujui"
-                                    class="rounded-md border border-[#2277FF] px-4 py-2 text-lg font-medium text-[#2277FF] shadow-[0_1px_2px_rgba(0,0,0,0.12)] hover:bg-[#EEF4FF]">
-                                Setujui
-                            </button>
-                        @endif
-                        @if (in_array('revisi', $aksiAdmin, true))
-                            <button type="submit" name="aksi" value="revisi"
-                                    class="rounded-md border border-[#FAD4A8] px-4 py-2 text-lg font-medium text-[#F80] shadow-[0_1px_2px_rgba(0,0,0,0.12)] hover:bg-[#FFF6EC]">
-                                Minta revisi
-                            </button>
-                        @endif
-                        @if (in_array('tolak', $aksiAdmin, true))
-                            <button type="submit" name="aksi" value="tolak"
-                                    class="rounded-md border border-[#FAA8A8] px-4 py-2 text-lg font-medium text-[#F00] shadow-[0_1px_2px_rgba(0,0,0,0.12)] hover:bg-[#FFF0F0]">
-                                Tolak
-                            </button>
-                        @endif
-                    </div>
+                    @if ($bisaKoreksiNomorSurat)
+                        <p class="text-sm text-gray-600">Pengajuan sedang menunggu tanda tangan Kaprodi. Nomor surat masih bisa dikoreksi.</p>
+                        <button type="submit" class="rounded-md border border-[#2277FF] px-4 py-2 text-lg font-medium text-[#2277FF] hover:bg-[#EEF4FF]">
+                            Simpan koreksi nomor surat
+                        </button>
+                    @elseif ($status === 'Menunggu Diselesaikan')
+                        <button type="submit" formaction="{{ route('admin.pengajuan.selesaikan', $id) }}" formmethod="POST" name="selesaikan" value="1"
+                                class="rounded-md border border-[#2277FF] px-4 py-2 text-lg font-medium text-[#2277FF] shadow-[0_1px_2px_rgba(0,0,0,0.12)] hover:bg-[#EEF4FF]">
+                            Selesaikan
+                        </button>
+                    @elseif ($keputusanTerkunci ?? false)
+                        <div class="rounded-md border border-[#D6EDB5] bg-[#F4FAEB] px-4 py-3 text-sm font-medium text-[#4C7D08]" role="status" data-locked-notice>
+                            Pengajuan sudah disetujui Kaprodi. Keputusan tidak dapat diubah.
+                        </div>
+                    @else
+                        <div class="flex flex-col gap-3">
+                            @if (empty($aksiAdmin))
+                                <p class="text-sm text-gray-600">Pengajuan ini sudah diproses.</p>
+                            @elseif (!$bisaSetujui)
+                                <p class="text-sm text-gray-600">Menunggu pengaju mengirim ulang hasil revisi.</p>
+                            @endif
+                            @if ($bisaSetujui)
+                                <button type="submit" name="aksi" value="setujui"
+                                        class="rounded-md border border-[#2277FF] px-4 py-2 text-lg font-medium text-[#2277FF] shadow-[0_1px_2px_rgba(0,0,0,0.12)] hover:bg-[#EEF4FF]">
+                                    Setujui
+                                </button>
+                            @endif
+                            @if ($bisaRevisi)
+                                <button type="submit" name="aksi" value="revisi"
+                                        class="rounded-md border border-[#FAD4A8] px-4 py-2 text-lg font-medium text-[#F80] shadow-[0_1px_2px_rgba(0,0,0,0.12)] hover:bg-[#FFF6EC]">
+                                    Minta revisi
+                                </button>
+                            @endif
+                            @if ($bisaTolak)
+                                <button type="submit" name="aksi" value="tolak"
+                                        class="rounded-md border border-[#FAA8A8] px-4 py-2 text-lg font-medium text-[#F00] shadow-[0_1px_2px_rgba(0,0,0,0.12)] hover:bg-[#FFF0F0]">
+                                    Tolak
+                                </button>
+                            @endif
+                        </div>
+                    @endif
                 </form>
             </section>
 
@@ -403,10 +460,30 @@
 @push('scripts')
 <script>
 (() => {
+    // Pengaman form tidak boleh bergantung pada modal surat.
+    const formKeputusan = document.getElementById('form-keputusan');
+    const tombolKeputusan = formKeputusan ? Array.from(formKeputusan.querySelectorAll('button[type="submit"]')) : [];
+    formKeputusan?.addEventListener('submit', (event) => {
+        if (formKeputusan.dataset.submitting === 'true') {
+            event.preventDefault();
+            return;
+        }
+
+        // Biarkan submit native selesai agar name/value tombol terkirim.
+        formKeputusan.dataset.submitting = 'true';
+        setTimeout(() => {
+            tombolKeputusan.forEach((tombol) => {
+                tombol.disabled = true;
+                tombol.classList.add('cursor-not-allowed', 'opacity-60');
+            });
+            if (event.submitter) event.submitter.textContent = 'Memproses...';
+        }, 0);
+    });
+
     const modal = document.getElementById('modal-surat');
     if (!modal) return;
 
-    // Pindahkan ke <body> supaya tidak terpotong/tertutup stacking context layout
+    // Pindahkan ke <body> supaya tidak terpotong/tertutup stacking context
     document.body.appendChild(modal);
 
     const input = document.getElementById('nomor_surat');
@@ -420,7 +497,7 @@
         });
     };
     if (input) {
-        input.addEventListener('input', sync);
+        if (!input.disabled) input.addEventListener('input', sync);
         sync();
     }
 
@@ -451,7 +528,7 @@
             dipilih.forEach(tambah);
         }
     };
-    cekLampiran.forEach((c) => c.addEventListener('change', syncLampiran));
+    cekLampiran.filter((c) => !c.disabled).forEach((c) => c.addEventListener('change', syncLampiran));
     syncLampiran();
 
     const buka = () => {

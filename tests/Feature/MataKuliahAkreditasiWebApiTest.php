@@ -22,6 +22,11 @@ class MataKuliahAkreditasiWebApiTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        Http::preventStrayRequests();
+        Http::fake([
+            '*/notifikasi/jumlah' => Http::response($this->amplop(['belum_dibaca' => 0])),
+            '*/prodi/profil' => Http::response($this->amplop([])),
+        ]);
         $this->seed(DatabaseSeeder::class);
     }
 
@@ -74,7 +79,9 @@ class MataKuliahAkreditasiWebApiTest extends TestCase
             $this->get(action([$kelas, 'index']))->assertOk()
                 ->assertViewHas('kurikulumId', '7')
                 ->assertViewHas('semester', 1)          // semester pertama yang punya data
-                ->assertViewHas('jumlahSemua', 1);
+                ->assertViewHas('jumlahSemua', 1)
+                ->assertSee(action([$kelas, 'edit'], 5))
+                ->assertSee('action="'.action([$kelas, 'destroy'], 5).'"', false);
         }
 
         Http::assertSent(fn (HttpRequest $r) => $r->hasHeader('Authorization', 'Bearer token-uji'));
@@ -93,15 +100,50 @@ class MataKuliahAkreditasiWebApiTest extends TestCase
         ])->assertSessionHasErrors('kode');
     }
 
-    public function test_kaprodi_hapus_mata_kuliah_lewat_api(): void
+    public function test_admin_edit_mata_kuliah_lewat_api(): void
+    {
+        Http::fake([
+            '*/mata-kuliah/5' => Http::response($this->amplop($this->mk())),
+            '*/kurikulum*' => Http::response($this->amplop([$this->kurikulum()])),
+        ]);
+        $this->masuk(1);
+        $rute = 'admin.kurikulum.mata-kuliah';
+        $this->get(route($rute.'.edit', 5))->assertOk()
+            ->assertSee('Basis Data')
+            ->assertSee(route($rute.'.update', 5))
+            ->assertSee(route($rute, ['kurikulum' => 7, 'semester' => 1]));
+
+        $data = AdminMataKuliahController::untukView($this->mk(['nama_mk' => 'Basis Data Lanjut', 'semester' => 2]));
+        $this->put(route($rute.'.update', 5), $data)
+            ->assertRedirect(route($rute, ['kurikulum' => 7, 'semester' => 2]))
+            ->assertSessionHas('success');
+        Http::assertSent(fn (HttpRequest $r) => $r->method() === 'PUT' && str_ends_with($r->url(), '/mata-kuliah/5')
+            && $r['nama_mk'] === 'Basis Data Lanjut' && $r['semester'] === 2);
+    }
+
+    public function test_admin_melihat_alasan_gagal_hapus_mata_kuliah(): void
+    {
+        $pesan = 'Mata kuliah masih digunakan.';
+        Http::fake(fn (HttpRequest $r) => $r->method() === 'DELETE'
+            ? Http::response(['success' => false, 'message' => $pesan, 'errors' => []], 409)
+            : Http::response($this->amplop($this->mk())));
+        $this->masuk(1);
+        $this->from(route('admin.kurikulum.mata-kuliah'))
+            ->delete(route('admin.kurikulum.mata-kuliah.destroy', 5))
+            ->assertSessionHasErrors(['api' => $pesan]);
+    }
+
+    public function test_admin_dan_kaprodi_hapus_mata_kuliah_lewat_api(): void
     {
         Http::fake(fn (HttpRequest $r) => Http::response(
             $r->method() === 'DELETE' ? ['success' => true, 'message' => 'ok', 'data' => null] : $this->amplop($this->mk())
         ));
-        $this->masuk(2);
-
-        $this->delete(action([KaprodiMataKuliahController::class, 'destroy'], [5]))
-            ->assertRedirect()->assertSessionHas('success');
+        foreach ([1 => 'admin', 2 => 'kaprodi'] as $role => $peran) {
+            $this->masuk($role);
+            $this->delete(route($peran.'.kurikulum.mata-kuliah.destroy', 5))
+                ->assertRedirect(route($peran.'.kurikulum.mata-kuliah', ['kurikulum' => 7, 'semester' => 1]))
+                ->assertSessionHas('success');
+        }
 
         Http::assertSent(fn (HttpRequest $r) => $r->method() === 'DELETE' && str_ends_with($r->url(), '/mata-kuliah/5'));
     }

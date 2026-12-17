@@ -97,7 +97,7 @@
                                 <div class="flex flex-col items-start gap-[15px] sm:flex-row sm:items-center">
                                     <a :href="item.url" :aria-label="'Lihat detail ' + item.judul"
                                         class="relative flex h-[170px] w-full shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#E4EDFB] text-[#2277FF] transition-opacity hover:opacity-90 sm:h-[155px] sm:w-[220px] md:w-[250px] lg:w-[240px] xl:h-[170px] xl:w-[280px]">
-                                        <img x-show="item.img" x-cloak :src="item.img" alt="" class="absolute inset-0 h-full w-full object-cover">
+                                        <img x-show="item.img" x-cloak :src="item.img || null" x-on:error="item.img = null" alt="" class="absolute inset-0 h-full w-full object-cover">
                                         <svg x-show="!item.img" x-cloak xmlns="http://www.w3.org/2000/svg" width="56" height="56" viewBox="0 0 24 24"
                                             fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"
                                             stroke-linejoin="round" aria-hidden="true">
@@ -212,15 +212,15 @@
                                         <div
                                             class="flex h-[64px] w-[96px] shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#E4EDFB] text-[#2277FF]">
                                             @if (! empty($s['img']))
-                                                <img src="{{ $s['img'] }}" alt="" class="h-full w-full object-cover">
-                                            @else
-                                            <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24"
+                                                <img src="{{ $s['img'] }}" alt="" class="h-full w-full object-cover"
+                                                    onerror="this.hidden = true; this.nextElementSibling.classList.remove('hidden');">
+                                            @endif
+                                            <svg class="{{ ! empty($s['img']) ? 'hidden' : '' }}" xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24"
                                                 fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"
                                                 stroke-linejoin="round" aria-hidden="true">
                                                 <path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z" />
                                                 <path d="M7 6H4v2a4 4 0 0 0 4 4M17 6h3v2a4 4 0 0 1-4 4" />
                                             </svg>
-                                            @endif
                                         </div>
                                         <div class="flex min-w-0 flex-col gap-[5px]">
                                             <p

@@ -10,6 +10,8 @@
         default => $profilTrk['jenjang'],
     };
     $misiList = $profilTrk['misi'] ?? [];
+    $tujuanList = collect($profilTrk['tujuan'] ?? [])->filter(fn ($tujuan) => filled($tujuan));
+    $profilLulusan = collect($profilTrk['profil_lulusan'] ?? [])->filter(fn ($profil) => filled($profil['judul'] ?? null));
 @endphp
 
 @section('title', $namaProdi.' - POLINES')
@@ -298,6 +300,33 @@
                     </div>
                 </div>
 
+                @if ($tujuanList->isNotEmpty())
+                    <section aria-labelledby="judul-tujuan-prodi"
+                        class="mt-6 rounded-[20px] border border-gray-100 bg-white p-5 shadow-sm sm:p-6 md:p-8">
+                        <h3 id="judul-tujuan-prodi" class="text-xl font-bold text-[#0B3A8C] md:text-2xl">Tujuan Program Studi</h3>
+                        <ol class="mt-4 list-decimal space-y-3 ps-5 text-sm leading-relaxed text-gray-700 marker:font-semibold marker:text-[#0B3A8C] md:text-[15px]">
+                            @foreach ($tujuanList as $tujuan)
+                                <li class="whitespace-pre-line [overflow-wrap:anywhere] ps-1">{{ $tujuan }}</li>
+                            @endforeach
+                        </ol>
+                    </section>
+                @endif
+
+                @if ($profilLulusan->isNotEmpty())
+                    <section aria-labelledby="judul-profil-lulusan" class="mt-6">
+                        <h3 id="judul-profil-lulusan" class="text-xl font-bold text-[#0B3A8C] md:text-2xl">Profil Lulusan</h3>
+                        <ul class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                            @foreach ($profilLulusan as $profil)
+                                <li class="min-w-0 rounded-[20px] bg-[#E4EDFB] p-5 [overflow-wrap:anywhere]">
+                                    <h4 class="font-bold text-[#0B3A8C]">{{ $profil['judul'] }}</h4>
+                                    @if (filled($profil['deskripsi'] ?? null))
+                                        <p class="mt-2 whitespace-pre-line text-sm leading-relaxed text-gray-700">{{ $profil['deskripsi'] }}</p>
+                                    @endif
+                                </li>
+                            @endforeach
+                        </ul>
+                    </section>
+                @endif
             </div>
         </section>
 
@@ -436,16 +465,16 @@
                     <a href="{{ route('publik.prestasi.show', $a['id']) }}" aria-label="Lihat detail prestasi {{ $a['title'] }}"
                         class="relative block h-[180px] overflow-hidden rounded-[12px] bg-[#DCE8FA] font-['Poppins',sans-serif] shadow-sm transition-transform hover:-translate-y-1">
                         @if (! empty($a['img']))
-                            <img src="{{ $a['img'] }}" alt="" class="absolute inset-0 h-full w-full object-cover">
-                        @else
-                            <svg class="absolute left-1/2 top-6 -translate-x-1/2" width="60" height="70" viewBox="0 0 120 140"
+                            <img src="{{ $a['img'] }}" alt="" class="absolute inset-0 h-full w-full object-cover"
+                                onerror="this.hidden = true; this.nextElementSibling.classList.remove('hidden');">
+                        @endif
+                            <svg class="absolute left-1/2 top-6 -translate-x-1/2 {{ ! empty($a['img']) ? 'hidden' : '' }}" width="60" height="70" viewBox="0 0 120 140"
                                 fill="none" aria-hidden="true">
                                 <path
                                     d="M60 72C76.5685 72 90 58.5685 90 42C90 25.4315 76.5685 12 60 12C43.4315 12 30 25.4315 30 42C30 58.5685 43.4315 72 60 72Z"
                                     fill="#9DBFF0" />
                                 <path d="M8 140C8 106 32 84 60 84C88 84 112 106 112 140H8Z" fill="#9DBFF0" />
                             </svg>
-                        @endif
 
                         <span class="absolute left-2.5 top-2.5 rounded-full px-2 py-0.5 text-[9px] font-semibold text-white"
                             style="background: {{ $a['color'] }}">{{ $a['badge'] }}</span>

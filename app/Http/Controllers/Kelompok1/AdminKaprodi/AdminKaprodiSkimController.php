@@ -11,10 +11,6 @@ use Illuminate\Http\Request;
 /**
  * Halaman master Skim (admin + kaprodi, keduanya bisa CRUD).
  * Data lewat REST API /api/v1/skim (dibuat Virgi di app/BackendKel1/Skim).
- *
- * MODE DUMMY (sementara, selama API belum ada): isi SKIM_DUMMY=true di .env.
- * Data dummy disimpan di session sehingga tambah/ubah/hapus terasa nyata.
- * Hapus baris SKIM_DUMMY dari .env setelah API Virgi masuk.
  */
 class AdminKaprodiSkimController extends Controller
 {
@@ -24,12 +20,15 @@ class AdminKaprodiSkimController extends Controller
     {
         [$prefix, $layout] = $this->peran($request);
 
-        if ($this->dummy()) {
-            $rows = array_values($this->dummyData($request));
-        } else {
-            $hasil = $this->apiGet('/skim', ['per_page' => 100]);
-            $rows = collect($hasil['data'] ?? [])->map(fn (array $i) => $this->bentukBaris($i))->values()->all();
-        }
+        $rows = [];
+        $page = 1;
+        do {
+            $hasil = $this->apiGet('/skim', ['per_page' => 100, 'page' => $page]);
+            foreach ($hasil['data'] ?? [] as $item) {
+                $rows[] = $this->bentukBaris($item);
+            }
+            $page++;
+        } while ($page <= ($hasil['meta']['last_page'] ?? 1));
 
         return view('admin.skim', compact('rows', 'prefix', 'layout'));
     }
@@ -37,15 +36,6 @@ class AdminKaprodiSkimController extends Controller
     public function store(Request $request): JsonResponse
     {
         $data = $this->validasi($request);
-
-        if ($this->dummy()) {
-            $semua = $this->dummyData($request);
-            $id = (max(array_keys($semua) ?: [0]) + 1);
-            $semua[$id] = ['id' => $id, 'name' => $data['name'], 'total' => 0];
-            $request->session()->put('skim_dummy', $semua);
-
-            return response()->json(['ok' => true, 'row' => $semua[$id]]);
-        }
 
         try {
             $hasil = $this->apiPost('/skim', ['nama_skim' => $data['name']]);
@@ -60,17 +50,6 @@ class AdminKaprodiSkimController extends Controller
     {
         $data = $this->validasi($request);
 
-        if ($this->dummy()) {
-            $semua = $this->dummyData($request);
-            if (! isset($semua[(int) $id])) {
-                return response()->json(['message' => 'Skim tidak ditemukan.'], 404);
-            }
-            $semua[(int) $id]['name'] = $data['name'];
-            $request->session()->put('skim_dummy', $semua);
-
-            return response()->json(['ok' => true, 'row' => $semua[(int) $id]]);
-        }
-
         try {
             $hasil = $this->apiPut("/skim/{$id}", ['nama_skim' => $data['name']]);
         } catch (ApiException $e) {
@@ -80,22 +59,8 @@ class AdminKaprodiSkimController extends Controller
         return response()->json(['ok' => true, 'row' => $this->bentukBaris($hasil['data'] ?? [])]);
     }
 
-    public function destroy(Request $request, string $id): JsonResponse
+    public function destroy(string $id): JsonResponse
     {
-        if ($this->dummy()) {
-            $semua = $this->dummyData($request);
-            if (! isset($semua[(int) $id])) {
-                return response()->json(['message' => 'Skim tidak ditemukan.'], 404);
-            }
-            if (($semua[(int) $id]['total'] ?? 0) > 0) {
-                return response()->json(['message' => 'Skim masih dipakai kegiatan dan tidak dapat dihapus.'], 409);
-            }
-            unset($semua[(int) $id]);
-            $request->session()->put('skim_dummy', $semua);
-
-            return response()->json(['ok' => true]);
-        }
-
         try {
             $this->apiDelete("/skim/{$id}");
         } catch (ApiException $e) {
@@ -144,21 +109,5 @@ class AdminKaprodiSkimController extends Controller
         }
 
         return response()->json(['message' => $e->getMessage()], $status);
-    }
-
-    private function dummy(): bool
-    {
-        return ! app()->runningUnitTests()
-            && filter_var(env('SKIM_DUMMY', false), FILTER_VALIDATE_BOOLEAN);
-    }
-
-    /** @return array<int, array{id:int,name:string,total:int}> */
-    private function dummyData(Request $request): array
-    {
-        return $request->session()->get('skim_dummy', [
-            1 => ['id' => 1, 'name' => 'Penelitian Dasar', 'total' => 0],
-            2 => ['id' => 2, 'name' => 'Penelitian Terapan', 'total' => 2],
-            3 => ['id' => 3, 'name' => 'Pengabdian Kepada Masyarakat', 'total' => 0],
-        ]);
     }
 }

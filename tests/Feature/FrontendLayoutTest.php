@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class FrontendLayoutTest extends TestCase
@@ -112,6 +113,8 @@ class FrontendLayoutTest extends TestCase
 
     public function test_local_root_opens_public_program_landing_and_service_cards_open_login(): void
     {
+        Http::preventStrayRequests();
+        Http::fake(['*/api/v1/*' => Http::response(['success' => true, 'data' => []])]);
         $this->get('/')
             ->assertOk()
             ->assertViewIs('home')

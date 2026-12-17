@@ -44,7 +44,7 @@
         {{-- Grid Kolom Footer --}}
         <div class="grid grid-cols-1 gap-7 sm:grid-cols-2 lg:grid-cols-5 lg:gap-6 xl:gap-8">
 
-            {{-- Kolom 1 & 2: Brand, Alamat, Sosial Media --}}
+            {{-- Kolom 1 & 2: Brand dan alamat instansi --}}
             <div class="flex flex-col gap-3.5 sm:col-span-2 lg:col-span-2">
                 {{-- Logo POLINES & TRK --}}
                 <div class="flex flex-wrap items-center gap-3.5 sm:gap-5">
@@ -70,21 +70,6 @@
                     </div>
                 </div>
 
-                {{-- Sosial Media (hanya tampil yang diisi) --}}
-                @if (count($sosmedList) > 0)
-                    <div class="mt-0.5 flex items-center gap-2 text-white">
-                        @foreach ($sosmedList as $sosmed)
-                            <a href="{{ trim($sosmed['url']) }}"
-                               target="_blank"
-                               rel="noopener noreferrer"
-                               aria-label="{{ $sosmed['label'] }}"
-                               title="{{ $sosmed['label'] }}"
-                               class="flex size-7 items-center justify-center rounded-full border border-white/20 transition-colors hover:bg-white/10 sm:size-8">
-                                <x-icon :name="$sosmed['key']" :size="14" />
-                            </a>
-                        @endforeach
-                    </div>
-                @endif
             </div>
 
             {{-- Kolom 3 & 4: Quick Links & Services (statis) --}}
@@ -129,6 +114,20 @@
                         </div>
                     @endif
                 </div>
+                @if ($sosmedList !== [])
+                    <div class="flex flex-wrap items-center gap-2 text-white">
+                        @foreach ($sosmedList as $sosmed)
+                            <a href="{{ trim($sosmed['url']) }}"
+                               target="_blank"
+                               rel="noopener noreferrer"
+                               aria-label="{{ $sosmed['label'] }}"
+                               title="{{ $sosmed['label'] }}"
+                               class="flex size-7 items-center justify-center rounded-full border border-white/20 transition-colors hover:bg-white/10 sm:size-8">
+                                <x-icon :name="$sosmed['key']" :size="14" />
+                            </a>
+                        @endforeach
+                    </div>
+                @endif
             </div>
 
         </div>

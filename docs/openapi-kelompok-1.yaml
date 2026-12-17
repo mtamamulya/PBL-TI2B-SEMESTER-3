@@ -20,7 +20,7 @@ openapi: 3.0.3
 
 info:
   title: API SIKAP / TRK - Kelompok 1
-  version: 1.1.1
+  version: 1.2.0
   description: |
     Kontrak API Kelompok 1 untuk landing page, Admin, Kaprodi, dan layanan lintas peran
     yang diimplementasikan di BackendKel1. Gunakan token sesuai peran pada setiap operasi.
@@ -37,8 +37,13 @@ info:
       Hanya Admin yang dapat mengelola slide. Pertahankan 1–5 slide aktif.
     - **Kegiatan** — ambil kategori langsung dengan `GET /kategori-kegiatan?kebutuhan=kegiatan`,
       baca detail kategori, lalu kirim jawaban ke `POST /admin/kegiatan`. Kategori surat melalui pengajuan.
-    - **Prestasi** — kirim tautan melalui JSON atau unggah foto dengan multipart/form-data.
+    - **Pengajuan** — Admin dapat mengoreksi nomor surat saat status masih menunggu
+      tanda tangan Kaprodi. Setelah surat disahkan, nomor terkunci.
+    - **Prestasi** — kirim bukti sebagai tautan HTTPS Google Drive atau OneDrive.
       Saat mengedit, kirim juga ID setiap bukti lama yang ingin dipertahankan.
+      Salinan foto Google Drive disiapkan oleh proses terjadwal untuk tampilan publik.
+    - **Foto publik dosen** — Admin mengisi `foto_publik` secara terpisah dari `foto` akun.
+      URL pada detail dosen dapat dibuka langsung di peramban.
 
     ## Format respons
     Sukses: `{ "success": true, "message": "...", "data": ..., "meta": ... }`
@@ -48,9 +53,10 @@ info:
 
     ## Cara mencoba dari halaman ini
     1. Buka endpoint **POST /login**, klik **Try it out**, isi email dan sandi, klik **Execute**.
-    2. Salin nilai `token` dari respons.
+    2. Salin nilai `data.token` dari respons.
     3. Klik tombol **Authorize** (gembok, kanan atas), tempel token (tanpa kata "Bearer"), klik **Authorize**.
-    4. Sekarang endpoint bergembok bisa dicoba. Endpoint tanpa gembok bersifat publik.
+    4. Coba endpoint dengan akun yang memiliki peran sesuai keterangannya.
+       Untuk mengetes sebagai pengunjung, hapus otorisasi terlebih dahulu.
 
     ## Peran
     `admin`, `kaprodi`, `dosen`, `mahasiswa`. Endpoint tulis memeriksa peran dari token.
@@ -62,7 +68,7 @@ info:
 
 servers:
   - url: /api/v1
-    description: Server yang sedang dibuka (buka halaman ini di port API, mis. http://127.0.0.1:8001/api/docs/kelompok-1)
+    description: API pada host dan port yang sama dengan halaman Swagger.
 
 tags:
   - name: Kelas
@@ -82,7 +88,7 @@ tags:
   - name: Kategori Kegiatan
     description: Kategori kegiatan beserta isian form pengajuan (baca semua pengguna login, tulis admin).
   - name: Pengajuan Admin
-    description: Tinjauan dan keputusan admin terhadap pengajuan kegiatan
+    description: Tinjauan, keputusan, dan koreksi nomor surat sebelum tanda tangan Kaprodi.
   - name: Pengajuan Kaprodi
     description: Tinjauan dan penandatanganan pengajuan kegiatan oleh Kaprodi
   - name: Dosen
@@ -92,7 +98,7 @@ tags:
   - name: Jenis Dokumen
     description: Jenis dokumen pendukung kegiatan dan prestasi. Daftar dan detail dapat dibaca tanpa token. Hanya Admin aktif yang dapat menambah, mengubah, dan menghapus.
   - name: Profil Prodi
-    description: Profil prodi tunggal (identitas, visi, misi, kontak, sosial media, logo). Baca publik, tulis admin dan kaprodi.
+    description: Identitas, visi, misi, tujuan, profil lulusan, kontak, media sosial, dan logo. Baca profil bersifat publik, perubahan khusus Admin.
   - name: Berita
     description: Pengelolaan berita prodi (baca publik, tulis admin dan kaprodi, tinjau khusus admin).
 
@@ -1817,7 +1823,9 @@ paths:
     post:
       tags: [Dosen]
       summary: Tambah dosen baru
-      description: Khusus peran **admin**. Membuat data profil dosen, akun login, serta riwayat pangkat pertama.
+      description: |
+        Khusus Admin. Membuat profil dosen, akun login, dan riwayat pangkat pertama.
+        Unggah `foto` untuk akun dan `foto_publik` untuk landing page. Keduanya opsional.
       security:
         - bearerAuth: []
       requestBody:
@@ -1865,7 +1873,8 @@ paths:
       description: |
         Dapat diakses oleh peran **admin** atau **dosen** pemilik profil yang bersangkutan.
         Pengguna non-admin tidak dapat mengubah `role`, `status_dosen`, maupun `status_akun`.
-        Untuk mengirim berkas foto profil, gunakan `POST` dengan field tambahan `_method=PUT`.
+        Hanya Admin yang dapat mengubah `foto_publik`.
+        Untuk mengirim foto profil atau foto publik, gunakan `POST` multipart dengan field tambahan `_method=PUT`.
       security:
         - bearerAuth: []
       parameters:
@@ -2326,7 +2335,10 @@ paths:
     get:
       tags: [Profil Prodi]
       summary: Ambil profil prodi
-      description: PUBLIK (tanpa token), dipakai landing page. Jika data belum ada, semua kolom berisi `null` dan daftar `[]`.
+      description: |
+        Publik. Beranda menggunakan visi, misi, tujuan, dan profil lulusan.
+        Bagian Tujuan dan Profil Lulusan tampil jika isinya tersedia. Media sosial tampil di kolom Reach us pada footer.
+        Jika data belum ada, kolom berisi `null` dan daftar berisi `[]`.
       security: []
       responses:
         '200':
@@ -2338,7 +2350,7 @@ paths:
     put:
       tags: [Profil Prodi]
       summary: Ubah profil prodi
-      description: Peran **admin** atau **kaprodi**. Boleh sebagian (kirim hanya kunci yang diubah). `no_wa` dinormalkan ke `62xxxxxxxxxx`. Logo tidak lewat endpoint ini.
+      description: Khusus Admin. Kirim hanya kunci yang diubah. `no_wa` dinormalkan ke `62xxxxxxxxxx`. Logo dikelola melalui endpoint tersendiri.
       security:
         - bearerAuth: []
       requestBody:
@@ -2422,7 +2434,7 @@ paths:
     post:
       tags: [Profil Prodi]
       summary: Unggah logo prodi
-      description: Peran **admin** atau **kaprodi**. Format png, jpg, jpeg, webp, maks 2 MB. Logo lama diganti dan filenya dihapus.
+      description: Khusus Admin. Format PNG, JPG, JPEG, dan WebP, maksimal 2 MB. Logo lama diganti dan berkasnya dihapus.
       security:
         - bearerAuth: []
       requestBody:
@@ -2459,7 +2471,7 @@ paths:
     delete:
       tags: [Profil Prodi]
       summary: Hapus logo prodi
-      description: Peran **admin** atau **kaprodi**. Untuk `footer`, setelah dihapus landing memakai logo utama.
+      description: Khusus Admin. Saat logo footer dihapus, landing page memakai logo utama.
       security:
         - bearerAuth: []
       parameters:
@@ -2487,9 +2499,8 @@ paths:
       tags: [Berita]
       summary: Daftar berita (berhalaman)
       description: |
-        Tanpa token hanya menampilkan berita berstatus publish.
-        Pengguna terautentikasi dapat melihat seluruh status
-        dan melakukan penyaringan berdasarkan status.
+        Pengunjung dan akun selain Admin atau Kaprodi hanya melihat berita berstatus publish.
+        Admin dan Kaprodi dapat melihat seluruh status dan menyaring berdasarkan status.
         Data diurutkan berdasarkan created_at dan id_berita menurun.
       parameters:
         - name: status
@@ -2760,7 +2771,7 @@ paths:
     delete:
       tags: [Kegiatan Admin Kel1]
       summary: Hapus kegiatan
-      description: Khusus peran **admin** (kaprodi mendapat 403). Gagal 409 bila masih dipakai data lain.
+      description: Admin dan Kaprodi dapat menghapus kegiatan Dosen, Mahasiswa, dan Prodi yang sudah disetujui. Gagal 409 bila masih dipakai data lain.
       security:
         - bearerAuth: []
       parameters:
@@ -2883,7 +2894,7 @@ paths:
       tags: [Berita]
       summary: Opsi kategori dan daftar kegiatan untuk form berita
       description: |
-        Wajib login.
+        Khusus peran Admin dan Kaprodi.
         Mengembalikan daftar nama kategori dan seluruh kegiatan
         beserta dokumen gambar yang memiliki tautan.
         Kegiatan diurutkan berdasarkan id_kegiatan menurun.
@@ -2926,6 +2937,8 @@ paths:
                                   url: {type: string}
         '401':
           $ref: '#/components/responses/TidakLogin'
+        '403':
+          $ref: '#/components/responses/DilarangPeran'
 
   /berita/gambar-konten:
     post:
@@ -2994,10 +3007,9 @@ paths:
         - {}
         - bearerAuth: []
       description: |
-        Tanpa token hanya dapat mengakses berita berstatus publish.
-        Pengguna terautentikasi dapat mengakses berita dengan status lainnya.
-        Berita yang tidak ditemukan atau tidak dapat dilihat
-        oleh pengunjung tanpa token menghasilkan 404.
+        Pengunjung dan akun selain Admin atau Kaprodi hanya dapat membuka berita berstatus publish.
+        Admin dan Kaprodi dapat membuka berita dengan status lainnya.
+        Berita yang tidak ditemukan atau tidak dapat dibuka menghasilkan 404.
         Respons mencakup maksimal empat berita publikasi lainnya.
 
     put:
@@ -3057,6 +3069,7 @@ paths:
       summary: Tinjau pengajuan berita (terima, revisi, atau tolak)
       description: |
         Khusus peran admin.
+        Keputusan hanya dapat disimpan jika status berita masih diajukan.
         Aksi terima mengubah status menjadi publish.
         Aksi revisi mengubah status menjadi direvisi.
         Aksi tolak mengubah status menjadi ditolak.
@@ -3096,6 +3109,8 @@ paths:
           $ref: '#/components/responses/DilarangPeran'
         '404':
           $ref: '#/components/responses/TidakDitemukan'
+        '409':
+          description: Berita sudah diproses atau tidak lagi menunggu tinjauan.
         '422':
           $ref: '#/components/responses/ValidasiGagal'
 
@@ -3198,6 +3213,38 @@ paths:
         '404':
           $ref: '#/components/responses/TidakDitemukan'
 
+  /admin/pengajuan/{id}/nomor-surat:
+    put:
+      tags: [Pengajuan Admin]
+      summary: Koreksi nomor surat sebelum tanda tangan Kaprodi
+      description: Khusus Admin saat status terkini direview. Hanya nomor surat yang diperbarui.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nomor_sk]
+              properties:
+                nomor_sk: {type: string, maxLength: 100}
+      responses:
+        '200':
+          description: Nomor surat berhasil dikoreksi.
+        '401':
+          $ref: '#/components/responses/TidakLogin'
+        '403':
+          $ref: '#/components/responses/DilarangPeran'
+        '404':
+          $ref: '#/components/responses/TidakDitemukan'
+        '409':
+          description: Pengajuan tidak sedang menunggu tanda tangan.
+        '422':
+          $ref: '#/components/responses/ValidasiGagal'
+
   /admin/pengajuan/{id}/keputusan:
     post:
       tags: [Pengajuan Admin]
@@ -3262,6 +3309,35 @@ paths:
                 $ref: '#/components/schemas/GalatUmum'
         '422':
           $ref: '#/components/responses/ValidasiGagal'
+
+  /admin/pengajuan/{id}/selesaikan:
+    post:
+      tags: [Pengajuan Admin]
+      summary: Menyelesaikan pengajuan yang telah disetujui Kaprodi
+      description: Khusus role Admin. Mengubah status pengajuan dari diterima menjadi selesai.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: Pengajuan berhasil diselesaikan.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PengajuanAdminDetailResponse'
+        '401':
+          $ref: '#/components/responses/TidakLogin'
+        '403':
+          $ref: '#/components/responses/DilarangPeran'
+        '404':
+          $ref: '#/components/responses/TidakDitemukan'
+        '409':
+          description: Pengajuan belum dapat diselesaikan atau sudah selesai.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GalatUmum'
 
   /kaprodi/pengajuan:
     get:
@@ -3504,8 +3580,8 @@ paths:
         minimal dua peserta unik, dan pemilik internal mengikuti pemilik kegiatan.
         Data yang tersedia pada kegiatan asal diterapkan ulang di sisi server.
         Pengunggah dicatat berdasarkan pengguna yang melakukan penambahan prestasi.
-        Kirim 1–5 bukti gabungan tautan dan foto. Gunakan multipart untuk foto,
-        misalnya `foto[0]`, `dokumen[0][jenis]` dan `dokumen[0][url]`.
+        Kirim 1–5 bukti melalui `dokumen`, masing-masing berisi jenis dan URL berbagi HTTPS.
+        Unggah berkas foto langsung melalui field `foto` akan ditolak.
       security:
         - bearerAuth: []
       requestBody:
@@ -3514,9 +3590,6 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/AdminPrestasiRequest'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/AdminPrestasiMultipart'
       responses:
         '201':
           description: Prestasi berhasil ditambahkan.
@@ -3668,8 +3741,7 @@ paths:
         Identitas pengunggah yang sudah tercatat tetap dipertahankan.
         Gunakan dokumen_pertahankan berisi ID bukti lama yang masih dipakai.
         Bukti lama yang tidak termasuk daftar tersebut dihapus.
-        Kirim tautan baru melalui `dokumen` dan foto baru melalui `foto`.
-        Untuk unggahan gunakan POST ke URL yang sama dengan `_method=PUT`.
+        Kirim tautan baru melalui `dokumen`. Foto lama boleh dipertahankan lewat ID buktinya.
         Total bukti lama yang dipertahankan dan bukti baru harus 1–5.
         Kegiatan asal tidak diubah.
       security:
@@ -3682,13 +3754,6 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/AdminPrestasiRequest'
-          multipart/form-data:
-            schema:
-              allOf:
-                - $ref: '#/components/schemas/AdminPrestasiMultipart'
-                - type: object
-                  properties:
-                    _method: {type: string, enum: [PUT], description: Gunakan saat mengirim melalui POST.}
       responses:
         '200':
           description: Prestasi berhasil diperbarui.
@@ -3709,7 +3774,8 @@ paths:
       summary: Hapus prestasi sebagai Admin
       description: |
         Menghapus prestasi dan bukti yang terkait. Kegiatan asal tidak dihapus.
-        Berkas lokal dengan prefix bukti-prestasi/ juga dibersihkan bila ada.
+        Salinan foto publik dari Google Drive ikut terhapus bersama bukti.
+        Berkas lokal lama dengan prefix bukti-prestasi/ dibersihkan jika tidak lagi dipakai.
       security:
         - bearerAuth: []
       parameters:
@@ -3922,6 +3988,28 @@ paths:
           $ref: '#/components/responses/TidakDitemukan'
         '422':
           $ref: '#/components/responses/ValidasiGagal'
+
+    delete:
+      tags: [Fasilitas Prodi]
+      summary: Hapus fasilitas beserta fotonya
+      description: Khusus Admin. Berkas unggahan fasilitas ikut dihapus.
+      security:
+        - bearerAuth: []
+      parameters:
+        - {name: fasilitas, in: path, required: true, schema: {type: integer, minimum: 1}}
+      responses:
+        '200':
+          description: Fasilitas berhasil dihapus.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PesanResponse'
+        '401':
+          $ref: '#/components/responses/TidakLogin'
+        '403':
+          $ref: '#/components/responses/DilarangPeran'
+        '404':
+          $ref: '#/components/responses/TidakDitemukan'
 
   /prodi/fasilitas/{fasilitas}/foto:
     post:
@@ -5315,6 +5403,11 @@ components:
         aksi:
           type: string
           enum: [setujui, revisi, tolak]
+        nomor_sk_pratinjau:
+          type: string
+          nullable: true
+          maxLength: 100
+          description: Nomor surat saat pratinjau dibuka. Aksi setujui mengembalikan 409 jika nomor ini dikirim dan berbeda dari nomor terkini.
         catatan_revisi:
           type: string
           nullable: true
@@ -5976,17 +6069,6 @@ components:
           type: string
           enum: [Sertifikat, Dokumentasi kegiatan]
 
-    AdminPrestasiMultipart:
-      allOf:
-        - $ref: '#/components/schemas/AdminPrestasiRequest'
-        - type: object
-          properties:
-            foto:
-              type: array
-              description: Unggah sebagai foto[] atau foto[0], foto[1], dst. JPG, JPEG, PNG atau WebP, maksimal 4 MB per foto.
-              maxItems: 5
-              items: {type: string, format: binary}
-
     AdminPrestasiRequest:
       type: object
       description: |
@@ -5998,7 +6080,7 @@ components:
         Tim mandiri wajib memiliki minimal dua anggota unik dan tepat satu Ketua.
         Tim dari kegiatan sebelumnya wajib memiliki minimal dua peserta unik,
         termasuk pemilik kegiatan.
-        Total tautan baru, foto baru (multipart) dan bukti yang dipertahankan harus 1–5.
+        Total tautan baru dan bukti yang dipertahankan harus 1–5.
         Saat membuat prestasi, jangan kirim ID bukti lama.
         Tautan tidak boleh duplikat.
         Pada pembaruan, hanya ID bukti milik prestasi tersebut yang boleh dipertahankan.
@@ -6073,7 +6155,7 @@ components:
         dokumen:
           type: array
           maxItems: 5
-          description: Tautan bukti baru, bukan unggahan file langsung.
+          description: Tautan berbagi HTTPS Google Drive atau OneDrive untuk bukti baru.
           items:
             $ref: '#/components/schemas/AdminPrestasiDokumenInput'
         dokumen_pertahankan:
@@ -7254,6 +7336,11 @@ components:
                   type: string
                   nullable: true
                   example: http://127.0.0.1:8001/storage/foto-dosen/profil.jpg
+                foto_publik:
+                  type: string
+                  nullable: true
+                  description: URL foto landing page. URL relatif memakai host yang sama dengan API.
+                  example: /dosen-publik/1/foto
             riwayat:
               type: array
               items:
@@ -7305,6 +7392,10 @@ components:
           type: string
           format: binary
           description: Foto profil JPG, PNG, atau WebP maksimal 2 MB (opsional).
+        foto_publik:
+          type: string
+          format: binary
+          description: Foto landing page JPG, PNG, atau WebP maksimal 2 MB. Opsional dan terpisah dari foto profil.
         pangkat:
           type: string
           example: Asisten Ahli
@@ -7362,6 +7453,10 @@ components:
           type: string
           format: binary
           description: Foto profil baru JPG, PNG, atau WebP maksimal 2 MB (opsional).
+        foto_publik:
+          type: string
+          format: binary
+          description: Foto landing page baru JPG, PNG, atau WebP maksimal 2 MB. Hanya Admin.
         pangkat:
           type: string
           nullable: true

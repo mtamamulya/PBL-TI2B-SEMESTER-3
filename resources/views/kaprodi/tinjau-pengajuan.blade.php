@@ -61,9 +61,7 @@
     @if (session('success'))
         <div class="rounded-md border border-[#D6EDB5] bg-[#E6F3D3] px-4 py-3 text-sm text-[#4C7D08]" role="status" data-success-banner>{{ session('success') }}</div>
     @endif
-    @error('aksi')
-        <div class="rounded-md border border-[#FAA8A8] bg-[#FFF0F0] px-4 py-3 text-sm text-[#C00]" role="alert">{{ $message }}</div>
-    @enderror
+    @include('admin-kaprodi.galat-kegiatan', ['pesanTambahan' => $errors->first('aksi')])
 
     <div class="grid items-stretch gap-3 rounded-lg bg-white p-4 pb-6 shadow-sm lg:grid-cols-2">
 
@@ -227,6 +225,7 @@
                     @if ($bisaTtd)
                     <form id="form-keputusan" method="POST" action="{{ route('kaprodi.pengajuan.keputusan', $id) }}" class="flex flex-col gap-6" novalidate>
                         @csrf
+                        <input type="hidden" name="nomor_sk_pratinjau" value="{{ $nomorSurat }}">
 
                         <div class="flex flex-col gap-2">
                             <label for="catatan" class="text-base font-medium text-[#2E2E2E]">Catatan revisi</label>

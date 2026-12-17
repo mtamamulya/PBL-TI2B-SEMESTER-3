@@ -1269,7 +1269,7 @@
                         'onedrive.live.com',
                     ].includes(host) || host.endsWith('.sharepoint.com');
 
-                    return url.protocol === 'https:' && domainDiizinkan;
+                    return url.protocol === 'https:' && domainDiizinkan && !url.username && !url.password && !url.port;
                 } catch {
                     return false;
                 }
@@ -1291,7 +1291,8 @@
                     this.galatDok = 'Pilih jenis dokumen.';
                     return;
                 }
-                if ([...this.docs, ...this.dokLama].some(d => d.url && d.url.toLowerCase() === url.toLowerCase())) {
+                const kunci = link => link.trim().replace(/^https:\/\/[^/?#]+/i, host => host.toLowerCase());
+                if ([...this.docs, ...this.dokLama].some(d => d.url && kunci(d.url) === kunci(url))) {
                     this.galatDok = 'Tautan tersebut sudah ditambahkan.';
                     return;
                 }

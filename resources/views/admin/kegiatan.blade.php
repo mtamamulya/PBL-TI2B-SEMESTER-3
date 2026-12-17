@@ -143,6 +143,8 @@
         <x-admin.breadcrumb :items="[['Dashboard', 'admin.dashboard'], ['Kegiatan']]" />
     </div>
 
+    @include('admin-kaprodi.galat-kegiatan', ['daftar' => 'Daftar kegiatan'])
+
     @if (session('success'))
         <div class="rounded-md border border-[#D6EDB5] bg-[#E6F3D3] px-4 py-3 text-sm text-[#4C7D08]" role="status" data-success-banner>{{ session('success') }}</div>
     @endif
@@ -293,7 +295,7 @@
         semua:     null,
         dosen:     @json(route('admin.kegiatan.dosen.destroy', ['id' => '__ID__'])),
         mahasiswa: @json(route('admin.kegiatan.mahasiswa.destroy', ['id' => '__ID__'])),
-        prodi:     null   // hapus kegiatan prodi menyusul (Fase C)
+        prodi:     @json(route('admin.kegiatan.prodi.destroy', ['id' => '__ID__']))
     };
     var URL_LAPORAN = {
         semua:     @json(route('admin.kegiatan.semua.laporan')),
@@ -393,8 +395,8 @@
         layout: { topStart: null, topEnd: null, bottomStart: null, bottomEnd: null, bottom: 'paging' },
         pagingType: 'simple_numbers',
         language: {
-            emptyTable: 'Tidak ada kegiatan yang disetujui.',
-            zeroRecords: 'Tidak ada kegiatan yang disetujui.',
+            emptyTable: @js(empty($apiError) ? 'Tidak ada kegiatan yang disetujui.' : 'Daftar kegiatan gagal dimuat.'),
+            zeroRecords: @js(empty($apiError) ? 'Tidak ada kegiatan yang disetujui.' : 'Daftar kegiatan gagal dimuat.'),
             paginate: { previous: 'Sebelumnya', next: 'Berikutnya' }
         }
     });
@@ -425,6 +427,7 @@
     // Pesan tabel kosong dibedakan: daftar memang kosong vs. kata kunci/filter tidak cocok
     var NAMA_TAB = { semua: '', dosen: ' Dosen', mahasiswa: ' Mahasiswa', prodi: ' Prodi' };
     function pesanKosong() {
+        if (@js(!empty($apiError))) return;
         var sel = document.querySelector('#tabel-wrap td.dt-empty');
         if (!sel) return;
         var kata = $('q').value.trim();
