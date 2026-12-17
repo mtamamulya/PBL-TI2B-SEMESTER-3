@@ -5,6 +5,7 @@ namespace App\BackendKel1\ProfilProdi;
 use App\Http\Controllers\Controller;
 use App\Models\FasilitasProdi;
 use App\Models\FotoFasilitasProdi;
+use App\Support\ApiResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -42,6 +43,28 @@ class FasilitasProdiController extends Controller
         $fasilitas->update($this->validasi($request));
 
         return $this->hasil($request, $fasilitas, 'Fasilitas diperbarui.');
+    }
+
+    public function destroy(Request $request, FasilitasProdi $fasilitas)
+    {
+        DB::transaction(function () use ($fasilitas) {
+            $item = FasilitasProdi::lockForUpdate()->findOrFail($fasilitas->id);
+            $berkas = $item->foto()->where('eksternal', false)->pluck('sumber')->unique()->values()->all();
+            $item->foto()->delete();
+            $item->delete();
+
+            if ($berkas !== []) {
+                DB::afterCommit(fn () => Storage::disk('local')->delete($berkas));
+            }
+        });
+
+        $pesan = 'Fasilitas dan fotonya telah dihapus.';
+
+        if ($request->routeIs('api.*')) {
+            return ApiResponse::ok(null, $pesan);
+        }
+
+        return redirect()->to(route('admin.prodi.profil').'#fasilitas-prodi')->with('status-fasilitas', $pesan);
     }
 
     public function tambahFoto(Request $request, FasilitasProdi $fasilitas)

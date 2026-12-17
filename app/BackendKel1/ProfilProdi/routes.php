@@ -36,6 +36,7 @@ Route::middleware(['auth:sanctum', PeranApi::class.':1'])->group(function () {
     Route::prefix('prodi/fasilitas')->name('api.prodi.fasilitas.')->controller(FasilitasProdiController::class)->group(function () {
         Route::post('/', 'store')->name('store');
         Route::put('/{fasilitas}', 'update')->whereNumber('fasilitas')->name('update');
+        Route::delete('/{fasilitas}', 'destroy')->whereNumber('fasilitas')->name('destroy');
         Route::post('/{fasilitas}/foto', 'tambahFoto')->whereNumber('fasilitas')->name('foto.store');
         Route::patch('/{fasilitas}/foto/{foto}/utama', 'jadikanUtama')->whereNumber(['fasilitas', 'foto'])->name('foto.utama');
         Route::delete('/{fasilitas}/foto/{foto}', 'hapusFoto')->whereNumber(['fasilitas', 'foto'])->name('foto.destroy');
