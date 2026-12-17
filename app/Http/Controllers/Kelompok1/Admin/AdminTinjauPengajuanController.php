@@ -23,11 +23,25 @@ class AdminTinjauPengajuanController extends Controller
 
     public function show(string $id)
     {
-        $hasil = $this->apiGet("/admin/pengajuan/{$id}");
-        $p = $hasil['data'] ?? [];
+        try {
+            $p = $this->apiGet("/admin/pengajuan/{$id}")['data'] ?? [];
+        } catch (ApiException $e) {
+            if (in_array($e->getStatusCode(), [401, 403, 404], true)) {
+                throw $e;
+            }
+
+            return redirect()->route('admin.pengajuan')
+                ->with('error', 'Detail pengajuan gagal dimuat. Silakan buka kembali pengajuan.');
+        }
 
         $statusMentah = (string) ($p['status'] ?? 'diajukan');
         $status = $this->labelStatus($statusMentah);
+        $keputusanTerkunci = in_array($statusMentah, self::STATUS_TERKUNCI, true);
+        $aksiAdmin = $keputusanTerkunci ? [] : ($p['aksi_admin'] ?? match ($statusMentah) {
+            'diajukan' => ['setujui', 'revisi', 'tolak'],
+            'direvisi' => ['tolak'],
+            default => [],
+        });
 
         $nomorSurat = $p['nomor_sk'] ?? null;
         $catatan = $p['catatan_revisi'] ?? null;
@@ -48,11 +62,14 @@ class AdminTinjauPengajuanController extends Controller
 
         $isiSurat = $this->buatIsiSurat($p['template_surat'] ?? null, $k, $nomorSurat, $tanggalSurat);
 
-        // Lampiran terpilih dari status is_lampiran di database atau old input saat validasi gagal
+        // Pulihkan pilihan dari percobaan persetujuan hanya jika Admin masih boleh menyetujui.
+        $lampiranSebelumnya = in_array('setujui', $aksiAdmin, true) && old('aksi') === 'setujui'
+            ? array_map('intval', (array) old('lampiran', []))
+            : null;
         $lampiranTerpilih = [];
         foreach (($p['dokumen'] ?? []) as $i => $doc) {
-            $dipilih = session()->hasOldInput()
-                ? in_array($i, array_map('intval', (array) old('lampiran', [])), true)
+            $dipilih = $lampiranSebelumnya !== null
+                ? in_array($i, $lampiranSebelumnya, true)
                 : (bool) ($doc['is_lampiran'] ?? false);
 
             if ($dipilih) {
@@ -64,8 +81,8 @@ class AdminTinjauPengajuanController extends Controller
             'id' => (string) ($p['id_kegiatan'] ?? $id),
             'judul' => $p['nama_kegiatan'] ?? '-',
             'status' => $status,
-            'keputusanTerkunci' => in_array($statusMentah, self::STATUS_TERKUNCI, true),
-            'aksiAdmin' => $p['aksi_admin'] ?? (in_array($statusMentah, ['diajukan', 'direvisi'], true) ? ['setujui', 'revisi', 'tolak'] : []),
+            'keputusanTerkunci' => $keputusanTerkunci,
+            'aksiAdmin' => $aksiAdmin,
             'info' => SuratPersetujuan::infoTampil($info),
             'anggota' => $anggota,
             'dokumen' => $dokumen,
@@ -121,10 +138,32 @@ class AdminTinjauPengajuanController extends Controller
 
             $respons = $this->apiPost("/admin/pengajuan/{$id}/keputusan", $payload);
         } catch (ApiException $e) {
+            if ($e->getStatusCode() === 422 && ! $request->expectsJson()) {
+                $galat = [];
+                foreach ($e->errors ?: ['api' => $e->getMessage()] as $kunci => $pesan) {
+                    $kolom = match (true) {
+                        $kunci === 'nomor_sk', $kunci === 'nomor_surat' => 'nomor_surat',
+                        $kunci === 'catatan_revisi', $kunci === 'catatan' => 'catatan',
+                        $kunci === 'lampiran', str_starts_with($kunci, 'lampiran.') => 'lampiran',
+                        default => 'api',
+                    };
+                    $galat[$kolom] = array_merge($galat[$kolom] ?? [], (array) $pesan);
+                }
+
+                return redirect()->route('admin.pengajuan.show', $id)
+                    ->withInput()
+                    ->withErrors($galat);
+            }
+
             if ($e->getStatusCode() === 409) {
                 return redirect()
                     ->route('admin.pengajuan.show', $id)
                     ->with('error', $e->getMessage());
+            }
+
+            if ($e->getStatusCode() >= 500) {
+                return redirect()->route('admin.pengajuan.show', $id)
+                    ->with('error', 'Keputusan belum dapat dipastikan. Periksa status pengajuan sebelum mencoba lagi.');
             }
 
             throw $e;
