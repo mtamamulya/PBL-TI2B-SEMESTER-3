@@ -116,8 +116,15 @@ class Kegiatan extends Model implements Workflowable
 
     public function scopeUntukPrestasi(Builder $query, ?User $pemilik): Builder
     {
-        return $query->untukUser($pemilik)
-            ->whereHas('statusTerkini', fn (Builder $status) => $status->whereIn('status', ['diterima', 'selesai']));
+        return $query->untukUser($pemilik)->where(function (Builder $opsi) use ($pemilik) {
+            $opsi->whereHas('statusTerkini', fn (Builder $status) => $status->whereIn('status', ['diterima', 'selesai']));
+
+            // Draf surat juga bisa belum memiliki timeline.
+            if (strtolower($pemilik?->role?->nama_role ?? '') === 'dosen') {
+                $opsi->orWhere(fn (Builder $langsung) => $langsung->whereDoesntHave('timeline')
+                    ->whereHas('kategori', fn (Builder $kategori) => $kategori->where('kebutuhan', 'kegiatan')));
+            }
+        });
     }
 
     /** Satu baris per kegiatan, termasuk kegiatan yang belum memiliki tanggal. */
