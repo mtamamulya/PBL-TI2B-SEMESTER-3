@@ -130,10 +130,7 @@ class KegiatanAdminQuery
         return self::baris($k) + [
             'nomor_sk' => $k->nomor_sk,
             'tanggal_sk' => $k->tanggal_sk?->toDateString(),
-            'isian' => $k->detail->map(fn ($d) => [
-                'input' => $d->isianKategori?->input,
-                'isian' => $d->isian,
-            ])->values()->all(),
+            'isian' => IsianKegiatan::detail($k),
             'anggota' => $k->anggota->map(fn ($a) => [
                 'id_user' => $a->id_user,
                 'nama' => $a->user?->dosen?->nama ?? $a->user?->mahasiswa?->nama ?? $a->user?->email ?? '-',

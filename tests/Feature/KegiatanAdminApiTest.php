@@ -133,6 +133,46 @@ class KegiatanAdminApiTest extends TestCase
             ->assertJsonPath('data.jumlah.semua', 3)->assertJsonPath('data.jumlah.dosen', 1);
     }
 
+    #[TestWith([1, 'admin'])]
+    #[TestWith([2, 'kaprodi'])]
+    public function test_detail_lomba_menampilkan_nama_pembimbing_dan_mempertahankan_isian_asli(int $role, string $awalan): void
+    {
+        config(['api_client.internal' => true, 'api_client.base_url' => 'http://localhost/api/v1']);
+        DB::table('kategori')->where('id_kategori', $this->kategori)->update(['kebutuhan' => 'surat']);
+        $k = $this->kegiatan($this->user(4), 'direview', 'Pengajuan Lomba');
+        $id = $this->idDosen($this->user(3));
+        DB::table('dosen')->where('id_dosen', $id)->update(['nama' => 'Dosen Pembimbing Uji']);
+        foreach ([
+            ['Dosen Pembimbing', 'dosen', (string) $id],
+            ['Pembimbing Lama', 'dosen', 'Nama Lama'],
+            ['Pembimbing Kedua', 'dosen', '99999999'],
+            ['Jumlah Peserta', 'angka', (string) $id],
+        ] as [$input, $tipe, $nilai]) {
+            $field = DB::table('isian_kategori')->insertGetId([
+                'id_kategori' => $this->kategori, 'input' => $input, 'jenis_input' => $tipe,
+                'aturan' => 'NULL', 'jumlah_isian' => 1, 'created_at' => now(), 'updated_at' => now(),
+            ]);
+            DB::table('detail_kegiatan')->insert(['id_kegiatan' => $k->id_kegiatan, 'id_isian_kategori' => $field, 'isian' => $nilai]);
+        }
+
+        $this->actingAs($this->user($role));
+        $this->get("/$awalan/pengajuan/$k->id_kegiatan")->assertOk()
+            ->assertSee('Dosen Pembimbing Uji')
+            ->assertViewHas('info', fn ($info) => in_array(['Dosen Pembimbing', 'Dosen Pembimbing Uji'], $info, true));
+
+        Timeline::query()->create(['id_kegiatan' => $k->id_kegiatan, 'status' => 'diterima', 'tanggal_status' => now()]);
+        $this->get("/$awalan/kegiatan/mahasiswa/$k->id_kegiatan")
+            ->assertOk()
+            ->assertSee('Dosen Pembimbing Uji')
+            ->assertViewHas('d', fn ($d) => $d['info']['Dosen Pembimbing'] === 'Dosen Pembimbing Uji'
+                && $d['info']['Pembimbing Lama'] === 'Nama Lama'
+                && $d['info']['Pembimbing Kedua'] === 'Dosen tidak ditemukan'
+                && $d['info']['Jumlah Peserta'] === (string) $id);
+
+        $this->getJson('/api/v1/admin/kegiatan/'.$k->id_kegiatan)->assertOk()
+            ->assertJsonFragment(['input' => 'Dosen Pembimbing', 'isian' => (string) $id, 'nilai_tampil' => 'Dosen Pembimbing Uji']);
+    }
+
     public function test_detail_memuat_anggota_dokumen_dan_riwayat(): void
     {
         $dosen = $this->user(3);

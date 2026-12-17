@@ -25,11 +25,11 @@
     }
     #tabel-wrap .dt-layout-table .dt-layout-cell { width: 100%; padding: 0; overflow-x: auto; }
 
-    #tabel { width: 100%; table-layout: fixed; border-collapse: collapse; margin: 0 !important; font-size: 14px; color: #1C2024; }
+    #tabel { width: 100%; min-width: 470px; table-layout: fixed; border-collapse: collapse; margin: 0 !important; font-size: 14px; color: #1C2024; }
 
     #tabel.dataTable > thead > tr > th:nth-child(1) { width: 15%; }
-    #tabel.dataTable > thead > tr > th:nth-child(2) { width: 60%; }
-    #tabel.dataTable > thead > tr > th:nth-child(3) { width: 25%; }
+    #tabel.dataTable > thead > tr > th:nth-child(2) { width: 50%; }
+    #tabel.dataTable > thead > tr > th:nth-child(3) { width: 35%; }
 
     #tabel.dataTable > thead > tr > th {
         padding: 8px; font-weight: 510; text-align: left;
@@ -115,7 +115,7 @@
 </style>
 
 @php
-    $semesterAwal = old('semester', $defaultSemester ?? 'Ganjil');
+    $semesterAwal = \App\Support\SemesterAkademik::label(old('semester', $defaultSemester ?? 'Gasal'));
     $tahunAjaranAwal = old('tahun_ajaran', $defaultTahunAjaran ?? (date('Y') . '/' . (date('Y') + 1)));
 @endphp
 
@@ -174,7 +174,7 @@
                         <label for="semester" class="block text-sm font-medium text-[#1C2024]">Semester</label>
                         <select id="semester" name="semester" x-model="semester"
                                 class="mt-1.5 h-10 w-full rounded-md border border-[#E4E4E7] bg-white px-3.5 text-sm text-[#1C2024] outline-none focus:border-[#1F73FF]">
-                            <option value="Ganjil" @selected($semesterAwal === 'Ganjil')>Ganjil</option>
+                            <option value="Gasal" @selected($semesterAwal === 'Gasal')>Gasal</option>
                             <option value="Genap" @selected($semesterAwal === 'Genap')>Genap</option>
                         </select>
                     </div>
@@ -201,12 +201,12 @@
                             <path d="M12 8h.01" />
                             <path d="M11 12h1v4h1" />
                         </svg>
-                        <span>Periode baru otomatis aktif dan menonaktifkan periode sebelumnya secara permanen.</span>
+                        <span>Menyimpan periode baru tidak mengubah semester berjalan. Pilih Aktifkan pada daftar saat semester dimulai.</span>
                     </div>
 
-                    <button type="button" id="btnBukaModalTA"
+                    <button type="submit"
                             class="h-10 w-full cursor-pointer rounded-md bg-[#1F73FF] px-4 text-sm font-medium text-white transition hover:bg-[#1A66E0]">
-                        Simpan &amp; Aktifkan
+                        Simpan Periode
                     </button>
                 </div>
             </form>
@@ -248,14 +248,16 @@
                 <path d="M9 15l2 2l4 -4" />
             </svg>
         </div>
-        <h2 id="modalTAJudul" class="modal-judul">Aktifkan Tahun Akademik Baru?</h2>
+        <h2 id="modalTAJudul" class="modal-judul">Ubah Periode Aktif?</h2>
         <p id="modalTATeks" class="modal-teks">
-            Periode <strong id="modalTALabel"></strong> akan diaktifkan. Tahun akademik sebelumnya otomatis dinonaktifkan dan data ini tidak dapat diubah kembali.
+            Aktifkan <strong id="modalTALabel"></strong> untuk semua akun? Perhitungan semester mahasiswa akan mengikuti periode ini. Riwayat kelas tetap tersimpan.
         </p>
-        <div class="modal-aksi">
+        <form id="formAktifkan" action="{{ route('admin.kurikulum.tahun-akademik.aktifkan') }}" method="POST" class="modal-aksi">
+            @csrf
+            <input type="hidden" name="id_tahun_akademik" id="idPeriode">
             <button type="button" id="modalTABatal" class="modal-btn modal-btn-batal">Batal</button>
-            <button type="button" id="modalTAYa" class="modal-btn modal-btn-ya">Ya, Simpan &amp; Aktifkan</button>
-        </div>
+            <button type="submit" id="modalTAYa" class="modal-btn modal-btn-ya">Ya, Aktifkan</button>
+        </form>
     </div>
 </dialog>
 @endsection
@@ -294,7 +296,8 @@
                     var on = raw === '1' || raw === 'true' || raw === 'aktif';
                     return '<span class="inline-flex items-center rounded px-2 py-0.5 text-[11px] font-medium ' +
                         (on ? 'bg-[#DDF3D0] text-[#3A8A1E]' : 'bg-[#EDEDF0] text-[#55555C]') + '">' +
-                        (on ? 'Aktif' : 'Tidak Aktif') + '</span>';
+                        (on ? 'Aktif' : 'Tidak Aktif') + '</span>' +
+                        (on ? '' : ' <button type="button" class="ml-1 cursor-pointer text-xs font-medium text-[#1F73FF] hover:underline" data-aktifkan>Aktifkan</button>');
                 }
             }
         ],
@@ -314,36 +317,21 @@
     table.on('draw.dt', togglePager);
     togglePager();
 
-    var form = document.getElementById('formTahunAkademik');
-    var btnBuka = document.getElementById('btnBukaModalTA');
+    var form = document.getElementById('formAktifkan');
     var modal = document.getElementById('modalKonfirmasiTA');
-    var btnBatal = document.getElementById('modalTABatal');
     var btnYa = document.getElementById('modalTAYa');
-    var labelModal = document.getElementById('modalTALabel');
 
-    if (form && btnBuka && modal) {
-        btnBuka.addEventListener('click', function () {
-            if (!form.reportValidity()) return;
-
-            var sem = document.getElementById('semester').value;
-            var thn = document.getElementById('tahun_ajaran').value.trim();
-            labelModal.textContent = '"' + sem + ' ' + thn + '"';
-
-            modal.showModal();
-        });
-
-        btnBatal.addEventListener('click', function () { modal.close(); });
-        modal.addEventListener('click', function (e) { if (e.target === modal) modal.close(); });
-        modal.addEventListener('close', function () {
-            btnYa.disabled = false;
-            btnYa.textContent = 'Ya, Simpan & Aktifkan';
-        });
-        btnYa.addEventListener('click', function () {
-            btnYa.disabled = true;
-            btnYa.textContent = 'Menyimpan...';
-            form.submit();
-        });
-    }
+    document.getElementById('tabel').addEventListener('click', function (event) {
+        var tombol = event.target.closest('[data-aktifkan]');
+        if (!tombol) return;
+        var periode = table.row(tombol.closest('tr')).data();
+        document.getElementById('idPeriode').value = periode.id_tahun_akademik;
+        document.getElementById('modalTALabel').textContent = periode.tahun_akademik;
+        btnYa.disabled = false;
+        modal.showModal();
+    });
+    document.getElementById('modalTABatal').addEventListener('click', function () { modal.close(); });
+    form.addEventListener('submit', function () { btnYa.disabled = true; });
 })();
 </script>
 @endpush
