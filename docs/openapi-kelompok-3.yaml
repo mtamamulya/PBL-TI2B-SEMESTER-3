@@ -478,7 +478,7 @@ paths:
                               example: 2026/2027
                             semester:
                               type: string
-                              example: Ganjil
+                              example: Gasal
                             jumlah_dokumen:
                               type: integer
                       daftarKelas:

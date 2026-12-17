@@ -7,6 +7,7 @@ use App\Models\TahunAkademik;
 use App\Repositories\MahasiswaStore;
 use App\Repositories\PenempatanKelasMahasiswa;
 use App\Support\NimMahasiswa;
+use App\Support\SemesterAkademik;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -63,25 +64,16 @@ class MahasiswaController extends Controller
             ->orderByDesc('id_tahun_akademik')
             ->value('tahun_akademik');
 
-        if (is_string($taAktif) && preg_match('/(\d{4})\s*\/\s*\d{4}/', $taAktif, $m)) {
-            $tahunAwal = (int) $m[1];
-            $isGenap = stripos($taAktif, 'genap') !== false;
-        } else {
-            $bulan = (int) date('n');
-            $tahun = (int) date('Y');
-            $isGenap = $bulan < 7;
-            $tahunAwal = $isGenap ? $tahun - 1 : $tahun;
-        }
+        $termAktif = SemesterAkademik::parse((string) $taAktif) ?? SemesterAkademik::berjalan();
 
         if ($idMahasiswa) {
-            $termAktif = ['jenis' => $isGenap ? 'genap' : 'ganjil', 'tahun_awal' => $tahunAwal];
             $semesterAktual = app(PenempatanKelasMahasiswa::class)
                 ->hitungSemesterAktual($idMahasiswa, $angkatan, $termAktif);
 
             return max(1, $semesterAktual);
         }
 
-        return max(1, (($tahunAwal - $angkatan) * 2) + ($isGenap ? 2 : 1));
+        return max(1, SemesterAkademik::semester($angkatan, $termAktif));
     }
 
     private function opsiStatusUntukMahasiswa(?int $angkatan, ?string $statusSaatIni = null, ?int $idMahasiswa = null): array

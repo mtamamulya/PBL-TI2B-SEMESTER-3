@@ -122,11 +122,13 @@ Route::prefix('admin')->middleware(AdminOnly::class)->group(function () use ($ru
     Route::get('kurikulum/mata-kuliah/tambah', [AdminMataKuliahController::class, 'create'])->name('admin.kurikulum.mata-kuliah.create');
     Route::post('kurikulum/mata-kuliah', [AdminMataKuliahController::class, 'store'])->name('admin.kurikulum.mata-kuliah.store');
 
-    // Tahun Akademik (Admin: Lihat & Tambah)
+    // Tahun Akademik (Admin: daftar, tambah dan aktivasi)
     Route::get('/kurikulum/tahun-akademik', [AdminKaprodiTahunAkademikController::class, 'index'])
         ->name('admin.kurikulum.tahun-akademik');
     Route::post('/kurikulum/tahun-akademik', [AdminKaprodiTahunAkademikController::class, 'store'])
         ->name('admin.kurikulum.tahun-akademik.store');
+    Route::post('/kurikulum/tahun-akademik/aktif', [AdminKaprodiTahunAkademikController::class, 'aktifkan'])
+        ->name('admin.kurikulum.tahun-akademik.aktifkan');
 
     // Penetapan Pengajaran (Admin & Kaprodi: CRUD)
     Route::prefix('kurikulum/penetapan-pengajaran')
