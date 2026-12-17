@@ -6,6 +6,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\ValidationException;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -15,6 +16,11 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
         apiPrefix: 'api/v1',
+        then: function (): void {
+            Route::prefix('api/v2')
+                ->middleware(['web', 'auth', 'throttle:api'])
+                ->group(app_path('BackendKel2/routes-v2.php'));
+        },
     )
     ->withMiddleware(function (Middleware $middleware): void {
         // Akun yang dinonaktifkan langsung dikeluarkan, walau sesinya masih berlaku.

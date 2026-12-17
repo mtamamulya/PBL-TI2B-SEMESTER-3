@@ -2,14 +2,17 @@
 
 namespace Tests\Feature\BackendKel3;
 
+use App\BackendKel1\PengajuanKaprodi\SuratHasilService;
 use App\Models\AnggotaKegiatan;
 use App\Models\Berita;
 use App\Models\DetailKegiatan;
 use App\Models\Dosen;
 use App\Models\Kegiatan;
+use App\Models\Mahasiswa;
 use App\Models\Prestasi;
 use App\Models\Timeline;
 use App\Models\User;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -41,6 +44,21 @@ class IntegrasiKelompok3Test extends TestCase
         $this->field = DB::table('isian_kategori')->insertGetId(['id_kategori' => $this->category, 'input' => 'tanggal_mulai', 'jenis_input' => 'tanggal', 'jumlah_isian' => 1], 'id_isian_kategori');
     }
 
+    public function test_tanda_tangan_lama_tidak_diganti_jika_gagal_menulis_base64(): void
+    {
+        $this->owner->forceFill(['tanda_tangan_path' => 'tanda_tangan/lama.png'])->save();
+        $kegiatan = $this->activity();
+        $disk = \Mockery::mock(FilesystemAdapter::class);
+        $disk->shouldReceive('put')->once()->andReturn(false);
+        $disk->shouldNotReceive('delete');
+        Storage::set('public', $disk);
+        $this->actingAs($this->owner, 'sanctum')
+            ->postJson('/api/v1/dosen/pengajuan/'.$kegiatan->getKey().'/surat/tanda-tangan', [
+                'tanda_tangan_base64' => 'data:image/png;base64,'.base64_encode(UploadedFile::fake()->image('ttd.png')->get()),
+            ])->assertStatus(503);
+        $this->assertSame('tanda_tangan/lama.png', $this->owner->fresh()->tanda_tangan_path);
+    }
+
     private function activity(?User $user = null): Kegiatan
     {
         return Kegiatan::create(['id_user' => ($user ?? $this->owner)->getKey(), 'id_kategori' => $this->category, 'nama_kegiatan' => 'Riset integrasi']);
@@ -49,6 +67,42 @@ class IntegrasiKelompok3Test extends TestCase
     private function tambahStatus(Kegiatan $k, string $status, int $minutes = 0): void
     {
         Timeline::create(['id_kegiatan' => $k->getKey(), 'status' => $status, 'tanggal_status' => now()->addMinutes($minutes)]);
+    }
+
+    public function test_daftar_dan_timeline_hanya_untuk_pembimbing_pengajuan_mahasiswa(): void
+    {
+        $role = DB::table('roles')->insertGetId(['nama_role' => 'mahasiswa'], 'id_role');
+        $user = User::create(['id_role' => $role, 'email' => 'mhs@example.test', 'password' => 'password', 'status' => 1]);
+        Mahasiswa::create(['id_user' => $user->getKey(), 'nama' => 'Mhs Uji', 'nim' => '33425001', 'tahun_masuk' => 2025]);
+        $this->activity($user)->update(['dosen_pendamping' => 'Pemilik']);
+        $k = $this->activity($user);
+        $k->update(['dosen_pendamping' => 'Pemilik']);
+        $this->tambahStatus($k, 'diajukan');
+        $detail = route('pengajuan.mahasiswa.show', $k);
+        $timeline = '/api/v1/dosen/pengajuan/'.$k->getKey().'/timeline';
+        $this->actingAs($this->owner, 'web')->get(route('pengajuan.mahasiswa'))
+            ->assertOk()->assertViewHas('daftar', fn ($data) => array_column($data, 'id') === [$k->getKey()]);
+        $this->get($detail)->assertOk()->assertSee('Mhs Uji');
+        $k->update(['dosen_pendamping' => null]);
+        $field = DB::table('isian_kategori')->insertGetId([
+            'id_kategori' => $this->category, 'input' => 'Dosen Pembimbing', 'jenis_input' => 'teks', 'jumlah_isian' => 1,
+        ], 'id_isian_kategori');
+        DetailKegiatan::create(['id_kegiatan' => $k->getKey(), 'id_isian_kategori' => $field, 'isian' => 'Pemilik']);
+        $this->get($detail)->assertOk();
+        $this->actingAs($this->owner, 'sanctum')->getJson($timeline)->assertOk();
+        $this->actingAs($this->other, 'sanctum')->getJson($timeline)->assertNotFound();
+        $this->actingAs($this->other, 'web')->get($detail)->assertNotFound();
+        $this->get(route('pengajuan.mahasiswa'))->assertViewHas('daftar', []);
+    }
+
+    public function test_berita_tanpa_teks_tidak_bisa_diajukan_langsung_atau_dari_draft(): void
+    {
+        $this->actingAs($this->owner, 'sanctum');
+        $url = '/api/v1/dosen/berita';
+        $form = ['judul' => 'Uji', 'isi' => '<p>&nbsp;<br></p>'];
+        $this->postJson($url, $form + ['status' => 'diajukan'])->assertUnprocessable()->assertJsonValidationErrors('isi_berita');
+        $id = $this->postJson($url, $form + ['status' => 'draft'])->assertCreated()->json('data.id_berita');
+        $this->patchJson($url.'/'.$id, ['status' => 'diajukan'])->assertUnprocessable()->assertJsonValidationErrors('isi_berita');
     }
 
     public function test_filter_draft_hanya_memilih_kegiatan_sendiri_tanpa_riwayat(): void
@@ -142,6 +196,9 @@ class IntegrasiKelompok3Test extends TestCase
         $this->actingAs($this->owner, 'sanctum')
             ->postJson($url.'/dokumen', ['link_dokumen' => 'https://example.org/proposal.pdf'])->assertCreated();
 
+        foreach (['', '?status=draft', '?status=semua'] as $filter) {
+            $this->getJson('/api/v1/dosen/pengajuan'.$filter)->assertOk()->assertJsonCount(0, 'data');
+        }
         $this->postJson($url.'/ajukan')->assertUnprocessable()->assertJsonValidationErrors('id_kategori');
         $this->assertDatabaseMissing('timeline', ['id_kegiatan' => $kegiatan->getKey()]);
     }
@@ -190,11 +247,14 @@ class IntegrasiKelompok3Test extends TestCase
             ->assertJsonPath('data.riwayat_tahapan.2.status', 'diterima')
             ->assertJsonPath('data.riwayat_tahapan.2.peran_peninjau', 'Kaprodi');
 
+        $asli = Storage::disk('local')->get(SuratHasilService::path($id));
+        DB::table('kategori')->where('id_kategori', $this->category)->update(['isi_surat' => '']);
         // Server dosen memakai database yang sama dan storage privat yang kosong.
         Storage::fake('local');
         $this->assertEmpty(Storage::disk('local')->allFiles());
         $pdf = $this->actingAs($this->owner, 'sanctum')->get("$url/surat/pdf-final")
             ->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->assertSame($asli, $pdf->getContent());
         $this->assertStringStartsWith('%PDF-', $pdf->getContent());
         $this->assertMatchesRegularExpression('~/Subtype\s*/Image~', $pdf->getContent());
 
@@ -202,6 +262,7 @@ class IntegrasiKelompok3Test extends TestCase
         $web = route('pengajuan.dosen.surat', $id);
         $surat = $this->actingAs($this->owner, 'web')->get($web)
             ->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->assertSame($asli, $surat->getContent());
         $this->assertStringStartsWith('inline', $surat->headers->get('Content-Disposition'));
         $this->assertMatchesRegularExpression('~/Subtype\s*/Image~', $surat->getContent());
         $this->actingAs($this->other, 'web')->get($web)->assertNotFound();
@@ -295,7 +356,8 @@ class IntegrasiKelompok3Test extends TestCase
         $kelompok = DB::table('kelompok_bidang')->insertGetId([
             'nama_kelompok_bidang' => 'Teknologi Informasi',
         ], 'id_kelompok_bidang');
-        $sebelumnya = $this->activity();
+        Dosen::create(['id_user' => $this->other->getKey(), 'nip' => '987654321', 'nama' => 'Dosen lain']);
+        $sebelumnya = $this->activity($this->other);
         DB::table('isian_kategori')->where('id_isian_kategori', $this->field)->update(['input' => 'Tanggal mulai']);
         $fields = ['Tanggal mulai' => $this->field];
         foreach ([
@@ -604,6 +666,34 @@ class IntegrasiKelompok3Test extends TestCase
         $this->getJson($url.'?urut=status&arah=asc&status=draft')->assertOk()->assertJsonPath('meta.total', 11);
     }
 
+    public function test_opsi_prestasi_dosen_sesuai_validasi_simpan(): void
+    {
+        $kategori = DB::table('kategori')->insertGetId([
+            'id_jenis_kegiatan' => DB::table('kategori')->where('id_kategori', $this->category)->value('id_jenis_kegiatan'),
+            'nama_kategori' => 'Kegiatan langsung', 'kebutuhan' => 'kegiatan',
+        ], 'id_kategori');
+        $langsung = $this->activity();
+        $langsung->forceFill(['id_kategori' => $kategori])->save();
+        $this->activity($this->other)->forceFill(['id_kategori' => $kategori])->save();
+        $this->activity(); // Draf surat.
+        $diterima = $this->activity();
+        $this->tambahStatus($diterima, 'diterima');
+        $selesai = $this->activity();
+        $this->tambahStatus($selesai, 'selesai');
+        $this->tambahStatus($this->activity(), 'diajukan');
+
+        $opsi = $this->actingAs($this->owner, 'sanctum')->getJson('/api/v1/dosen/prestasi/opsi')
+            ->assertOk()->json('data.kegiatan');
+        $this->assertEqualsCanonicalizing([$langsung->getKey(), $diterima->getKey(), $selesai->getKey()], array_column($opsi, 'id'));
+        $prestasi = Prestasi::create([
+            'id_kegiatan' => $langsung->getKey(), 'id_user' => $this->owner->getKey(), 'created_by' => $this->owner->getKey(),
+            'penyelenggara' => 'Prodi', 'lokasi' => 'Semarang', 'tingkat_kejuaraan' => 'nasional',
+            'tanggal_mulai' => '2026-11-01', 'tanggal_selesai' => '2026-11-02', 'bentuk_partisipasi' => 'individu',
+            'nama_lomba' => 'Lomba Riset', 'jenis_prestasi' => 'akademik', 'capaian' => 'Juara 1',
+        ]);
+        $this->assertSame($langsung->getKey(), $prestasi->id_kegiatan);
+    }
+
     public function test_form_berita_dosen_menyimpan_dan_mengajukan_ulang_id_yang_sama(): void
     {
         $this->actingAs($this->owner, 'web');
@@ -618,15 +708,20 @@ class IntegrasiKelompok3Test extends TestCase
         $form = ['judul' => 'Draf riset', 'isi' => '', 'status' => 'draft', 'id_prestasi' => $prestasi->getKey()];
         $id = $this->post($base, $form, ['Accept' => 'application/json'])->assertCreated()->json('data.id_berita');
         $url = "$base/$id";
+        $this->getJson($url)->assertOk()->assertJsonPath('data.sampul_url', null);
         $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=');
         $this->post($url, ['_method' => 'PATCH', 'foto' => UploadedFile::fake()->createWithContent('sampul.png', $png)],
             ['Accept' => 'application/json'])->assertOk();
-        $sampul = $this->getJson($url)->assertOk()->json('data.sampul');
-        Storage::disk('public')->assertExists(str_replace('/storage/', '', $sampul));
-        $this->get("/berita/$id/edit")->assertOk()->assertSee("formBerita($id)", false);
+        $sampul = route('berita.sampul', ['berita' => $id], false);
+        $this->getJson($url)->assertOk()->assertJsonPath('data.sampul_url', $sampul)
+            ->assertJsonPath('data.id_prestasi', $prestasi->getKey());
+        $this->get($sampul)->assertOk()->assertContent($png);
+        $this->get("/berita/$id/edit")->assertOk()->assertSee("formBerita($id)", false)
+            ->assertSee('Ganti sampul')->assertSee('Batalkan pilihan');
         $form = array_merge($form, ['_method' => 'PATCH', 'isi' => 'Isi berita baru', 'judul' => 'Judul baru']);
         $this->post($url, $form)->assertOk();
         $this->getJson($url)->assertOk()->assertJsonPath('data.judul_berita', 'Judul baru')->assertJsonPath('data.isi_berita', 'Isi berita baru');
+        $this->get($sampul)->assertOk()->assertContent($png);
         $form['status'] = 'diajukan';
         $this->post($url, $form)->assertOk();
         $admin = User::factory()->create(['status' => true, 'id_role' => DB::table('roles')->insertGetId(['nama_role' => 'admin'], 'id_role')]);
@@ -634,10 +729,34 @@ class IntegrasiKelompok3Test extends TestCase
         app('auth')->forgetGuards();
         $this->actingAs($this->owner, 'web')->getJson($url)->assertOk()->assertJsonPath('data.catatan_revisi', 'Perjelas capaian');
         $form['isi'] = 'Capaian telah diperjelas';
+        $form['sampul'] = UploadedFile::fake()->image('revisi.jpg', 40, 30);
+        $revisi = $form['sampul']->get();
         $this->post($url, $form)->assertOk();
         $this->getJson($url)->assertOk()->assertJsonPath('data.status', 'diajukan')->assertJsonPath('data.isi_berita', $form['isi']);
+        $this->get($sampul)->assertOk()->assertHeader('Content-Type', 'image/jpeg')->assertContent($revisi);
         $this->assertDatabaseCount('berita', 1);
-        $this->assertDatabaseHas('berita', ['id_berita' => $id, 'id_prestasi' => $prestasi->getKey(), 'sampul' => $sampul, 'tanggal_publish' => null]);
+        $this->assertDatabaseHas('berita', ['id_berita' => $id, 'id_prestasi' => $prestasi->getKey(), 'sampul' => null, 'tanggal_publish' => null]);
+        $this->actingAs($admin, 'sanctum')->patchJson("/api/v1/berita/$id/tinjau", ['aksi' => 'terima'])->assertOk();
+        app('auth')->forgetGuards();
+        $this->getJson('/api/v1/berita')->assertOk()->assertJsonPath('data.0.sampul_url', $sampul);
+        $this->getJson("/api/v1/berita/$id")->assertOk()->assertJsonPath('data.sampul_url', $sampul);
+        $this->get($sampul)->assertOk()->assertContent($revisi);
+    }
+
+    public function test_sampul_draf_dosen_tersimpan_sejak_dibuat_dan_tidak_terganti_jika_file_tidak_valid(): void
+    {
+        $this->actingAs($this->owner, 'web');
+        $base = '/api/v1/dosen/berita';
+        $foto = UploadedFile::fake()->image('sampul.jpg');
+        $isi = $foto->get();
+        $id = $this->post($base, ['judul' => 'Inovasi', 'status' => 'draft', 'sampul' => $foto],
+            ['Accept' => 'application/json'])->assertCreated()->json('data.id_berita');
+        $url = route('berita.sampul', ['berita' => $id], false);
+        $this->get($url)->assertOk()->assertContent($isi);
+        $this->post("$base/$id", ['_method' => 'PATCH', 'sampul' => UploadedFile::fake()->image('besar.jpg')->size(2049)],
+            ['Accept' => 'application/json'])->assertUnprocessable()->assertJsonValidationErrors('sampul');
+        $this->get($url)->assertOk()->assertContent($isi);
+        $this->actingAs($this->other, 'web')->get($url)->assertNotFound();
     }
 
     public function test_berita_draft_dapat_diubah_dan_diajukan_tanpa_menerbitkan_sendiri(): void

@@ -7,7 +7,7 @@ use App\Models\EnrollmentKelasMataKuliah;
 use App\Models\Kegiatan;
 use App\Models\TahunAkademik;
 use App\Models\User;
-use Illuminate\Support\Carbon;
+use App\Support\SemesterAkademik;
 use Illuminate\Support\Collection;
 
 /**
@@ -38,12 +38,12 @@ class RingkasanDosen
             ->with([
                 'kategori',
                 'detail.isianKategori', // untuk accessor tanggal_mulai, hindari N+1
-                'timeline' => fn ($q) => $q->reorder()->orderByDesc('tanggal_status')->orderByDesc('id_timeline'),
+                'statusTerkini',
             ])
             ->latest('id_kegiatan')
             ->get()
             ->map(function (Kegiatan $item) {
-                $terakhir = $item->timeline->first();
+                $terakhir = $item->statusTerkini;
 
                 $item->status_terakhir = $terakhir ? strtolower((string) $terakhir->status) : self::STATUS_DRAF;
                 $item->tanggal_status_terakhir = $terakhir?->tanggal_status ?? $item->created_at;
@@ -96,19 +96,18 @@ class RingkasanDosen
     /** @return array<string,int> tahun => jumlah kegiatan (berdasar tanggal_mulai, cadangan created_at) */
     public function grafikPerTahun(Collection $kegiatan): array
     {
-        $sekarang = (int) now()->year;
+        $zona = config('app.display_timezone');
+        $sekarang = now($zona)->year;
         $grafik = [];
         for ($tahun = $sekarang - self::RENTANG_GRAFIK + 1; $tahun <= $sekarang; $tahun++) {
             $grafik[(string) $tahun] = 0;
         }
 
         foreach ($kegiatan as $item) {
-            $acuan = $item->tanggal_mulai ?? $item->created_at;
-            if ($acuan) {
-                $tahun = (string) Carbon::parse($acuan)->year;
-                if (array_key_exists($tahun, $grafik)) {
-                    $grafik[$tahun]++;
-                }
+            // Tanggal kegiatan sudah berupa tanggal kalender, hanya waktu pembuatan yang perlu dikonversi.
+            $tahun = $item->tanggal_mulai?->year ?? $item->created_at?->timezone($zona)->year;
+            if (isset($grafik[$tahun])) {
+                $grafik[$tahun]++;
             }
         }
 
@@ -130,25 +129,23 @@ class RingkasanDosen
         }
 
         return TahunAkademik::where('status', true)->orderByDesc('id_tahun_akademik')->first()
-            ?? TahunAkademik::orderByDesc('id_tahun_akademik')->first();
+            ?? TahunAkademik::orderByDesc('id_tahun_akademik')->get()
+                ->sortByDesc(fn (TahunAkademik $tahun) => SemesterAkademik::urutan($tahun->tahun_akademik))
+                ->first();
     }
 
     /**
      * Penugasan mengajar = baris enrollment_kelas_mata_kuliah milik dosen pada tahun akademik terpilih.
      * Satu baris = satu kelas pada satu mata kuliah (definisi yang sama dengan daftar Pengajaran Naya).
      */
-    public function kelasDiampu(?Dosen $dosen, ?TahunAkademik $tahun): Collection
+    public function jumlahKelasDiampu(?Dosen $dosen, ?TahunAkademik $tahun): int
     {
-        if (! $dosen) {
-            return collect();
+        if (! $dosen || ! $tahun) {
+            return 0;
         }
 
-        return EnrollmentKelasMataKuliah::query()
-            ->where('id_dosen', $dosen->id_dosen)
-            ->when($tahun, fn ($q) => $q->whereHas(
-                'enrollmentMataKuliah',
-                fn ($sub) => $sub->where('id_tahun_akademik', $tahun->id_tahun_akademik)
-            ))
-            ->get();
+        return EnrollmentKelasMataKuliah::untukDosen($dosen->id_dosen)
+            ->whereHas('enrollmentMataKuliah', fn ($q) => $q->where('id_tahun_akademik', $tahun->id_tahun_akademik))
+            ->count();
     }
 }

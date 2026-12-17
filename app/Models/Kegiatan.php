@@ -80,6 +80,34 @@ class Kegiatan extends Model implements Workflowable
             ->orWhereHas('anggota', fn (Builder $q) => $q->where('id_user', $user->getKey())));
     }
 
+    /** Hanya pengajuan mahasiswa yang sudah dikirim ke pembimbing ini. */
+    public function scopeBimbinganDosen(Builder $query, User $user): Builder
+    {
+        $nama = trim((string) $user->dosen?->nama);
+        // Form lama menyimpan nama. Jangan cocokkan nama ambigu atau sebagian.
+        if ($nama === '' || Dosen::where('nama', $nama)->count() !== 1) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $query->whereHas('user.mahasiswa')
+            ->whereHas('kategori', fn ($q) => $q->butuhSurat())
+            ->whereHas('timeline', fn ($q) => $q->where('status', 'diajukan'))
+            ->where(function (Builder $q) use ($nama) {
+                $q->where('dosen_pendamping', $nama)
+                    ->orWhereHas('detail', fn ($d) => $d->where('isian', $nama)
+                        ->whereHas('isianKategori', fn ($field) => $field->whereIn(
+                            DB::raw("LOWER(TRIM(REPLACE(input, '_', ' ')))"), ['dosen pembimbing', 'dosen pendamping', 'advisor', 'advisors', 'supervisor', 'supervisors']
+                        )));
+            });
+    }
+
+    public function scopePenelitianDosen(Builder $query): Builder
+    {
+        return $query->whereHas('kategori', fn (Builder $kategori) => $kategori
+            ->where('nama_kategori', 'like', 'Penelitian%')
+            ->whereHas('jenisKegiatan', fn (Builder $jenis) => $jenis->where('nama_jenis_kegiatan', 'Kegiatan Dosen')));
+    }
+
     public function scopePengajuanAktif(Builder $query): Builder
     {
         return $query->whereHas('statusTerkini', fn (Builder $status) => $status
@@ -88,8 +116,15 @@ class Kegiatan extends Model implements Workflowable
 
     public function scopeUntukPrestasi(Builder $query, ?User $pemilik): Builder
     {
-        return $query->untukUser($pemilik)
-            ->whereHas('statusTerkini', fn (Builder $status) => $status->where('status', 'diterima'));
+        return $query->untukUser($pemilik)->where(function (Builder $opsi) use ($pemilik) {
+            $opsi->whereHas('statusTerkini', fn (Builder $status) => $status->whereIn('status', ['diterima', 'selesai']));
+
+            // Draf surat juga bisa belum memiliki timeline.
+            if (strtolower($pemilik?->role?->nama_role ?? '') === 'dosen') {
+                $opsi->orWhere(fn (Builder $langsung) => $langsung->whereDoesntHave('timeline')
+                    ->whereHas('kategori', fn (Builder $kategori) => $kategori->where('kebutuhan', 'kegiatan')));
+            }
+        });
     }
 
     /** Satu baris per kegiatan, termasuk kegiatan yang belum memiliki tanggal. */

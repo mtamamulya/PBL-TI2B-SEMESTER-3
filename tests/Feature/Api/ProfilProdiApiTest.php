@@ -4,6 +4,7 @@ namespace Tests\Feature\Api;
 
 use App\Models\User;
 use App\Support\ProfilProdi;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -129,6 +130,22 @@ class ProfilProdiApiTest extends TestCase
         ])->assertOk();
 
         $this->assertSame(1, DB::table('prodi')->count());
+    }
+
+    public function test_logo_lama_tetap_ada_ketika_disk_gagal_menulis(): void
+    {
+        $this->buatProdi();
+        DB::table('prodi')->update(['logo' => 'prodi/lama.png']);
+        $disk = \Mockery::mock(FilesystemAdapter::class);
+        $disk->shouldReceive('putFileAs')->once()->andReturn(false);
+        $disk->shouldNotReceive('delete');
+        Storage::set('public', $disk);
+
+        $this->sebagai(1)->postJson('/api/v1/prodi/profil/logo', [
+            'jenis' => 'utama', 'file' => UploadedFile::fake()->image('logo.png'),
+        ])->assertStatus(503);
+
+        $this->assertSame('prodi/lama.png', DB::table('prodi')->value('logo'));
     }
 
     public function test_unggah_ganti_dan_hapus_logo(): void

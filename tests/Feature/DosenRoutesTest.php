@@ -209,7 +209,6 @@ class DosenRoutesTest extends TestCase
             ['pengajuan.dosen.create'],
             ['pengajuan.dosen'],
             ['pengajuan.mahasiswa'],
-            ['pengajuan.mahasiswa.show', ['id' => 1]],
             ['notifikasi'],
             ['profil'],
         ];
@@ -346,9 +345,13 @@ class DosenRoutesTest extends TestCase
             ->assertSee('Tinjau')
             ->assertSee("Alpine.data('pengajuanDosen'", false);
 
+        $this->get(route('pengajuan.mahasiswa.show', ['id' => 1]))->assertNotFound();
+        $this->get('/verifikasi/999999')->assertNotFound();
+        $this->get('/kegiatan-page')->assertRedirect('/kegiatan');
         $this->get(route('pengajuan.mahasiswa'))
             ->assertOk()
             ->assertViewIs('pengajuan.mahasiswa')
+            ->assertViewHas('daftar', [])
             ->assertSee("Alpine.data('pengajuanMahasiswa'", false);
     }
 }

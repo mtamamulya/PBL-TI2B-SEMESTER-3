@@ -4,7 +4,7 @@ use App\BackendKel2\Mahasiswa\ProfilMahasiswaController;
 use App\BackendKel3\Autentikasi\PastikanDosenAktif;
 use App\BackendKel3\Dashboard\DosenDashboardController;
 use App\BackendKel3\Dashboard\NotifikasiController;
-use App\Http\Controllers\BackendKel3\DokumenSurat\DokumenSuratController;
+use App\Http\Controllers\BackendKel3\PengajuanDosenController;
 use App\Http\Controllers\BeritaController as MahasiswaBeritaController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DosenPengabdianController;
@@ -14,7 +14,6 @@ use App\Http\Controllers\MahasiswaController;
 use App\Http\Controllers\PengajuanController;
 use App\Http\Controllers\SuratHasilController;
 use App\Http\Middleware\MahasiswaOnly;
-use App\Support\ApiClient;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -60,7 +59,7 @@ Route::middleware(['auth', PastikanDosenAktif::class])->group(function () {
     Route::view('/prestasi/create', 'dosen.prestasi.create')->name('prestasi.create');
     Route::view('/prestasi/{id}', 'dosen.prestasi.show')->whereNumber('id')->name('prestasi.show');
     Route::view('/prestasi/{id}/edit', 'dosen.prestasi.edit')->whereNumber('id')->name('prestasi.edit');
-    Route::view('/verifikasi/{id}', 'pengajuan.show', ['asal' => 'dosen'])->whereNumber('id')->name('verifikasi.show');
+    Route::get('/verifikasi/{id}', [PengajuanDosenController::class, 'verifikasi'])->whereNumber('id')->name('verifikasi.show');
 
     Route::view('/profil', 'dosen.profil.show')->name('profil');
     Route::get('/notifikasi', [NotifikasiController::class, 'web'])->name('notifikasi');
@@ -89,26 +88,18 @@ Route::middleware(['auth', PastikanDosenAktif::class])->group(function () {
     Route::post('/pengajuan/dosen', [PengajuanController::class, 'storeDosen'])->name('pengajuan.dosen.store');
     Route::view('/pengajuan/dosen', 'dosen.pengajuan.dosen')->name('pengajuan.dosen');
     Route::view('/pengajuan/dosen/{id}', 'dosen.pengajuan.show', ['asal' => 'dosen'])->whereNumber('id')->name('pengajuan.dosen.show');
-    Route::get('/pengajuan/dosen/{id}/surat', function (Request $request, int $id) {
-        if (ApiClient::satuAplikasi()) {
-            return app(DokumenSuratController::class)->bukaSurat($request, $id);
-        }
 
-        $pdf = ApiClient::pengguna()->pdf("/dosen/pengajuan/{$id}/surat/pdf-final");
-
-        return response($pdf, 200, [
-            'Content-Type' => 'application/pdf',
-            'Content-Disposition' => 'inline; filename="Surat-'.$id.'.pdf"',
-            'Cache-Control' => 'private, no-store',
-        ]);
-    })->whereNumber('id')->name('pengajuan.dosen.surat');
-    Route::view('/pengajuan/mahasiswa', 'pengajuan.mahasiswa')->name('pengajuan.mahasiswa');
-    Route::view('/pengajuan/mahasiswa/{id}', 'dosen.pengajuan.show', ['asal' => 'mahasiswa'])->whereNumber('id')->name('pengajuan.mahasiswa.show');
+    Route::get('/pengajuan/mahasiswa', [PengajuanDosenController::class, 'mahasiswa'])->name('pengajuan.mahasiswa');
+    Route::get('/pengajuan/mahasiswa/{id}', [PengajuanDosenController::class, 'tinjau'])->whereNumber('id')->name('pengajuan.mahasiswa.show');
 
     Route::view('/berita', 'dosen.berita.index')->name('berita.index');
     Route::view('/berita/create', 'dosen.berita.create')->name('berita.create');
     Route::view('/berita/{id}', 'dosen.berita.show')->whereNumber('id')->name('berita.show');
     Route::view('/berita/{id}/edit', 'dosen.berita.edit')->whereNumber('id')->name('berita.edit');
+});
+
+Route::middleware('auth')->group(function () {
+    Route::get('/pengajuan/dosen/{id}/surat', [SuratHasilController::class, 'bukaPengajuan'])->whereNumber('id')->name('pengajuan.dosen.surat');
 });
 
 Route::get('/kegiatan', $redirectByRole('dosen.kegiatan.index', 'kegiatan.index'));
@@ -132,8 +123,8 @@ Route::middleware(MahasiswaOnly::class)->group(function () {
         ->name('pengajuan.surat.ttd');
 });
 
-Route::view('/kegiatan-page', 'kegiatan')->name('kegiatan');
-Route::view('/header', 'header')->name('header');
+Route::redirect('/kegiatan-page', '/kegiatan')->name('kegiatan');
+Route::view('/header', 'components.header')->name('header');
 Route::view('/navbar', 'navbar')->name('navbar');
 
 Route::get('/mahasiswa/pengajuan/dashboard', [PengajuanController::class, 'dashboard'])

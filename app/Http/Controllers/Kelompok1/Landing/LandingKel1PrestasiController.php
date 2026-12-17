@@ -3,17 +3,19 @@
 namespace App\Http\Controllers\Kelompok1\Landing;
 
 use App\Http\Controllers\Controller;
+use App\Models\BuktiPrestasi;
 use App\Models\Prestasi;
 use App\Support\PrestasiPhotoStorage;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class LandingKel1PrestasiController extends Controller
 {
-    public const CACHE_DAFTAR_KEY = 'publik_prestasi_daftar_v2';
+    public const CACHE_DAFTAR_KEY = 'publik_prestasi_daftar_v3';
 
     public function index(Request $request)
     {
@@ -95,7 +97,7 @@ class LandingKel1PrestasiController extends Controller
         }
 
         $hasil = Prestasi::query()
-            ->with(['kegiatan:id_kegiatan,nama_kegiatan', 'buktiPrestasi'])
+            ->with(['kegiatan:id_kegiatan,nama_kegiatan', ...PrestasiPhotoStorage::relasiBukti()])
             ->latest('id_prestasi')
             ->get()
             ->map(function (Prestasi $item): array {
@@ -137,7 +139,7 @@ class LandingKel1PrestasiController extends Controller
         $record = Prestasi::query()
             ->with([
                 'kegiatan.detail.isianKategori',
-                'buktiPrestasi.jenisDokumen:id_jenis_dokumen,nama_jenis_dokumen',
+                ...PrestasiPhotoStorage::relasiBukti(),
             ])
             ->findOrFail($prestasi);
 
@@ -149,5 +151,19 @@ class LandingKel1PrestasiController extends Controller
             ->get();
 
         return view('prestasi-show', compact('record', 'terkait'));
+    }
+
+    public function foto(int $id)
+    {
+        abort_unless(Schema::hasTable('prestasi_foto_salinan'), 404);
+        $bukti = BuktiPrestasi::query()->with('jenisDokumen')->findOrFail($id);
+        abort_unless(PrestasiPhotoStorage::driveDownloadUrl($bukti->link, $bukti) !== null, 404);
+        $foto = $bukti->fotoSalinan()->where('siap', true)->where('link_hash', hash('sha256', $bukti->link))->firstOrFail();
+
+        return response($foto->image_data, 200, [
+            'Content-Type' => 'image/jpeg',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'no-store',
+        ]);
     }
 }

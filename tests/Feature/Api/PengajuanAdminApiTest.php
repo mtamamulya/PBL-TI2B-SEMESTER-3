@@ -162,11 +162,11 @@ class PengajuanAdminApiTest extends TestCase
         $this->buatPengajuan('direview', 'Sudah Direview Admin');
         $this->buatPengajuan('diterima', 'Sudah Disetujui Kaprodi');
 
-        // Default: hanya diajukan & direvisi (antrean admin)
+        // Default: diajukan, direvisi, dan menunggu diselesaikan (diterima)
         $this->sebagai()->getJson(self::API)
             ->assertOk()
             ->assertJsonPath('success', true)
-            ->assertJsonPath('meta.total', 2);
+            ->assertJsonPath('meta.total', 3);
 
         // Filter semua status
         $this->sebagai()->getJson(self::API.'?status=semua')
@@ -221,6 +221,25 @@ class PengajuanAdminApiTest extends TestCase
 
     // ---------- keputusan admin ----------
 
+    public function test_admin_hanya_meneruskan_pengajuan_sah_satu_kali(): void
+    {
+        $this->sebagai();
+        $payload = ['aksi' => 'setujui', 'nomor_sk' => 'SK/1'];
+        foreach (['diajukan', 'ditolak', 'draft', 'direvisi'] as $status) {
+            $k = $this->buatPengajuan($status === 'draft' ? 'diajukan' : $status);
+            $url = self::API.'/'.$k->getKey().'/keputusan';
+            if ($status === 'draft') {
+                $k->timeline()->delete();
+            }
+            if (in_array($status, ['diajukan', 'direvisi'], true)) {
+                $this->postJson($url, $payload)->assertOk();
+            } else {
+                $this->postJson($url, $payload)->assertStatus(409);
+            }
+            $this->assertSame(in_array($status, ['diajukan', 'direvisi'], true) ? 1 : 0, $k->timeline()->where('status', 'direview')->count());
+        }
+    }
+
     public function test_admin_can_approve_with_nomor_sk_and_selected_attachments(): void
     {
         $k = $this->buatPengajuan('diajukan', 'Lomba UI/UX');
@@ -249,6 +268,42 @@ class PengajuanAdminApiTest extends TestCase
         $this->assertDatabaseHas('dokumen', ['id_dokumen' => $dok1->id_dokumen, 'is_lampiran' => 1]);
         $this->assertDatabaseHas('dokumen', ['id_dokumen' => $dok2->id_dokumen, 'is_lampiran' => 0]);
         $this->assertDatabaseHas('bukti_history', ['id_dokumen' => $dok1->id_dokumen]);
+
+        $url = self::API.'/'.$k->id_kegiatan.'/nomor-surat';
+        $timeline = $k->timeline()->pluck('id_timeline')->all();
+        $this->sebagai('kaprodi')->putJson($url, ['nomor_sk' => 'DILARANG'])->assertForbidden();
+        $this->sebagai()->putJson($url, ['nomor_sk' => ''])->assertUnprocessable()->assertJsonValidationErrors('nomor_sk');
+        $this->putJson($url, ['nomor_sk' => '013/PL4.7.2/KM/2026', 'tanggal_sk' => '2027-01-01', 'lampiran' => [$dok2->id_dokumen]])
+            ->assertOk()->assertJsonPath('data.nomor_sk', '013/PL4.7.2/KM/2026');
+        $this->assertSame('2026-11-16', $k->fresh()->tanggal_sk->toDateString());
+        $this->assertSame($timeline, $k->timeline()->pluck('id_timeline')->all());
+        $this->assertDatabaseHas('dokumen', ['id_dokumen' => $dok1->id_dokumen, 'is_lampiran' => 1]);
+        $this->assertDatabaseHas('dokumen', ['id_dokumen' => $dok2->id_dokumen, 'is_lampiran' => 0]);
+    }
+
+    public function test_repeated_admin_decision_is_rejected_without_duplicate_timeline(): void
+    {
+        $k = $this->buatPengajuan('diajukan', 'Klik Cepat');
+        $admin = $this->pengguna('admin');
+        $payload = [
+            'aksi' => 'setujui',
+            'nomor_sk' => '012/SK/2026',
+        ];
+
+        $this->actingAs($admin, 'sanctum')
+            ->postJson(self::API.'/'.$k->id_kegiatan.'/keputusan', $payload)
+            ->assertOk();
+
+        $this->actingAs($admin, 'sanctum')
+            ->postJson(self::API.'/'.$k->id_kegiatan.'/keputusan', $payload)
+            ->assertStatus(409)
+            ->assertJsonPath('message', 'Pengajuan sudah disetujui Kaprodi, keputusan tidak dapat diubah.');
+
+        $this->assertDatabaseCount('timeline', 2);
+        $this->assertDatabaseHas('timeline', [
+            'id_kegiatan' => $k->id_kegiatan,
+            'status' => 'direview',
+        ]);
     }
 
     public function test_admin_can_request_revision_or_reject_with_notes(): void
@@ -301,11 +356,52 @@ class PengajuanAdminApiTest extends TestCase
     public function test_approved_by_kaprodi_submission_is_locked(): void
     {
         $k = $this->buatPengajuan('diterima', 'Sudah Sah');
+        $this->sebagai()->putJson(self::API.'/'.$k->id_kegiatan.'/nomor-surat', ['nomor_sk' => 'BARU'])->assertConflict();
 
         $this->sebagai()->postJson(self::API.'/'.$k->id_kegiatan.'/keputusan', [
             'aksi' => 'revisi',
             'catatan_revisi' => 'Coba ubah',
         ])->assertStatus(409);
+    }
+
+    public function test_admin_can_complete_kaprodi_approved_submission_once(): void
+    {
+        $k = $this->buatPengajuan('diterima', 'Menunggu Penyelesaian');
+        $admin = $this->pengguna('admin');
+
+        $this->actingAs($admin, 'sanctum')
+            ->postJson(self::API.'/'.$k->id_kegiatan.'/selesaikan')
+            ->assertOk()
+            ->assertJsonPath('data.status', 'selesai');
+
+        $this->actingAs($admin, 'sanctum')
+            ->postJson(self::API.'/'.$k->id_kegiatan.'/selesaikan')
+            ->assertStatus(409)
+            ->assertJsonPath('message', 'Pengajuan ini sudah diproses.');
+
+        $this->assertDatabaseCount('timeline', 2);
+        $this->assertDatabaseHas('timeline', [
+            'id_kegiatan' => $k->id_kegiatan,
+            'status' => 'selesai',
+            'id_user' => $admin->id_user,
+        ]);
+    }
+
+    public function test_only_admin_can_complete_and_submission_must_be_kaprodi_approved(): void
+    {
+        $belumDisetujui = $this->buatPengajuan('direview', 'Belum Disetujui Kaprodi');
+        $sudahDisetujui = $this->buatPengajuan('diterima', 'Sudah Disetujui Kaprodi');
+
+        $this->sebagai('dosen')
+            ->postJson(self::API.'/'.$sudahDisetujui->id_kegiatan.'/selesaikan')
+            ->assertForbidden();
+        $this->sebagai('kaprodi')
+            ->postJson(self::API.'/'.$sudahDisetujui->id_kegiatan.'/selesaikan')
+            ->assertForbidden();
+        $this->sebagai('admin')
+            ->postJson(self::API.'/'.$belumDisetujui->id_kegiatan.'/selesaikan')
+            ->assertStatus(409)
+            ->assertJsonPath('message', 'Pengajuan ini sudah diproses.');
     }
 
     public function test_surat_tanpa_template_dapat_disorot_sebelum_paginasi_dan_dibuka(): void

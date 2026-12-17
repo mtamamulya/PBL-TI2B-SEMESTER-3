@@ -56,7 +56,35 @@ class PenetapanController
         $mahasiswa = $r->user()->mahasiswa;
         abort_unless($mahasiswa, 403);
 
-        return $this->daftar($d['id_tahun_akademik'], $mahasiswa->tahun_masuk, false);
+        $angkatanPaket = $this->angkatanPaketMahasiswa(
+            (int) $mahasiswa->id_mahasiswa,
+            (int) $mahasiswa->tahun_masuk,
+            (int) $d['id_tahun_akademik']
+        );
+
+        return $this->daftar($d['id_tahun_akademik'], $angkatanPaket);
+    }
+
+    private function angkatanPaketMahasiswa(int $idMahasiswa, int $tahunMasuk, int $periode): int
+    {
+        $label = DB::table('tahun_akademik')->where('id_tahun_akademik', $periode)->value('tahun_akademik');
+        $term = SemesterAkademik::parse((string) $label);
+        if (! $term) {
+            return $tahunMasuk;
+        }
+
+        $tingkat = DB::table('enrollment_mahasiswa_tingkat_kelas as emt')
+            ->join('enrollment_tingkat_kelas as etk', 'etk.id_enrollment_tingkat_kelas', '=', 'emt.id_enrollment_tingkat_kelas')
+            ->join('tingkat as t', 't.id_tingkat', '=', 'etk.id_tingkat')
+            ->where('emt.id_mahasiswa', $idMahasiswa)
+            ->where('etk.id_tahun_akademik', $periode)
+            ->value('t.tingkat');
+
+        if (! $tingkat) {
+            return $tahunMasuk;
+        }
+
+        return $term['tahun_awal'] - ((int) $tingkat - 1);
     }
 
     private function kelas(int $periode, int $angkatan): Builder
@@ -83,7 +111,12 @@ class PenetapanController
         $d = $r->validate(['id_tahun_akademik' => 'sometimes|'.self::PERIODE, 'angkatan' => 'sometimes|'.self::ANGKATAN]);
 
         return ApiResponse::ok([
-            'periode' => DB::table('tahun_akademik')->orderByDesc('id_tahun_akademik')->get(['id_tahun_akademik', 'tahun_akademik as label']),
+            'periode' => DB::table('tahun_akademik')->get(['id_tahun_akademik', 'tahun_akademik', 'status'])
+                ->sortByDesc(fn ($ta) => [(bool) $ta->status, SemesterAkademik::urutan($ta->tahun_akademik), $ta->id_tahun_akademik])
+                ->map(fn ($ta) => [
+                    'id_tahun_akademik' => $ta->id_tahun_akademik,
+                    'label' => SemesterAkademik::label($ta->tahun_akademik),
+                ])->values(),
             'angkatan' => KurikulumAngkatan::tersedia(KurikulumAngkatan::prodiProfil() ?? 0),
             'id_kurikulum' => isset($d['angkatan']) ? KurikulumAngkatan::idUntukAngkatan($d['angkatan']) : null,
             'mata_kuliah' => isset($d['angkatan']) ? $this->matkul($d['angkatan'])->orderBy('kode_mk')->get(['id_mk', 'kode_mk', 'nama_mk']) : [],

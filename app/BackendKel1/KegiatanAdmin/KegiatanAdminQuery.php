@@ -83,16 +83,23 @@ class KegiatanAdminQuery
         return (string) max(1, $awal - (int) $tahunMasuk + 1);
     }
 
-    /** Bentuk baris sama persis dengan KaprodiKegiatanController::petakan() di sisi web. */
+    /** Kegiatan tanpa pemilik mengikuti jenis kategori, bukan peran pencatat. */
+    public static function jenisKegiatan(Kegiatan $k): string
+    {
+        $role = $k->user?->id_role;
+        if (in_array((int) $role, self::ROLE_JENIS['prodi'], true)) {
+            return array_search($k->kategori?->jenisKegiatan?->nama_jenis_kegiatan, self::KATEGORI_PENCATAT, true) ?: 'prodi';
+        }
+
+        return self::jenisDariRole($role);
+    }
+
     public static function baris(Kegiatan $k): array
     {
         /** @var User|null $user */
         $user = $k->user;
-        $jenis = self::jenisDariRole($user?->id_role);
+        $jenis = self::jenisKegiatan($k);
         $pencatat = in_array((int) $user?->id_role, self::ROLE_JENIS['prodi'], true);
-        if ($pencatat) {
-            $jenis = array_search($k->kategori?->jenisKegiatan?->nama_jenis_kegiatan, self::KATEGORI_PENCATAT, true) ?: 'prodi';
-        }
         $tanggal = $k->tanggal_mulai ?? $k->statusTerkini?->tanggal_status;
 
         $pengaju = $pencatat
@@ -130,10 +137,7 @@ class KegiatanAdminQuery
         return self::baris($k) + [
             'nomor_sk' => $k->nomor_sk,
             'tanggal_sk' => $k->tanggal_sk?->toDateString(),
-            'isian' => $k->detail->map(fn ($d) => [
-                'input' => $d->isianKategori?->input,
-                'isian' => $d->isian,
-            ])->values()->all(),
+            'isian' => IsianKegiatan::detail($k),
             'anggota' => $k->anggota->map(fn ($a) => [
                 'id_user' => $a->id_user,
                 'nama' => $a->user?->dosen?->nama ?? $a->user?->mahasiswa?->nama ?? $a->user?->email ?? '-',

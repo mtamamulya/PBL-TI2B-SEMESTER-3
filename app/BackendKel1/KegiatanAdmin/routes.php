@@ -5,7 +5,7 @@ use App\BackendKel1\KegiatanAdmin\DokumentasiKegiatanController;
 use App\BackendKel1\KegiatanAdmin\KegiatanAdminController;
 use Illuminate\Support\Facades\Route;
 
-// Admin (role 1) dan kaprodi (role 2). Hapus kegiatan hanya admin (dicek di controller).
+// Admin (role 1) dan Kaprodi (role 2) dapat mengelola ketiga jenis kegiatan.
 Route::middleware(['auth:sanctum', PeranApi::class.':1,2'])
     ->prefix('admin/kegiatan')
     ->name('api.admin.kegiatan.')

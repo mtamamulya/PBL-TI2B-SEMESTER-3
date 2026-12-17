@@ -108,9 +108,14 @@ class PengajaranTest extends TestCase
         ]);
         $kelas = $this->rombel();
         $periode = $this->ta->getKey();
+        TahunAkademik::create(['tahun_akademik' => 'Genap 2025/2026', 'status' => false]);
+        TahunAkademik::create(['tahun_akademik' => 'Ganjil 2023/2024', 'status' => false]);
         $data = ['id_tahun_akademik' => $periode, 'angkatan' => 2024, 'id_mk' => $mk->id_mk, 'jumlah_pertemuan' => 16];
         $this->actingAs($admin, 'sanctum')->getJson("$base/opsi?id_tahun_akademik=$periode&angkatan=2024")
-            ->assertOk()->assertJsonPath('data.kelas.0.id_enrollment_tingkat_kelas', $kelas->getKey());
+            ->assertOk()->assertJsonPath('data.kelas.0.id_enrollment_tingkat_kelas', $kelas->getKey())
+            ->assertJsonPath('data.periode.0.id_tahun_akademik', $periode)
+            ->assertJsonPath('data.periode.0.label', 'Gasal 2025/2026')
+            ->assertJsonPath('data.periode.1.label', 'Genap 2025/2026');
         $paket = $this->postJson("$base/paket", $data)->assertCreated()->json('data.id');
         $this->postJson("$base/paket", $data)->assertConflict();
         $payload = ['id_paket' => $paket, 'id_enrollment_tingkat_kelas' => $kelas->getKey(), 'id_dosen' => $dosen->getKey()];
@@ -229,11 +234,11 @@ class PengajaranTest extends TestCase
             ->assertJsonPath('data.pengajaran.0.matkul', 'Jaringan Komputer')
             ->assertJsonPath('data.pengajaran.0.kelas', '2A')
             ->assertJsonPath('data.pengajaran.0.tahun', '2025/2026')
-            ->assertJsonPath('data.pengajaran.0.semester', 'Ganjil')
+            ->assertJsonPath('data.pengajaran.0.semester', 'Gasal')
             ->assertJsonPath('data.daftarKelas', ['2A']);
     }
 
-    public function test_pengganti_melihat_kelas_dan_pertemuannya_tanpa_mengubah_dokumen_pengampu(): void
+    public function test_pengganti_melihat_pertemuan_dan_mengelola_dokumen_selama_ditugaskan(): void
     {
         $utama = $this->dosen();
         $pengganti = $this->dosen('Pengganti');
@@ -252,11 +257,27 @@ class PengajaranTest extends TestCase
         $this->getJson($url)->assertOk()
             ->assertJsonPath('data.detail.dosen', $utama->nama)
             ->assertJsonPath('data.detail.pertemuan_pengganti', ['2', '6–7']);
-        $this->putJson($url, ['dokumen' => []])->assertNotFound();
+        $jenis = JenisDokumen::create(['nama_jenis_dokumen' => 'Materi']);
+        $materi = ['nama' => 'Materi 2', 'id_jenis_dokumen' => $jenis->getKey(), 'tautan' => 'https://example.test/2'];
+        $this->putJson($url, ['dokumen' => [$materi]])->assertOk();
+        $this->sebagai($utama)->getJson($url)->assertOk()->assertJsonPath('data.dokumen.0.nama', 'Materi 2');
+
+        $materi['tautan'] = 'https://example.test/2-revisi';
+        $this->sebagai($pengganti)->patchJson($url, [
+            'id_dosen' => $pengganti->getKey(),
+            'dokumen' => [$materi],
+        ])->assertOk();
+        $this->assertSame($utama->getKey(), $kelas->refresh()->id_dosen);
+        $this->getJson($url)->assertOk()->assertJsonPath('data.dokumen.0.tautan', $materi['tautan']);
+        $this->putJson($url, ['dokumen' => []])->assertOk();
+        $this->getJson($url)->assertOk()->assertJsonPath('data.dokumen', []);
+        $this->putJson($url, ['dokumen' => [$materi]])->assertOk();
 
         $kelas->pengganti()->where('id_dosen', $pengganti->getKey())->delete();
         $this->getJson(self::API)->assertOk()->assertJsonCount(0, 'data.pengajaran');
         $this->getJson($url)->assertNotFound();
+        $this->putJson($url, ['dokumen' => []])->assertNotFound();
+        $this->sebagai($utama)->getJson($url)->assertOk()->assertJsonPath('data.dokumen.0.tautan', $materi['tautan']);
     }
 
     public function test_form_options_return_lecturer_name_and_document_types(): void
@@ -390,5 +411,35 @@ class PengajaranTest extends TestCase
         $this->sebagai($saya)->putJson(self::API.'/'.$orangLain->getKey(), [
             'dokumen' => [],
         ])->assertNotFound();
+    }
+
+    public function test_dashboard_menghitung_satu_kelas_pengganti_untuk_beberapa_pertemuan(): void
+    {
+        $utama = $this->dosen();
+        $pengganti = $this->dosen('Pengganti');
+        $kelas = $this->ampu($utama, $this->rombel(), $this->matkul());
+        foreach ([2, 6] as $nomor) {
+            $kelas->pengganti()->create([
+                'id_dosen' => $pengganti->getKey(), 'pertemuan_mulai' => $nomor, 'pertemuan_sampai' => $nomor,
+            ]);
+        }
+
+        $this->sebagai($pengganti)->getJson(self::API)->assertOk()->assertJsonCount(1, 'data.pengajaran');
+        $this->getJson('/api/v1/dosen/dashboard')->assertOk()->assertJsonPath('data.ringkasan.penugasan_mengajar', 1);
+        $kelas->pengganti()->delete();
+        $this->getJson('/api/v1/dosen/dashboard')->assertOk()->assertJsonPath('data.ringkasan.penugasan_mengajar', 0);
+    }
+
+    public function test_kartu_pengajaran_hanya_menghitung_kelas_aktif_pada_semester_yang_dipilih(): void
+    {
+        $dosen = $this->dosen();
+        $lama = TahunAkademik::create(['tahun_akademik' => 'Genap 2024/2025', 'status' => false]);
+        $this->ampu($dosen, $this->rombel(1, 'B', $lama), $this->matkul('Basis Data', 'TI1101', $lama));
+        $this->ampu($dosen, $this->rombel(), $this->matkul())->delete();
+
+        $url = '/api/v1/dosen/dashboard';
+        $this->sebagai($dosen)->getJson($url)->assertOk()->assertJsonPath('data.ringkasan.penugasan_mengajar', 0);
+        $this->getJson($url.'?tahun_akademik='.$lama->getKey())->assertOk()
+            ->assertJsonPath('data.ringkasan.penugasan_mengajar', 1);
     }
 }

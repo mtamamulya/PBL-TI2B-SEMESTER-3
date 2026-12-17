@@ -7,6 +7,7 @@ use App\Models\Berita;
 use App\Models\Kategori;
 use App\Models\Kegiatan;
 use App\Models\Prestasi;
+use App\Support\BeritaSampul;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -95,10 +96,10 @@ class BeritaController extends Controller
 
         $this->periksaSumber($request, $validated);
 
-        $pathSampul = null;
-        if ($request->hasFile('sampul')) {
-            $pathSampul = $request->file('sampul')->store('berita/sampul', 'public');
-        }
+        $this->periksaIsi($validated);
+        $sampul = $request->hasFile('sampul')
+            ? BeritaSampul::dariUpload($request->file('sampul'))
+            : [];
 
         $berita = Berita::create([
             'id_user' => $user->id_user,
@@ -107,10 +108,9 @@ class BeritaController extends Controller
             'id_kategori' => $validated['id_kategori'] ?? null,
             'judul_berita' => $validated['judul_berita'],
             'isi_berita' => $validated['isi_berita'] ?? '',
-            'sampul' => $pathSampul,
             'status' => $validated['status'] ?? 'draft',
             'tanggal_publish' => null,
-        ]);
+        ] + $sampul);
 
         return response()->json([
             'success' => true,
@@ -126,7 +126,35 @@ class BeritaController extends Controller
             ->with(['kegiatan.kategori', 'kategori'])
             ->findOrFail($id);
 
-        return response()->json(['success' => true, 'message' => 'Detail berita berhasil diambil.', 'data' => $berita]);
+        return response()->json([
+            'success' => true,
+            'message' => 'Detail berita berhasil diambil.',
+            'data' => [
+                'id_berita' => $berita->id_berita,
+                'id' => $berita->id_berita,
+                'judul_berita' => $berita->judul_berita,
+                'isi_berita' => $berita->isi_berita,
+                'status' => $berita->status,
+                'sampul' => $berita->sampul,
+                'sampul_url' => $berita->sampul_url,
+                'id_prestasi' => $berita->id_prestasi,
+                'catatan_revisi' => $berita->catatan_revisi,
+                'created_at' => $berita->created_at,
+                'id_kegiatan' => $berita->id_kegiatan,
+                'id_kategori' => $berita->id_kategori,
+                'kategori' => $berita->kategori ? [
+                    'id_kategori' => $berita->kategori->id_kategori,
+                    'nama_kategori' => $berita->kategori->nama_kategori,
+                ] : null,
+                'kegiatan' => $berita->kegiatan ? [
+                    'id_kegiatan' => $berita->kegiatan->id_kegiatan,
+                    'nama_kegiatan' => $berita->kegiatan->nama_kegiatan,
+                    'kategori' => $berita->kegiatan->kategori ? [
+                        'nama_kategori' => $berita->kegiatan->kategori->nama_kategori,
+                    ] : null,
+                ] : null,
+            ],
+        ]);
     }
 
     public function update(BeritaRequest $request, int $id)
@@ -146,18 +174,15 @@ class BeritaController extends Controller
             if (array_key_exists('isi_berita', $validated)) {
                 $validated['isi_berita'] ??= '';
             }
-            if (($validated['status'] ?? null) === 'diajukan' && blank(strip_tags($validated['isi_berita'] ?? $berita->isi_berita))) {
-                throw ValidationException::withMessages(['isi_berita' => 'Isi berita sebelum mengajukan.']);
-            }
+            $this->periksaIsi($validated, $berita);
 
+            unset($validated['sampul']);
             if ($request->hasFile('sampul')) {
-                $oldPath = $berita->sampul;
-                $validated['sampul'] = $request->file('sampul')->store('berita/sampul', 'public');
-                if ($oldPath) {
-                    DB::afterCommit(fn () => Storage::disk('public')->delete(str_replace('/storage/', '', $oldPath)));
+                $oldPath = preg_replace('#^/?storage/#', '', (string) $berita->sampul);
+                $validated += BeritaSampul::dariUpload($request->file('sampul'));
+                if (str_starts_with($oldPath, 'berita/sampul/') && ! str_contains($oldPath, '..')) {
+                    DB::afterCommit(fn () => Storage::disk('public')->delete($oldPath));
                 }
-            } else {
-                unset($validated['sampul']);
             }
             $berita->update($validated);
 
@@ -169,6 +194,15 @@ class BeritaController extends Controller
             'message' => 'Berita berhasil diperbarui.',
             'data' => $berita->fresh(),
         ]);
+    }
+
+    private function periksaIsi(array $data, ?Berita $berita = null): void
+    {
+        $isi = $data['isi_berita'] ?? $berita?->isi_berita ?? '';
+        $teks = html_entity_decode(strip_tags($isi), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        if (($data['status'] ?? null) === 'diajukan' && ! preg_match('/[^\s\p{Z}\p{Cf}]/u', $teks)) {
+            throw ValidationException::withMessages(['isi_berita' => 'Isi berita sebelum mengajukan.']);
+        }
     }
 
     private function periksaSumber(Request $request, array $validated): void
@@ -187,12 +221,17 @@ class BeritaController extends Controller
         $berita = Berita::where('id_user', $user->id_user)->findOrFail($id);
 
         abort_unless(in_array($berita->status, ['draft', 'direvisi', 'revisi'], true), 403, 'Berita ini tidak dapat dihapus.');
-        if ($berita->sampul) {
-            $oldPath = str_replace('/storage/', '', $berita->sampul);
-            Storage::disk('public')->delete($oldPath);
+        $path = preg_replace('#^/?storage/#', '', (string) $berita->sampul);
+        if (! $berita->delete()) {
+            throw new \RuntimeException('Berita gagal dihapus.');
         }
-
-        $berita->delete();
+        if (str_starts_with($path, 'berita/sampul/') && ! str_contains($path, '..')) {
+            DB::afterCommit(function () use ($path) {
+                if (! Berita::whereIn('sampul', [$path, 'storage/'.$path, '/storage/'.$path])->exists()) {
+                    Storage::disk('public')->delete($path);
+                }
+            });
+        }
 
         return response()->json(['success' => true, 'message' => 'Berita berhasil dihapus.']);
     }

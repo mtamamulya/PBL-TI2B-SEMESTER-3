@@ -289,6 +289,7 @@
 
     var STATUS_REGULER = ['Aktif', 'Cuti', 'Drop Out', 'Meninggal Dunia'];
     var STATUS_SEMUA = ['Aktif', 'Cuti', 'Drop Out', 'Skripsi/TA', 'Lulus', 'Meninggal Dunia'];
+    var STATUS_FINAL = ['Lulus', 'Drop Out', 'Meninggal Dunia'];
 
     var BADGE_MAP = {
         'Aktif':           'border border-[#D6EDB5] bg-[#E6F3D3] text-[#4C7D08]',
@@ -309,12 +310,15 @@
     };
 
     function opsiUntukMahasiswa(r) {
+        var st = r && r.status ? r.status : 'Aktif';
+        if (STATUS_FINAL.includes(st)) {
+            return [st];
+        }
         if (r && Array.isArray(r.allowed_statuses) && r.allowed_statuses.length > 0) {
             return r.allowed_statuses;
         }
         var sem = r && r.semester_ke ? Number(r.semester_ke) : null;
-        var st = r && r.status ? r.status : 'Aktif';
-        if ((sem !== null && sem > 8) || st === 'Skripsi/TA' || st === 'Lulus') {
+        if ((sem !== null && sem > 8) || st === 'Skripsi/TA') {
             return STATUS_SEMUA;
         }
         return STATUS_REGULER;
@@ -370,7 +374,7 @@
 
                     if (st === 'Skripsi/TA') {
                         tombolStatus = '<button type="button" title="Konfirmasi kelulusan" aria-label="Konfirmasi kelulusan" data-act="graduate" data-id="' + id + '" class="btn-lulus">' + I_GRAD + '</button>';
-                    } else if (st !== 'Lulus') {
+                    } else if (!STATUS_FINAL.includes(st)) {
                         tombolStatus = '<button type="button" title="Ubah status akademik" aria-label="Ubah status akademik" data-act="status" data-id="' + id + '" class="btn-status">' + I_SYNC + '</button>';
                     }
 
@@ -447,12 +451,6 @@
             idLulus = b.dataset.id;
             var namaMhs = r ? r.name : '';
 
-            if (!modalLulus || typeof modalLulus.showModal !== 'function') {
-                if (confirm('Konfirmasi kelulusan untuk "' + namaMhs + '"?')) {
-                    submitStatus(idLulus, 'Lulus');
-                }
-                return;
-            }
 
             $('modalLulusNama').textContent = '"' + namaMhs + '"';
             modalLulus.showModal();
@@ -464,11 +462,6 @@
             var statusSekarang = (r && r.status) ? r.status : 'Aktif';
             var opsi = opsiUntukMahasiswa(r);
 
-            if (typeof modal.showModal !== 'function') {
-                var pilihan = prompt('Masukkan status baru untuk "' + nama + '" (' + opsi.join(', ') + '):', statusSekarang);
-                if (pilihan) submitStatus(idStatus, pilihan.trim());
-                return;
-            }
 
             selectStatus.innerHTML = opsi.map(function (st) {
                 return '<option value="' + esc(st) + '">' + esc(st) + '</option>';
@@ -515,11 +508,7 @@
 
     if (btnSinkron) {
         btnSinkron.addEventListener('click', function () {
-            if (modalSinkron && typeof modalSinkron.showModal === 'function') {
-                modalSinkron.showModal();
-            } else if (confirm('Sinkronkan penempatan kelas semua mahasiswa aktif untuk semester ini?')) {
-                $('formSinkron').submit();
-            }
+            modalSinkron.showModal();
         });
     }
 

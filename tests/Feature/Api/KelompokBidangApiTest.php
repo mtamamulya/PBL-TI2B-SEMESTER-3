@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Models\KelompokBidang;
 use App\Models\User;
-use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -273,17 +272,18 @@ class KelompokBidangApiTest extends TestCase
         $id = $this->buat('Jaringan');
         $user = $this->pengguna('dosen');
 
-        try {
-            DB::table('kegiatan')->insert([
-                'id_user' => $user->getKey(),
-                'id_kelompok_bidang' => $id,
-                'nama_kegiatan' => 'Penelitian Jaringan',
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
-        } catch (QueryException $e) {
-            $this->markTestSkipped('Tabel kegiatan butuh kolom wajib lain; lengkapi insert di tes ini. '.$e->getMessage());
-        }
+        $jenis = DB::table('jenis_kegiatan')->insertGetId(['nama_jenis_kegiatan' => 'Kegiatan Dosen'], 'id_jenis_kegiatan');
+        $kategori = DB::table('kategori')->insertGetId([
+            'id_jenis_kegiatan' => $jenis, 'nama_kategori' => 'Penelitian', 'kebutuhan' => 'kegiatan',
+        ], 'id_kategori');
+        DB::table('kegiatan')->insert([
+            'id_user' => $user->getKey(),
+            'id_kategori' => $kategori,
+            'id_kelompok_bidang' => $id,
+            'nama_kegiatan' => 'Penelitian Jaringan',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
 
         $this->sebagai()->deleteJson(self::API.'/'.$id)->assertStatus(409);
         $this->assertDatabaseHas('kelompok_bidang', ['id_kelompok_bidang' => $id]);

@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Dosen extends Model
 {
@@ -30,6 +31,11 @@ class Dosen extends Model
             'id_dosen',
             'id_dosen'
         );
+    }
+
+    public function fotoPublik(): HasOne
+    {
+        return $this->hasOne(DosenFotoPublik::class, 'id_dosen');
     }
 
     public function enrollmentKelasMataKuliah(): HasMany

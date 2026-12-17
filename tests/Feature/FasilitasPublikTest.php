@@ -11,6 +11,16 @@ class FasilitasPublikTest extends TestCase
 {
     use DatabaseMigrations;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Http::preventStrayRequests();
+        Http::fake([
+            '*/prodi/profil' => Http::response(['success' => true, 'data' => []]),
+            '*/akreditasi/aktif' => Http::response(['data' => []]),
+        ]);
+    }
+
     private function daftarkanRouteApiFasilitas(): void
     {
         if (! Route::has('api.prodi.fasilitas')) {

@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Kelompok1\Kaprodi;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Kelompok1\AdminKaprodi\DaftarPengajuan;
 use App\Repositories\SuratPersetujuanStore;
 use App\Repositories\TandaTanganStore;
-use App\Support\PanggilApiWeb;
+use App\Support\ApiException;
+use App\Support\SuratPersetujuan;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -15,7 +17,7 @@ use Illuminate\Support\Facades\Storage;
  */
 class KaprodiPengajuanController extends Controller
 {
-    use PanggilApiWeb;
+    use DaftarPengajuan;
 
     public function __construct(
         private SuratPersetujuanStore $surat,
@@ -25,25 +27,28 @@ class KaprodiPengajuanController extends Controller
     /** Daftar: semua pengajuan yang pernah dikirim admin ke kaprodi */
     public function index(Request $request)
     {
-        $sorot = filter_var($request->query('sorot'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: null;
-        $hasil = $this->apiGet('/kaprodi/pengajuan', [
-            'per_page' => 100,
-            ...($sorot ? ['sorot' => $sorot] : []),
-        ]);
-        $rows = array_map(fn (array $r) => $this->bentukBaris($r), $hasil['data'] ?? []);
-
-        return view('kaprodi.pengajuan', compact('rows', 'sorot'));
+        return view('kaprodi.pengajuan', $this->daftarPengajuan($request, 'kaprodi'));
     }
 
     /** Detail + pratinjau surat + tombol tanda tangan */
     public function show(string $id)
     {
-        $p = $this->apiGet("/kaprodi/pengajuan/{$id}")['data'] ?? [];
+        try {
+            $p = $this->apiGet("/kaprodi/pengajuan/{$id}")['data'] ?? [];
+        } catch (ApiException $e) {
+            if (in_array($e->getStatusCode(), [401, 403, 404], true)) {
+                throw $e;
+            }
+
+            return redirect()->route('kaprodi.pengajuan')
+                ->with('error', 'Detail pengajuan gagal dimuat. Silakan buka kembali pengajuan.');
+        }
         $snap = $this->surat->find($id);
 
-        $status = $this->labelStatus($p['status'] ?? 'direview');
-        $sudahTtd = $status === 'Disetujui' && $snap !== null;
-        $bisaTtd = $status === 'Menunggu Tanda Tangan';
+        $statusRaw = $p['status'] ?? 'direview';
+        $status = $this->labelStatus($statusRaw);
+        $sudahTtd = $statusRaw === 'diterima' && $snap !== null;
+        $bisaTtd = $statusRaw === 'direview';
         $ttdAktif = $this->ttd->aktif(TandaTanganStore::kunci()) !== null;
 
         if ($sudahTtd) {
@@ -56,15 +61,13 @@ class KaprodiPengajuanController extends Controller
         $namaKaprodi = $ketua['nama'] ?? 'Belum tersedia';
         $nipKaprodi = $ketua['nip'] ?? '-';
 
-        $info = $this->susunInfo($p);
+        $info = SuratPersetujuan::info($p);
         $anggota = $this->susunAnggota($p);
         $dokumen = $this->susunDokumen($p);
         $riwayat = $this->susunRiwayat($p);
 
         $nomorSurat = $p['nomor_sk'] ?? null;
-        $tanggalSurat = ! empty($p['tanggal_sk'])
-            ? Carbon::parse($p['tanggal_sk'])->locale('id')->translatedFormat('j F Y')
-            : null;
+        $tanggalSurat = SuratPersetujuan::tanggalIndo($p['tanggal_sk'] ?? null);
 
         $isiSurat = $this->buatIsiSurat(
             $p['template_surat'] ?? null,
@@ -83,7 +86,7 @@ class KaprodiPengajuanController extends Controller
             'id' => (string) ($p['id_kegiatan'] ?? $id),
             'judul' => $p['nama_kegiatan'] ?? '-',
             'status' => $status,
-            'info' => $info,
+            'info' => SuratPersetujuan::infoTampil($info),
             'anggota' => $anggota,
             'dokumen' => $dokumen,
             'riwayat' => $riwayat,
@@ -110,31 +113,47 @@ class KaprodiPengajuanController extends Controller
         $data = $request->validate([
             'aksi' => ['required', 'in:setujui,revisi,tolak'],
             'catatan' => ['nullable', 'string', 'max:1000', 'required_if:aksi,revisi,tolak'],
+            'nomor_sk_pratinjau' => ['sometimes', 'nullable', 'string', 'max:100'],
         ], [
             'catatan.required_if' => 'Catatan wajib diisi saat meminta revisi atau menolak.',
             'catatan.max' => 'Catatan maksimal 1000 karakter.',
         ]);
 
-        if ($data['aksi'] === 'setujui') {
-            $respons = $this->apiPost("/kaprodi/pengajuan/{$id}/keputusan", [
-                'aksi' => 'setujui',
-            ]);
-
-            return redirect()
-                ->route('kaprodi.pengajuan.show', $id)
-                ->with('success', $respons['message'] ?? 'Surat berhasil ditandatangani dan pengajuan disetujui.');
+        $setujui = $data['aksi'] === 'setujui';
+        $payload = ['aksi' => $data['aksi']];
+        if (! $setujui) {
+            $payload['catatan_revisi'] = trim((string) $data['catatan']);
+        } elseif (array_key_exists('nomor_sk_pratinjau', $data)) {
+            $payload['nomor_sk_pratinjau'] = $data['nomor_sk_pratinjau'];
         }
 
-        $respons = $this->apiPost("/kaprodi/pengajuan/{$id}/keputusan", [
-            'aksi' => $data['aksi'],
-            'catatan_revisi' => trim((string) ($data['catatan'] ?? '')),
-        ]);
+        try {
+            $respons = $this->apiPost("/kaprodi/pengajuan/{$id}/keputusan", $payload);
+        } catch (ApiException $e) {
+            if ($e->getStatusCode() === 409) {
+                return redirect()->route('kaprodi.pengajuan.show', $id)
+                    ->with('error', $e->getMessage());
+            }
+            if ($e->getStatusCode() < 500) {
+                throw $e;
+            }
 
-        $this->surat->delete($id);
+            $pesan = 'Keputusan belum dapat dipastikan. Periksa status pengajuan sebelum mencoba lagi.';
+
+            return redirect()->route('kaprodi.pengajuan.show', $id)->withErrors([
+                'aksi' => $e->errors['aksi'][0] ?? $pesan,
+            ]);
+        }
+
+        if (! $setujui) {
+            $this->surat->delete($id);
+        }
+
+        $pesan = $setujui ? 'Surat berhasil ditandatangani dan pengajuan disetujui.' : 'Keputusan Kaprodi berhasil disimpan.';
 
         return redirect()
             ->route('kaprodi.pengajuan.show', $id)
-            ->with('success', $respons['message'] ?? 'Keputusan Kaprodi berhasil disimpan.');
+            ->with('success', $respons['message'] ?? $pesan);
     }
 
     /** Gambar tanda tangan pada surat yang SUDAH ditandatangani */
@@ -154,91 +173,6 @@ class KaprodiPengajuanController extends Controller
     }
 
     /* ---------- bantu ---------- */
-
-    private function bentukBaris(array $r): array
-    {
-        $rawDate = $r['tanggal_mulai'] ?? ($r['tanggal_status'] ?? null);
-        $tanggalIndo = '-';
-        $semester = '';
-
-        if ($rawDate) {
-            $dt = Carbon::parse($rawDate);
-            $tanggalIndo = $dt->locale('id')->translatedFormat('j F Y');
-            $semester = ($dt->month >= 3 && $dt->month <= 8) ? 'Genap' : 'Ganjil';
-        }
-
-        return [
-            'id' => $r['id_kegiatan'],
-            'nama' => $r['nama_kegiatan'] ?? '-',
-            'kategori' => $r['kategori'] ?? '-',
-            'pengaju' => $r['pengaju']['nama'] ?? '-',
-            'tanggal' => $tanggalIndo,
-            'raw_date' => $rawDate,
-            'status' => $this->labelStatus($r['status'] ?? 'direview'),
-            'semester' => $semester,
-            'jenis_pengaju' => $r['pengaju']['jenis_pengaju'] ?? 'Mahasiswa',
-        ];
-    }
-
-    private function labelStatus(string $status): string
-    {
-        return match ($status) {
-            'direview' => 'Menunggu Tanda Tangan',
-            'diterima', 'selesai' => 'Disetujui',
-            'direvisi' => 'Direvisi',
-            'ditolak' => 'Ditolak',
-            'diajukan' => 'Diajukan',
-            default => ucfirst($status),
-        };
-    }
-
-    private function susunInfo(array $p): array
-    {
-        $mulai = ! empty($p['tanggal_mulai'])
-            ? Carbon::parse($p['tanggal_mulai'])->locale('id')->translatedFormat('j F Y')
-            : '-';
-        $selesai = ! empty($p['tanggal_selesai'])
-            ? Carbon::parse($p['tanggal_selesai'])->locale('id')->translatedFormat('j F Y')
-            : null;
-        $tanggal = ($selesai && $selesai !== $mulai) ? "{$mulai} s.d. {$selesai}" : $mulai;
-
-        // Kumpulkan isian per nama. Isian "lebih dari satu" muncul sebagai beberapa
-        // item dengan nama sama, jadi nilainya digabung (bukan saling menimpa).
-        $isianMap = [];   // kunci huruf kecil => nilai gabungan
-        $labelAsli = [];  // kunci huruf kecil => label asli (huruf besar/kecil dipertahankan)
-        foreach (($p['isian'] ?? []) as $item) {
-            $nama = trim((string) ($item['input'] ?? ''));
-            if ($nama === '') {
-                continue;
-            }
-
-            $kunci = strtolower($nama);
-            $nilai = $item['isian'] ?? '-';
-            $labelAsli[$kunci] ??= $nama;
-            $isianMap[$kunci][] = is_array($nilai) ? implode(', ', $nilai) : (string) $nilai;
-        }
-        $isianMap = array_map(fn (array $v) => implode(', ', $v), $isianMap);
-
-        $rows = [
-            ['Pengaju', $p['pengaju']['nama'] ?? '-'],
-            ['NIM/NIP', $p['pengaju']['identitas'] ?? '-'],
-            ['Kategori', $p['kategori'] ?? '-'],
-            ['Jenis', $p['jenis'] ?? '-'],
-            ['Penyelenggara', $isianMap['penyelenggara'] ?? '-'],
-            ['Lokasi', $isianMap['lokasi'] ?? ($isianMap['penyelenggara'] ?? '-')],
-            ['Tanggal', $tanggal],
-        ];
-
-        // Isian dinamis lainnya, memakai label asli (bukan versi huruf kecil)
-        $sudahAda = ['penyelenggara', 'lokasi', 'tanggal_mulai', 'tanggal_selesai'];
-        foreach ($isianMap as $kunci => $nilai) {
-            if (! in_array($kunci, $sudahAda, true)) {
-                $rows[] = [$labelAsli[$kunci], $nilai];
-            }
-        }
-
-        return $rows;
-    }
 
     private function susunAnggota(array $p): array
     {
@@ -296,29 +230,7 @@ class KaprodiPengajuanController extends Controller
             return null;
         }
 
-        $infoMap = collect($k['info'])->mapWithKeys(fn ($r) => [$r[0] => $r[1]]);
-
-        $pemetaan = [
-            '[NAMA_PENGAJU]' => $infoMap['Pengaju'] ?? '-',
-            '[IDENTITAS]' => $infoMap['NIM/NIP'] ?? '-',
-            '[NAMA_KEGIATAN]' => $k['judul'],
-            '[TANGGAL]' => $infoMap['Tanggal'] ?? '-',
-            '[LOKASI]' => $infoMap['Lokasi'] ?? ($infoMap['Penyelenggara'] ?? '-'),
-            '[TANGGAL_SURAT]' => $tanggalSurat ?? Carbon::now()->locale('id')->translatedFormat('j F Y'),
-            '[NOMOR_SURAT]' => $nomor,
-        ];
-
-        // Hubungkan semua isian kategori dinamis ke variabel [NAMA_ISIAN].
-        // Aturan penamaan sama dengan jadiVar() di JavaScript form kategori
-        // dan dengan controller admin.
-        foreach ($infoMap as $label => $nilai) {
-            $kunci = '['.trim(strtoupper(preg_replace('/[^A-Za-z0-9]+/', '_', (string) $label)), '_').']';
-            $pemetaan[$kunci] ??= $nilai;
-        }
-
-        // strtr() tidak memindai ulang hasil penggantian, jadi teks seperti "[LOKASI]"
-        // yang diketik pengaju di salah satu isian tidak ikut diganti lagi.
-        $teks = strtr($template, array_map('strval', $pemetaan));
+        $teks = SuratPersetujuan::isiTeks($template, $k['info'], $k['judul'], $nomor, $tanggalSurat);
 
         return nl2br(e($teks));
     }

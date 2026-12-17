@@ -21,12 +21,14 @@
                 <h1 class="text-4xl font-bold tracking-tight">Notifikasi</h1>
                 <p class="text-2xl text-gray-400">Dashboard / Notifikasi</p>
             </div>
-            <button type="button" x-on:click="tandaiSemua()" :disabled="belumDibaca === 0"
+            <button type="button" x-on:click="tandaiSemua()" :disabled="menyimpan || belumDibaca === 0" :aria-busy="menyimpan"
                     class="flex h-11 cursor-pointer items-center gap-2 rounded-lg border border-gray-300 bg-white px-4.5 text-[15px] font-medium hover:bg-gray-50 disabled:cursor-not-allowed disabled:text-gray-400 disabled:hover:bg-white">
                 <svg class="size-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 13l4 4 7-9M11 15.5l1.5 1.5 8-10"/></svg>
                 Tandai semua dibaca
             </button>
         </div>
+
+        <p x-show="galat" x-cloak role="alert" class="text-sm text-red-700" x-text="galat"></p>
 
         {{-- Filter --}}
         <div role="group" aria-label="Filter notifikasi" class="flex flex-wrap gap-2">
@@ -56,7 +58,6 @@
                                     <span :class="warna[n.type].tile" class="flex size-11 shrink-0 items-center justify-center rounded-xl">
                                         <svg x-show="n.type === 'pengajuan'" class="size-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="5" width="15" height="15.5" rx="2.5"/><path d="M9 3.5h6v3H9zM9 13.5l2.2 2.2 4-4.4"/></svg>
                                         <svg x-show="n.type === 'tim'" x-cloak class="size-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8.5" r="3.2"/><path d="M3 19.5c0-3.1 2.7-5 6-5s6 1.9 6 5M16 5.5a3.2 3.2 0 0 1 0 6M18 14.8c1.8.6 3 2 3 4.2"/></svg>
-                                        <svg x-show="n.type === 'sistem'" x-cloak class="size-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7.5 3v5.5c0 4.5-3 8-7.5 9.5-4.5-1.5-7.5-5-7.5-9.5V6z"/><path d="M9 12l2.2 2.2 4-4.4"/></svg>
                                     </span>
 
                                     <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -91,7 +92,7 @@
                     <svg class="size-[26px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5a2 2 0 0 0 4 0"/></svg>
                 </span>
                 <span class="text-[17px] font-semibold">Tidak ada notifikasi</span>
-                <span class="max-w-85 text-sm leading-normal text-gray-500">Tidak ada notifikasi yang cocok dengan filter ini. Coba pilih filter lain.</span>
+                <span class="max-w-85 text-sm leading-normal text-gray-500" role="status" x-text="pesanKosong"></span>
             </div>
         </div>
     </div>
@@ -104,12 +105,13 @@
         Alpine.data('notifikasi', (daftar, konfig) => ({
             daftar: daftar,
             filter: 'semua',
+            menyimpan: false,
+            galat: '',
 
-            label: { pengajuan: 'Pengajuan', tim: 'Tim', sistem: 'Sistem' },
+            label: { pengajuan: 'Pengajuan', tim: 'Tim' },
             warna: {
                 pengajuan: { tile: 'bg-blue-100 text-blue-700',     tag: 'bg-blue-100 text-blue-700' },
                 tim:       { tile: 'bg-purple-100 text-purple-700', tag: 'bg-purple-100 text-purple-700' },
-                sistem:    { tile: 'bg-green-100 text-green-800',   tag: 'bg-green-100 text-green-800' },
             },
 
             init() {
@@ -125,10 +127,15 @@
             get chip() {
                 return [
                     ['semua', 'Semua'], ['belum', 'Belum dibaca'],
-                    ['pengajuan', 'Pengajuan'], ['tim', 'Tim'], ['sistem', 'Sistem'],
+                    ['pengajuan', 'Pengajuan'], ['tim', 'Tim'],
                 ].map(([kunci, label]) => ({ kunci, label, jumlah: this.daftar.filter(n => this.cocok(n, kunci)).length }));
             },
             get tampil() { return this.daftar.filter(n => this.cocok(n, this.filter)); },
+            get pesanKosong() {
+                if (!this.daftar.length) return 'Pembaruan kegiatan Anda akan muncul di sini.';
+                if (this.filter === 'belum') return 'Semua notifikasi sudah dibaca.';
+                return 'Tidak ada notifikasi yang cocok dengan filter ini. Coba pilih filter lain.';
+            },
             get grup() {
                 return ['Hari ini', 'Kemarin', 'Lebih lama']
                     .map(judul => ({ judul, item: this.tampil.filter(n => n.g === judul) }))
@@ -136,8 +143,8 @@
             },
 
             // Kirim ke server. keepalive supaya permintaan tetap jalan walau halaman langsung berpindah ke detail.
-            kirim(url) {
-                return fetch(url, {
+            async kirim(url) {
+                const response = await fetch(url, {
                     method: 'POST',
                     keepalive: true,
                     credentials: 'same-origin',
@@ -147,6 +154,9 @@
                         'Accept': 'application/json',
                     },
                 });
+                if (!response.ok || (await response.json())?.success !== true) {
+                    throw new Error('Status baca belum tersimpan.');
+                }
             },
 
             async buka(n, event) {
@@ -154,8 +164,8 @@
                 if (n.href === '#' || navigasiBiasa) event.preventDefault();
                 if (n.unread) {
                     try {
-                        const response = await this.kirim(konfig.urlBaca.replace('__ID__', n.id));
-                        if (response.ok) n.unread = false;
+                        await this.kirim(konfig.urlBaca.replace('__ID__', n.id));
+                        n.unread = false;
                     } catch {
                         // Biarkan notifikasi belum dibaca jika penyimpanan gagal.
                     }
@@ -164,13 +174,17 @@
             },
 
             async tandaiSemua() {
+                if (this.menyimpan || !this.belumDibaca) return;
+                this.menyimpan = true;
+                this.galat = '';
                 const belum = this.daftar.filter(n => n.unread);
-                belum.forEach(n => { n.unread = false; });
                 try {
-                    const r = await this.kirim(konfig.urlSemua);
-                    if (!r.ok) throw new Error('gagal');
-                } catch (e) {
-                    belum.forEach(n => { n.unread = true; }); // batalkan bila server gagal menyimpan
+                    await this.kirim(konfig.urlSemua);
+                    belum.forEach(n => { n.unread = false; });
+                } catch {
+                    this.galat = 'Status baca belum tersimpan. Coba lagi.';
+                } finally {
+                    this.menyimpan = false;
                 }
             },
         }));

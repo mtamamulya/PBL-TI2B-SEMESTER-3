@@ -5,10 +5,12 @@ namespace App\BackendKel1\ProfilProdi;
 use App\Http\Controllers\Controller;
 use App\Repositories\KetuaProdi;
 use App\Support\ApiResponse;
+use App\Support\BerkasPublik;
 use App\Support\ProfilProdi;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -84,7 +86,12 @@ class ProfilProdiController extends Controller
             DB::table('prodi')->where('id_prodi', $baris->id_prodi)->update($simpan);
         } else {
             $simpan['created_at'] = now();
-            DB::table('prodi')->insert($simpan);
+            DB::transaction(function () use ($simpan) {
+                $id = DB::table('prodi')->insertGetId($simpan, 'id_prodi');
+                if (Schema::hasTable('slideshow_prodi')) {
+                    SlideshowProdi::isiAwal((object) ['id_prodi' => $id, 'nama_prodi' => $simpan['nama_prodi']]);
+                }
+            });
         }
 
         return ApiResponse::ok(self::bentuk($this->baris()), 'Profil prodi berhasil disimpan.');
@@ -103,12 +110,12 @@ class ProfilProdiController extends Controller
         }
 
         $kolom = self::KOLOM_LOGO[$request->input('jenis')];
-        $path = $request->file('file')->store('prodi', 'public');
+        $path = BerkasPublik::unggah($request->file('file'), 'prodi');
 
         $lama = $baris->{$kolom} ?? null;
         DB::table('prodi')->where('id_prodi', $baris->id_prodi)->update([$kolom => $path, 'updated_at' => now()]);
         if ($lama) {
-            Storage::disk('public')->delete($lama);
+            DB::afterCommit(fn () => Storage::disk('public')->delete($lama));
         }
 
         return ApiResponse::ok(self::bentuk($this->baris()), 'Logo berhasil diunggah.', 201);

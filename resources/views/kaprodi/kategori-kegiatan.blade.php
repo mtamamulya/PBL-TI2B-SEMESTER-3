@@ -110,6 +110,8 @@
         ['Kategori Kegiatan'],
     ]" />
 
+    @include('admin-kaprodi.galat-kegiatan', ['daftar' => 'Daftar kategori kegiatan'])
+
     <section class="mt-6 rounded-lg bg-white p-6 shadow-[0_1px_4px_rgba(0,0,0,0.06)]">
         <div>
             <h2 class="text-lg font-medium text-[#111]">Daftar Kategori Kegiatan</h2>
@@ -198,8 +200,8 @@
         layout: { topStart: null, topEnd: null, bottomStart: null, bottomEnd: null, bottom: 'paging' },
         pagingType: 'simple_numbers',
         language: {
-            emptyTable: 'Tidak ada kategori.',
-            zeroRecords: 'Tidak ada kategori.',
+            emptyTable: @js(empty($apiError) ? 'Tidak ada kategori.' : 'Daftar kategori kegiatan gagal dimuat.'),
+            zeroRecords: @js(empty($apiError) ? 'Tidak ada kategori.' : 'Daftar kategori kegiatan gagal dimuat.'),
             paginate: { previous: 'Sebelumnya', next: 'Berikutnya' }
         }
     });

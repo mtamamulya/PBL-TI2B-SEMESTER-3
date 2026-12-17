@@ -85,13 +85,8 @@ class ProfilMahasiswaController extends Controller
             ]);
         }
 
-        $path = $user->foto_profil;
-        abort_unless(
-            is_string($path)
-                && preg_match('/\Afoto-profil\/[A-Za-z0-9-]+\.(?:jpg|jpeg|png|webp)\z/i', $path) === 1
-                && Storage::disk('public')->exists($path),
-            404
-        );
+        $path = $user->pathFotoProfilLokal();
+        abort_unless($path !== null && Storage::disk('public')->exists($path), 404);
 
         return Storage::disk('public')->response($path, null, [
             'Cache-Control' => 'private, no-store, no-cache, must-revalidate',

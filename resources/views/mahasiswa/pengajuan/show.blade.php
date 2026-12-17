@@ -33,49 +33,22 @@
             <span class="flex size-8 items-center justify-center rounded-full bg-[#EFF6FF]"><i class="ti ti-chevron-left text-base"></i></span>
             Kembali ke pengajuan
         </a>
-        <div class="flex flex-col gap-2">
-            <div class="flex flex-wrap items-center gap-3">
-                <h1 class="text-[26px] font-bold leading-9">Detail pengajuan</h1>
-                <span class="rounded-full px-2.5 py-1 text-xs font-semibold {{ $badge[$status] }}">{{ $status }}</span>
+        <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div class="flex flex-col gap-2">
+                <div class="flex flex-wrap items-center gap-3">
+                    <h1 class="text-[26px] font-bold leading-9">Detail pengajuan</h1>
+                    <span class="rounded-full px-2.5 py-1 text-xs font-semibold {{ $badge[$status] }}">{{ $status }}</span>
+                </div>
+                <x-mahasiswa.breadcrumb :items="[
+                    ['Dashboard', 'mahasiswa.dashboard'],
+                    ['Pengajuan', 'pengajuan.index'],
+                    ['Kegiatan Mahasiswa', 'pengajuan.index'],
+                    ['Detail Pengajuan'],
+                ]" />
+                <p class="text-[13px] leading-5 text-[#6B7280]">Informasi dokumen dan perkembangan proses pengajuan Anda.</p>
             </div>
-            <x-mahasiswa.breadcrumb :items="[
-                ['Dashboard', 'mahasiswa.dashboard'],
-                ['Pengajuan', 'pengajuan.index'],
-                ['Kegiatan Mahasiswa', 'pengajuan.index'],
-                ['Detail Pengajuan'],
-            ]" />
-            <p class="text-[13px] leading-5 text-[#6B7280]">Informasi dokumen dan perkembangan proses pengajuan Anda.</p>
-        </div>
-    </div>
 
-    @if ($withNote)
-        <div class="flex gap-3 rounded-xl bg-[#EFF6FF] p-4 text-[#003385]">
-            <i class="ti ti-info-circle text-xl"></i>
-            <div class="flex flex-col gap-1">
-                <div class="text-[15px] font-semibold">Contoh tampilan</div>
-                <div class="text-[13px]">Pengajuan dan catatan pada halaman ini adalah contoh untuk memperlihatkan status proses.</div>
-            </div>
-        </div>
-    @endif
-
-    <div class="{{ $card }} flex flex-col gap-4">
-        <div class="flex flex-col gap-1.5">
-            <h2 class="text-xl font-bold">{{ $row['title'] }}</h2>
-            <p class="text-sm text-[#6B7280]">Diajukan {{ $submitted }} • {{ $row['type'] }}</p>
-        </div>
-        <div class="flex items-center gap-4 rounded-xl bg-[#F9FAFB] p-4">
-            <div class="flex size-12 shrink-0 items-center justify-center rounded-full bg-[#EFF6FF] text-sm font-bold text-[#2563EB]">{{ strtoupper(substr($student['name'], 0, 1)) }}</div>
-            <div class="flex-1">
-                <div class="text-sm font-semibold">{{ $student['name'] }}</div>
-                <div class="text-[13px] text-[#6B7280]">NIM {{ $student['nim'] }} • {{ $student['prodi'] }}</div>
-            </div>
-            <span class="rounded-full border border-[#BFDBFE] bg-[#DBEAFE] px-2.5 py-1 text-xs font-medium text-[#1D4ED8]">Mahasiswa</span>
-        </div>
-    </div>
-
-    <div class="grid items-start gap-6 lg:grid-cols-[3fr_2fr]">
-        <div class="flex flex-col gap-6">
-            <div data-pengajuan-actions role="group" aria-label="Aksi pengajuan" class="flex flex-wrap justify-end gap-2">
+            <div data-pengajuan-actions role="group" aria-label="Aksi pengajuan" class="flex flex-wrap items-center gap-2 sm:shrink-0 sm:justify-end">
                 <div x-data="{ openHapus: false, submitting: false }" class="inline-flex">
                     <form x-ref="formHapus" method="POST" action="{{ route('pengajuan.destroy', $row['id']) }}">
                         @csrf
@@ -142,7 +115,36 @@
                     </span>
                 @endif
             </div>
+        </div>
+    </div>
 
+    @if ($withNote)
+        <div class="flex gap-3 rounded-xl bg-[#EFF6FF] p-4 text-[#003385]">
+            <i class="ti ti-info-circle text-xl"></i>
+            <div class="flex flex-col gap-1">
+                <div class="text-[15px] font-semibold">Contoh tampilan</div>
+                <div class="text-[13px]">Pengajuan dan catatan pada halaman ini adalah contoh untuk memperlihatkan status proses.</div>
+            </div>
+        </div>
+    @endif
+
+    <div class="{{ $card }} flex flex-col gap-4">
+        <div class="flex flex-col gap-1.5">
+            <h2 class="text-xl font-bold">{{ $row['title'] }}</h2>
+            <p class="text-sm text-[#6B7280]">Diajukan {{ $submitted }} • {{ $row['type'] }}</p>
+        </div>
+        <div class="flex items-center gap-4 rounded-xl bg-[#F9FAFB] p-4">
+            <div class="flex size-12 shrink-0 items-center justify-center rounded-full bg-[#EFF6FF] text-sm font-bold text-[#2563EB]">{{ strtoupper(substr($student['name'], 0, 1)) }}</div>
+            <div class="flex-1">
+                <div class="text-sm font-semibold">{{ $student['name'] }}</div>
+                <div class="text-[13px] text-[#6B7280]">NIM {{ $student['nim'] }} • {{ $student['prodi'] }}</div>
+            </div>
+            <span class="rounded-full border border-[#BFDBFE] bg-[#DBEAFE] px-2.5 py-1 text-xs font-medium text-[#1D4ED8]">Mahasiswa</span>
+        </div>
+    </div>
+
+    <div class="grid items-start gap-6 lg:grid-cols-[3fr_2fr]">
+        <div class="flex flex-col gap-6">
             <div class="{{ $card }} flex flex-col gap-5">
                 <h2 class="text-xl font-bold">Riwayat proses</h2>
                 <div class="flex flex-col">
@@ -170,33 +172,33 @@
             </div>
 
             @if ($status === 'Ditolak')
-             <div class="{{ $card }} flex flex-col gap-4">
-                 <h2 class="text-xl font-bold">Alasan penolakan</h2>
-                 <div class="flex gap-3 rounded-xl bg-[#FEF2F2] p-4 text-[#B91C1C]">
-                     <i class="ti ti-circle-x text-xl"></i>
-                     <div class="flex flex-col gap-1">
-                         <div class="text-[15px] font-semibold">Pengajuan tidak dapat dilanjutkan</div>
-                         <div class="text-sm">{{ $row['review_note'] ?? 'Pengajuan ditolak oleh reviewer.' }}</div>
-                     </div>
-                 </div>
-             </div>
-         @endif
+                <div class="{{ $card }} flex flex-col gap-4">
+                    <h2 class="text-xl font-bold">Alasan penolakan</h2>
+                    <div class="flex gap-3 rounded-xl bg-[#FEF2F2] p-4 text-[#B91C1C]">
+                        <i class="ti ti-circle-x text-xl"></i>
+                        <div class="flex flex-col gap-1">
+                            <div class="text-[15px] font-semibold">Pengajuan tidak dapat dilanjutkan</div>
+                            <div class="text-sm">{{ $row['review_note'] ?? 'Pengajuan ditolak oleh reviewer.' }}</div>
+                        </div>
+                    </div>
+                </div>
+            @endif
 
             @if ($status === 'Perlu revisi')
-             <div class="{{ $card }} flex flex-col gap-4">
-                 <h2 class="text-xl font-bold">Catatan reviewer</h2>
-                 <div class="flex gap-3 rounded-xl bg-[#FEF9E7] p-4 text-[#92400E]">
-                     <i class="ti ti-info-circle text-xl"></i>
-                     <div class="flex flex-col gap-1">
-                         <div class="text-[15px] font-semibold">Perbaikan diperlukan</div>
-                         <div class="text-sm">{{ $row['review_note'] ?? 'Silakan perbaiki pengajuan sesuai arahan reviewer.' }}</div>
-                     </div>
-                 </div>
-                 <a href="{{ route('pengajuan.edit', $row['id']) }}" class="flex h-11 w-fit items-center gap-2 rounded-lg bg-[#2563EB] px-4 text-sm font-semibold text-white">
-                     <i class="ti ti-pencil text-base"></i>Perbaiki pengajuan
-                 </a>
-             </div>
-         @endif
+                <div class="{{ $card }} flex flex-col gap-4">
+                    <h2 class="text-xl font-bold">Catatan reviewer</h2>
+                    <div class="flex gap-3 rounded-xl bg-[#FEF9E7] p-4 text-[#92400E]">
+                        <i class="ti ti-info-circle text-xl"></i>
+                        <div class="flex flex-col gap-1">
+                            <div class="text-[15px] font-semibold">Perbaikan diperlukan</div>
+                            <div class="text-sm">{{ $row['review_note'] ?? 'Silakan perbaiki pengajuan sesuai arahan reviewer.' }}</div>
+                        </div>
+                    </div>
+                    <a href="{{ route('pengajuan.edit', $row['id']) }}" class="flex h-11 w-fit items-center gap-2 rounded-lg bg-[#2563EB] px-4 text-sm font-semibold text-white">
+                        <i class="ti ti-pencil text-base"></i>Perbaiki pengajuan
+                    </a>
+                </div>
+            @endif
         </div>
 
         <div class="flex flex-col gap-6">
@@ -223,7 +225,7 @@
                     </div>
                 @endif
 
-            @if (! empty($detailFields))
+                @if (! empty($detailFields))
                     <div class="grid grid-cols-1 gap-3 border-t border-[#E5E7EB] pt-3 sm:grid-cols-2">
                         @foreach ($detailFields as $field)
                             <div>
@@ -232,7 +234,7 @@
                                     <a href="{{ asset('storage/'.$field['value']) }}" target="_blank" rel="noopener noreferrer"
                                        class="text-sm font-semibold text-[#2563EB] hover:underline">Lihat berkas</a>
                                 @else
-                                    <div class="text-[15px] font-semibold">{{ $field['value'] }}</div>
+                                    <div class="text-[15px] font-semibold break-words">{{ $field['value'] }}</div>
                                 @endif
                             </div>
                         @endforeach
@@ -240,29 +242,29 @@
                 @endif
             </div>
 
-                @if (!empty($teamMembers))
-                    <div class="rounded-2xl border border-[#E5E7EB] bg-white p-5 sm:p-6">
-                        <div class="mb-4 flex items-center justify-between">
-                            <h2 class="text-base font-bold text-[#111827]">Anggota Tim</h2>
-                            <span class="rounded-full bg-[#EFF6FF] px-3 py-1 text-xs font-semibold text-[#2277FF]">
-                                {{ count($teamMembers) }} Peserta
-                            </span>
-                        </div>
-                        <div class="flex flex-col gap-2.5">
-                            @foreach ($teamMembers as $member)
-                                <div class="flex items-center justify-between gap-3 rounded-xl border border-[#F3F4F6] bg-[#F9FAFB] px-4 py-3">
-                                    <div class="flex flex-col">
-                                        <span class="text-[13px] font-semibold text-[#111827]">{{ $member['nama'] }}</span>
-                                        <span class="text-xs text-[#6B7280]">NIM {{ $member['nim'] }}</span>
-                                    </div>
-                                    <span class="rounded-full px-2.5 py-0.5 text-[11px] font-semibold {{ strtolower($member['peran']) === 'ketua' ? 'bg-[#DBEAFE] text-[#1D4ED8]' : 'bg-[#F3F4F6] text-[#374151]' }}">
-                                        {{ $member['peran'] }}
-                                    </span>
-                                </div>
-                            @endforeach
-                        </div>
+            @if (!empty($teamMembers))
+                <div class="rounded-2xl border border-[#E5E7EB] bg-white p-5 sm:p-6">
+                    <div class="mb-4 flex items-center justify-between">
+                        <h2 class="text-base font-bold text-[#111827]">Anggota Tim</h2>
+                        <span class="rounded-full bg-[#EFF6FF] px-3 py-1 text-xs font-semibold text-[#2277FF]">
+                            {{ count($teamMembers) }} Peserta
+                        </span>
                     </div>
-                @endif
+                    <div class="flex flex-col gap-2.5">
+                        @foreach ($teamMembers as $member)
+                            <div class="flex items-center justify-between gap-3 rounded-xl border border-[#F3F4F6] bg-[#F9FAFB] px-4 py-3">
+                                <div class="flex flex-col">
+                                    <span class="text-[13px] font-semibold text-[#111827]">{{ $member['nama'] }}</span>
+                                    <span class="text-xs text-[#6B7280]">NIM {{ $member['nim'] }}</span>
+                                </div>
+                                <span class="rounded-full px-2.5 py-0.5 text-[11px] font-semibold {{ strtolower($member['peran']) === 'ketua' ? 'bg-[#DBEAFE] text-[#1D4ED8]' : 'bg-[#F3F4F6] text-[#374151]' }}">
+                                    {{ $member['peran'] }}
+                                </span>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+            @endif
 
             <div class="{{ $card }} flex flex-col gap-4">
                 <h2 class="text-xl font-bold">Dokumen lampiran</h2>
@@ -291,7 +293,7 @@
                 @endforelse
             </div>
 
-           <div class="{{ $card }} flex flex-col gap-4">
+            <div class="{{ $card }} flex flex-col gap-4">
                 <h2 class="text-xl font-bold">Dokumen hasil</h2>
                 @if (in_array($status, ['Disetujui', 'Selesai'], true))
                     <a href="{{ route('pengajuan.surat', $row['id']) }}" target="_blank" rel="noopener noreferrer"
@@ -324,7 +326,9 @@
                         </a>
                     @endif
                 @empty
-                    @if (!in_array($status, ['Disetujui', 'Selesai'], true))
+                    @if (!empty($resultError))
+                        <p role="alert" class="text-sm text-red-700">{{ $resultError }}</p>
+                    @elseif ($status !== 'Disetujui')
                         <p class="text-[13px] text-[#6B7280]">Dokumen hasil belum tersedia.</p>
                     @endif
                 @endforelse

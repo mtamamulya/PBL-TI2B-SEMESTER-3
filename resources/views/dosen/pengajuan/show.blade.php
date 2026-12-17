@@ -6,8 +6,8 @@
     $asal  = $asal ?? 'dosen';
     $dosen = $asal === 'dosen';
     $pengajuanId = (int) ($id ?? request()->route('id') ?? 1);
-    $pengaju = auth()->user()->dosen->nama ?? auth()->user()->email ?? 'Dosen';
-    $judulKeputusan = $dosen ? 'Keputusan Peninjau' : 'Keputusan Anda';
+    $pengaju = $pengaju ?? auth()->user()->dosen->nama ?? auth()->user()->email ?? 'Dosen';
+    $judulKeputusan = 'Keputusan Peninjau';
     $cardClass = 'flex flex-col gap-4 rounded-lg border border-gray-200 bg-white p-4';
 @endphp
 
@@ -73,11 +73,8 @@
             {{-- JIKA STATUS DIREVISI: TAMPILKAN CATATAN PENINJAU --}}
             <template x-if="isDosen && !loading && statusSekarang === 'Selesai'">
                 <div class="flex flex-col items-start gap-2">
-                    <button type="button" @click="bukaSuratHasil()" :disabled="memuatSurat"
-                            class="justify-self-start rounded-lg bg-brand px-4 py-2 text-white disabled:cursor-wait disabled:opacity-50">
-                        <span x-text="memuatSurat ? 'Memuat surat...' : 'Buka Surat'"></span>
-                    </button>
-                    <p x-show="galatSurat" x-cloak x-text="galatSurat" role="alert" class="text-sm text-red-600"></p>
+                    <a href="{{ route('pengajuan.dosen.surat', $pengajuanId) }}" target="_blank" rel="noopener"
+                       class="justify-self-start rounded-lg bg-brand px-4 py-2 text-white">Buka Surat</a>
                 </div>
             </template>
             <template x-if="statusSekarang === 'Direvisi'">
@@ -281,7 +278,7 @@
                 })
                 .then(result => {
                     const surat = result.data?.[0];
-                    if (result.status !== 'success' || !surat?.url) {
+                    if (result.success !== true || !surat?.url) {
                         throw new Error('Dokumen Surat hasil belum tersedia.');
                     }
                     window.open(surat.url, '_blank', 'noopener');

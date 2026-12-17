@@ -25,7 +25,7 @@ class DosenDashboardController extends Controller
         $semuaTahun = 'Semua tahun';
 
         $stats = [
-            ['label' => 'Pengajaran', 'value' => $this->ringkasan->kelasDiampu($dosen, $tahun)->count(), 'keterangan' => $tahun?->tahun_akademik ?? 'Belum ada tahun akademik', 'url' => url('/pengajaran'), 'aria' => 'Lihat detail pengajaran', 'alert' => false],
+            ['label' => 'Pengajaran', 'value' => $this->ringkasan->jumlahKelasDiampu($dosen, $tahun), 'keterangan' => $tahun?->tahun_akademik ?? 'Belum ada tahun akademik', 'url' => url('/pengajaran'), 'aria' => 'Lihat detail pengajaran', 'alert' => false],
             ['label' => 'Penelitian', 'value' => $this->ringkasan->hitungJenis($semua, 'penelitian'), 'keterangan' => $semuaTahun, 'url' => url('/penelitian'), 'aria' => 'Lihat detail penelitian', 'alert' => false],
             ['label' => 'Pengabdian', 'value' => $this->ringkasan->hitungJenis($semua, 'pengabdian'), 'keterangan' => $semuaTahun, 'url' => url('/pengabdian'), 'aria' => 'Lihat detail pengabdian', 'alert' => false],
             ['label' => 'Menunggu Verifikasi', 'value' => $this->ringkasan->menunggu($semua)->count(), 'keterangan' => $semuaTahun, 'url' => url('/dosen/kegiatan'), 'aria' => 'Lihat pengajuan menunggu verifikasi', 'alert' => true],
@@ -38,7 +38,7 @@ class DosenDashboardController extends Controller
                 'id' => $item->id_kegiatan,
                 'nama' => $this->ringkasan->judul($item),
                 'jenis' => $item->kategori?->nama_kategori ?? '-',
-                'tanggal' => $tanggal ? Carbon::parse($tanggal)->locale('id')->translatedFormat('d M Y') : '-',
+                'tanggal' => $tanggal ? Carbon::parse($tanggal)->timezone(config('app.display_timezone'))->locale('id')->translatedFormat('d M Y') : '-',
             ];
         })->all();
 

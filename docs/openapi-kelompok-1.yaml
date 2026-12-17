@@ -20,11 +20,30 @@ openapi: 3.0.3
 
 info:
   title: API SIKAP / TRK - Kelompok 1
-  version: 1.0.0
+  version: 1.2.0
   description: |
     Kontrak API Kelompok 1 untuk landing page, Admin, Kaprodi, dan layanan lintas peran
     yang diimplementasikan di BackendKel1. Gunakan token sesuai peran pada setiap operasi.
     Kirim header `Accept: application/json`. Fasilitas Prodi mengembalikan objek `data` langsung.
+
+    ## Panduan integrasi
+    - **Kurikulum** — gunakan `GET /kurikulum/opsi-angkatan` untuk melihat penetapan per prodi.
+      Perubahan tahun terbit tidak memindahkan angkatan. Periksa penetapan sebelum menambah paket pengajaran.
+    - **Mata kuliah mahasiswa** — gunakan `GET /mata-kuliah` untuk katalog kurikulum per prodi,
+      angkatan, dan semester. Untuk paket yang ditetapkan Admin atau Kaprodi pada periode tertentu,
+      gunakan `GET /penetapan-pengajaran/mahasiswa` dengan token mahasiswa dan `id_tahun_akademik`.
+    - **Slideshow** — ambil daftar aktif dari `GET /prodi/slideshow`, lalu muat gambar melalui
+      `foto_url`. Admin dan Kaprodi dapat meninjau semua slide melalui `GET /prodi/slideshow/staf`.
+      Hanya Admin yang dapat mengelola slide. Pertahankan 1–5 slide aktif.
+    - **Kegiatan** — ambil kategori langsung dengan `GET /kategori-kegiatan?kebutuhan=kegiatan`,
+      baca detail kategori, lalu kirim jawaban ke `POST /admin/kegiatan`. Kategori surat melalui pengajuan.
+    - **Pengajuan** — Admin dapat mengoreksi nomor surat saat status masih menunggu
+      tanda tangan Kaprodi. Setelah surat disahkan, nomor terkunci.
+    - **Prestasi** — kirim bukti sebagai tautan HTTPS Google Drive atau OneDrive.
+      Saat mengedit, kirim juga ID setiap bukti lama yang ingin dipertahankan.
+      Salinan foto Google Drive disiapkan oleh proses terjadwal untuk tampilan publik.
+    - **Foto publik dosen** — Admin mengisi `foto_publik` secara terpisah dari `foto` akun.
+      URL pada detail dosen dapat dibuka langsung di peramban.
 
     ## Format respons
     Sukses: `{ "success": true, "message": "...", "data": ..., "meta": ... }`
@@ -34,9 +53,10 @@ info:
 
     ## Cara mencoba dari halaman ini
     1. Buka endpoint **POST /login**, klik **Try it out**, isi email dan sandi, klik **Execute**.
-    2. Salin nilai `token` dari respons.
+    2. Salin nilai `data.token` dari respons.
     3. Klik tombol **Authorize** (gembok, kanan atas), tempel token (tanpa kata "Bearer"), klik **Authorize**.
-    4. Sekarang endpoint bergembok bisa dicoba. Endpoint tanpa gembok bersifat publik.
+    4. Coba endpoint dengan akun yang memiliki peran sesuai keterangannya.
+       Untuk mengetes sebagai pengunjung, hapus otorisasi terlebih dahulu.
 
     ## Peran
     `admin`, `kaprodi`, `dosen`, `mahasiswa`. Endpoint tulis memeriksa peran dari token.
@@ -48,7 +68,7 @@ info:
 
 servers:
   - url: /api/v1
-    description: Server yang sedang dibuka (buka halaman ini di port API, mis. http://127.0.0.1:8001/api/docs/kelompok-1)
+    description: API pada host dan port yang sama dengan halaman Swagger.
 
 tags:
   - name: Kelas
@@ -68,7 +88,7 @@ tags:
   - name: Kategori Kegiatan
     description: Kategori kegiatan beserta isian form pengajuan (baca semua pengguna login, tulis admin).
   - name: Pengajuan Admin
-    description: Tinjauan dan keputusan admin terhadap pengajuan kegiatan
+    description: Tinjauan, keputusan, dan koreksi nomor surat sebelum tanda tangan Kaprodi.
   - name: Pengajuan Kaprodi
     description: Tinjauan dan penandatanganan pengajuan kegiatan oleh Kaprodi
   - name: Dosen
@@ -78,7 +98,7 @@ tags:
   - name: Jenis Dokumen
     description: Jenis dokumen pendukung kegiatan dan prestasi. Daftar dan detail dapat dibaca tanpa token. Hanya Admin aktif yang dapat menambah, mengubah, dan menghapus.
   - name: Profil Prodi
-    description: Profil prodi tunggal (identitas, visi, misi, kontak, sosial media, logo). Baca publik, tulis admin dan kaprodi.
+    description: Identitas, visi, misi, tujuan, profil lulusan, kontak, media sosial, dan logo. Baca profil bersifat publik, perubahan khusus Admin.
   - name: Berita
     description: Pengelolaan berita prodi (baca publik, tulis admin dan kaprodi, tinjau khusus admin).
 
@@ -96,6 +116,8 @@ tags:
     description: Master data skim penelitian dan pengabdian.
   - name: Notifikasi Staf
     description: Notifikasi kegiatan dan berita untuk Admin dan Kaprodi, termasuk status baca per akun.
+  - name: Slideshow Prodi
+    description: Beranda menampilkan 1–5 slide aktif. Slide nonaktif tetap tersedia bagi staf.
   - name: Fasilitas Prodi
     description: Galeri publik dan pengelolaan fasilitas oleh Admin.
   - name: Dokumentasi Kegiatan
@@ -883,7 +905,11 @@ paths:
     get:
       tags: [Kurikulum]
       summary: Pilihan tahun masuk mahasiswa beserta kurikulum yang ditetapkan
-      description: Admin dan Kaprodi. Semua status mahasiswa disertakan. Tahun lama tanpa mahasiswa hanya bisa dilepas.
+      description: |
+        Admin dan Kaprodi. Pilihan berasal dari tahun masuk mahasiswa semua status, termasuk alumni.
+        Jika ada lebih dari satu prodi, penempatan kelas menentukan prodi mahasiswa.
+        Tahun lama tanpa mahasiswa (`terdaftar=false`) hanya bisa dilepas.
+        Setiap angkatan hanya boleh memiliki satu kurikulum dalam prodi yang sama.
       security:
         - bearerAuth: []
       parameters:
@@ -923,6 +949,7 @@ paths:
                 angkatan: {type: integer, minimum: 2000, maximum: 2100}
                 id_kurikulum_asal: {type: integer}
                 konfirmasi: {type: boolean, enum: [true]}
+            example: {angkatan: 2025, id_kurikulum_asal: 1, konfirmasi: true}
       responses:
         '200':
           description: Penetapan dipindahkan.
@@ -975,15 +1002,25 @@ paths:
     post:
       tags: [Kurikulum]
       summary: Tambah kurikulum
-      description: Peran **admin** atau **kaprodi**. Dikirim sebagai multipart/form-data karena dapat memuat PDF.
+      description: |
+        Admin dan Kaprodi. Kurikulum baru berstatus aktif. Pilihan angkatan opsional.
+        Pilih tahun masuk terdaftar yang belum memiliki kurikulum. Untuk memindahkan angkatan
+        milik kurikulum lain, simpan dahulu lalu edit kurikulum tujuan atau gunakan operasi pindah angkatan.
+        Gunakan multipart jika menyertakan PDF. Kirim daftar angkatan sebagai teks JSON seperti `[2025,2026]`.
       security:
         - bearerAuth: []
       requestBody:
         required: true
         content:
-          multipart/form-data:
+          application/json:
             schema:
               $ref: '#/components/schemas/KurikulumInput'
+            example: {nama_kurikulum: Kurikulum 2025, tahun_terbit: 2025, angkatan: [2025, 2026]}
+          multipart/form-data:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/KurikulumInput'
+                - $ref: '#/components/schemas/KurikulumPdf'
       responses:
         '201':
           description: Kurikulum dibuat.
@@ -995,6 +1032,8 @@ paths:
           $ref: '#/components/responses/TidakLogin'
         '403':
           $ref: '#/components/responses/DilarangPeran'
+        '409':
+          description: Angkatan sudah ditetapkan. Muat ulang pilihan dan periksa kurikulum asal.
         '422':
           $ref: '#/components/responses/ValidasiGagal'
 
@@ -1016,7 +1055,14 @@ paths:
     put:
       tags: [Kurikulum]
       summary: Ubah kurikulum
-      description: Peran **admin** atau **kaprodi**. Angkatan yang tidak dikirim tetap dipertahankan. Untuk mengirim PDF, pakai POST dengan `_method=PUT`.
+      description: |
+        Admin dan Kaprodi. Jika kolom `angkatan` tidak dikirim, penetapan tetap sama.
+        Bila dikirim, daftar tersebut menggantikan seluruh pilihan. Kirim `[]` untuk melepas semuanya.
+        Kurikulum harus aktif untuk menerima angkatan baru. Kirim `angkatan_awal` sesuai data
+        saat membuka formulir agar perubahan oleh pengguna lain dapat terdeteksi.
+        Untuk mengambil angkatan dari kurikulum lain, sertakan `pindah_dari` dan `konfirmasi=1`.
+        Contoh di bawah mempertahankan 2025 dan memindahkan 2026 dari kurikulum ID 1.
+        Untuk PDF gunakan POST dengan `_method=PUT`. Dalam multipart, daftar dan peta menerima teks JSON.
       security:
         - bearerAuth: []
       parameters:
@@ -1024,9 +1070,24 @@ paths:
       requestBody:
         required: true
         content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KurikulumEdit'
+            example:
+              nama_kurikulum: Kurikulum 2025
+              tahun_terbit: 2025
+              angkatan_awal: [2025]
+              angkatan: [2025, 2026]
+              pindah_dari: {'2026': 1}
+              konfirmasi: 1
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/KurikulumInput'
+              allOf:
+                - $ref: '#/components/schemas/KurikulumEdit'
+                - $ref: '#/components/schemas/KurikulumPdf'
+                - type: object
+                  properties:
+                    _method: {type: string, enum: [PUT], description: Gunakan saat mengirim melalui POST.}
       responses:
         '200':
           description: Kurikulum diperbarui.
@@ -1040,12 +1101,14 @@ paths:
           $ref: '#/components/responses/DilarangPeran'
         '404':
           $ref: '#/components/responses/TidakDitemukan'
+        '409':
+          description: Penetapan telah berubah atau ID asal tidak cocok. Muat ulang dan konfirmasi ulang pemindahan.
         '422':
           $ref: '#/components/responses/ValidasiGagal'
     delete:
       tags: [Kurikulum]
       summary: Hapus kurikulum
-      description: Peran **admin** atau **kaprodi**. Mata kuliah milik kurikulum ini ikut terhapus.
+      description: Admin dan Kaprodi harus memindahkan atau melepas seluruh angkatan dahulu. Jika penghapusan berhasil, mata kuliah milik kurikulum ini ikut terhapus.
       security:
         - bearerAuth: []
       parameters:
@@ -1092,6 +1155,8 @@ paths:
           $ref: '#/components/responses/DilarangPeran'
         '404':
           $ref: '#/components/responses/TidakDitemukan'
+        '409':
+          description: Pindahkan atau lepaskan semua angkatan sebelum menonaktifkan kurikulum.
 
   /kurikulum/{id}/mata-kuliah:
     get:
@@ -1151,9 +1216,26 @@ paths:
   /mata-kuliah:
     get:
       tags: [Mata Kuliah]
-      summary: Daftar mata kuliah (berhalaman)
-      description: Tanpa token.
+      summary: Katalog mata kuliah berdasarkan kurikulum atau angkatan
+      description: |
+        Publik. Gunakan kode prodi dari penempatan mahasiswa dan tahun masuk sebagai angkatan.
+        Contoh untuk prodi TI angkatan 2025 (sesuaikan kode dengan data di server tujuan)
+
+        - Seluruh semester: `GET /mata-kuliah?kode_prodi=TI&angkatan=2025&per_page=100`
+        - Semester 3: `GET /mata-kuliah?kode_prodi=TI&angkatan=2025&semester=3&per_page=100`
+
+        Pemanggil menentukan nomor semester. Parameter `tahun_akademik` tidak memfilter katalog.
+        Hasil mengikuti kurikulum yang dipetakan ke angkatan, terlepas dari penetapan paket pengajaran.
+        Untuk menelusuri kurikulum tertentu secara langsung, gunakan `id_kurikulum` tanpa `angkatan`.
+
+        Jika `meta.total` bernilai 0, periksa pemetaan angkatan, lalu coba tanpa filter `semester`
+        dan `q`. Kode prodi yang tidak terdaftar menghasilkan 422. Untuk menghitung total SKS,
+        jumlahkan `sks_teori` dan `sks_praktik` tiap mata kuliah sampai halaman `meta.last_page`.
       parameters:
+        - name: kode_prodi
+          in: query
+          description: Kode prodi yang terdaftar. Jika hanya angkatan yang diberikan, sistem menggunakan prodi profil.
+          schema: {type: string, maxLength: 30, example: TRK}
         - name: id_kurikulum
           in: query
           description: Saring berdasarkan kurikulum. Tidak boleh dikirim bersama `angkatan`.
@@ -1181,6 +1263,22 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/MataKuliahListResponse'
+              examples:
+                satuHasil:
+                  summary: Contoh satu mata kuliah semester 3
+                  value:
+                    success: true
+                    message: Data berhasil diambil
+                    data:
+                      - {id_mk: 15, id_kurikulum: 3, semester: 3, kode_mk: "432-241-301", nama_mk: Pancasila, sks_teori: 2, sks_praktik: 0, jam_teori: 0, jam_praktek: 0}
+                    meta: {current_page: 1, per_page: 100, total: 1, last_page: 1}
+                kosong:
+                  summary: Angkatan belum dipetakan atau filter tidak cocok
+                  value:
+                    success: true
+                    message: Data berhasil diambil
+                    data: []
+                    meta: {current_page: 1, per_page: 100, total: 0, last_page: 1}
         '422':
           $ref: '#/components/responses/ValidasiGagal'
 
@@ -1254,7 +1352,7 @@ paths:
     get:
       tags: [Tahun Akademik]
       summary: Daftar tahun akademik
-      description: Publik / tanpa token. Diurutkan berdasarkan status aktif terlebih dahulu lalu terbaru.
+      description: Publik. Periode aktif tampil dahulu, lalu periode terbaru menurut tahun akademik dan semester. Genap mendahului Gasal pada tahun yang sama. Label lama Ganjil tetap dikenali. Jika sama, ID terbesar tampil dahulu.
       responses:
         '200':
           description: Daftar tahun akademik berhasil diambil.
@@ -1264,8 +1362,8 @@ paths:
                 $ref: '#/components/schemas/TahunAkademikListResponse'
     post:
       tags: [Tahun Akademik]
-      summary: Tambah dan aktifkan tahun akademik baru
-      description: Khusus peran **admin**. Menambahkan tahun akademik baru dan otomatis menjadikannya satu-satunya yang berstatus aktif.
+      summary: Tambah tahun akademik
+      description: Khusus peran **admin**. Gunakan aktifkan=false untuk menyimpan periode tanpa mengubah semester berjalan. Jika tidak dikirim, periode langsung aktif untuk kompatibilitas klien lama.
       security:
         - bearerAuth: []
       requestBody:
@@ -1276,7 +1374,7 @@ paths:
               $ref: '#/components/schemas/TahunAkademikInput'
       responses:
         '201':
-          description: Tahun akademik berhasil ditambahkan dan diaktifkan.
+          description: Tahun akademik berhasil ditambahkan.
           content:
             application/json:
               schema:
@@ -1289,6 +1387,34 @@ paths:
           $ref: '#/components/responses/ValidasiGagal'
 
   /tahun-akademik/aktif:
+    patch:
+      tags: [Tahun Akademik]
+      summary: Admin memilih satu periode aktif tanpa mengganti riwayat kelas
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id_tahun_akademik]
+              properties:
+                id_tahun_akademik:
+                  type: integer
+      responses:
+        '200':
+          description: Periode pilihan aktif.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TahunAkademikResponse'
+        '401':
+          $ref: '#/components/responses/TidakLogin'
+        '403':
+          $ref: '#/components/responses/DilarangPeran'
+        '422':
+          $ref: '#/components/responses/ValidasiGagal'
     get:
       tags: [Tahun Akademik]
       summary: Tahun akademik yang sedang aktif
@@ -1481,7 +1607,12 @@ paths:
     get:
       tags: [Kategori Kegiatan]
       summary: Tipe isian yang bisa dipilih admin
-      description: Tipe biasa (teks, angka, tanggal, berkas) ditambah tipe pilihan baku (daftar pilihannya ditentukan sistem). Butuh token (peran apa saja).
+      description: |
+        Semua peran yang login. Gunakan `nilai` sebagai `jenis_input`. Tipe biasa mencakup
+        `rupiah`, `tautan`, dan `ranah`. Tipe baku seperti `kepesertaan` memiliki opsi dari sistem.
+        Ambil pilihan sesuai konteks dari detail kategori, terutama untuk skim dan penelitian sebelumnya.
+        Tipe khusus `anggota_kegiatan` tersedia saat menyimpan kategori langsung untuk mahasiswa,
+        dosen atau prodi dan tidak tercantum dalam daftar tipe umum ini.
       security:
         - bearerAuth: []
       responses:
@@ -1570,7 +1701,13 @@ paths:
     get:
       tags: [Kategori Kegiatan]
       summary: Detail satu kategori beserta isian form
-      description: Isian urut sesuai urutan dibuat. Tipe pilihan baku membawa daftar `pilihan`. Butuh token (peran apa saja).
+      description: |
+        Semua peran yang login. Isian diurutkan berdasarkan waktu dibuat. Gunakan `pilihan[].nilai`
+        sebagai jawaban dan `pilihan[].label` sebagai teks tampilan.
+        - `skim` memuat opsi berawalan Pengabdian bila nama kategori berawalan Pengabdian.
+          Kategori lainnya mendapat opsi berawalan Penelitian.
+        - `penelitian_sebelumnya` memuat kegiatan Penelitian yang dapat diakses pengguna, ID terbaru dahulu.
+        - `tautan` menyertakan `jenis_dokumen_pilihan`. Untuk `berkas`, ambil ID dari `GET /jenis-dokumen`.
       security:
         - bearerAuth: []
       parameters:
@@ -1686,7 +1823,9 @@ paths:
     post:
       tags: [Dosen]
       summary: Tambah dosen baru
-      description: Khusus peran **admin**. Membuat data profil dosen, akun login, serta riwayat pangkat pertama.
+      description: |
+        Khusus Admin. Membuat profil dosen, akun login, dan riwayat pangkat pertama.
+        Unggah `foto` untuk akun dan `foto_publik` untuk landing page. Keduanya opsional.
       security:
         - bearerAuth: []
       requestBody:
@@ -1734,7 +1873,8 @@ paths:
       description: |
         Dapat diakses oleh peran **admin** atau **dosen** pemilik profil yang bersangkutan.
         Pengguna non-admin tidak dapat mengubah `role`, `status_dosen`, maupun `status_akun`.
-        Untuk mengirim berkas foto profil, gunakan `POST` dengan field tambahan `_method=PUT`.
+        Hanya Admin yang dapat mengubah `foto_publik`.
+        Untuk mengirim foto profil atau foto publik, gunakan `POST` multipart dengan field tambahan `_method=PUT`.
       security:
         - bearerAuth: []
       parameters:
@@ -1768,7 +1908,11 @@ paths:
     get:
       tags: [Mahasiswa]
       summary: Daftar mahasiswa
-      description: Dapat diakses secara publik dan lintas kelompok tanpa token. Mendukung pencarian nama/NIM serta filter tingkat dan status akademik.
+      description: |
+        Publik. Cari berdasarkan nama/NIM dan saring menurut tingkat atau status.
+        `semester_ke` memperhitungkan riwayat cuti. Gunakan `allowed_statuses` per mahasiswa
+        untuk menampilkan pilihan status. Daftar memakai `name` dan `className`,
+        sedangkan detail memakai `nama` dan `kelas`.
       parameters:
         - name: q
           in: query
@@ -1798,6 +1942,7 @@ paths:
       summary: Tambah mahasiswa baru
       description: |
         Khusus peran **admin**. Membuat data profil mahasiswa dan akun login baru.
+        Status Skripsi/TA dan Lulus hanya tersedia di atas semester 8.
         Format NIM harus mengikuti pola `jenjang.prodi.tahun.kelas.absen` (contoh: `4.33.25.1.09`) dan digit tahun pada NIM harus sama dengan nilai `angkatan`.
       security:
         - bearerAuth: []
@@ -1841,6 +1986,8 @@ paths:
       tags: [Mahasiswa]
       summary: Ubah data mahasiswa
       description: |
+        Status akhir Lulus, Drop Out, atau Meninggal Dunia mengunci perubahan data (422).
+        Untuk perubahan status, periksa `allowed_statuses` pada detail mahasiswa.
         Dapat diakses oleh peran **admin** atau **mahasiswa** pemilik profil yang bersangkutan.
         Pengguna non-admin hanya dapat mengubah nama, email, kata sandi, dan foto profil (field `nim`, `angkatan`, dan `status` diabaikan).
         Untuk mengirim berkas foto profil, gunakan `POST` dengan field tambahan `_method=PUT`.
@@ -1877,7 +2024,11 @@ paths:
     patch:
       tags: [Mahasiswa]
       summary: Ubah atau toggle status akademik mahasiswa
-      description: Khusus peran **admin**. Jika body `status` dikirim, status mahasiswa diubah sesuai nilai tersebut; jika dikosongkan, membalik status antara `Aktif` dan `Cuti`.
+      description: |
+        Khusus Admin. Lulus, Drop Out dan Meninggal Dunia mengunci perubahan status (422).
+        Kirim salah satu nilai `allowed_statuses`. Skripsi/TA dan Lulus tersedia setelah semester 8.
+        Jika mahasiswa sudah berstatus Skripsi/TA, pilihan eksplisitnya hanya Skripsi/TA atau Lulus.
+        Tanpa nilai `status`, sistem mengubah Aktif menjadi Cuti dan status lain yang belum terkunci menjadi Aktif.
       security:
         - bearerAuth: []
       parameters:
@@ -2184,7 +2335,10 @@ paths:
     get:
       tags: [Profil Prodi]
       summary: Ambil profil prodi
-      description: PUBLIK (tanpa token), dipakai landing page. Jika data belum ada, semua kolom berisi `null` dan daftar `[]`.
+      description: |
+        Publik. Beranda menggunakan visi, misi, tujuan, dan profil lulusan.
+        Bagian Tujuan dan Profil Lulusan tampil jika isinya tersedia. Media sosial tampil di kolom Reach us pada footer.
+        Jika data belum ada, kolom berisi `null` dan daftar berisi `[]`.
       security: []
       responses:
         '200':
@@ -2196,7 +2350,7 @@ paths:
     put:
       tags: [Profil Prodi]
       summary: Ubah profil prodi
-      description: Peran **admin** atau **kaprodi**. Boleh sebagian (kirim hanya kunci yang diubah). `no_wa` dinormalkan ke `62xxxxxxxxxx`. Logo tidak lewat endpoint ini.
+      description: Khusus Admin. Kirim hanya kunci yang diubah. `no_wa` dinormalkan ke `62xxxxxxxxxx`. Logo dikelola melalui endpoint tersendiri.
       security:
         - bearerAuth: []
       requestBody:
@@ -2280,7 +2434,7 @@ paths:
     post:
       tags: [Profil Prodi]
       summary: Unggah logo prodi
-      description: Peran **admin** atau **kaprodi**. Format png, jpg, jpeg, webp, maks 2 MB. Logo lama diganti dan filenya dihapus.
+      description: Khusus Admin. Format PNG, JPG, JPEG, dan WebP, maksimal 2 MB. Logo lama diganti dan berkasnya dihapus.
       security:
         - bearerAuth: []
       requestBody:
@@ -2317,7 +2471,7 @@ paths:
     delete:
       tags: [Profil Prodi]
       summary: Hapus logo prodi
-      description: Peran **admin** atau **kaprodi**. Untuk `footer`, setelah dihapus landing memakai logo utama.
+      description: Khusus Admin. Saat logo footer dihapus, landing page memakai logo utama.
       security:
         - bearerAuth: []
       parameters:
@@ -2345,9 +2499,8 @@ paths:
       tags: [Berita]
       summary: Daftar berita (berhalaman)
       description: |
-        Tanpa token hanya menampilkan berita berstatus publish.
-        Pengguna terautentikasi dapat melihat seluruh status
-        dan melakukan penyaringan berdasarkan status.
+        Pengunjung dan akun selain Admin atau Kaprodi hanya melihat berita berstatus publish.
+        Admin dan Kaprodi dapat melihat seluruh status dan menyaring berdasarkan status.
         Data diurutkan berdasarkan created_at dan id_berita menurun.
       parameters:
         - name: status
@@ -2496,6 +2649,10 @@ paths:
         Setiap jawaban berupa larik, termasuk untuk satu nilai. Ikuti `wajib`, tipe, jumlah isian,
         dan nilai pilihan pada master. ID isian yang tidak sesuai kategori ditolak (422).
 
+        **Kategori**. Admin dan Kaprodi hanya dapat mencatat kategori Langsung kegiatan
+        dalam mode dinamis. Kategori `kebutuhan=surat` ditolak dengan 422 pada `id_kategori`.
+        Kegiatan tersebut harus melalui pengajuan dan persetujuan terlebih dahulu.
+
         **Pemilik**. Untuk kegiatan dosen atau mahasiswa, pemilik dapat dikosongkan.
         Jika dipilih, pemilik harus sesuai jenis kegiatan dan menjadi ketua. Jika kosong atau
         kegiatan berjenis Prodi, akun pembuat tercatat sebagai pencatat.
@@ -2507,6 +2664,16 @@ paths:
         di prodi yang dikelola. Beberapa angkatan dapat digabung. Untuk kegiatan dosen,
         gunakan `SemuaDosen` untuk seluruh dosen aktif. Peserta ganda dihitung sekali.
 
+        **Kepesertaan**. Untuk `Tim`, pilih minimal satu peserta melalui isian anggota
+        di `detail` atau melalui `anggota_tim`. Kedua daftar digabung tanpa duplikasi.
+        Jika ada isian kepesertaan dan nilainya bukan Tim, server mengabaikan `anggota_tim`.
+        Aturan wajib pada masing-masing isian master tetap berlaku.
+
+        **Dokumen**. Pasangkan setiap jawaban `tautan` atau `berkas` dengan ID jenis dokumen
+        pada `detail_jenis_dokumen` memakai ID isian dan indeks yang sama. Pasangan tidak lengkap
+        atau jenis dokumen yang tidak terdaftar menghasilkan 422. Untuk isian berulang, gunakan
+        indeks 0, 1, dan seterusnya pada kedua larik. Setiap pasangan disimpan sebagai dokumen terkait.
+
         Tanpa berkas, gunakan JSON. Untuk unggahan, kirim setiap nilai sebagai bagian tersendiri
         dalam multipart/form-data. Contoh jika ID anggota 31 dan ID berkas 32 (sesuaikan dengan master):
 
@@ -2517,6 +2684,7 @@ paths:
         detail[31][0]=Angkatan:2025
         detail[31][1]=Dosen:5
         detail[32][0]=<berkas PDF>
+        detail_jenis_dokumen[32][0]=3
         ```
 
         **Form lama**. Tanpa penanda dinamis dan tanpa `detail`, kirim jenis, nama kegiatan,
@@ -2541,6 +2709,18 @@ paths:
                   nama_kegiatan: Kuliah Tamu
                   detail:
                     '31': ['Angkatan:2025', 'Angkatan:2024', 'Dosen:5']
+              lombaTim:
+                summary: Contoh kategori langsung dengan kepesertaan 41, tautan 42 dan jenis dokumen 3
+                value:
+                  isian_dinamis: 1
+                  id_kategori: 8
+                  nama_kegiatan: Lomba Inovasi
+                  detail:
+                    '41': [Tim]
+                    '42': ['https://example.org/sertifikat.pdf']
+                  anggota_tim: ['Mahasiswa:12', 'Mahasiswa:15']
+                  detail_jenis_dokumen:
+                    '42': [3]
               rapat:
                 summary: Contoh kegiatan dosen tanpa pemilik dengan isian anggota bernomor 45
                 value:
@@ -2591,7 +2771,7 @@ paths:
     delete:
       tags: [Kegiatan Admin Kel1]
       summary: Hapus kegiatan
-      description: Khusus peran **admin** (kaprodi mendapat 403). Gagal 409 bila masih dipakai data lain.
+      description: Admin dan Kaprodi dapat menghapus kegiatan Dosen, Mahasiswa, dan Prodi yang sudah disetujui. Gagal 409 bila masih dipakai data lain.
       security:
         - bearerAuth: []
       parameters:
@@ -2714,7 +2894,7 @@ paths:
       tags: [Berita]
       summary: Opsi kategori dan daftar kegiatan untuk form berita
       description: |
-        Wajib login.
+        Khusus peran Admin dan Kaprodi.
         Mengembalikan daftar nama kategori dan seluruh kegiatan
         beserta dokumen gambar yang memiliki tautan.
         Kegiatan diurutkan berdasarkan id_kegiatan menurun.
@@ -2757,6 +2937,8 @@ paths:
                                   url: {type: string}
         '401':
           $ref: '#/components/responses/TidakLogin'
+        '403':
+          $ref: '#/components/responses/DilarangPeran'
 
   /berita/gambar-konten:
     post:
@@ -2825,10 +3007,9 @@ paths:
         - {}
         - bearerAuth: []
       description: |
-        Tanpa token hanya dapat mengakses berita berstatus publish.
-        Pengguna terautentikasi dapat mengakses berita dengan status lainnya.
-        Berita yang tidak ditemukan atau tidak dapat dilihat
-        oleh pengunjung tanpa token menghasilkan 404.
+        Pengunjung dan akun selain Admin atau Kaprodi hanya dapat membuka berita berstatus publish.
+        Admin dan Kaprodi dapat membuka berita dengan status lainnya.
+        Berita yang tidak ditemukan atau tidak dapat dibuka menghasilkan 404.
         Respons mencakup maksimal empat berita publikasi lainnya.
 
     put:
@@ -2888,6 +3069,7 @@ paths:
       summary: Tinjau pengajuan berita (terima, revisi, atau tolak)
       description: |
         Khusus peran admin.
+        Keputusan hanya dapat disimpan jika status berita masih diajukan.
         Aksi terima mengubah status menjadi publish.
         Aksi revisi mengubah status menjadi direvisi.
         Aksi tolak mengubah status menjadi ditolak.
@@ -2927,6 +3109,8 @@ paths:
           $ref: '#/components/responses/DilarangPeran'
         '404':
           $ref: '#/components/responses/TidakDitemukan'
+        '409':
+          description: Berita sudah diproses atau tidak lagi menunggu tinjauan.
         '422':
           $ref: '#/components/responses/ValidasiGagal'
 
@@ -3029,6 +3213,38 @@ paths:
         '404':
           $ref: '#/components/responses/TidakDitemukan'
 
+  /admin/pengajuan/{id}/nomor-surat:
+    put:
+      tags: [Pengajuan Admin]
+      summary: Koreksi nomor surat sebelum tanda tangan Kaprodi
+      description: Khusus Admin saat status terkini direview. Hanya nomor surat yang diperbarui.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nomor_sk]
+              properties:
+                nomor_sk: {type: string, maxLength: 100}
+      responses:
+        '200':
+          description: Nomor surat berhasil dikoreksi.
+        '401':
+          $ref: '#/components/responses/TidakLogin'
+        '403':
+          $ref: '#/components/responses/DilarangPeran'
+        '404':
+          $ref: '#/components/responses/TidakDitemukan'
+        '409':
+          description: Pengajuan tidak sedang menunggu tanda tangan.
+        '422':
+          $ref: '#/components/responses/ValidasiGagal'
+
   /admin/pengajuan/{id}/keputusan:
     post:
       tags: [Pengajuan Admin]
@@ -3039,8 +3255,9 @@ paths:
         dan meneruskan pengajuan kepada Kaprodi.
         Aksi revisi mengubah status menjadi direvisi.
         Aksi tolak mengubah status menjadi ditolak.
-        Pengajuan berstatus diterima atau selesai tidak dapat
-        diubah keputusannya melalui endpoint ini.
+        Admin dapat memproses pengajuan baru dan revisi dari Kaprodi.
+        Revisi dari Admin hanya dapat ditolak sampai pengaju mengirim ulang.
+        Status lainnya tidak menerima keputusan. Detail memuat daftar aksi_admin yang tersedia.
         Setiap keputusan mencatat riwayat status dan pelakunya.
         Persetujuan Admin bukan persetujuan akhir Kaprodi.
       security:
@@ -3085,13 +3302,42 @@ paths:
         '404':
           $ref: '#/components/responses/TidakDitemukan'
         '409':
-          description: Pengajuan berstatus diterima atau selesai.
+          description: Keputusan tidak tersedia untuk status terkini atau sudah diproses.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/GalatUmum'
         '422':
           $ref: '#/components/responses/ValidasiGagal'
+
+  /admin/pengajuan/{id}/selesaikan:
+    post:
+      tags: [Pengajuan Admin]
+      summary: Menyelesaikan pengajuan yang telah disetujui Kaprodi
+      description: Khusus role Admin. Mengubah status pengajuan dari diterima menjadi selesai.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: Pengajuan berhasil diselesaikan.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PengajuanAdminDetailResponse'
+        '401':
+          $ref: '#/components/responses/TidakLogin'
+        '403':
+          $ref: '#/components/responses/DilarangPeran'
+        '404':
+          $ref: '#/components/responses/TidakDitemukan'
+        '409':
+          description: Pengajuan belum dapat diselesaikan atau sudah selesai.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GalatUmum'
 
   /kaprodi/pengajuan:
     get:
@@ -3180,7 +3426,12 @@ paths:
         Keputusan hanya dapat diberikan saat status terkini direview.
         Aksi setujui mengubah status menjadi diterima dan menandatangani
         surat persetujuan menggunakan tanda tangan akun Kaprodi.
-        Jika tanda tangan belum tersedia, persetujuan gagal dengan 422.
+        Saat disetujui, identitas penandatangan dan tanda tangan disimpan untuk surat tersebut.
+        Perubahan profil berikutnya tidak mengganti identitas pada surat yang sudah disetujui.
+        Tautan PDF menggunakan jalur web `/surat-hasil/{id_dokumen}` dengan ID dokumen surat.
+        PDF final dan checksum disimpan di database. PDF lama memakai arsip privat asli.
+        Persetujuan gagal dengan 422 jika template kosong (`aksi`), tanda tangan belum tersedia (`tanda_tangan`)
+        atau nama dan NIP Ketua Prodi belum lengkap di Profil Prodi (`nama_kaprodi`).
         Aksi revisi mengubah status menjadi direvisi.
         Aksi tolak mengubah status menjadi ditolak.
         Pada revisi atau penolakan, nomor SK dan tanggal SK dikosongkan
@@ -3240,6 +3491,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/GalatValidasi'
+        '503':
+          description: |
+            GD pada PHP tidak tersedia atau pembuatan maupun penyimpanan PDF gagal.
+            Persetujuan dibatalkan. Tampilkan pesan dari `errors.aksi[0]` pada halaman tinjau.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GalatUmum'
 
   /prestasi:
     get:
@@ -3321,6 +3580,8 @@ paths:
         minimal dua peserta unik, dan pemilik internal mengikuti pemilik kegiatan.
         Data yang tersedia pada kegiatan asal diterapkan ulang di sisi server.
         Pengunggah dicatat berdasarkan pengguna yang melakukan penambahan prestasi.
+        Kirim 1–5 bukti melalui `dokumen`, masing-masing berisi jenis dan URL berbagi HTTPS.
+        Unggah berkas foto langsung melalui field `foto` akan ditolak.
       security:
         - bearerAuth: []
       requestBody:
@@ -3480,7 +3741,8 @@ paths:
         Identitas pengunggah yang sudah tercatat tetap dipertahankan.
         Gunakan dokumen_pertahankan berisi ID bukti lama yang masih dipakai.
         Bukti lama yang tidak termasuk daftar tersebut dihapus.
-        Bukti baru dikirim melalui dokumen.
+        Kirim tautan baru melalui `dokumen`. Foto lama boleh dipertahankan lewat ID buktinya.
+        Total bukti lama yang dipertahankan dan bukti baru harus 1–5.
         Kegiatan asal tidak diubah.
       security:
         - bearerAuth: []
@@ -3512,7 +3774,8 @@ paths:
       summary: Hapus prestasi sebagai Admin
       description: |
         Menghapus prestasi dan bukti yang terkait. Kegiatan asal tidak dihapus.
-        Berkas lokal dengan prefix bukti-prestasi/ juga dibersihkan bila ada.
+        Salinan foto publik dari Google Drive ikut terhapus bersama bukti.
+        Berkas lokal lama dengan prefix bukti-prestasi/ dibersihkan jika tidak lagi dipakai.
       security:
         - bearerAuth: []
       parameters:
@@ -3530,6 +3793,125 @@ paths:
           $ref: '#/components/responses/DilarangPeran'
         '404':
           description: ID prestasi tidak ditemukan (respons ditangani handler Laravel).
+
+  /prodi/slideshow:
+    get:
+      tags: [Slideshow Prodi]
+      summary: Daftar slide aktif berurutan untuk beranda
+      description: Publik.
+      responses:
+        '200':
+          $ref: '#/components/responses/DaftarSlide'
+    post:
+      tags: [Slideshow Prodi]
+      summary: Tambah slide
+      description: Admin.
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/SlideInput'
+                - {type: object, required: [foto]}
+      responses:
+        '201':
+          description: Berhasil. ID slide tersedia di data.id.
+        '401': {$ref: '#/components/responses/TidakLogin'}
+        '403': {$ref: '#/components/responses/DilarangPeran'}
+        '422': {$ref: '#/components/responses/ValidasiGagal'}
+  /prodi/slideshow/staf:
+    get:
+      tags: [Slideshow Prodi]
+      summary: Daftar semua slide termasuk yang nonaktif
+      description: Admin dan Kaprodi.
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          $ref: '#/components/responses/DaftarSlide'
+        '401': {$ref: '#/components/responses/TidakLogin'}
+        '403': {$ref: '#/components/responses/DilarangPeran'}
+  /prodi/slideshow/{id}/foto:
+    get:
+      tags: [Slideshow Prodi]
+      summary: Unduh foto slide aktif
+      description: Publik.
+      parameters: [{$ref: '#/components/parameters/IdPath'}]
+      responses:
+        '200':
+          $ref: '#/components/responses/FotoSlide'
+        '404': {description: Slide tidak tersedia.}
+  /prodi/slideshow/staf/{id}/foto:
+    get:
+      tags: [Slideshow Prodi]
+      summary: Pratinjau foto termasuk slide nonaktif
+      description: Admin dan Kaprodi.
+      security: [{bearerAuth: []}]
+      parameters: [{$ref: '#/components/parameters/IdPath'}]
+      responses:
+        '200':
+          $ref: '#/components/responses/FotoSlide'
+        '401': {$ref: '#/components/responses/TidakLogin'}
+        '403': {$ref: '#/components/responses/DilarangPeran'}
+        '404': {description: Slide tidak tersedia.}
+  /prodi/slideshow/{id}:
+    put:
+      tags: [Slideshow Prodi]
+      summary: Ubah slide dan pertahankan foto bila tidak diganti
+      description: Admin. Untuk unggah foto gunakan POST multipart dengan _method=PUT.
+      security: [{bearerAuth: []}]
+      parameters: [{$ref: '#/components/parameters/IdPath'}]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/SlideInput'
+      responses:
+        '200':
+          description: Berhasil. ID slide tersedia di data.id.
+        '401': {$ref: '#/components/responses/TidakLogin'}
+        '403': {$ref: '#/components/responses/DilarangPeran'}
+        '404': {description: Slide tidak tersedia.}
+        '422': {$ref: '#/components/responses/ValidasiGagal'}
+    delete:
+      tags: [Slideshow Prodi]
+      summary: Hapus slide beserta fotonya
+      description: Admin.
+      security: [{bearerAuth: []}]
+      parameters: [{$ref: '#/components/parameters/IdPath'}]
+      responses:
+        '200':
+          description: Slide dihapus.
+        '401': {$ref: '#/components/responses/TidakLogin'}
+        '403': {$ref: '#/components/responses/DilarangPeran'}
+        '404': {description: Slide tidak tersedia.}
+        '422': {$ref: '#/components/responses/ValidasiGagal'}
+  /prodi/slideshow/{id}/urutan:
+    patch:
+      tags: [Slideshow Prodi]
+      summary: Geser satu posisi dalam urutan seluruh slide
+      description: Admin.
+      security: [{bearerAuth: []}]
+      parameters: [{$ref: '#/components/parameters/IdPath'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [arah]
+              properties:
+                arah: {type: string, enum: [naik, turun]}
+      responses:
+        '200':
+          description: Berhasil. ID slide tersedia di data.id.
+        '401': {$ref: '#/components/responses/TidakLogin'}
+        '403': {$ref: '#/components/responses/DilarangPeran'}
+        '404': {description: Slide tidak tersedia.}
+        '422': {$ref: '#/components/responses/ValidasiGagal'}
 
   /prodi/fasilitas:
     get:
@@ -3606,6 +3988,28 @@ paths:
           $ref: '#/components/responses/TidakDitemukan'
         '422':
           $ref: '#/components/responses/ValidasiGagal'
+
+    delete:
+      tags: [Fasilitas Prodi]
+      summary: Hapus fasilitas beserta fotonya
+      description: Khusus Admin. Berkas unggahan fasilitas ikut dihapus.
+      security:
+        - bearerAuth: []
+      parameters:
+        - {name: fasilitas, in: path, required: true, schema: {type: integer, minimum: 1}}
+      responses:
+        '200':
+          description: Fasilitas berhasil dihapus.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PesanResponse'
+        '401':
+          $ref: '#/components/responses/TidakLogin'
+        '403':
+          $ref: '#/components/responses/DilarangPeran'
+        '404':
+          $ref: '#/components/responses/TidakDitemukan'
 
   /prodi/fasilitas/{fasilitas}/foto:
     post:
@@ -3817,8 +4221,17 @@ paths:
   /penetapan-pengajaran/mahasiswa:
     get:
       tags: [Penetapan Pengajaran]
-      summary: Paket sesuai angkatan mahasiswa yang login
-      description: Mahasiswa.
+      summary: Paket mahasiswa sesuai penempatan pada periode yang diminta
+      description: |
+        Khusus mahasiswa yang login. Sistem menghitung angkatan paket dari tahun awal periode
+        dikurangi tingkat kelas pada periode tersebut ditambah satu. Contoh untuk 2026/2027
+        tingkat 2, sistem mengambil paket angkatan 2025. Jika tingkat belum tersedia atau label
+        periode tidak terbaca, sistem menggunakan tahun masuk mahasiswa.
+
+        Contoh `GET /penetapan-pengajaran/mahasiswa?id_tahun_akademik=8` dengan ID periode yang valid.
+        Hasil berisi paket aktif untuk periode dan angkatan tersebut, diurutkan menurut kode mata kuliah.
+        Jika belum ada paket aktif, `data` berupa daftar kosong meskipun katalog kurikulum sudah terisi.
+        `id_dosen_utama` dan `nama_dosen_utama` menunjukkan pengampu utama paket dan dapat bernilai null.
       security:
         - bearerAuth: []
       parameters:
@@ -4491,6 +4904,32 @@ components:
         enum: [diajukan, direvisi, direview, ditolak, diterima, selesai]
 
   responses:
+    FotoSlide:
+      description: Isi biner foto slide.
+      content:
+        image/jpeg: {schema: {type: string, format: binary}}
+        image/png: {schema: {type: string, format: binary}}
+        image/webp: {schema: {type: string, format: binary}}
+    DaftarSlide:
+      description: Slide berurutan dengan URL foto relatif terhadap asal server.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              success: {type: boolean}
+              message: {type: string}
+              data:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id: {type: integer}
+                    judul: {type: string}
+                    keterangan: {type: string}
+                    aktif: {type: boolean}
+                    urutan: {type: integer}
+                    foto_url: {type: string}
     TidakLogin:
       description: Belum login atau token tidak valid/kedaluwarsa.
       content:
@@ -4596,6 +5035,14 @@ components:
                 - Email sudah dipakai akun lain.
 
   schemas:
+    SlideInput:
+      type: object
+      required: [judul, keterangan, aktif]
+      properties:
+        judul: {type: string, maxLength: 100}
+        keterangan: {type: string, maxLength: 300}
+        aktif: {type: integer, enum: [0, 1]}
+        foto: {type: string, format: binary, description: "JPG, JPEG, PNG atau WebP hingga 10 MB."}
     FasilitasInput:
       type: object
       required: [nama, urutan, tampil]
@@ -4836,6 +5283,9 @@ components:
                   input: {type: string, nullable: true}
                   jenis_input: {type: string, nullable: true}
                   isian: {type: string, nullable: true}
+                  nilai_tampil:
+                    type: string
+                    description: Nama dosen untuk isian bertipe dosen yang menyimpan ID. Jika ID tidak ditemukan, bernilai "Dosen tidak ditemukan". Jika properti ini tidak ada, gunakan isian.
             anggota:
               type: array
               items:
@@ -4953,6 +5403,11 @@ components:
         aksi:
           type: string
           enum: [setujui, revisi, tolak]
+        nomor_sk_pratinjau:
+          type: string
+          nullable: true
+          maxLength: 100
+          description: Nomor surat saat pratinjau dibuka. Aksi setujui mengembalikan 409 jika nomor ini dikirim dan berbeda dari nomor terkini.
         catatan_revisi:
           type: string
           nullable: true
@@ -5081,6 +5536,9 @@ components:
                 properties:
                   input: {type: string}
                   isian: {type: string}
+                  nilai_tampil:
+                    type: string
+                    description: Nama dosen untuk isian bertipe dosen yang menyimpan ID. Jika ID tidak ditemukan, bernilai "Dosen tidak ditemukan". Jika properti ini tidak ada, gunakan isian.
             anggota:
               type: array
               items:
@@ -5189,6 +5647,21 @@ components:
             - {type: boolean, enum: [true]}
         id_kategori: {type: integer, example: 7}
         nama_kegiatan: {type: string, maxLength: 255}
+        anggota_tim:
+          type: array
+          description: Peserta tambahan untuk Tim. Gunakan format peserta yang diizinkan oleh jenis kegiatan.
+          items:
+            type: string
+            maxLength: 30
+            pattern: '^(SemuaDosen|Angkatan:[0-9]{4}|(?:Dosen|Mahasiswa):[1-9][0-9]*)$'
+          example: ['Mahasiswa:12', 'Mahasiswa:15']
+        detail_jenis_dokumen:
+          type: object
+          description: Peta ID isian ke daftar ID jenis dokumen. Wajib untuk setiap tautan atau berkas pada indeks jawaban yang sama.
+          additionalProperties:
+            type: array
+            items: {type: integer, minimum: 1}
+          example: {'42': [3]}
         pemilik:
           type: string
           nullable: true
@@ -5227,6 +5700,7 @@ components:
           properties:
             'detail[31][0]': {type: string, example: 'Angkatan:2025'}
             'detail[32][0]': {type: string, format: binary}
+            'detail_jenis_dokumen[32][0]': {type: integer, minimum: 1, example: 3}
 
     KegiatanLama:
       type: object
@@ -5606,8 +6080,8 @@ components:
         Tim mandiri wajib memiliki minimal dua anggota unik dan tepat satu Ketua.
         Tim dari kegiatan sebelumnya wajib memiliki minimal dua peserta unik,
         termasuk pemilik kegiatan.
-        Setelah menggabungkan dokumen baru dan dokumen_pertahankan,
-        wajib ada minimal satu bukti dan maksimal lima.
+        Total tautan baru dan bukti yang dipertahankan harus 1–5.
+        Saat membuat prestasi, jangan kirim ID bukti lama.
         Tautan tidak boleh duplikat.
         Pada pembaruan, hanya ID bukti milik prestasi tersebut yang boleh dipertahankan.
       required: [sumber, nama_lomba, penyelenggara, lokasi, tingkat, capaian, jenis, tanggal_mulai, tanggal_selesai, bentuk]
@@ -5681,13 +6155,13 @@ components:
         dokumen:
           type: array
           maxItems: 5
-          description: Tautan bukti baru, bukan unggahan file langsung.
+          description: Tautan berbagi HTTPS Google Drive atau OneDrive untuk bukti baru.
           items:
             $ref: '#/components/schemas/AdminPrestasiDokumenInput'
         dokumen_pertahankan:
           type: array
           maxItems: 5
-          description: ID bukti lama yang tetap dipakai saat PUT.
+          description: ID bukti lama (tautan atau foto) yang tetap dipakai saat PUT. ID berulang dihitung sekali.
           items:
             type: integer
 
@@ -5796,7 +6270,7 @@ components:
         link:
           type: string
           nullable: true
-          description: Tautan ke berkas bukti prestasi.
+          description: URL bukti eksternal atau URL foto yang diunggah. Gunakan link untuk menampilkan bukti.
         keterangan:
           type: string
           nullable: true
@@ -6213,31 +6687,48 @@ components:
       properties:
         angkatan:
           type: array
-          description: Daftar tahun masuk. Kirim daftar kosong untuk melepas semua. Multipart menerima teks JSON.
+          description: Daftar tahun masuk terdaftar. Multipart menerima teks JSON.
+          maxItems: 101
           items: {type: integer, minimum: 2000, maximum: 2100}
           uniqueItems: true
-        angkatan_awal:
-          type: array
-          description: Daftar awal terurut naik untuk mendeteksi perubahan bersamaan saat edit.
-          items: {type: integer}
-        pindah_dari:
-          type: object
-          additionalProperties: {type: integer}
-          description: Saat edit, petakan tahun yang dipindahkan ke ID kurikulum asal. Multipart menerima teks JSON.
-        konfirmasi:
-          type: integer
-          enum: [1]
-          description: Wajib untuk pemindahan.
         nama_kurikulum:
           type: string
+          maxLength: 120
           example: Kurikulum KBK 2026
         deskripsi:
           type: string
+          nullable: true
+          maxLength: 255
         tahun_terbit:
           type: integer
           minimum: 1990
           maximum: 2100
           example: 2026
+
+    KurikulumEdit:
+      allOf:
+        - $ref: '#/components/schemas/KurikulumInput'
+        - type: object
+          properties:
+            angkatan_awal:
+              type: array
+              description: Daftar tahun semula dalam urutan naik untuk mendeteksi perubahan bersamaan.
+              items: {type: integer, minimum: 2000, maximum: 2100}
+              maxItems: 101
+              uniqueItems: true
+            pindah_dari:
+              type: object
+              maxProperties: 101
+              additionalProperties: {type: integer, minimum: 1}
+              description: Peta tahun yang dipindahkan ke ID kurikulum asal.
+            konfirmasi:
+              type: integer
+              enum: [1]
+              description: Wajib untuk pemindahan.
+
+    KurikulumPdf:
+      type: object
+      properties:
         pdf:
           type: string
           format: binary
@@ -6503,6 +6994,13 @@ components:
         baku:
           type: boolean
           description: true = pilihan baku (daftar pilihan ditentukan sistem).
+        pilihan:
+          type: array
+          description: Tipe baku dapat berisi nilai teks atau pasangan nilai dan label. Untuk penelitian sebelumnya, ambil opsi dari detail kategori.
+          items:
+            oneOf:
+              - type: string
+              - $ref: '#/components/schemas/Pilihan'
 
     TipeIsianListResponse:
       type: object
@@ -6540,7 +7038,7 @@ components:
           example: Nama tim
         jenis_input:
           type: string
-          enum: [teks, paragraf, angka, tanggal, berkas, tingkat_kejuaraan, jenis_prestasi, skim, kelompok_bidang, mahasiswa, jenis_dokumen, dosen, anggota_kegiatan, pilihan]
+          enum: [teks, paragraf, angka, rupiah, tanggal, berkas, tautan, ranah, tingkat_kejuaraan, jenis_prestasi, skim, kelompok_bidang, mahasiswa, jenis_dokumen, dosen, kepesertaan, penelitian_sebelumnya, anggota_kegiatan, pilihan]
           description: |
             anggota_kegiatan tersedia untuk kebutuhan kegiatan pada Kegiatan Prodi, Kegiatan Dosen
             dan Kegiatan Mahasiswa. Tipe pilihan hanya dapat dipertahankan pada isian lama tanpa mengubah namanya.
@@ -6561,6 +7059,12 @@ components:
           items:
             $ref: '#/components/schemas/Pilihan'
 
+        jenis_dokumen_pilihan:
+          type: array
+          description: Opsi jenis dokumen untuk tipe tautan. Kirim ID dari nilai pada detail_jenis_dokumen.
+          items:
+            $ref: '#/components/schemas/Pilihan'
+
     IsianKategoriInput:
       type: object
       required: [input, jenis_input]
@@ -6575,8 +7079,10 @@ components:
           example: Nama tim
         jenis_input:
           type: string
-          enum: [teks, paragraf, angka, tanggal, berkas, tingkat_kejuaraan, jenis_prestasi, skim, kelompok_bidang, mahasiswa, jenis_dokumen, dosen, anggota_kegiatan, pilihan]
+          enum: [teks, paragraf, angka, rupiah, tanggal, berkas, tautan, ranah, tingkat_kejuaraan, jenis_prestasi, skim, kelompok_bidang, mahasiswa, jenis_dokumen, dosen, kepesertaan, penelitian_sebelumnya, anggota_kegiatan, pilihan]
           description: |
+            Kepesertaan memakai Individu atau Tim. Tautan menerima URL hingga 2048 karakter.
+            Rupiah menerima angka nonnegatif. Ranah mengikuti skim pada formulir.
             anggota_kegiatan tersedia untuk kebutuhan kegiatan pada Kegiatan Prodi, Kegiatan Dosen
             dan Kegiatan Mahasiswa. Tipe pilihan hanya dapat dipertahankan pada isian lama tanpa mengubah namanya.
         wajib:
@@ -6830,6 +7336,11 @@ components:
                   type: string
                   nullable: true
                   example: http://127.0.0.1:8001/storage/foto-dosen/profil.jpg
+                foto_publik:
+                  type: string
+                  nullable: true
+                  description: URL foto landing page. URL relatif memakai host yang sama dengan API.
+                  example: /dosen-publik/1/foto
             riwayat:
               type: array
               items:
@@ -6881,6 +7392,10 @@ components:
           type: string
           format: binary
           description: Foto profil JPG, PNG, atau WebP maksimal 2 MB (opsional).
+        foto_publik:
+          type: string
+          format: binary
+          description: Foto landing page JPG, PNG, atau WebP maksimal 2 MB. Opsional dan terpisah dari foto profil.
         pangkat:
           type: string
           example: Asisten Ahli
@@ -6938,6 +7453,10 @@ components:
           type: string
           format: binary
           description: Foto profil baru JPG, PNG, atau WebP maksimal 2 MB (opsional).
+        foto_publik:
+          type: string
+          format: binary
+          description: Foto landing page baru JPG, PNG, atau WebP maksimal 2 MB. Hanya Admin.
         pangkat:
           type: string
           nullable: true
@@ -6971,37 +7490,55 @@ components:
           type: object
           additionalProperties: true
 
-    MahasiswaItem:
+    MahasiswaAkademik:
       type: object
       properties:
         id:
-          type: integer
-          example: 1
+          type: string
+          example: '1'
         nim:
           type: string
           example: '4.33.24.0.01'
-        nama:
-          type: string
-          example: Rizky Pratama
         angkatan:
           type: string
-          example: '2024'
-        kelas:
-          type: string
           nullable: true
-          example: TI-2A
-        tingkat:
+          example: '2024'
+        level:
           type: string
           nullable: true
           example: Tingkat 2
         status:
           type: string
-          enum: [Aktif, Cuti, Lulus, Non-aktif]
+          enum: [Aktif, Cuti, Drop Out, Skripsi/TA, Lulus, Meninggal Dunia]
           example: Aktif
-        email:
-          type: string
-          format: email
-          example: rizkypratama@mhs.polines.ac.id
+        semester_ke:
+          type: integer
+          nullable: true
+          description: Semester aktual setelah memperhitungkan riwayat cuti.
+          example: 3
+        allowed_statuses:
+          type: array
+          description: Untuk status akhir, daftar hanya berisi status saat ini dan perubahan tetap terkunci.
+          items: {type: string, enum: [Aktif, Cuti, Drop Out, Skripsi/TA, Lulus, Meninggal Dunia]}
+          example: [Aktif, Cuti, Drop Out, Meninggal Dunia]
+
+    MahasiswaItem:
+      allOf:
+        - $ref: '#/components/schemas/MahasiswaAkademik'
+        - type: object
+          properties:
+            name: {type: string, example: Rizky Pratama}
+            className: {type: string, example: TI-2A, description: Tanda hubung jika kelas belum tersedia.}
+
+    MahasiswaProfil:
+      allOf:
+        - $ref: '#/components/schemas/MahasiswaAkademik'
+        - type: object
+          properties:
+            nama: {type: string, example: Rizky Pratama}
+            kelas: {type: string, nullable: true, example: TI-2A}
+            email: {type: string, format: email, example: rizkypratama@mhs.polines.ac.id}
+            foto: {type: string, nullable: true}
 
     MahasiswaListResponse:
       type: object
@@ -7018,21 +7555,6 @@ components:
             total:
               type: integer
               example: 24
-            levels:
-              type: array
-              items:
-                type: string
-              example: [Tingkat 1, Tingkat 2, Tingkat 3, Tingkat 4]
-            tahun:
-              type: array
-              items:
-                type: integer
-              example: [2026, 2025, 2024, 2023]
-            status:
-              type: array
-              items:
-                type: string
-              example: [Aktif, Cuti, Lulus, Non-aktif]
         data:
           type: array
           items:
@@ -7052,11 +7574,16 @@ components:
           nullable: true
           example: http://127.0.0.1:8001/storage/mahasiswa-foto/profil.jpg
         data:
-          type: object
-          additionalProperties: true
+          $ref: '#/components/schemas/MahasiswaProfil'
         academic:
-          type: object
-          additionalProperties: true
+          type: array
+          description: Pasangan label dan nilai untuk angkatan, tingkat, kelas dan email akun.
+          items:
+            type: array
+            minItems: 2
+            maxItems: 2
+            items: {type: string}
+          example: [[Angkatan, '2024'], [Tingkat saat ini, Tingkat 2], [Kelas, TI-2A], [Email akun, rizkypratama@mhs.polines.ac.id]]
         history:
           type: array
           items:
@@ -7149,8 +7676,7 @@ components:
           type: string
           example: Perubahan data mahasiswa berhasil disimpan.
         data:
-          type: object
-          additionalProperties: true
+          $ref: '#/components/schemas/MahasiswaProfil'
 
     JenisDokumen:
       type: object
@@ -7277,8 +7803,11 @@ components:
       properties:
         semester:
           type: string
-          enum: [Ganjil, Genap]
-          example: Ganjil
+          enum: [Gasal, Genap, Ganjil]
+          example: Gasal
+        aktifkan:
+          type: boolean
+          default: true
         tahun_ajaran:
           type: string
           pattern: '^\d{4}/\d{4}$'

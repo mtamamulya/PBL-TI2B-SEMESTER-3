@@ -194,6 +194,19 @@ class AdminPrestasiApiTest extends TestCase
             ]);
     }
 
+    public function test_form_admin_hanya_menyediakan_tautan_bukti(): void
+    {
+        $opsi = $this->sebagai()->getJson(self::API.'/opsi')->assertOk()->json('data');
+        $this->withViewErrors([])->view('admin.partials.prestasi-form', $opsi + [
+            'action' => route('admin.prestasi.store'),
+            'method' => 'POST',
+            'prestasi' => null,
+        ])->assertSee('Google Drive atau OneDrive')
+            ->assertSee('id="link-dokumen"', false)
+            ->assertDontSee('Foto Dokumentasi Prestasi')
+            ->assertDontSee('type="file"', false);
+    }
+
     public function test_opsi_autocomplete_menggunakan_data_prestasi_sebelumnya(): void
     {
         $this->buatPrestasi();
@@ -287,25 +300,28 @@ class AdminPrestasiApiTest extends TestCase
         ]);
     }
 
-    public function test_admin_can_attach_photo_without_a_drive_link(): void
+    public function test_admin_rejects_new_uploads_even_with_a_valid_link_and_retains_legacy_photos(): void
     {
         Storage::fake('public');
         $pemilik = $this->pengguna('mahasiswa');
         $payload = $this->payloadUpdate($pemilik->id_user);
-        $payload['dokumen'] = [];
         $payload['foto'] = [UploadedFile::fake()->image('foto-prestasi.jpg')];
 
         $this->sebagai()
             ->withHeader('Accept', 'application/json')
             ->post(self::API, $payload)
-            ->assertCreated();
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('foto');
+        $this->assertSame([], Storage::disk('public')->allFiles());
 
-        $prestasi = Prestasi::where('id_user', $pemilik->id_user)->sole();
-        $bukti = $prestasi->buktiPrestasi()->sole();
-        $this->assertSame('Dokumentasi kegiatan', $bukti->jenisDokumen->nama_jenis_dokumen);
-        Storage::disk('public')->assertExists($bukti->link);
+        $prestasi = $this->buatPrestasi();
+        $bukti = $prestasi->buktiPrestasi()->create([
+            'id_jenis_dokumen' => JenisDokumen::firstOrCreate(['nama_jenis_dokumen' => 'Dokumentasi kegiatan'])->getKey(),
+            'link' => UploadedFile::fake()->image('lama.jpg')->store('bukti-prestasi', 'public'),
+            'nama_file' => 'lama.jpg',
+        ]);
 
-        $payload = $this->payloadUpdate($pemilik->id_user);
+        $payload = $this->payloadUpdate($prestasi->id_user);
         $payload['dokumen'] = [];
         $payload['dokumen_pertahankan'] = [$bukti->getKey()];
         $this->putJson(self::API.'/'.$prestasi->getKey(), $payload)
@@ -890,5 +906,23 @@ class AdminPrestasiApiTest extends TestCase
         $this->assertDatabaseMissing('prestasi', [
             'id_kegiatan' => $kegiatan->id_kegiatan,
         ]);
+    }
+
+    public function test_admin_mendapat_validasi_jika_bentuk_tautan_salah(): void
+    {
+        $payload = $this->payloadUpdate($this->pengguna('dosen')->id_user);
+        $payload['dokumen'] = [['jenis' => 'Sertifikat', 'url' => ['salah']]];
+        $this->sebagai()->postJson(self::API, $payload)
+            ->assertUnprocessable()->assertJsonValidationErrors('dokumen.0.url');
+    }
+
+    public function test_detail_admin_meneruskan_kunci_akses_ke_pratinjau_drive(): void
+    {
+        $this->sebagai();
+        $this->view('admin.prestasi-detail', ['prestasi' => [
+            'nama' => 'Lomba', 'catatan' => '', 'kategori' => 'Akademik',
+            'tipe' => 'Mahasiswa', 'tanggal' => '17 Desember 2026',
+            'bukti' => [['link' => 'https://drive.google.com/open?id=abc&resourcekey=0-Ab_C&usp=sharing']],
+        ]])->assertSee('src="https://drive.google.com/file/d/abc/preview?resourcekey=0-Ab_C"', false);
     }
 }

@@ -138,4 +138,17 @@ class TautanDokumenTest extends TestCase
             ->assertJsonPath('success', false)
             ->assertJsonStructure(['errors' => ['id_detail_kegiatan']]);
     }
+
+    public function test_preview_drive_mempertahankan_kunci_akses_saat_disimpan_dan_dibaca(): void
+    {
+        $mahasiswa = $this->pengguna('mahasiswa');
+        $kegiatan = $this->kegiatan($mahasiswa);
+        $url = 'https://drive.google.com/file/d/abc123/preview?resourcekey=0-Ab_C';
+        $this->actingAs($mahasiswa, 'sanctum')
+            ->postJson('/api/v1/kegiatan/'.$kegiatan->getKey().'/dokumen', $this->payload([
+                'tautan' => 'https://drive.google.com/file/d/abc123/edit/?usp=sharing&resourcekey=0-Ab_C',
+            ]))->assertCreated()
+            ->assertJsonPath('data.link_dokumen', $url)
+            ->assertJsonPath('data.link_preview', $url);
+    }
 }

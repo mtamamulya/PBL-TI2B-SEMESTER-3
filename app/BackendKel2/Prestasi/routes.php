@@ -10,7 +10,9 @@ Route::middleware(MahasiswaOnly::class)->group(function () {
     Route::post('/mahasiswa/prestasi', [PrestasiController::class, 'simpan'])
         ->name('api.mahasiswa.prestasi.simpan');
     Route::put('/mahasiswa/prestasi/{prestasi}', [PrestasiController::class, 'update'])
+        ->whereNumber('prestasi')
         ->name('api.mahasiswa.prestasi.update');
     Route::delete('/mahasiswa/prestasi/{prestasi}', [PrestasiController::class, 'hapus'])
+        ->whereNumber('prestasi')
         ->name('api.mahasiswa.prestasi.hapus');
 });

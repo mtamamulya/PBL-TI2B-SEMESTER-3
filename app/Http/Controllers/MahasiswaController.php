@@ -15,6 +15,8 @@ use App\Models\User;
 use App\Support\ApiException;
 use App\Support\PanggilApiWeb;
 use App\Support\PrestasiPhotoStorage;
+use App\Support\SemesterAkademik;
+use App\Support\TautanBukti;
 use App\Support\TingkatPrestasi;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -22,7 +24,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
-use Throwable;
 
 class MahasiswaController extends Controller
 {
@@ -53,11 +54,9 @@ class MahasiswaController extends Controller
 
         $angkatan = (string) ($tahunMasuk ?: config('mahasiswa.angkatan', '2024'));
 
-        $periode = class_exists(PeriodeAkademik::class) ? PeriodeAkademik::sekarang() : null;
-        $tahunAktifLabel = $periode ? $periode->label() : '2026/2027 Ganjil';
-        $periodeAktif = $this->parseAcademicPeriod($tahunAktifLabel);
-        $semesterKe = $periode ? $periode->semesterKe($angkatan) : (int) config('mahasiswa.semester', 5);
-        $defaultTahun = explode(' ', $tahunAktifLabel)[0] ?? '2026/2027';
+        $periode = PeriodeAkademik::sekarang();
+        $semesterKe = $periode->semesterKe($angkatan);
+        $defaultTahun = $periode->tahunAkademik;
 
         $mapItem = function (array $item) use ($defaultTahun, $angkatan): array {
             $sks = isset($item['sks'])
@@ -68,10 +67,10 @@ class MahasiswaController extends Controller
                 ? (int) $item['semester']
                 : null;
 
-            $semesterRaw = $item['periode'] ?? $item['jenis_semester'] ?? ($semesterAngka ?? 'Ganjil');
+            $semesterRaw = $item['periode'] ?? $item['jenis_semester'] ?? ($semesterAngka ?? 'Gasal');
             $periodeLabel = is_numeric($semesterRaw)
-                ? (((int) $semesterRaw % 2 === 1) ? 'Ganjil' : 'Genap')
-                : ucfirst(strtolower((string) $semesterRaw));
+                ? (((int) $semesterRaw % 2 === 1) ? 'Gasal' : 'Genap')
+                : SemesterAkademik::label(ucfirst(strtolower((string) $semesterRaw)));
 
             $tingkat = (int) ($item['tingkat'] ?? ($semesterAngka ? ceil($semesterAngka / 2) : 1));
             $kodeMk = trim((string) ($item['kode_mk'] ?? ''));
@@ -95,7 +94,7 @@ class MahasiswaController extends Controller
                 'dosen' => (string) ($item['dosen'] ?? '—'),
                 'semester_ke' => $semesterAngka,
                 'tingkat' => max(1, min(4, $tingkat)),
-                'semester' => in_array($periodeLabel, ['Ganjil', 'Genap'], true) ? $periodeLabel : 'Ganjil',
+                'semester' => in_array($periodeLabel, ['Gasal', 'Genap'], true) ? $periodeLabel : 'Gasal',
                 'tahun' => preg_match('/\d{4}\/\d{4}/', (string) $tahunAkademik, $tahunMatch)
                     ? $tahunMatch[0]
                     : (string) $tahunAkademik,
@@ -106,7 +105,10 @@ class MahasiswaController extends Controller
         $semuaMataKuliah = collect();
         $pesanApi = null;
         $pesanData = null;
-        if ($identitasAkademikTersedia) {
+        $contoh = app()->environment(['local', 'testing']) && $request->boolean('contoh')
+            ? ContohDashboardMahasiswa::data()
+            : null;
+        if (! $contoh && $identitasAkademikTersedia) {
             try {
                 $rawItems = $this->fetchMataKuliahApi('/mahasiswa/katalog-mk', [
                     'angkatan' => $angkatan,
@@ -123,7 +125,7 @@ class MahasiswaController extends Controller
                 ]);
                 $pesanApi = 'Data mata kuliah sementara tidak dapat dimuat. Silakan coba lagi nanti.';
             }
-        } else {
+        } elseif (! $contoh) {
             $pesanData = 'Data mata kuliah belum bisa ditampilkan karena program studi atau angkatan belum terhubung ke akun. Hubungi admin akademik.';
         }
 
@@ -135,26 +137,19 @@ class MahasiswaController extends Controller
         $sksTotal = $kurikulumAktif
             ? (int) DB::table('mata_kuliah')->where('id_kurikulum', $kurikulumAktif)->sum(DB::raw('sks_teori + sks_praktik'))
             : 0;
-        if ($pesanApi === null && $pesanData === null && $semuaMataKuliah->isEmpty()) {
+        if (! $contoh && $pesanApi === null && $pesanData === null && $semuaMataKuliah->isEmpty()) {
             $pesanData = 'Belum ada data mata kuliah untuk program studi dan angkatan akun Anda.';
-        } elseif ($pesanApi === null && $pesanData === null && ! $kurikulumAktif) {
+        } elseif (! $contoh && $pesanApi === null && $pesanData === null && ! $kurikulumAktif) {
             $pesanData = 'Data kurikulum program studi dan angkatan belum tersedia, sehingga total SKS kelulusan belum dapat dihitung.';
         }
 
-        $semua = $semuaMataKuliah
+        $semua = $contoh ? collect($contoh['mata_kuliah']) : $semuaMataKuliah
             ->map(fn ($row) => collect($row)->only(['mk', 'dosen', 'tingkat', 'semester', 'tahun'])->all())
             ->values();
 
-        $contoh = app()->environment(['local', 'testing']) && $request->boolean('contoh')
-            ? ContohDashboardMahasiswa::data()
-            : null;
-        if ($contoh) {
-            $semua = collect($contoh['mata_kuliah']);
-        }
-
         $filter = [
             'q' => trim((string) $request->query('q')),
-            'semester' => (string) $request->query('semester'),
+            'semester' => SemesterAkademik::label((string) $request->query('semester')),
             'tingkat' => (string) $request->query('tingkat'),
             'tahun' => (string) $request->query('tahun'),
         ];
@@ -182,8 +177,8 @@ class MahasiswaController extends Controller
 
         // Samakan dengan Total Pengajuan milik user jika model/tabel pengajuan tersedia
         $ringkasan = [
-            'tahun_akademik' => $periodeAktif['tahun'],
-            'jenis_semester' => $periodeAktif['semester'],
+            'tahun_akademik' => $periode->tahunAkademik,
+            'jenis_semester' => $periode->semester,
             'sks_tempuh' => $semuaMataKuliah
                 ->filter(fn ($row) => $row['semester_ke'] !== null && (int) $row['semester_ke'] <= (int) $semesterKe)
                 ->sum('sks'),
@@ -204,7 +199,7 @@ class MahasiswaController extends Controller
             'ringkasan' => $ringkasan,
             'kegiatanSelesai' => $data['kegiatan_selesai'],
             'tahunList' => $semua->pluck('tahun')
-                ->merge([$periodeAktif['tahun']])
+                ->merge([$periode->tahunAkademik])
                 ->map(fn ($t) => $ekstrakTahun((string) $t))
                 ->filter()
                 ->unique()
@@ -212,6 +207,7 @@ class MahasiswaController extends Controller
                 ->mapWithKeys(fn ($t) => [$t => $t])
                 ->all(),
             'filter' => $filter,
+            'modeContoh' => $contoh !== null,
             'mataKuliah' => $mataKuliah,
             'pesanApi' => $pesanApi,
             'pesanData' => $pesanData,
@@ -228,17 +224,6 @@ class MahasiswaController extends Controller
         }
 
         return $items;
-    }
-
-    private function parseAcademicPeriod(string $label): array
-    {
-        preg_match('/\d{4}\/\d{4}/', $label, $yearMatch);
-        preg_match('/ganjil|genap/i', $label, $semesterMatch);
-
-        return [
-            'tahun' => $yearMatch[0] ?? $label,
-            'semester' => isset($semesterMatch[0]) ? ucfirst(strtolower($semesterMatch[0])) : 'Ganjil',
-        ];
     }
 
     private function penempatanMahasiswa(?Mahasiswa $mahasiswa): ?object
@@ -265,7 +250,7 @@ class MahasiswaController extends Controller
 
         $filter = [
             'q' => trim((string) $request->query('q')),
-            'semester' => (string) $request->query('semester'),
+            'semester' => SemesterAkademik::label((string) $request->query('semester')),
             'tingkat' => (string) $request->query('tingkat'),
             'tahun' => (string) $request->query('tahun'),
         ];
@@ -284,15 +269,12 @@ class MahasiswaController extends Controller
 
         $angkatan = (string) ($tahunMasuk ?: config('mahasiswa.angkatan', '2024'));
 
-        $periodeAktif = class_exists(PeriodeAkademik::class)
-            ? PeriodeAkademik::sekarang()
-            : null;
+        $periodeAktif = PeriodeAkademik::sekarang();
+        $tahunAktifLabel = $periodeAktif->label();
+        $semesterKe = $periodeAktif->semesterKe($angkatan);
+        $defaultTahun = $periodeAktif->tahunAkademik;
 
-        $tahunAktifLabel = $periodeAktif ? $periodeAktif->label() : '2026/2027 Ganjil';
-        $semesterKe = $periodeAktif ? $periodeAktif->semesterKe($angkatan) : (int) config('mahasiswa.semester', 5);
-        $defaultTahun = explode(' ', $tahunAktifLabel)[0] ?? '2026/2027';
-
-        $mapItem = function (array $item, string $defaultTahunLabel) use ($defaultTahun, $angkatan): array {
+        $mapItem = function (array $item) use ($defaultTahun, $angkatan): array {
             $sks = isset($item['sks'])
                 ? (int) $item['sks']
                 : ((int) ($item['sks_teori'] ?? 0) + (int) ($item['sks_praktik'] ?? 0));
@@ -301,10 +283,10 @@ class MahasiswaController extends Controller
                 ? (int) $item['semester']
                 : null;
 
-            $semesterRaw = $item['periode'] ?? $item['jenis_semester'] ?? ($semesterAngka ?? 'Ganjil');
+            $semesterRaw = $item['periode'] ?? $item['jenis_semester'] ?? ($semesterAngka ?? 'Gasal');
             $periode = is_numeric($semesterRaw)
-                ? (((int) $semesterRaw % 2 === 1) ? 'Ganjil' : 'Genap')
-                : ucfirst(strtolower((string) $semesterRaw));
+                ? (((int) $semesterRaw % 2 === 1) ? 'Gasal' : 'Genap')
+                : SemesterAkademik::label(ucfirst(strtolower((string) $semesterRaw)));
 
             $tingkat = (int) ($item['tingkat'] ?? ($semesterAngka ? ceil($semesterAngka / 2) : 1));
             $kodeMk = trim((string) ($item['kode_mk'] ?? ''));
@@ -332,7 +314,7 @@ class MahasiswaController extends Controller
                 'mk' => $kodeMk !== '' ? "{$kodeMk} - {$namaMk}" : $namaMk,
                 'semester_ke' => $semesterAngka,
                 'tingkat' => max(1, min(4, $tingkat)),
-                'periode' => in_array($periode, ['Ganjil', 'Genap'], true) ? $periode : 'Ganjil',
+                'periode' => in_array($periode, ['Gasal', 'Genap'], true) ? $periode : 'Gasal',
                 'tahun' => $tahunBersih,
                 'sks' => $sks > 0 ? $sks : null,
             ];
@@ -360,7 +342,7 @@ class MahasiswaController extends Controller
             try {
                 $rawItems = $this->fetchMataKuliahApi($path, $params);
                 $mappedItems = collect($rawItems)
-                    ->map(fn ($item) => $mapItem((array) $item, $tahunAktifLabel))
+                    ->map(fn ($item) => $mapItem((array) $item))
                     ->values();
 
                 if ($tab === 'berjalan') {
@@ -656,34 +638,17 @@ class MahasiswaController extends Controller
             'dokumen.*' => ['array:url,jenis,nama'],
             'dokumen.*.nama' => ['nullable', 'string', 'max:255'],
             'dokumen.*.url' => [
-                'nullable', 'url', 'max:2048',
-                function (string $attribute, mixed $value, \Closure $fail) {
-                    if ($value === null || $value === '') {
-                        return;
-                    }
-
-                    $host = strtolower((string) parse_url($value, PHP_URL_HOST));
-                    $scheme = strtolower((string) parse_url($value, PHP_URL_SCHEME));
-                    $domainDiizinkan = in_array($host, [
-                        'drive.google.com',
-                        'docs.google.com',
-                        '1drv.ms',
-                        'onedrive.live.com',
-                    ], true) || str_ends_with($host, '.sharepoint.com');
-
-                    if ($scheme !== 'https' || ! $domainDiizinkan) {
-                        $fail('Tautan harus berupa tautan berbagi Google Drive atau OneDrive yang aman (https).');
-                    }
-                },
+                'bail', 'nullable', 'string', 'url', 'max:2048',
+                TautanBukti::validasi(...),
             ],
             'dokumen.*.jenis' => ['nullable', Rule::in($jenisDok)],
             'dokumen_pertahankan' => ['nullable', 'array', 'max:5'],
             'dokumen_pertahankan.*' => ['integer'],
             'dokumen_hapus' => ['nullable', 'array'],
             'dokumen_hapus.*' => ['integer'],
-            'foto' => ['nullable', 'array', 'max:5'],
-            'foto.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
+            'foto' => ['prohibited'],
         ], [
+            'foto.prohibited' => 'Gunakan tautan untuk bukti prestasi. Unggah foto dari perangkat tidak tersedia.',
             'required' => ':attribute wajib diisi.',
             'required_if' => ':attribute wajib diisi.',
             'in' => ':attribute tidak valid.',
@@ -708,7 +673,8 @@ class MahasiswaController extends Controller
                 $validator->errors()->add('kegiatan', 'Pilih kegiatan yang sudah diterima dan Anda ikuti.');
             }
 
-            if ($request->input('sumber') === 'mandiri' && $request->input('bentuk') === 'Tim') {
+            if ($request->input('sumber') === 'mandiri' && $request->input('bentuk') === 'Tim'
+                && ! $validator->errors()->hasAny(['anggota', 'anggota.*'])) {
                 $anggota = collect($request->input('anggota', []));
                 $namaAnggota = $anggota->pluck('nama')->map(fn ($nama) => mb_strtolower(trim((string) $nama)));
                 if ($namaAnggota->contains(mb_strtolower((string) $request->user()?->mahasiswa?->nama))
@@ -735,11 +701,11 @@ class MahasiswaController extends Controller
                         continue;
                     }
 
-                    $punyaTaitan = filled($dokumen['url'] ?? null);
+                    $punyaTaitan = is_string($dokumen['url'] ?? null) && filled($dokumen['url']);
                     $punyaJenis = filled($dokumen['jenis'] ?? null);
                     if ($punyaTaitan && $punyaJenis) {
                         $jumlahDokumenBaru++;
-                        $tautan[] = strtolower($dokumen['url']);
+                        $tautan[] = TautanBukti::kunci($dokumen['url']);
                     }
 
                     if ($punyaTaitan !== $punyaJenis) {
@@ -751,6 +717,10 @@ class MahasiswaController extends Controller
                 }
             }
 
+            if ($validator->errors()->has('dokumen_pertahankan.*')) {
+                return;
+            }
+
             $dokumenDipertahankan = $request->input('dokumen_pertahankan', []);
             $dokumenDipertahankan = is_array($dokumenDipertahankan) ? array_unique($dokumenDipertahankan) : [];
             if ($record && $dokumenDipertahankan !== []) {
@@ -760,7 +730,7 @@ class MahasiswaController extends Controller
                 if ($dokumenLama->count() !== count($dokumenDipertahankan)) {
                     $validator->errors()->add('dokumen_pertahankan', 'Dokumen yang dipertahankan tidak valid.');
                 }
-                $tautan = array_merge($tautan, $dokumenLama->pluck('link')->map(fn ($link) => strtolower($link))->all());
+                $tautan = array_merge($tautan, $dokumenLama->pluck('link')->map(fn ($link) => TautanBukti::kunci($link))->all());
             } elseif (! $record && $dokumenDipertahankan !== []) {
                 $validator->errors()->add('dokumen_pertahankan', 'Dokumen lama tidak dapat digunakan untuk prestasi baru.');
             }
@@ -770,13 +740,11 @@ class MahasiswaController extends Controller
             }
 
             $jumlahDipertahankan = count($dokumenDipertahankan);
-            $fotoBaru = $request->file('foto', []);
-            $jumlahFotoBaru = is_array($fotoBaru) ? count($fotoBaru) : 1;
-            $jumlahBukti = $jumlahDokumenBaru + $jumlahDipertahankan + $jumlahFotoBaru;
+            $jumlahBukti = $jumlahDokumenBaru + $jumlahDipertahankan;
             if ($jumlahBukti === 0) {
-                $validator->errors()->add('dokumen', 'Tambahkan minimal satu bukti prestasi berupa tautan atau foto.');
+                $validator->errors()->add('dokumen', 'Tambahkan minimal satu tautan bukti prestasi.');
             } elseif ($jumlahBukti > 5) {
-                $validator->errors()->add('foto', 'Maksimal 5 bukti prestasi.');
+                $validator->errors()->add('dokumen', 'Maksimal 5 bukti prestasi.');
             }
         });
 
@@ -814,62 +782,53 @@ class MahasiswaController extends Controller
         ];
         $dokumenDipertahankan = $data['dokumen_pertahankan'] ?? [];
         $oldPhotoPaths = $record ? PrestasiPhotoStorage::localPaths($record) : [];
-        $newPhotoPaths = [];
+        DB::transaction(function () use ($data, $attributes, $record, $dokumenDipertahankan) {
+            if ($record) {
+                $record->update($attributes);
+                $record->buktiPrestasi()
+                    ->whereNotIn('id_bukti_prestasi', $dokumenDipertahankan)
+                    ->delete();
+            } else {
+                $record = Prestasi::create($attributes);
+            }
 
-        try {
-            DB::transaction(function () use ($data, $attributes, $record, $dokumenDipertahankan, &$newPhotoPaths) {
-                if ($record) {
-                    $record->update($attributes);
-                    $record->buktiPrestasi()
-                        ->whereNotIn('id_bukti_prestasi', $dokumenDipertahankan)
-                        ->delete();
-                } else {
-                    $record = Prestasi::create($attributes);
+            if ($data['sumber'] === 'mandiri' && $data['bentuk'] === 'Tim') {
+                $daftarAnggota = collect($data['anggota'])
+                    ->map(function (array $anggota) {
+                        $idUser = DB::table('mahasiswa')
+                            ->whereRaw('LOWER(nama) = ?', [mb_strtolower(trim($anggota['nama']))])
+                            ->value('id_user');
+
+                        return ['id_user' => (int) $idUser, 'peran' => 'anggota'];
+                    })
+                    ->push(['id_user' => (int) $record->id_user, 'peran' => 'ketua'])
+                    ->all();
+
+                AnggotaKegiatan::simpanDaftar($record, $daftarAnggota);
+            } else {
+                DB::table('anggota_kegiatan')->where('id_prestasi', $record->getKey())->delete();
+            }
+
+            foreach ($data['dokumen'] ?? [] as $dokumen) {
+                if (blank($dokumen['url'] ?? null) || blank($dokumen['jenis'] ?? null)) {
+                    continue;
                 }
 
-                if ($data['sumber'] === 'mandiri' && $data['bentuk'] === 'Tim') {
-                    $daftarAnggota = collect($data['anggota'])
-                        ->map(function (array $anggota) {
-                            $idUser = DB::table('mahasiswa')
-                                ->whereRaw('LOWER(nama) = ?', [mb_strtolower(trim($anggota['nama']))])
-                                ->value('id_user');
-
-                            return ['id_user' => (int) $idUser, 'peran' => 'anggota'];
-                        })
-                        ->push(['id_user' => (int) $record->id_user, 'peran' => 'ketua'])
-                        ->all();
-
-                    AnggotaKegiatan::simpanDaftar($record, $daftarAnggota);
-                } else {
-                    DB::table('anggota_kegiatan')->where('id_prestasi', $record->getKey())->delete();
+                $jenis = JenisDokumen::firstOrCreate([
+                    'nama_jenis_dokumen' => $dokumen['jenis'],
+                ]);
+                $namaDokumen = trim((string) ($dokumen['nama'] ?? ''));
+                if ($namaDokumen === '') {
+                    $namaDokumen = basename(parse_url($dokumen['url'], PHP_URL_PATH) ?? '') ?: $dokumen['jenis'];
                 }
 
-                foreach ($data['dokumen'] ?? [] as $dokumen) {
-                    if (blank($dokumen['url'] ?? null) || blank($dokumen['jenis'] ?? null)) {
-                        continue;
-                    }
-
-                    $jenis = JenisDokumen::firstOrCreate([
-                        'nama_jenis_dokumen' => $dokumen['jenis'],
-                    ]);
-                    $namaDokumen = trim((string) ($dokumen['nama'] ?? ''));
-                    if ($namaDokumen === '') {
-                        $namaDokumen = basename(parse_url($dokumen['url'], PHP_URL_PATH) ?? '') ?: $dokumen['jenis'];
-                    }
-
-                    $record->buktiPrestasi()->create([
-                        'id_jenis_dokumen' => $jenis->getKey(),
-                        'link' => $dokumen['url'],
-                        'nama_file' => mb_substr($namaDokumen, 0, 255),
-                    ]);
-                }
-
-                $newPhotoPaths = PrestasiPhotoStorage::store($record, $data['foto'] ?? []);
-            });
-        } catch (Throwable $exception) {
-            PrestasiPhotoStorage::deleteUnreferenced($newPhotoPaths);
-            throw $exception;
-        }
+                $record->buktiPrestasi()->create([
+                    'id_jenis_dokumen' => $jenis->getKey(),
+                    'link' => $dokumen['url'],
+                    'nama_file' => mb_substr($namaDokumen, 0, 255),
+                ]);
+            }
+        });
 
         PrestasiPhotoStorage::deleteUnreferenced($oldPhotoPaths);
     }

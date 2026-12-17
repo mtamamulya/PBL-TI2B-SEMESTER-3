@@ -9,9 +9,12 @@ use App\Models\Timeline;
 use App\Repositories\SuratPersetujuanStore;
 use App\Support\ApiResponse;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use Throwable;
 
 /**
  * GET  /api/v1/kaprodi/pengajuan               (daftar pengajuan yang diteruskan admin - khusus kaprodi)
@@ -113,6 +116,7 @@ class PengajuanKaprodiController extends Controller
         $data = $request->validate([
             'aksi' => ['required', 'in:setujui,revisi,tolak'],
             'catatan_revisi' => ['nullable', 'string', 'max:1000', 'required_if:aksi,revisi,tolak'],
+            'nomor_sk_pratinjau' => ['sometimes', 'nullable', 'string', 'max:100'],
         ], [
             'aksi.required' => 'Aksi keputusan wajib dipilih.',
             'aksi.in' => 'Aksi keputusan tidak valid.',
@@ -120,7 +124,14 @@ class PengajuanKaprodiController extends Controller
             'catatan_revisi.max' => 'Catatan maksimal 1000 karakter.',
         ]);
 
-        DB::transaction(function () use ($k, $data, $request) {
+        $surat = app(SuratHasilService::class);
+        if ($data['aksi'] === 'setujui' && ! $surat->gdTersedia()) {
+            $pesan = 'Surat belum disetujui. Ekstensi GD pada PHP belum aktif. Minta pengelola server mengaktifkan GD untuk membuat PDF.';
+
+            return ApiResponse::gagal($pesan, 503, ['aksi' => [$pesan]]);
+        }
+
+        DB::transaction(function () use ($k, $data, $request, $surat) {
             $k = Kegiatan::lockForUpdate()->findOrFail($k->getKey());
             $terakhir = $k->statusTerkini;
             abort_unless($terakhir?->status === 'direview', 409, 'Pengajuan sudah diproses.');
@@ -129,6 +140,19 @@ class PengajuanKaprodiController extends Controller
                 : now();
 
             if ($data['aksi'] === 'setujui') {
+                if (array_key_exists('nomor_sk_pratinjau', $data)
+                    && (string) $data['nomor_sk_pratinjau'] !== (string) $k->nomor_sk) {
+                    throw new HttpResponseException(ApiResponse::gagal('Nomor surat sudah dikoreksi Admin. Periksa pratinjau terbaru sebelum menandatangani.', 409));
+                }
+
+                $template = $k->kategori()->lockForUpdate()->value('isi_surat');
+                $teks = html_entity_decode(strip_tags((string) $template), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                if (! preg_match('/[^\s\p{Z}\p{Cf}]/u', $teks)) {
+                    throw ValidationException::withMessages([
+                        'aksi' => 'Lengkapi template surat kategori sebelum menyetujui pengajuan.',
+                    ]);
+                }
+
                 $timeline = new Timeline;
                 $timeline->forceFill([
                     'id_kegiatan' => $k->id_kegiatan,
@@ -140,10 +164,18 @@ class PengajuanKaprodiController extends Controller
                 app(SuratPersetujuanStore::class)->tandatangani((string) $k->getKey(), $request->user());
 
                 // Surat final (PDF) dicatat sebagai dokumen berjenis "Surat Hasil". Gagal membuat PDF = persetujuan dibatalkan.
-                app(SuratHasilService::class)->buat(
-                    PengajuanAdminController::bentuk($this->cariUntukKaprodi((int) $k->getKey()), true),
-                    $timeline
-                );
+                try {
+                    $surat->buat(
+                        PengajuanAdminController::bentuk($this->cariUntukKaprodi((int) $k->getKey()), true),
+                        $timeline
+                    );
+                } catch (Throwable $e) {
+                    report($e);
+                    $pesan = 'PDF surat gagal dibuat atau disimpan. Persetujuan dibatalkan. Coba lagi atau hubungi pengelola server.';
+
+                    // Lempar exception agar timeline dan tanda tangan ikut dibatalkan.
+                    throw new HttpResponseException(ApiResponse::gagal($pesan, 503, ['aksi' => [$pesan]]));
+                }
 
                 return;
             }

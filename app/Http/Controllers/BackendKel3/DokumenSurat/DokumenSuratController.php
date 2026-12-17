@@ -2,15 +2,15 @@
 
 namespace App\Http\Controllers\BackendKel3\DokumenSurat;
 
+use App\BackendKel1\PengajuanKaprodi\SuratHasilService;
 use App\BackendKel3\Pengajuan\AlurPengajuan;
 use App\Http\Controllers\Controller;
 use App\Models\Dokumen;
 use App\Models\JenisDokumen;
 use App\Models\Kegiatan;
 use App\Models\User;
-use App\Repositories\SuratPersetujuanStore;
 use App\Support\ApiResponse;
-use Barryvdh\DomPDF\Facade\Pdf;
+use App\Support\BerkasPublik;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -72,7 +72,7 @@ class DokumenSuratController extends Controller
 
                 $saved = collect();
                 foreach ($files ?: [null] as $file) {
-                    $path = $file ? $file->store('dokumen_perbaikan', 'public') : null;
+                    $path = $file ? BerkasPublik::unggah($file, 'dokumen_perbaikan') : null;
                     if ($path) {
                         $paths[] = $path;
                     }
@@ -143,10 +143,6 @@ class DokumenSuratController extends Controller
                 return ApiResponse::gagal('Surat belum diterbitkan.', 404);
             }
 
-            if (! $k->kategori?->isi_surat) {
-                return ApiResponse::gagal('Kategori ini belum memiliki template surat.', 404);
-            }
-
             return ApiResponse::ok([
                 'id_kegiatan' => $k->getKey(),
                 'nama_kegiatan' => $k->nama_kegiatan,
@@ -157,17 +153,17 @@ class DokumenSuratController extends Controller
             ], 'Surat berhasil dimuat.');
         }
 
-        return $this->renderSuratPdf($request, $id, $request->boolean('preview'));
+        return $this->kirimSuratPdf($request, $id, $request->boolean('preview'));
     }
 
     public function exportPdfFinal(Request $request, int $id): Response|JsonResponse
     {
-        return $this->renderSuratPdf($request, $id, false);
+        return $this->kirimSuratPdf($request, $id, false);
     }
 
     public function bukaSurat(Request $request, int $id): Response|JsonResponse
     {
-        $response = $this->renderSuratPdf($request, $id, true);
+        $response = $this->kirimSuratPdf($request, $id, true);
         $response->headers->set('Cache-Control', 'private, no-store');
 
         return $response;
@@ -198,7 +194,7 @@ class DokumenSuratController extends Controller
         $newPath = null;
 
         if ($file) {
-            $newPath = $file->store('tanda_tangan', 'public');
+            $newPath = BerkasPublik::unggah($file, 'tanda_tangan');
         } elseif (is_string($base64)) {
             if (! preg_match('#^data:image/(png|jpe?g);base64,([A-Za-z0-9+/=]+)$#', trim($base64), $matches)) {
                 return ApiResponse::gagal('Format tanda_tangan_base64 harus berupa gambar PNG atau JPG.', 422);
@@ -211,7 +207,7 @@ class DokumenSuratController extends Controller
 
             $ext = $matches[1] === 'jpeg' ? 'jpg' : $matches[1];
             $newPath = 'tanda_tangan/'.Str::uuid().'.'.$ext;
-            Storage::disk('public')->put($newPath, $binary);
+            BerkasPublik::tulis($newPath, $binary);
         }
 
         $user->forceFill([
@@ -221,7 +217,7 @@ class DokumenSuratController extends Controller
         if ($oldPath && $oldPath !== $newPath) {
             $cleanOld = ltrim((string) preg_replace('#^/?storage/#', '', $oldPath), '/');
             if ($cleanOld !== '' && ! str_contains($cleanOld, '..')) {
-                Storage::disk('public')->delete($cleanOld);
+                DB::afterCommit(fn () => Storage::disk('public')->delete($cleanOld));
             }
         }
 
@@ -231,99 +227,29 @@ class DokumenSuratController extends Controller
         ], 'Tanda tangan berhasil disimpan.');
     }
 
-    private function renderSuratPdf(Request $request, int $id, bool $preview): Response|JsonResponse
+    private function kirimSuratPdf(Request $request, int $id, bool $preview): Response|JsonResponse
     {
         $user = $request->user();
         abort_unless($user, 401, 'Tidak terautentikasi.');
 
-        $k = Kegiatan::untukUser($user)
-            ->with(['kategori', 'anggota', 'user'])
-            ->findOrFail($id);
-
-        $timelineAkhir = $k->timeline()
-            ->reorder()
-            ->orderByDesc('tanggal_status')
-            ->orderByDesc('id_timeline')
-            ->first();
-
-        $status = $timelineAkhir?->status;
-
-        if (! in_array($status, ['diterima', 'selesai'], true) || ! $k->nomor_sk) {
+        $k = Kegiatan::untukUser($user)->findOrFail($id);
+        if (! in_array($k->statusTerkini?->status, ['diterima', 'selesai'], true) || ! $k->nomor_sk) {
             return ApiResponse::gagal('Surat belum diterbitkan.', 404);
         }
 
-        if (! $k->kategori?->isi_surat) {
-            return ApiResponse::gagal('Kategori ini belum memiliki template surat.', 404);
+        $pdf = app(SuratHasilService::class)->ambilPdf($id);
+        if ($pdf === null) {
+            return ApiResponse::gagal('Arsip surat tidak tersedia. Hubungi admin untuk memulihkan PDF asli.', 404);
         }
 
-        $lampiranDokumen = $k->dokumen()
-            ->with('jenisDokumen')
-            ->where('is_lampiran', true)
-            ->get();
+        $nama = 'Surat-'.Str::slug($k->nama_kegiatan ?: 'kegiatan-'.$id).'.pdf';
 
-        $ttdBase64 = $this->ambilTtdBase64($k);
-
-        $pdf = Pdf::loadView('backend_kel3.pdf.surat_final', [
-            'kegiatan' => $k,
-            'kategori' => $k->kategori,
-            'lampiranDokumen' => $lampiranDokumen,
-            'ttdBase64' => $ttdBase64,
-        ])->setPaper('a4', 'portrait');
-
-        $namaFile = 'Surat-'.Str::slug($k->nama_kegiatan ?: 'kegiatan-'.$k->getKey()).'.pdf';
-
-        if ($preview) {
-            return $pdf->stream($namaFile);
-        }
-
-        return $pdf->download($namaFile);
-    }
-
-    private function ambilTtdBase64(Kegiatan $kegiatan): ?string
-    {
-        $id = (string) $kegiatan->getKey();
-        $store = app(SuratPersetujuanStore::class);
-        $surat = $store->find($id);
-        if ($surat !== null) {
-            $gambar = $store->gambar($id, $surat);
-            abort_unless(is_string($gambar) && $gambar !== '', 409, 'Berkas tanda tangan surat belum tersedia.');
-
-            return 'data:image/png;base64,'.base64_encode($gambar);
-        }
-
-        // Surat dengan persetujuan reviewer harus memakai salinan tanda tangan surat itu.
-        $reviewer = $kegiatan->timeline()->reorder()->where('status', 'diterima')
-            ->latest('tanggal_status')->latest('id_timeline')->value('id_user');
-        if ($reviewer && (int) $reviewer !== (int) $kegiatan->id_user) {
-            return null;
-        }
-        $rawPath = $kegiatan->user?->tanda_tangan_path;
-
-        if (! is_string($rawPath) || trim($rawPath) === '') {
-            return null;
-        }
-
-        $cleanPath = ltrim((string) preg_replace('#^/?storage/#', '', trim($rawPath)), '/');
-
-        if ($cleanPath === '' || str_contains($cleanPath, '..')) {
-            return null;
-        }
-
-        $lokasi = [
-            Storage::disk('public')->path($cleanPath),
-            public_path('storage/'.$cleanPath),
-        ];
-
-        foreach ($lokasi as $fullPath) {
-            if (is_file($fullPath)) {
-                $mime = mime_content_type($fullPath) ?: 'image/png';
-                $data = base64_encode((string) file_get_contents($fullPath));
-
-                return "data:{$mime};base64,{$data}";
-            }
-        }
-
-        return null;
+        return response($pdf, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => ($preview ? 'inline' : 'attachment').'; filename="'.$nama.'"',
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     private function userBerwenangTtd(User $user, Kegiatan $kegiatan): bool

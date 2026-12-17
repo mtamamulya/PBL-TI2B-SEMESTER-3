@@ -133,6 +133,46 @@ class KegiatanAdminApiTest extends TestCase
             ->assertJsonPath('data.jumlah.semua', 3)->assertJsonPath('data.jumlah.dosen', 1);
     }
 
+    #[TestWith([1, 'admin'])]
+    #[TestWith([2, 'kaprodi'])]
+    public function test_detail_lomba_menampilkan_nama_pembimbing_dan_mempertahankan_isian_asli(int $role, string $awalan): void
+    {
+        config(['api_client.internal' => true, 'api_client.base_url' => 'http://localhost/api/v1']);
+        DB::table('kategori')->where('id_kategori', $this->kategori)->update(['kebutuhan' => 'surat']);
+        $k = $this->kegiatan($this->user(4), 'direview', 'Pengajuan Lomba');
+        $id = $this->idDosen($this->user(3));
+        DB::table('dosen')->where('id_dosen', $id)->update(['nama' => 'Dosen Pembimbing Uji']);
+        foreach ([
+            ['Dosen Pembimbing', 'dosen', (string) $id],
+            ['Pembimbing Lama', 'dosen', 'Nama Lama'],
+            ['Pembimbing Kedua', 'dosen', '99999999'],
+            ['Jumlah Peserta', 'angka', (string) $id],
+        ] as [$input, $tipe, $nilai]) {
+            $field = DB::table('isian_kategori')->insertGetId([
+                'id_kategori' => $this->kategori, 'input' => $input, 'jenis_input' => $tipe,
+                'aturan' => 'NULL', 'jumlah_isian' => 1, 'created_at' => now(), 'updated_at' => now(),
+            ]);
+            DB::table('detail_kegiatan')->insert(['id_kegiatan' => $k->id_kegiatan, 'id_isian_kategori' => $field, 'isian' => $nilai]);
+        }
+
+        $this->actingAs($this->user($role));
+        $this->get("/$awalan/pengajuan/$k->id_kegiatan")->assertOk()
+            ->assertSee('Dosen Pembimbing Uji')
+            ->assertViewHas('info', fn ($info) => in_array(['Dosen Pembimbing', 'Dosen Pembimbing Uji'], $info, true));
+
+        Timeline::query()->create(['id_kegiatan' => $k->id_kegiatan, 'status' => 'diterima', 'tanggal_status' => now()]);
+        $this->get("/$awalan/kegiatan/mahasiswa/$k->id_kegiatan")
+            ->assertOk()
+            ->assertSee('Dosen Pembimbing Uji')
+            ->assertViewHas('d', fn ($d) => $d['info']['Dosen Pembimbing'] === 'Dosen Pembimbing Uji'
+                && $d['info']['Pembimbing Lama'] === 'Nama Lama'
+                && $d['info']['Pembimbing Kedua'] === 'Dosen tidak ditemukan'
+                && $d['info']['Jumlah Peserta'] === (string) $id);
+
+        $this->getJson('/api/v1/admin/kegiatan/'.$k->id_kegiatan)->assertOk()
+            ->assertJsonFragment(['input' => 'Dosen Pembimbing', 'isian' => (string) $id, 'nilai_tampil' => 'Dosen Pembimbing Uji']);
+    }
+
     public function test_detail_memuat_anggota_dokumen_dan_riwayat(): void
     {
         $dosen = $this->user(3);
@@ -216,12 +256,27 @@ class KegiatanAdminApiTest extends TestCase
         $this->postJson('/api/v1/admin/kegiatan', $payload + ['detail' => [$bukti => ['bukti.pdf']]])
             ->assertUnprocessable()->assertJsonValidationErrors("detail.$bukti.0");
 
+        $this->post('/api/v1/admin/kegiatan', $payload + [
+            'detail' => [$bukti => [UploadedFile::fake()->create('bukti.pdf', 10, 'application/pdf')]],
+        ], ['Accept' => 'application/json'])->assertUnprocessable()->assertJsonValidationErrors("detail_jenis_dokumen.$bukti.0");
+
         $hasil = $this->post('/api/v1/admin/kegiatan', $payload + [
             'detail' => [$bukti => [UploadedFile::fake()->create('bukti.pdf', 10, 'application/pdf')]],
+            'detail_jenis_dokumen' => [$bukti => [$this->jenisDokumen]],
         ], ['Accept' => 'application/json'])->assertCreated();
-        $path = DB::table('detail_kegiatan')->where('id_kegiatan', $hasil->json('data.id'))
-            ->where('id_isian_kategori', $bukti)->value('isian');
+
+        $idKegiatan = $hasil->json('data.id');
+        $path = DB::table('dokumen')
+            ->where('id_kegiatan', $idKegiatan)
+            ->where('id_jenis_dokumen', $this->jenisDokumen)
+            ->value('link_dokumen');
+        $this->assertNotNull($path);
         Storage::disk('public')->assertExists($path);
+        $this->assertDatabaseHas('detail_kegiatan', [
+            'id_kegiatan' => $idKegiatan,
+            'id_isian_kategori' => $bukti,
+            'isian' => 'Surat tugas uji: bukti.pdf',
+        ]);
     }
 
     public function test_form_dinamis_mengikuti_isian_master_dan_mencatat_pemilik_yang_dipilih(): void
@@ -441,16 +496,46 @@ class KegiatanAdminApiTest extends TestCase
         $this->assertSame(0, Kegiatan::query()->count());
     }
 
-    public function test_kaprodi_tidak_boleh_hapus_admin_boleh(): void
+    #[TestWith([1, 2])]
+    #[TestWith([1, 3])]
+    #[TestWith([1, 4])]
+    #[TestWith([2, 1])]
+    #[TestWith([2, 3])]
+    #[TestWith([2, 4])]
+    public function test_admin_dan_kaprodi_boleh_hapus_kegiatan_prodi_dosen_dan_mahasiswa(int $peran, int $pemilik): void
+    {
+        $k = $this->kegiatan($this->user($pemilik), 'diterima');
+        $this->masuk($peran);
+        $this->deleteJson('/api/v1/admin/kegiatan/'.$k->id_kegiatan)->assertOk();
+        $this->assertModelMissing($k);
+    }
+
+    public function test_kaprodi_hapus_kegiatan_tanpa_pemilik_sesuai_jenis_kategori(): void
+    {
+        $k = $this->kegiatan($this->user(1), 'diterima');
+        $this->masuk(2);
+        $url = '/api/v1/admin/kegiatan/'.$k->id_kegiatan;
+        $jenis = JenisKegiatan::firstOrCreate(['nama_jenis_kegiatan' => 'Kegiatan Dosen']);
+        DB::table('kategori')->where('id_kategori', $this->kategori)->update(['id_jenis_kegiatan' => $jenis->getKey()]);
+        $this->deleteJson($url)->assertOk();
+        $this->assertModelMissing($k);
+    }
+
+    public function test_hapus_kegiatan_ditolak_untuk_tamu_dosen_mahasiswa_dan_kegiatan_belum_disetujui(): void
     {
         $k = $this->kegiatan($this->user(3), 'diterima');
+        $url = '/api/v1/admin/kegiatan/'.$k->id_kegiatan;
+        $this->deleteJson($url)->assertUnauthorized();
+        foreach ([3, 4] as $peran) {
+            $this->masuk($peran);
+            $this->deleteJson($url)->assertForbidden();
+        }
+        $this->assertModelExists($k);
 
+        $pending = $this->kegiatan($this->user(4), 'diajukan');
         $this->masuk(2);
-        $this->deleteJson('/api/v1/admin/kegiatan/'.$k->id_kegiatan)->assertStatus(403);
-
-        $this->masuk(1);
-        $this->deleteJson('/api/v1/admin/kegiatan/'.$k->id_kegiatan)->assertOk();
-        $this->assertNull(Kegiatan::query()->find($k->id_kegiatan));
+        $this->deleteJson('/api/v1/admin/kegiatan/'.$pending->id_kegiatan)->assertNotFound();
+        $this->assertModelExists($pending);
     }
 
     public function test_dokumentasi_privat_lima_file_lintas_peran_dan_kegiatan(): void

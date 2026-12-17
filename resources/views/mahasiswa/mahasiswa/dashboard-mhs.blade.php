@@ -127,6 +127,9 @@
         </div>
 
         <form method="GET" action="{{ url()->current() }}" class="mahasiswa-mobile-filter-grid grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-[1fr_175px_175px_175px_auto]">
+            @if ($modeContoh)
+                <input type="hidden" name="contoh" value="1">
+            @endif
             <div class="mahasiswa-filter-search mahasiswa-filter-control flex h-10 items-center gap-2.5 rounded-lg border border-gray-300 bg-white px-3.5 transition focus-within:border-brand sm:col-span-2 xl:col-span-1">
                 <svg class="size-4 shrink-0 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0-14 0"/><path d="M21 21l-6-6"/></svg>
                 <input type="search" name="q" value="{{ $filter['q'] }}" data-live-search placeholder="Cari mata kuliah..."
@@ -134,7 +137,7 @@
             </div>
 
             @foreach ([
-                ['semester', 'Semua Semester', ['Ganjil' => 'Ganjil', 'Genap' => 'Genap']],
+                ['semester', 'Semua Semester', ['Gasal' => 'Gasal', 'Genap' => 'Genap']],
                 ['tingkat',  'Semua Tingkat',  [1 => 'Tingkat 1', 2 => 'Tingkat 2', 3 => 'Tingkat 3', 4 => 'Tingkat 4']],
                 ['tahun',    'Tahun Akademik', $tahunList],
             ] as [$field, $placeholder, $options])
@@ -148,7 +151,7 @@
                     :submit="true" />
             @endforeach
 
-            <a href="{{ url()->current() }}"
+            <a href="{{ $modeContoh ? route('mahasiswa.index', ['contoh' => 1]) : url()->current() }}"
                class="mahasiswa-filter-reset flex h-10 items-center justify-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-medium text-brand transition hover:bg-blue-50/70">
                 Reset
             </a>

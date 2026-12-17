@@ -8,6 +8,7 @@ use App\Models\EnrollmentKelasMataKuliah;
 use App\Models\JenisDokumen;
 use App\Models\Kurikulum;
 use App\Models\Pengajaran;
+use App\Support\SemesterAkademik;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -52,7 +53,7 @@ class DosenPengajaranController extends Controller
                 'pengajaran' => $pengajaran,
                 'daftarKelas' => $kolom->pluck('kelas')->unique()->sort()->values()->all(),
                 'daftarTahun' => $kolom->pluck('tahun')->unique()->sortDesc()->values()->all(),
-                'daftarSemester' => ['Ganjil', 'Genap'],
+                'daftarSemester' => ['Gasal', 'Genap'],
             ],
         ]);
     }
@@ -102,18 +103,22 @@ class DosenPengajaranController extends Controller
     public function update(Request $request, int $id)
     {
         try {
-            $item = $this->milikDosen($request, $id);
-            $data = $this->validasiDokumen($request);
+            $idDosen = $this->dosenLogin($request)->id_dosen;
+            $item = DB::transaction(function () use ($request, $id, $idDosen) {
+                $item = $this->pengajaranDosen($idDosen)->lockForUpdate()->findOrFail($id);
+                $data = $this->validasiDokumen($request);
 
-            if (isset($data['dokumen'])) {
-                DB::transaction(function () use ($item, $data) {
+                if (isset($data['dokumen'])) {
                     $this->simpanDokumen($item, $data['dokumen']);
-                });
-            }
+                    $item->load('pengajaran.dokumen.jenisDokumen');
+                }
+
+                return $item;
+            });
 
             return response()->json([
                 'status' => 'success',
-                'message' => isset($data['dokumen'])
+                'message' => $request->input('dokumen') !== null
                     ? 'Dokumen pendukung pengajaran berhasil disimpan.'
                     : 'Dokumen pendukung pengajaran tidak diubah.',
                 'data' => $item,
@@ -144,22 +149,12 @@ class DosenPengajaranController extends Controller
         return $dosen;
     }
 
-    /** Akses baca mencakup penugasan pengganti, sedangkan perubahan dokumen hanya untuk pengampu utama. */
+    /** Dosen utama dan pengganti yang masih ditugaskan mengelola dokumen kelas yang sama. */
     private function pengajaranDosen(int $idDosen): Builder
     {
         return EnrollmentKelasMataKuliah::with(self::RELASI)
             ->with(['pengganti' => fn ($q) => $q->where('id_dosen', $idDosen)->orderBy('pertemuan_mulai')])
-            ->where(fn ($q) => $q->where('id_dosen', $idDosen)
-                ->orWhereHas('pengganti', fn ($g) => $g->where('id_dosen', $idDosen)));
-    }
-
-    private function milikDosen(Request $request, int $id): EnrollmentKelasMataKuliah
-    {
-        $dosen = $this->dosenLogin($request);
-
-        return EnrollmentKelasMataKuliah::with(self::RELASI)
-            ->where('id_dosen', $dosen->id_dosen)
-            ->findOrFail($id);
+            ->untukDosen($idDosen);
     }
 
     private function validasiDokumen(Request $request): array
@@ -272,7 +267,7 @@ class DosenPengajaranController extends Controller
     private function pecahTahun(string $tahunAkademik): array
     {
         preg_match('~\d{4}\s*/\s*\d{4}~', $tahunAkademik, $tahun);
-        preg_match('~ganjil|genap~i', $tahunAkademik, $semester);
+        preg_match('~gasal|genap~i', SemesterAkademik::label($tahunAkademik), $semester);
 
         return [
             'tahun' => isset($tahun[0]) ? preg_replace('~\s+~', '', $tahun[0]) : $tahunAkademik,
